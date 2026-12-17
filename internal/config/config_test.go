@@ -1,0 +1,86 @@
+package config
+
+import (
+	"testing"
+	"time"
+)
+
+func TestLoadFromEnv_ValidDevelopmentDefaults(t *testing.T) {
+	env := map[string]string{
+		"DATABASE_URL": "postgres://inpartner:pass@127.0.0.1:5432/inpartner_lms?sslmode=disable",
+	}
+
+	cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.AppEnv != "development" {
+		t.Fatalf("expected development, got %q", cfg.AppEnv)
+	}
+	if cfg.SessionTTL != 24*time.Hour {
+		t.Fatalf("expected 24h TTL, got %v", cfg.SessionTTL)
+	}
+	if cfg.IsProduction() {
+		t.Fatal("expected IsProduction() == false")
+	}
+}
+
+func TestLoadFromEnv_MissingDatabaseURL(t *testing.T) {
+	_, err := LoadFromEnv(func(string) string { return "" })
+	if err == nil {
+		t.Fatal("expected error when DATABASE_URL is missing")
+	}
+}
+
+func TestLoadFromEnv_ProductionRequiresHTTPS(t *testing.T) {
+	env := map[string]string{
+		"APP_ENV":      "production",
+		"APP_BASE_URL": "http://lms.inpartner.co.id",
+		"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db?sslmode=disable",
+	}
+	if _, err := LoadFromEnv(func(k string) string { return env[k] }); err == nil {
+		t.Fatal("expected error when APP_BASE_URL is not https:// in production")
+	}
+
+	env["APP_BASE_URL"] = "https://lms.inpartner.co.id/"
+	cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("unexpected error with https base URL: %v", err)
+	}
+	if cfg.BaseURL != "https://lms.inpartner.co.id" {
+		t.Fatalf("expected trailing slash trimmed, got %q", cfg.BaseURL)
+	}
+	if !cfg.IsProduction() {
+		t.Fatal("expected IsProduction() == true")
+	}
+}
+
+func TestLoadFromEnv_InvalidTTLAndEnv(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+	}{
+		{
+			name: "invalid app env",
+			env: map[string]string{
+				"APP_ENV":      "staging",
+				"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db",
+			},
+		},
+		{
+			name: "non-positive ttl",
+			env: map[string]string{
+				"DATABASE_URL":      "postgres://u:p@127.0.0.1:5432/db",
+				"SESSION_TTL_HOURS": "0",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := LoadFromEnv(func(k string) string { return tc.env[k] }); err == nil {
+				t.Fatalf("expected validation error for %s", tc.name)
+			}
+		})
+	}
+}

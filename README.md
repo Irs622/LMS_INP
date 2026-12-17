@@ -1,0 +1,51 @@
+# INPARTNER LMS
+
+Sistem Manajemen Pembelajaran (*Learning Management System*) untuk **PT Inpartner Optima Integra**, dibangun menggunakan arsitektur **Modular Monolith** dengan server-side rendering yang ringan, aman, dan efisien untuk operasional pada single VPS.
+
+## Stack Teknologi
+
+- **Backend:** Go, Chi Router, pgx (`pgxpool`), Goose (SQL migrations)
+- **Frontend:** Templ, HTMX (aset statis lokal), Tailwind CSS v4 + daisyUI v5 (kompilasi build-time)
+- **Database:** PostgreSQL 16
+- **Keamanan:** Argon2id (*bounded concurrency*), session berbasis PostgreSQL (`HttpOnly`, `SameSite=Lax`, `Secure` di production), proteksi CSRF berlapis (`CrossOriginProtection` + synchronizer token), *login rate limiting*, RBAC backend, validasi upload berbasis *magic bytes*, dan `audit_logs`
+
+## Dokumentasi Arsitektur & Desain
+
+- [PRD.md](PRD.md) — Product Requirements Document
+- [docs/decisions.md](docs/decisions.md) — Architecture & Product Decision Records (ADR)
+- [docs/architecture.md](docs/architecture.md) — Struktur modul, DAG dependensi, kontrol OWASP Top 10, & blueprint VPS
+- [docs/erd.md](docs/erd.md) — Entity Relationship Diagram & spesifikasi skema database (23 tabel)
+- [docs/transactions.md](docs/transactions.md) — Alur transaksi kritis & strategi *row locking*
+
+## Menjalankan Secara Lokal
+
+Prasyarat: Go, Docker (untuk PostgreSQL lokal), dan Node.js (untuk kompilasi Tailwind CSS & vendoring HTMX).
+
+```bash
+cp .env.example .env       # sesuaikan kredensial lokal bila perlu
+make db-up                 # jalankan PostgreSQL 16 via Docker Compose
+make migrate-up            # terapkan migrasi skema & seed role/settings default
+make seed                  # buat akun super_admin awal (idempoten)
+make test                  # jalankan seluruh unit test & integration test
+make dev                   # generate Templ, kompilasi aset, dan jalankan server
+```
+
+Aplikasi berjalan pada alamat default `http://127.0.0.1:8080` (health check tersedia di `GET /healthz`).
+
+### Perintah Penting Lainnya
+
+```bash
+make build                 # kompilasi binary server, migrate, dan seed ke bin/
+make migrate-status        # cek status migrasi Goose
+make migrate-down          # rollback satu langkah migrasi
+```
+
+## Progres Pengembangan
+
+- **Phase 1 — Architecture & Database:** Selesai (ADR, arsitektur modul, ERD, transaksi kritis, migrasi Goose `00001` & `00002`).
+- **Phase 2 — Project Foundation:** Selesai (konfigurasi env, `pgxpool`, storage lokal non-publik, logger `slog`, Argon2id, `/healthz`, `cmd/migrate`, `cmd/seed`).
+- **Phase 3 — Authentication, User Management & RBAC:** Selesai (login/logout, session DB, CSRF, rate limiter, registrasi eksternal + approval/daftar ulang, manajemen user internal, `must_change_password`, matriks RBAC 4 role).
+- **Phase 4 — Learning Management:** Selesai (katalog kursus publik/internal, penugasan instruktur, modul, pelajaran, upload/unduh materi aman, jadwal pelatihan & absensi manual, enrollment transaksional, halaman belajar peserta).
+- **Phase 5 — Assessment & Progress:** Berikutnya.
+- **Phase 6 — Certificate & Reporting:** Direncanakan.
+- **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Direncanakan.

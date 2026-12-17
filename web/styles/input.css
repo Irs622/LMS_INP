@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@source "../../internal/**/*.templ";
+@plugin "daisyui" {
+  themes: corporate --default;
+}
+
+@layer base {
+  body {
+    @apply bg-base-200 text-base-content antialiased;
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "inpartner-lms-assets",
+  "private": true,
+  "description": "Build-time CSS (Tailwind + daisyUI) and vendored HTMX assets for INPARTNER LMS",
+  "scripts": {
+    "build:css": "tailwindcss -i ./web/styles/input.css -o ./web/static/css/app.css --minify",
+    "vendor:htmx": "mkdir -p web/static/js && cp node_modules/htmx.org/dist/htmx.min.js web/static/js/htmx.min.js",
+    "build:assets": "npm run build:css && npm run vendor:htmx"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "daisyui": "^5.0.0",
+    "htmx.org": "^2.0.4",
+    "tailwindcss": "^4.1.0"
+  }
+}
