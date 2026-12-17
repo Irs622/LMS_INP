@@ -1,0 +1,127 @@
+# Catatan Keputusan Arsitektur & Produk (ADR / PDR) — INPARTNER LMS
+
+Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah disepakati untuk MVP **INPARTNER LMS** (**PT Inpartner Optima Integra**). Tidak ada perubahan mayor yang boleh dilakukan terhadap keputusan di dokumen ini tanpa analisis dampak dan persetujuan eksplisit.
+
+---
+
+## ADR-001: Modular Monolith dengan Server-Rendered Stack
+
+- **Status:** Disetujui (Baseline Tetap)
+- **Keputusan:** Aplikasi dibangun sebagai **Modular Monolith** menggunakan **Go**, **Chi**, **Templ**, **HTMX**, **Tailwind CSS (+ daisyUI)**, **pgx**, **Goose**, dan **PostgreSQL**.
+- **Larangan Eksplisit:** Tidak menggunakan microservices, Kubernetes, Redis, message broker, React/Next.js/SPA terpisah, atau layer abstraksi/repository generik yang berlebihan.
+- **Alasan & Trade-off:**
+  - Target pengguna awal `< 50` pengguna pada 1 VPS (`2 vCPU`, `4 GB RAM`, `30–40 GB SSD/NVMe`, anggaran maksimal `IDR 150.000/bulan`).
+  - Binary Go tunggal + PostgreSQL mengonsumsi memori minimal (< 512 MB saat idle/beban normal) dengan latensi rendah tanpa kompleksitas sinkronisasi state SPA atau orkestrasi kontainer.
+  - Modularitas dijaga melalui batas package `internal/<modul>` dan aturan dependensi satu arah (lihat [architecture.md](architecture.md)).
+
+---
+
+## ADR-002: Model Deployment Development vs Production
+
+- **Status:** Disetujui
+- **Keputusan:**
+  - **Development:** Docker Compose hanya untuk menjalankan PostgreSQL secara lokal; aplikasi Go dijalankan secara native via `go run`; migrasi database dikelola menggunakan Goose; Tailwind CSS dikompilasi saat build dan `htmx.min.js` disimpan sebagai aset statis lokal.
+  - **Production:** Ubuntu LTS VPS; aplikasi Go sebagai compiled binary yang dikelola oleh `systemd`; PostgreSQL native (bukan wajib Docker); Nginx sebagai reverse proxy & terminasi TLS (HTTPS); backup database (`pg_dump`) dan file upload secara terjadwal ke offsite storage.
+- **Syarat Kesiapan Production:** Dokumentasi wajib mencakup instalasi, konfigurasi environment, migrasi database, rollback aplikasi, backup, dan restore. Deployment **dilarang dinyatakan production-ready** sebelum uji coba backup dan restore berhasil diverifikasi secara end-to-end.
+
+---
+
+## ADR-003: Session Berbasis PostgreSQL (Tanpa Redis)
+
+- **Status:** Disetujui
+- **Keputusan:** Autentikasi menggunakan session cookie dengan penyimpanan state di tabel `sessions` pada PostgreSQL.
+- **Detail Teknis:**
+  - Token session mentah (32 byte acak kriptografis, encoded base64url) dikirim hanya melalui cookie `HttpOnly`, `SameSite=Lax`, `Secure` (wajib di production), `Path=/`.
+  - Database hanya menyimpan hash SHA-256 hex dari token (`sessions.token_hash`), bukan token mentah.
+  - Penonaktifan user (`inactive`/`suspended`), logout, atau penggantian password segera mengisi `revoked_at = NOW()` pada session terkait.
+- **Alasan:** Dengan skala `< 50` pengguna, query lookup session berindeks `token_hash` di PostgreSQL memakan waktu sub-milidetik sehingga meniadakan kebutuhan Redis sambil tetap menjamin *immediate session revocation*.
+
+---
+
+## ADR-004: Keunikan Enrollment, Keterkaitan Schedule Opsional, dan Visibilitas Course
+
+- **Status:** Disetujui (Konfirmasi Produk #1)
+- **Keputusan:**
+  - Satu pengguna hanya dapat memiliki maksimal **1 enrollment per course** (`UNIQUE (user_id, course_id)`).
+  - Kolom `enrollments.schedule_id` bersifat **opsional** (`NULL` diperbolehkan), dengan composite foreign key `(schedule_id, course_id) REFERENCES training_schedules(id, course_id)` untuk menjamin bahwa jadwal yang dipilih benar-benar milik course yang sama.
+  - Setiap course memiliki konfigurasi `enrollment_mode`: `admin_only` (hanya didaftarkan admin) atau `self_enroll` (peserta aktif yang memenuhi syarat boleh mendaftar sendiri).
+  - Setiap course memiliki visibilitas `audience`: `all` (internal dan eksternal) atau `internal_only` (hanya pengguna kategori `internal`).
+- **Dampak:** Pengguna eksternal tidak dapat melihat di katalog maupun mendaftar pada course bertipe `internal_only`. Aturan ini ditegakkan di query database dan handler server.
+
+---
+
+## ADR-005: Registrasi Ulang Pengguna Ditolak & Onboarding Tanpa SMTP di MVP
+
+- **Status:** Disetujui (Konfirmasi Produk #3)
+- **Keputusan:**
+  - **Tanpa SMTP di MVP:** Sistem tidak mengirim email verifikasi atau email reset password pada fase MVP.
+  - Administrator membuat akun internal (atau melakukan reset password akun) dengan password sementara dan mengaktifkan flag `users.must_change_password = TRUE`. Middleware wajib memaksa pengguna mengganti password sebelum mengakses fitur LMS lainnya.
+  - **Registrasi Eksternal & Penolakan:** Pengguna eksternal yang pendaftaran sebelumnya berstatus `rejected` **diperbolehkan mendaftar ulang** menggunakan email yang sama.
+- **Implementasi Skema:**
+  - `users.email` tetap unik secara global.
+  - `registration_requests` mengizinkan banyak histori pengajuan per `user_id`, namun dibatasi oleh *partial unique index* `WHERE status = 'pending'` sehingga satu user hanya boleh memiliki maksimal 1 permintaan aktif berstatus `pending`.
+  - Saat user berstatus `inactive` (bekas `rejected`) mendaftar ulang, sistem memperbarui data profil & password baru pada akun `inactive` tersebut lalu membuat baris `registration_requests` baru berstatus `pending`, sambil tetap mempertahankan seluruh histori keputusan sebelumnya.
+
+---
+
+## ADR-006: Cakupan Soal Assessment Auto-Graded & Absensi Manual
+
+- **Status:** Disetujui (Konfirmasi Produk #2)
+- **Keputusan:**
+  - Tipe soal assessment pada MVP dibatasi pada soal **auto-graded**: `single_choice` (Pilihan Ganda Tunggal) dan `true_false` (Benar/Salah). Soal esai/multi-select ditunda ke pasca-MVP.
+  - Setiap soal wajib memiliki tepat satu opsi benar (`partial unique index` pada `question_options (question_id) WHERE is_correct = TRUE`).
+  - Penilaian dihitung 100% di server saat submit; kunci jawaban (`is_correct`) **tidak pernah** dikirim ke template atau respons peserta sebelum penilaian selesai.
+  - **Absensi Pelatihan:** Tabel `schedule_attendances` disertakan di MVP dengan pencatatan manual (`present` | `absent` | `excused`) oleh `Instructor` (khusus course yang ditugaskan) atau `Learning Admin`/`Super Admin`.
+- **Dampak:** Bila course mengaktifkan `require_attendance = TRUE`, peserta wajib memiliki status `present` pada jadwal terkait (atau jadwal di enrollment) agar memenuhi syarat kelulusan dan penerbitan sertifikat otomatis.
+
+---
+
+## ADR-007: Penerbitan Sertifikat Otomatis, PDF Pure-Go, dan Retry Terpisah
+
+- **Status:** Disetujui (Konfirmasi Produk #4)
+- **Keputusan:**
+  - **Format Nomor Default:** `INP/CERT/YYYY/00001` (prefix `INP/CERT` dapat dikonfigurasi di `system_settings`). Penomoran tahunan dijaga konsistensinya secara transaksional melalui tabel `certificate_sequences` (`year`, `last_number`).
+  - **Satu Sertifikat per Enrollment:** Dijamin dengan `UNIQUE (enrollment_id)` pada tabel `certificates`.
+  - **Token Verifikasi:** Token acak kriptografis minimal 32 karakter (URL-safe hex/base64url) yang unik dan tidak dapat ditebak untuk halaman verifikasi publik `/verify/{token}`.
+  - **Snapshot Immutabel:** Nama penerima (`recipient_name_snapshot`), judul course (`course_title_snapshot`), dan nama/jabatan penandatangan disimpan langsung pada baris `certificates` saat diterbitkan sehingga tidak berubah bila user mengubah profil di kemudian hari.
+  - **Pemisahan Transaksi DB & Render PDF:** Penerbitan record sertifikat di DB terjadi di dalam transaksi atomik. Pembuatan file PDF menggunakan library pure-Go (tanpa headless Chromium agar hemat RAM) dijalankan setelah commit dengan status `pdf_status` (`pending` | `generated` | `failed`). Jika render PDF gagal, sertifikat tetap tercatat sah dan dapat di-retry secara idempoten.
+
+---
+
+## ADR-008: Penyimpanan File Upload Non-Publik & Video Eksternal
+
+- **Status:** Disetujui
+- **Keputusan:**
+  - File materi pembelajaran (PDF, DOCX, PPTX, gambar) dan file PDF sertifikat disimpan di direktori lokal di luar root publik Nginx (mis. `/var/lib/inpartner-lms/storage/`).
+  - Nama file di disk menggunakan kunci acak (`storage_key` UUID) tanpa mengeksekusi konten.
+  - Validasi upload memeriksa ukuran maksimum, ekstensi yang diizinkan, serta *magic bytes* / MIME type di sisi server.
+  - Akses unduh file selalu melewati handler Go terautentikasi yang memverifikasi enrollment atau hak akses course (`Content-Disposition: attachment` dan `X-Content-Type-Options: nosniff`).
+  - **Larangan Upload Video Mentah:** Dengan kapasitas disk VPS `30–40 GB`, materi video menggunakan URL embed eksternal (`lessons.video_url`), bukan upload file video ke VPS.
+
+---
+
+## ADR-009: Bahasa Antarmuka & Matriks RBAC (Super Admin vs Learning Admin)
+
+- **Status:** Disetujui (Konfirmasi Produk #4 & Batas RBAC)
+- **Keputusan:**
+  - Bahasa utama antarmuka pengguna (UI) dan teks sertifikat adalah **Bahasa Indonesia**.
+  - Satu pengguna dapat memiliki lebih dari satu role (`user_roles`), dengan evaluasi izin berbasis serikat (*union*) dari semua role aktif yang dimiliki.
+  - Pemisahan tegas antara kategori akun (`internal` | `external`) dan role otorisasi (`super_admin`, `learning_admin`, `instructor`, `learner`).
+
+### Matriks Hak Akses (RBAC)
+
+| Kemampuan / Resource | `super_admin` | `learning_admin` | `instructor` | `learner` |
+|---|---|---|---|---|
+| Kelola Role & Assign `super_admin` | Ya | Tidak | Tidak | Tidak |
+| Pengaturan Sistem (`system_settings`) | Ya | Tidak | Tidak | Tidak |
+| Lihat Audit Log | Ya | Ya (Read-only) | Tidak | Tidak |
+| Kelola User Internal & Eksternal (non-super_admin) | Ya | Ya | Tidak | Tidak |
+| Approval / Reject Registrasi Eksternal | Ya | Ya | Tidak | Tidak |
+| CRUD Course, Modul, Materi, Jadwal, Enrollment | Ya | Ya | Materi/Jadwal course yg ditugaskan saja* | Tidak |
+| CRUD Assessment & Soal | Ya | Ya | Course yang ditugaskan saja | Tidak |
+| Input Absensi & Lihat Progres/Hasil Peserta | Ya | Ya | Course yang ditugaskan saja | Progres/Hasil sendiri |
+| Terbitkan Manual / Cabut Sertifikat & Retry PDF | Ya | Ya | Tidak | Lihat/Unduh milik sendiri |
+| Laporan & Ekspor CSV | Ya | Ya | Ringkasan course yang ditugaskan | Tidak |
+| Akses Pembelajaran & Ujian (sebagai peserta) | Jika enrolled | Jika enrolled | Jika enrolled (bukan course yg diajar sendiri*) | Ya (jika enrolled) |
+
+*\*Catatan batas konflik kepentingan: Instructor yang di-assign ke sebuah course bertugas mengelola materi, absensi, dan memantau hasil peserta pada course tersebut; secara default sistem tidak menggabungkan peran peserta dan pengajar pada enrollment yang sama kecuali diaktifkan secara eksplisit melalui role `learner`.*

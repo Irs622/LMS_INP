@@ -1,0 +1,241 @@
+# Arsitektur Aplikasi — INPARTNER LMS
+
+Dokumen ini mendefinisikan struktur repositori, batas tanggung jawab modul, aturan dependensi (*Dependency DAG*), arsitektur keamanan, pola antarmuka HTMX/Templ, dan blueprint operasional production untuk **INPARTNER LMS**.
+
+---
+
+## 1. Gaya Arsitektur & Prinsip Desain
+
+INPARTNER LMS dibangun sebagai **Modular Monolith** dengan server-side rendering (SSR):
+
+- **Satu Binary Go (`cmd/server`)**: Seluruh modul bisnis dikompilasi ke dalam satu proses yang ringan, berkomunikasi langsung melalui pemanggilan method Go di dalam memori dan berbagi transaksi PostgreSQL (`pgx.Tx`) bila dibutuhkan atomisitas lintas-modul.
+- **Tanpa Layer Berlebihan**: Setiap modul bisnis berisi file yang jelas sesuai kebutuhan (`store.go` / `service.go` / `handler.go` / `model.go` / `templates.templ`), tanpa memaksakan interface repository generik di mana tidak ada kebutuhan *polymorphism* atau *mocking* lintas batas.
+- **Kepatuhan Template**: File `.templ` hanya menerima ViewModel yang sudah disiapkan handler/service; dilarang melakukan query database atau logika bisnis di dalam template.
+
+---
+
+## 2. Struktur Repositori Target
+
+```text
+inp3/
+├── cmd/
+│   ├── server/
+│   │   └── main.go               # Entrypoint HTTP server, wiring DI, graceful shutdown
+│   └── seed/
+│       └── main.go               # CLI idempoten untuk membuat akun Super Admin awal
+├── internal/
+│   ├── config/                   # Parsing & validasi environment variable
+│   ├── database/                 # Setup pgxpool, helper transaksi, runner Goose
+│   ├── storage/                  # Manajemen file lokal non-publik (materi & PDF sertifikat)
+│   ├── web/                      # Middleware (auth, RBAC, CSRF, rate limit, slog),
+│   │                             #   helper HTMX, flash message, base layout Templ
+│   ├── auth/                     # Login, logout, session DB, Argon2id, ganti password
+│   ├── user/                     # Manajemen akun internal & eksternal, profil
+│   ├── role/                     # Definisi role & assignment user_roles
+│   ├── registration/             # Registrasi eksternal & alur approval admin
+│   ├── course/                   # Course, kebijakan kelulusan, penugasan instruktur
+│   ├── module/                   # Modul course & pengurutan
+│   ├── lesson/                   # Materi teks, video embed, lampiran file
+│   ├── schedule/                 # Jadwal pelatihan & pencatatan absensi
+│   ├── enrollment/               # Pendaftaran peserta ke course & validasi akses
+│   ├── assessment/               # Kuis, bank soal, attempt berbatas waktu, penilaian server
+│   ├── progress/                 # Progres pelajaran & evaluasi syarat kelulusan
+│   ├── certificate/              # Penerbitan otomatis, render PDF/QR, verifikasi publik, pencabutan
+│   ├── report/                   # Metrik dashboard admin, laporan, ekspor CSV
+│   └── audit/                    # Penulisan & peninjauan audit_logs (append-only)
+├── migrations/                   # File migrasi SQL Goose (Up & Down)
+├── web/
+│   ├── static/                   # htmx.min.js (vendored), app.css (hasil build), logo/aset
+│   └── styles/
+│       └── input.css             # Sumber Tailwind CSS & konfigurasi daisyUI
+├── docs/
+│   ├── decisions.md              # ADR & aturan bisnis yang disepakati
+│   ├── architecture.md           # Dokumen ini
+│   ├── erd.md                    # ERD final & spesifikasi tabel/indeks
+│   └── transactions.md           # Alur transaksi & strategi locking
+├── deploy/
+│   ├── nginx/                    # Konfigurasi reverse proxy & header keamanan TLS
+│   ├── systemd/                  # Unit file inpartner-lms.service
+│   └── scripts/                  # Skrip backup offsite, restore drill, & rollback
+├── docker-compose.yml            # PostgreSQL lokal untuk development
+├── Makefile                      # Target dev, templ, css, migrate, test, build
+├── .env.example                  # Contoh konfigurasi environment (tanpa secret)
+└── go.mod
+```
+
+---
+
+## 3. Batas Modul & Tanggung Jawab
+
+### Paket Infrastruktur (Layer 0)
+
+| Paket | Tanggung Jawab |
+|---|---|
+| `internal/config` | Memuat env (`APP_ENV`, `DATABASE_URL`, `SESSION_SECRET`/cookie config, `STORAGE_DIR`, `BASE_URL`, batas upload) dengan fail-fast saat startup bila konfigurasi wajib kosong/tidak valid. |
+| `internal/database` | Inisialisasi `pgxpool.Pool`, helper `WithTx(ctx, pool, fn)` untuk menjalankan operasi dalam `pgx.Tx` dengan rollback otomatis saat panic/error, serta helper error PostgreSQL (deteksi `23505` unique violation, `23503` FK violation). |
+| `internal/storage` | Abstraksi penyimpanan disk lokal di luar webroot (`Save`, `Open`, `Delete`) dengan sanitasi path, validasi ukuran, validasi *magic bytes*, dan generasi `storage_key` acak. |
+| `internal/audit` | Pencatat `audit_logs` di dalam atau di luar transaksi (`LogTx`, `Log`) serta query daftar audit log berpaginasi/filter untuk admin. |
+| `internal/web` | Chi middleware (Request ID, structured `slog`, recoverer, security headers, CSRF, rate limiter, session loader, RBAC guard, `must_change_password` guard), renderer Templ, helper HTMX (`HX-Redirect`, `HX-Trigger`, deteksi `HX-Request`). |
+
+### Modul Bisnis (`internal/` — 14 Modul Sesuai PRD)
+
+| Modul | Tanggung Jawab |
+|---|---|
+| `role` | Membaca master `roles`, menetapkan/mencabut `user_roles`, dan helper pengecekan izin RBAC. |
+| `user` | CRUD pengguna internal, melihat/mengelola status pengguna (`active`, `inactive`, `suspended`), profil pengguna sendiri, serta daftar filter/paginasi pengguna. |
+| `auth` | Verifikasi kredensial (Argon2id + concurrency semaphore), pembuatan/penghapusan session di `sessions`, penggantian password wajib/sukarela, pencabutan seluruh session aktif user saat suspend/ganti password. |
+| `registration` | Form & validasi registrasi eksternal, pembuatan akun `inactive` + `registration_requests` `pending` (termasuk daftar ulang untuk mantan `rejected`), dan transaksi `approve` / `reject` oleh admin. |
+| `course` | Katalog publik & internal, CRUD course, pengaturan visibilitas (`audience`), mode pendaftaran (`enrollment_mode`), kebijakan kelulusan, dan assignment `course_instructors`. |
+| `module` | CRUD `course_modules` dan pengelolaan urutan modul di dalam course. |
+| `lesson` | CRUD `lessons` (artikel, embed video, dokumen, campuran) serta unggah/unduh terotorisasi `lesson_materials`. |
+| `schedule` | CRUD `training_schedules` dan pencatatan `schedule_attendances` oleh Instructor/Admin. |
+| `enrollment` | Pendaftaran peserta oleh admin atau self-enrollment, validasi kelayakan (`audience`, status `published`, kapasitas jadwal), pencegahan duplikasi, serta helper `CanAccessCourse` bagi peserta/instruktur/admin. |
+| `progress` | Pencatatan `lesson_progress` per enrollment, penghitungan persentase progres materi, dan pengecekan apakah seluruh syarat kelulusan course telah terpenuhi. |
+| `assessment` | CRUD `assessments`, `questions`, `question_options`; memulai `assessment_attempts` dengan batas waktu & `max_attempts`; menerima jawaban, menghitung skor di server, serta menampilkan hasil tanpa membocorkan kunci sebelum submit. |
+| `certificate` | Penerbitan sertifikat otomatis secara idempoten (di dalam transaksi saat syarat terpenuhi), penomoran `certificate_sequences`, render PDF + QR code di luar transaksi, mekanisme retry `pdf_status = 'failed'`, halaman verifikasi publik `/verify/{token}`, dan pencabutan sertifikat. |
+| `report` | Query analitik baca-saja untuk dashboard admin (ringkasan user, enrollment, tingkat penyelesaian, kelulusan kuis, sertifikat terbit) dan ekspor CSV yang aman dari *CSV formula injection*. |
+
+---
+
+## 4. Aturan Dependensi Satu Arah (Anti Import-Cycle DAG)
+
+Go melarang *circular imports*. Oleh karena itu, dependensi antar paket di dalam `internal/` wajib mengikuti graf satu arah (*Directed Acyclic Graph*):
+
+```mermaid
+flowchart TD
+    config["config"]
+    database["database"]
+    storage["storage"]
+    audit["audit"]
+    web["web"]
+
+    role["role"]
+    user["user"]
+    auth["auth"]
+    registration["registration"]
+
+    course["course"]
+    module["module"]
+    lesson["lesson"]
+    schedule["schedule"]
+
+    enrollment["enrollment"]
+    progress["progress"]
+    assessment["assessment"]
+    certificate["certificate"]
+    report["report"]
+
+    database --> config
+    audit --> database
+    web --> config
+
+    role --> database
+    role --> audit
+    user --> database
+    user --> role
+    user --> audit
+    auth --> database
+    auth --> user
+    auth --> audit
+    registration --> database
+    registration --> user
+    registration --> role
+    registration --> audit
+
+    course --> database
+    course --> user
+    course --> audit
+    module --> database
+    module --> course
+    module --> audit
+    lesson --> database
+    lesson --> module
+    lesson --> course
+    lesson --> storage
+    lesson --> audit
+    schedule --> database
+    schedule --> course
+    schedule --> audit
+
+    enrollment --> database
+    enrollment --> user
+    enrollment --> course
+    enrollment --> schedule
+    enrollment --> audit
+
+    progress --> database
+    progress --> enrollment
+    progress --> lesson
+    progress --> schedule
+    progress --> course
+
+    assessment --> database
+    assessment --> enrollment
+    assessment --> course
+    assessment --> module
+    assessment --> audit
+
+    certificate --> database
+    certificate --> enrollment
+    certificate --> course
+    certificate --> progress
+    certificate --> assessment
+    certificate --> storage
+    certificate --> audit
+
+    report --> database
+    report --> course
+```
+
+### Aturan Penjagaan Batas
+1. **Paket lapisan bawah tidak boleh mengimpor paket lapisan atas.** Contoh: `progress` dan `assessment` **tidak boleh** mengimpor `certificate`.
+2. **Orkestrasi lintas-batas via hook kecil:** Ketika peserta menyelesaikan pelajaran (di modul `progress`) atau lulus assessment (di modul `assessment`), modul tersebut memanggil interface kecil yang didefinisikan oleh dirinya sendiri, misalnya:
+   ```go
+   type CompletionEvaluator interface {
+       TryIssueOnCompletion(ctx context.Context, enrollmentID int64) error
+   }
+   ```
+   Implementasi konkret dari `certificate.Service` disuntikkan melalui `cmd/server/main.go`.
+3. **Router & Handler:** Setiap modul bisnis mendaftarkan route-nya sendiri (`RegisterRoutes(r chi.Router, mw ...)`), sementara `internal/web` menyediakan middleware otentikasi, RBAC, CSRF, dan layout dasar tanpa mengimpor modul bisnis mana pun (menggunakan tipe `SessionPrincipal` minimal).
+
+---
+
+## 5. Arsitektur Keamanan & Mitigasi OWASP Top 10
+
+| Risiko OWASP / Ancaman | Kontrol yang Diterapkan Sejak Awal |
+|---|---|
+| **A01: Broken Access Control / IDOR** | Setiap route terproteksi melewati middleware RBAC (`RequireRole(...)`). Resource-level guard memverifikasi: (a) peserta hanya boleh mengakses course jika memiliki enrollment aktif (`user_id = principal.ID`), (b) instruktur hanya boleh mengelola course yang terdaftar di `course_instructors`, (c) attempt assessment & progres milik `enrollment.user_id == principal.ID`, (d) unduh materi & PDF melewati pengecekan otorisasi server sebelum file dikirim. |
+| **A02: Cryptographic Failures** | Password di-hash menggunakan **Argon2id** (`m=64MB`, `t=2`, `p=2`, salt 16 byte, key 32 byte). Token session & token verifikasi sertifikat menggunakan `crypto/rand` minimal 32 byte. Cookie session ditandai `HttpOnly`, `SameSite=Lax`, dan `Secure` di production; di DB hanya tersimpan hash SHA-256 token session. |
+| **A03: Injection (SQL, XSS, CSV)** | Seluruh query menggunakan *parameterized SQL* melalui `pgx` (tanpa string concatenation untuk nilai user). Templ melakukan auto-escaping kontekstual terhadap seluruh nilai HTML. Konten Markdown (jika digunakan di deskripsi/pelajaran) disanitasi atau dirender aman tanpa raw HTML tidak tepercaya. Ekspor CSV mengawali sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR dengan tanda kutip tunggal (`'`) untuk mencegah *CSV Formula Injection*. |
+| **A04: Insecure Design (Business Logic)** | Evaluasi skor kuis 100% di server; kunci jawaban (`is_correct`) tidak pernah dimasukkan ke DTO peserta sebelum selesai. Waktu kadaluarsa attempt (`expires_at`), batas `max_attempts`, pencegahan duplikasi enrollment, dan penerbitan sertifikat dijaga oleh constraint DB + row-level lock (`FOR UPDATE`). |
+| **A05: Security Misconfiguration** | Secret tidak disimpan di Git (`.env` di-gitignore). Nginx menambahkan header `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, dan `Content-Security-Policy` ketat (`script-src 'self'` karena HTMX & CSS dilayani secara lokal tanpa CDN eksternal). Error detail internal hanya dicatat ke `slog`, tidak ditampilkan ke browser. |
+| **A07: Authentication Failures & DoS Argon2id** | Rate limiting login per-IP dan per-email (token bucket in-memory) + **semaphore konkurensi Argon2id** (maksimal 4 verifikasi paralel) agar lonjakan percobaan login tidak memicu OOM pada VPS 4 GB RAM. Perubahan password, penangguhan akun (`suspended`), atau logout langsung mencabut session di DB. Akun baru internal / hasil reset admin dipaksa mengganti password (`must_change_password = TRUE`). |
+| **A08: CSRF & Software Integrity** | Perlindungan CSRF berlapis: `http.CrossOriginProtection` (pemeriksaan Fetch Metadata `Sec-Fetch-Site` / `Origin`) dipadukan dengan token sinkronisasi per-session yang disisipkan ke form tersembunyi serta header global HTMX (`hx-headers`) pada elemen `<body>`. |
+| **Unrestricted File Upload** | Validasi ekstensi allowlist (`pdf`, `docx`, `pptx`, `xlsx`, `png`, `jpg`, `webp`), verifikasi *magic bytes*, batas ukuran (default `10 MB` dari `system_settings` + `http.MaxBytesReader`), nama file fisik berupa UUID acak di direktori non-publik, serta `Content-Disposition: attachment` saat diunduh. |
+| **A09: Security Logging & Monitoring** | Seluruh peristiwa sensitif (login gagal/berhasil, approval/reject registrasi, pembuatan/suspend user, perubahan role, enrollment, pencabutan sertifikat, perubahan `system_settings`) dicatat secara terstruktur ke `slog` (STDOUT/journald) dan `audit_logs` di database. |
+
+---
+
+## 6. Arsitektur Antarmuka (Templ + HTMX + Tailwind/daisyUI)
+
+- **Bahasa UI:** Seluruh label, navigasi, pesan validasi, status badge, dan teks sertifikat menggunakan **Bahasa Indonesia** yang konsisten.
+- **Konvensi HTMX:**
+  - Pencarian, filter, paginasi tabel, dan aksi perubahan status menggunakan `hx-get` / `hx-post` dengan target container tabel/fragmen (mis. `#table-container`) sehingga halaman tidak reload penuh.
+  - Aksi destruktif (suspend user, tolak registrasi, hapus modul/soal, cabut sertifikat) wajib menampilkan konfirmasi eksplisit (modal konfirmasi atau `hx-confirm` Bahasa Indonesia yang jelas) serta menyertakan token CSRF.
+  - Navigasi halaman penuh menggunakan `hx-boost` secara selektif hanya jika aman terhadap state layout/CSRF, atau navigasi MPA standar yang cepat untuk transisi antar-portal (Public / Learner / Instructor / Admin).
+- **Aset Lokal:** `htmx.min.js` disimpan di `web/static/js/htmx.min.js`; Tailwind CSS + daisyUI dikompilasi saat build ke `web/static/css/app.css` dan di-embed ke binary Go (`//go:embed`) atau disajikan langsung oleh Nginx di production.
+
+---
+
+## 7. Blueprint Operasional Production (Single VPS ≤ IDR 150.000/bulan)
+
+- **Topologi VPS:** `1x Ubuntu LTS (2 vCPU, 4 GB RAM, 30–40 GB SSD/NVMe)`.
+  - Nginx mendengarkan `:80` (redirect ke HTTPS) dan `:443` (Let's Encrypt TLS), meneruskan request ke Go binary di `127.0.0.1:8080`.
+  - PostgreSQL native mendengarkan `127.0.0.1:5432` saja (tidak dibuka ke publik).
+  - `inpartner-lms.service` (systemd) menjalankan binary `/opt/inpartner-lms/bin/server` sebagai user non-root `inpartner` dengan `Restart=on-failure`, membaca `/etc/inpartner-lms/env` (`chmod 600`).
+- **Migrasi & Rollback:**
+  - Sebelum deploy binary baru, backup DB diambil; migrasi dijalankan via Goose (`goose up`) dengan prinsip *backward-compatible first*.
+  - Binary disimpan berversi (mis. `/opt/inpartner-lms/releases/<versi>/server` dengan symlink `/opt/inpartner-lms/current`) sehingga rollback aplikasi cukup mengalihkan symlink ke versi sebelumnya, menjalankan `goose down` bila skema perlu dikembalikan, dan `systemctl restart inpartner-lms`.
+- **Backup & Restore:**
+  - Cron/systemd timer harian menjalankan `pg_dump -Fc` terkompresi + sinkronisasi direktori file upload & sertifikat ke offsite object storage (mis. Cloudflare R2 / S3-compatible).
+  - Prosedur instalasi, konfigurasi environment, rollback, dan uji restore periodik akan didokumentasikan dan **wajib diuji** pada Phase 7 sebelum sistem dinyatakan siap production.
