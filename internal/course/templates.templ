@@ -1,0 +1,594 @@
+package course
+
+import (
+	"fmt"
+	"inpartner-lms/internal/web"
+)
+
+type CatalogVM struct {
+	Items    []Course
+	Search   string
+	Page     int
+	PageSize int
+	Total    int
+}
+
+func (v CatalogVM) TotalPages() int {
+	if v.Total <= 0 || v.PageSize <= 0 {
+		return 1
+	}
+	p := (v.Total + v.PageSize - 1) / v.PageSize
+	if p < 1 {
+		return 1
+	}
+	return p
+}
+
+type DetailVM struct {
+	Course       Course
+	Instructors  []InstructorInfo
+	Syllabus     []CatalogSyllabusModule
+	Schedules    []CatalogSchedulePreview
+	Enrolled     bool
+	EnrollStatus string
+	ErrorMsg     string
+}
+
+type AdminListVM struct {
+	Items  []Course
+	Filter ListFilter
+	Total  int
+	Flash  string
+}
+
+func (v AdminListVM) TotalPages() int {
+	if v.Total <= 0 || v.Filter.PageSize <= 0 {
+		return 1
+	}
+	p := (v.Total + v.Filter.PageSize - 1) / v.Filter.PageSize
+	if p < 1 {
+		return 1
+	}
+	return p
+}
+
+func courseStatusLabel(s string) string {
+	switch s {
+	case "draft":
+		return "Draf"
+	case "published":
+		return "Dipublikasikan"
+	case "archived":
+		return "Diarsipkan"
+	default:
+		return s
+	}
+}
+
+func audienceLabel(a string) string {
+	if a == "internal_only" {
+		return "Khusus Internal"
+	}
+	return "Umum (Internal & Eksternal)"
+}
+
+func enrollmentModeLabel(m string) string {
+	if m == "self_enroll" {
+		return "Daftar Mandiri"
+	}
+	return "Didaftarkan Admin"
+}
+
+func boolLabel(b bool) string {
+	if b {
+		return "Ya"
+	}
+	return "Tidak"
+}
+
+templ CatalogPage(vm CatalogVM) {
+	@web.BaseLayout("Katalog Kursus") {
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-wrap items-end justify-between gap-4">
+				<div>
+					<h1 class="text-2xl font-bold">Katalog Kursus &amp; Pelatihan</h1>
+					<p class="text-sm text-base-content/70 mt-1">
+						Program pelatihan PT Inpartner Optima Integra yang tersedia sesuai akses akun Anda.
+					</p>
+				</div>
+				<form
+					method="get"
+					action="/courses"
+					hx-get="/courses"
+					hx-target="#courses-grid"
+					hx-swap="innerHTML"
+					hx-push-url="true"
+					class="flex gap-2"
+				>
+					<input type="search" name="q" value={ vm.Search } placeholder="Cari kursus..." class="input input-bordered input-sm w-60"/>
+					<button type="submit" class="btn btn-primary btn-sm">Cari</button>
+				</form>
+			</div>
+
+			<div id="courses-grid">
+				@CatalogGridPartial(vm)
+			</div>
+		</div>
+	}
+}
+
+templ CatalogGridPartial(vm CatalogVM) {
+	<div class="flex flex-col gap-6">
+		if len(vm.Items) == 0 {
+			<div class="card bg-base-100 border border-base-300">
+				<div class="card-body items-center text-center py-12 text-base-content/60">
+					<p>Belum ada kursus yang sesuai dengan pencarian Anda.</p>
+				</div>
+			</div>
+		} else {
+			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+				for _, c := range vm.Items {
+					<article class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors overflow-hidden">
+						if c.ThumbnailStorageKey != "" {
+							<figure class="h-44 bg-base-200 overflow-hidden">
+								<img src={ fmt.Sprintf("/courses/%d/thumbnail", c.ID) } alt={ c.Title } class="w-full h-full object-cover"/>
+							</figure>
+						} else {
+							<div class="h-32 bg-primary/10 flex items-center justify-center text-primary font-bold tracking-widest text-sm">
+								{ c.Code }
+							</div>
+						}
+						<div class="card-body gap-3">
+							<div class="flex flex-wrap gap-1.5">
+								<span class="badge badge-outline badge-xs">{ c.Code }</span>
+								if c.Audience == "internal_only" {
+									<span class="badge badge-warning badge-xs">Internal</span>
+								}
+								if c.EnrollmentMode == "self_enroll" {
+									<span class="badge badge-info badge-xs">Daftar Mandiri</span>
+								}
+							</div>
+							<h2 class="card-title text-base">{ c.Title }</h2>
+							if c.Summary != "" {
+								<p class="text-sm text-base-content/75 line-clamp-3">{ c.Summary }</p>
+							}
+							<div class="card-actions justify-end mt-auto pt-2">
+								<a href={ templ.SafeURL("/courses/" + c.Slug) } class="btn btn-primary btn-sm">Lihat Detail</a>
+							</div>
+						</div>
+					</article>
+				}
+			</div>
+		}
+	</div>
+}
+
+templ CatalogDetailPage(vm DetailVM) {
+	@web.BaseLayout(vm.Course.Title) {
+		<div class="flex flex-col gap-6">
+			if vm.ErrorMsg != "" {
+				<div class="alert alert-error text-sm"><span>{ vm.ErrorMsg }</span></div>
+			}
+
+			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+				<div class="lg:col-span-2 flex flex-col gap-6">
+					<section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+						if vm.Course.ThumbnailStorageKey != "" {
+							<figure class="max-h-72 bg-base-200 overflow-hidden">
+								<img src={ fmt.Sprintf("/courses/%d/thumbnail", vm.Course.ID) } alt={ vm.Course.Title } class="w-full h-full object-cover"/>
+							</figure>
+						}
+						<div class="card-body gap-4">
+							<div class="flex flex-wrap gap-2">
+								<span class="badge badge-outline">{ vm.Course.Code }</span>
+								<span class="badge badge-primary badge-outline">{ audienceLabel(vm.Course.Audience) }</span>
+								<span class="badge badge-ghost">{ enrollmentModeLabel(vm.Course.EnrollmentMode) }</span>
+							</div>
+							<h1 class="text-2xl lg:text-3xl font-bold">{ vm.Course.Title }</h1>
+							if vm.Course.Summary != "" {
+								<p class="text-base text-base-content/80 font-medium">{ vm.Course.Summary }</p>
+							}
+							if vm.Course.Description != "" {
+								<div class="text-sm text-base-content/80 whitespace-pre-wrap leading-relaxed border-t border-base-200 pt-4">
+									{ vm.Course.Description }
+								</div>
+							}
+						</div>
+					</section>
+
+					<section class="card bg-base-100 border border-base-300 shadow-sm">
+						<div class="card-body gap-4">
+							<h2 class="card-title text-lg">Silabus Pembelajaran</h2>
+							if len(vm.Syllabus) == 0 {
+								<p class="text-sm text-base-content/60">Silabus modul belum tersedia.</p>
+							} else {
+								<div class="flex flex-col gap-3">
+									for _, m := range vm.Syllabus {
+										<div class="border border-base-300 rounded-xl p-4">
+											<h3 class="font-semibold text-base">{ m.Title }</h3>
+											if len(m.Lessons) > 0 {
+												<ul class="mt-2 flex flex-col gap-1.5 text-sm text-base-content/80">
+													for _, l := range m.Lessons {
+														<li class="flex items-center justify-between gap-2">
+															<span>• { l.Title }</span>
+															if l.IsMandatory {
+																<span class="badge badge-ghost badge-xs">Wajib</span>
+															}
+														</li>
+													}
+												</ul>
+											}
+										</div>
+									}
+								</div>
+							}
+						</div>
+					</section>
+				</div>
+
+				<aside class="flex flex-col gap-4">
+					<div class="card bg-base-100 border border-base-300 shadow-sm">
+						<div class="card-body gap-4">
+							<h2 class="card-title text-base">Pendaftaran Kursus</h2>
+							if p := web.PrincipalFromContext(ctx); p == nil {
+								<p class="text-sm text-base-content/75">Masuk atau daftar akun terlebih dahulu untuk mengikuti kursus ini.</p>
+								<a href="/login" class="btn btn-primary btn-sm w-full">Masuk untuk Mendaftar</a>
+							} else if vm.Enrolled && (vm.EnrollStatus == "active" || vm.EnrollStatus == "completed") {
+								<div class="alert alert-success text-xs">
+									<span>Anda sudah terdaftar pada kursus ini.</span>
+								</div>
+								<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="btn btn-primary btn-sm w-full">Lanjutkan Belajar</a>
+							} else if vm.Course.EnrollmentMode == "self_enroll" {
+								<form method="post" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/enroll", vm.Course.ID)) } class="flex flex-col gap-3">
+									<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+									if len(vm.Schedules) > 0 {
+										<label class="form-control w-full">
+											<div class="label py-1"><span class="label-text text-xs font-medium">Pilih Jadwal (Opsional)</span></div>
+											<select name="schedule_id" class="select select-bordered select-sm w-full">
+												<option value="">Tanpa jadwal khusus</option>
+												for _, sc := range vm.Schedules {
+													<option value={ fmt.Sprintf("%d", sc.ID) }>
+														{ fmt.Sprintf("%s (%s)", sc.Title, sc.StartsAt.Format("02 Jan 2006")) }
+													</option>
+												}
+											</select>
+										</label>
+									}
+									<button type="submit" class="btn btn-primary btn-sm w-full">Daftar Sekarang</button>
+								</form>
+							} else {
+								<p class="text-sm text-base-content/75">
+									Pendaftaran kursus ini dikelola oleh administrator INPARTNER.
+								</p>
+							}
+						</div>
+					</div>
+
+					<div class="card bg-base-100 border border-base-300 shadow-sm">
+						<div class="card-body gap-3">
+							<h2 class="card-title text-base">Syarat Kelulusan</h2>
+							<ul class="text-xs text-base-content/80 flex flex-col gap-1.5">
+								<li>• Materi wajib selesai: <strong>{ boolLabel(vm.Course.RequireMandatoryLessons) }</strong></li>
+								<li>• Asesmen wajib lulus: <strong>{ boolLabel(vm.Course.RequireAssessments) }</strong></li>
+								if vm.Course.MinAssessmentScore != nil {
+									<li>• Nilai minimum: <strong>{ fmt.Sprintf("%.0f", *vm.Course.MinAssessmentScore) }</strong></li>
+								}
+								<li>• Kehadiran wajib: <strong>{ boolLabel(vm.Course.RequireAttendance) }</strong></li>
+							</ul>
+						</div>
+					</div>
+
+					if len(vm.Instructors) > 0 {
+						<div class="card bg-base-100 border border-base-300 shadow-sm">
+							<div class="card-body gap-2">
+								<h2 class="card-title text-base">Instruktur</h2>
+								for _, inst := range vm.Instructors {
+									<div class="text-sm font-medium">{ inst.FullName }</div>
+								}
+							</div>
+						</div>
+					}
+				</aside>
+			</div>
+		</div>
+	}
+}
+
+templ AdminCoursesPage(vm AdminListVM) {
+	@web.BaseLayout("Manajemen Kursus") {
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h1 class="text-2xl font-bold">Manajemen Kursus</h1>
+					<p class="text-sm text-base-content/70 mt-1">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p>
+				</div>
+				<a href="/admin/courses/new" class="btn btn-primary btn-sm">+ Buat Kursus</a>
+			</div>
+
+			<form
+				method="get"
+				action="/admin/courses"
+				hx-get="/admin/courses"
+				hx-target="#admin-courses-table"
+				hx-swap="innerHTML"
+				hx-push-url="true"
+				class="card bg-base-100 border border-base-300 shadow-xs"
+			>
+				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
+					<label class="form-control flex-1 min-w-52">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Kode / Judul</span></div>
+						<input type="search" name="q" value={ vm.Filter.Search } class="input input-bordered input-sm w-full" placeholder="Ketik kata kunci..."/>
+					</label>
+					<label class="form-control w-40">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
+						<select name="status" class="select select-bordered select-sm w-full">
+							<option value="all" selected?={ vm.Filter.Status == "all" }>Semua</option>
+							<option value="draft" selected?={ vm.Filter.Status == "draft" }>Draf</option>
+							<option value="published" selected?={ vm.Filter.Status == "published" }>Dipublikasikan</option>
+							<option value="archived" selected?={ vm.Filter.Status == "archived" }>Diarsipkan</option>
+						</select>
+					</label>
+					<label class="form-control w-44">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Visibilitas</span></div>
+						<select name="audience" class="select select-bordered select-sm w-full">
+							<option value="any" selected?={ vm.Filter.Audience == "any" }>Semua</option>
+							<option value="all" selected?={ vm.Filter.Audience == "all" }>Umum</option>
+							<option value="internal_only" selected?={ vm.Filter.Audience == "internal_only" }>Khusus Internal</option>
+						</select>
+					</label>
+					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+				</div>
+			</form>
+
+			<div id="admin-courses-table">
+				@AdminCoursesTablePartial(vm)
+			</div>
+		</div>
+	}
+}
+
+templ AdminCoursesTablePartial(vm AdminListVM) {
+	<div class="flex flex-col gap-4">
+		if vm.Flash != "" {
+			<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+		}
+
+		<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+			<div class="overflow-x-auto">
+				<table class="table table-zebra text-sm">
+					<thead>
+						<tr>
+							<th>Kursus</th>
+							<th>Akses &amp; Enrollment</th>
+							<th>Status</th>
+							<th>Aksi</th>
+						</tr>
+					</thead>
+					<tbody>
+						if len(vm.Items) == 0 {
+							<tr><td colspan="4" class="text-center py-8 text-base-content/60">Belum ada kursus.</td></tr>
+						} else {
+							for _, c := range vm.Items {
+								<tr>
+									<td>
+										<div class="font-semibold">{ c.Title }</div>
+										<div class="text-xs text-base-content/65 font-mono">{ c.Code } &bull; /{ c.Slug }</div>
+									</td>
+									<td>
+										<div class="text-xs">{ audienceLabel(c.Audience) }</div>
+										<div class="text-xs text-base-content/65">{ enrollmentModeLabel(c.EnrollmentMode) }</div>
+									</td>
+									<td>
+										if c.Status == "published" {
+											<span class="badge badge-success badge-sm">Dipublikasikan</span>
+										} else if c.Status == "draft" {
+											<span class="badge badge-warning badge-sm">Draf</span>
+										} else {
+											<span class="badge badge-ghost badge-sm">Diarsipkan</span>
+										}
+									</td>
+									<td>
+										<div class="flex flex-wrap gap-2">
+											<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
+											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-xs">Modul &amp; Materi</a>
+											if c.Status != "published" {
+												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) }>
+													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+													<input type="hidden" name="status" value="published"/>
+													<button type="submit" class="btn btn-success btn-xs">Publikasikan</button>
+												</form>
+											} else {
+												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) } hx-confirm="Arsipkan kursus ini?">
+													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+													<input type="hidden" name="status" value="archived"/>
+													<button type="submit" class="btn btn-ghost btn-xs">Arsipkan</button>
+												</form>
+											}
+										</div>
+									</td>
+								</tr>
+							}
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+}
+
+templ CreateCoursePage(in SaveInput, errMsg string) {
+	@web.BaseLayout("Buat Kursus Baru") {
+		<div class="max-w-2xl mx-auto flex flex-col gap-6">
+			<div class="flex items-center justify-between">
+				<h1 class="text-2xl font-bold">Buat Kursus Baru</h1>
+				<a href="/admin/courses" class="btn btn-ghost btn-sm">Kembali</a>
+			</div>
+			if errMsg != "" {
+				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+			}
+			<div class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body">
+					<form method="post" action="/admin/courses" class="flex flex-col gap-4">
+						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+						@courseFormFields(in)
+						<div class="flex justify-end gap-2 pt-2">
+							<a href="/admin/courses" class="btn btn-ghost btn-sm">Batal</a>
+							<button type="submit" class="btn btn-primary">Simpan Kursus</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligible []InstructorInfo, errMsg, flash string) {
+	@web.BaseLayout("Kelola Kursus") {
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h1 class="text-2xl font-bold">{ c.Title }</h1>
+					<p class="text-sm text-base-content/70 mt-1 font-mono">{ c.Code } &bull; { courseStatusLabel(c.Status) }</p>
+				</div>
+				<div class="flex gap-2">
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm">Kelola Modul &amp; Materi</a>
+					<a href="/admin/courses" class="btn btn-ghost btn-sm">Kembali</a>
+				</div>
+			</div>
+
+			if flash != "" {
+				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+			}
+			if errMsg != "" {
+				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+			}
+
+			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+				<div class="lg:col-span-2 card bg-base-100 border border-base-300 shadow-sm">
+					<div class="card-body">
+						<h2 class="card-title text-base mb-2">Informasi &amp; Kebijakan Kelulusan</h2>
+						<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d", c.ID)) } enctype="multipart/form-data" class="flex flex-col gap-4">
+							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+							@courseFormFields(in)
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Thumbnail Kursus (PNG/JPG/WebP, maks. 2 MB)</span></div>
+								<input type="file" name="thumbnail" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="file-input file-input-bordered file-input-sm w-full"/>
+							</label>
+							if c.ThumbnailStorageKey != "" {
+								<img src={ fmt.Sprintf("/courses/%d/thumbnail", c.ID) } alt={ c.Title } class="h-32 w-56 object-cover rounded-lg border border-base-300"/>
+							}
+							<div class="flex justify-end pt-2">
+								<button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+							</div>
+						</form>
+					</div>
+				</div>
+
+				<div class="card bg-base-100 border border-base-300 shadow-sm h-fit">
+					<div class="card-body gap-4">
+						<h2 class="card-title text-base">Instruktur Kursus</h2>
+						if len(instructors) == 0 {
+							<p class="text-xs text-base-content/60">Belum ada instruktur yang ditugaskan.</p>
+						} else {
+							<ul class="flex flex-col gap-2">
+								for _, inst := range instructors {
+									<li class="flex items-center justify-between gap-2 border border-base-300 rounded-lg px-3 py-2 text-sm">
+										<div>
+											<div class="font-medium">{ inst.FullName }</div>
+											<div class="text-xs text-base-content/60">{ inst.Email }</div>
+										</div>
+										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors/%d/remove", c.ID, inst.UserID)) } hx-confirm="Hapus penugasan instruktur ini?">
+											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+											<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
+										</form>
+									</li>
+								}
+							</ul>
+						}
+
+						<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors", c.ID)) } class="flex flex-col gap-2 pt-2 border-t border-base-200">
+							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+							<select name="user_id" required class="select select-bordered select-sm w-full">
+								<option value="">Pilih instruktur...</option>
+								for _, e := range eligible {
+									<option value={ fmt.Sprintf("%d", e.UserID) }>{ e.FullName } ({ e.Email })</option>
+								}
+							</select>
+							<button type="submit" class="btn btn-outline btn-sm w-full">+ Tugaskan Instruktur</button>
+						</form>
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ courseFormFields(in SaveInput) {
+	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+		<label class="form-control w-full">
+			<div class="label"><span class="label-text font-medium">Kode Kursus *</span></div>
+			<input type="text" name="code" value={ in.Code } required placeholder="INP-MEAL-01" class="input input-bordered w-full"/>
+		</label>
+		<label class="form-control w-full">
+			<div class="label"><span class="label-text font-medium">Slug URL (opsional)</span></div>
+			<input type="text" name="slug" value={ in.Slug } placeholder="otomatis-dari-judul" class="input input-bordered w-full"/>
+		</label>
+	</div>
+	<label class="form-control w-full">
+		<div class="label"><span class="label-text font-medium">Judul Kursus *</span></div>
+		<input type="text" name="title" value={ in.Title } required class="input input-bordered w-full"/>
+	</label>
+	<label class="form-control w-full">
+		<div class="label"><span class="label-text font-medium">Ringkasan</span></div>
+		<input type="text" name="summary" value={ in.Summary } class="input input-bordered w-full"/>
+	</label>
+	<label class="form-control w-full">
+		<div class="label"><span class="label-text font-medium">Deskripsi Lengkap</span></div>
+		<textarea name="description" rows="4" class="textarea textarea-bordered w-full">{ in.Description }</textarea>
+	</label>
+	<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+		<label class="form-control w-full">
+			<div class="label"><span class="label-text font-medium">Status</span></div>
+			<select name="status" class="select select-bordered w-full">
+				<option value="draft" selected?={ in.Status == "draft" }>Draf</option>
+				<option value="published" selected?={ in.Status == "published" }>Dipublikasikan</option>
+				<option value="archived" selected?={ in.Status == "archived" }>Diarsipkan</option>
+			</select>
+		</label>
+		<label class="form-control w-full">
+			<div class="label"><span class="label-text font-medium">Visibilitas</span></div>
+			<select name="audience" class="select select-bordered w-full">
+				<option value="all" selected?={ in.Audience == "all" }>Umum (Internal &amp; Eksternal)</option>
+				<option value="internal_only" selected?={ in.Audience == "internal_only" }>Khusus Internal</option>
+			</select>
+		</label>
+		<label class="form-control w-full">
+			<div class="label"><span class="label-text font-medium">Mode Enrollment</span></div>
+			<select name="enrollment_mode" class="select select-bordered w-full">
+				<option value="admin_only" selected?={ in.EnrollmentMode == "admin_only" }>Didaftarkan Admin</option>
+				<option value="self_enroll" selected?={ in.EnrollmentMode == "self_enroll" }>Daftar Mandiri</option>
+			</select>
+		</label>
+	</div>
+	<div class="border border-base-300 rounded-xl p-4 flex flex-col gap-3">
+		<div class="font-medium text-sm">Kebijakan Kelulusan &amp; Penerbitan Sertifikat</div>
+		<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+			<label class="label cursor-pointer justify-start gap-2">
+				<input type="checkbox" name="require_mandatory_lessons" checked?={ in.RequireMandatoryLessons } class="checkbox checkbox-primary checkbox-sm"/>
+				<span>Seluruh materi wajib selesai</span>
+			</label>
+			<label class="label cursor-pointer justify-start gap-2">
+				<input type="checkbox" name="require_assessments" checked?={ in.RequireAssessments } class="checkbox checkbox-primary checkbox-sm"/>
+				<span>Asesmen wajib lulus</span>
+			</label>
+			<label class="label cursor-pointer justify-start gap-2">
+				<input type="checkbox" name="require_attendance" checked?={ in.RequireAttendance } class="checkbox checkbox-primary checkbox-sm"/>
+				<span>Kehadiran pelatihan wajib hadir</span>
+			</label>
+		</div>
+		<label class="form-control max-w-xs">
+			<div class="label py-1"><span class="label-text text-xs font-medium">Nilai Minimum Asesmen (0–100, opsional)</span></div>
+			<input type="number" step="0.01" min="0" max="100" name="min_assessment_score" value={ in.MinAssessmentScoreStr } class="input input-bordered input-sm"/>
+		</label>
+	</div>
+}

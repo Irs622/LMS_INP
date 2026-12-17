@@ -1,0 +1,156 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"inpartner-lms/internal/auth"
+	"inpartner-lms/internal/config"
+	"inpartner-lms/internal/course"
+	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/enrollment"
+	"inpartner-lms/internal/lesson"
+	"inpartner-lms/internal/module"
+	"inpartner-lms/internal/registration"
+	"inpartner-lms/internal/role"
+	"inpartner-lms/internal/schedule"
+	"inpartner-lms/internal/storage"
+	"inpartner-lms/internal/user"
+	"inpartner-lms/internal/web"
+
+	"github.com/go-chi/chi/v5"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("failed to load configuration", "error", err)
+		os.Exit(1)
+	}
+
+	logger := cfg.NewLogger()
+	slog.SetDefault(logger)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := database.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("failed to connect to database", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	store, err := storage.NewLocalStore(cfg.StorageDir)
+	if err != nil {
+		logger.Error("failed to initialize local storage", "dir", cfg.StorageDir, "error", err)
+		os.Exit(1)
+	}
+
+	roleSvc := role.NewService(pool)
+	authSvc := auth.NewService(pool, cfg.SessionTTL)
+	regSvc := registration.NewService(pool)
+	userSvc := user.NewService(pool, roleSvc)
+	courseSvc := course.NewService(pool, store)
+	moduleSvc := module.NewService(pool)
+	lessonSvc := lesson.NewService(pool, store)
+	scheduleSvc := schedule.NewService(pool)
+	enrollmentSvc := enrollment.NewService(pool)
+
+	rateLimiter := web.NewLoginRateLimiter(5, 5*time.Minute)
+
+	roleHandler := role.NewHandler(roleSvc)
+	authHandler := auth.NewHandler(authSvc, rateLimiter, cfg.SessionCookieName, cfg.SessionTTL, cfg.IsProduction())
+	regHandler := registration.NewHandler(regSvc)
+	userHandler := user.NewHandler(userSvc, roleSvc)
+	courseHandler := course.NewHandler(courseSvc, store, enrollmentSvc)
+	moduleHandler := module.NewHandler(moduleSvc, courseSvc)
+	lessonHandler := lesson.NewHandler(lessonSvc, courseSvc, moduleSvc, enrollmentSvc)
+	scheduleHandler := schedule.NewHandler(scheduleSvc, courseSvc)
+	enrollmentHandler := enrollment.NewHandler(enrollmentSvc, courseSvc, lessonSvc, scheduleSvc)
+
+	go runSessionCleanupLoop(ctx, authSvc, logger)
+
+	router := web.NewRouter(web.Dependencies{
+		Logger:            logger,
+		IsProduction:      cfg.IsProduction(),
+		AppEnv:            cfg.AppEnv,
+		SessionCookieName: cfg.SessionCookieName,
+		DB:                pool,
+		SessionResolver:   authSvc,
+		RegisterRoutes: func(r chi.Router) {
+			authHandler.RegisterRoutes(r)
+			regHandler.RegisterRoutes(r)
+			userHandler.RegisterRoutes(r)
+			roleHandler.RegisterRoutes(r)
+			courseHandler.RegisterRoutes(r)
+			moduleHandler.RegisterRoutes(r)
+			lessonHandler.RegisterRoutes(r)
+			scheduleHandler.RegisterRoutes(r)
+			enrollmentHandler.RegisterRoutes(r)
+		},
+	})
+
+	srv := &http.Server{
+		Addr:              cfg.AppAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("starting INPARTNER LMS server", "addr", cfg.AppAddr, "env", cfg.AppEnv)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			logger.Error("http server error", "error", err)
+			os.Exit(1)
+		}
+	case <-ctx.Done():
+		logger.Info("shutting down server gracefully")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			logger.Error("graceful shutdown failed", "error", err)
+			os.Exit(1)
+		}
+	}
+
+	logger.Info("server stopped")
+}
+
+func runSessionCleanupLoop(ctx context.Context, authSvc *auth.Service, logger *slog.Logger) {
+	ticker := time.NewTicker(1 * time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			cleanCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			deleted, err := authSvc.CleanupExpiredSessions(cleanCtx)
+			cancel()
+			if err != nil {
+				logger.Warn("session cleanup failed", "error", err)
+			} else if deleted > 0 {
+				logger.Info("cleaned expired sessions", "deleted", deleted)
+			}
+		}
+	}
+}

@@ -1,0 +1,403 @@
+package schedule
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/database"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrNotFound   = errors.New("jadwal pelatihan tidak ditemukan")
+	ErrInUse      = errors.New("jadwal tidak dapat dihapus karena sudah terhubung dengan data enrollment atau absensi")
+	ErrValidation = errors.New("data jadwal pelatihan tidak valid")
+)
+
+// Schedule represents a training_schedules row joined with course & instructor display info.
+type Schedule struct {
+	ID             int64
+	CourseID       int64
+	CourseTitle    string
+	CourseCode     string
+	InstructorID   *int64
+	InstructorName string
+	Title          string
+	DeliveryMode   string
+	LocationOrLink string
+	StartsAt       time.Time
+	EndsAt         time.Time
+	Capacity       *int
+	Status         string
+	EnrolledCount  int
+}
+
+// SaveInput holds validated form fields for creating or updating a training schedule.
+type SaveInput struct {
+	CourseID       int64
+	InstructorID   *int64
+	Title          string
+	DeliveryMode   string
+	LocationOrLink string
+	StartsAtStr    string
+	EndsAtStr      string
+	CapacityStr    string
+	Status         string
+}
+
+// AttendanceRow shows an eligible enrollment alongside its attendance status for a schedule.
+type AttendanceRow struct {
+	EnrollmentID int64
+	UserID       int64
+	FullName     string
+	Email        string
+	Status       string
+	Notes        string
+	MarkedAt     *time.Time
+}
+
+// Service manages training schedules and manual attendance records.
+type Service struct {
+	pool *pgxpool.Pool
+}
+
+// NewService constructs a schedule Service.
+func NewService(pool *pgxpool.Pool) *Service {
+	return &Service{pool: pool}
+}
+
+// ListAll returns training schedules optionally filtered by courseID and status.
+func (s *Service) ListAll(ctx context.Context, courseID int64, statusFilter string) ([]Schedule, error) {
+	status := strings.TrimSpace(statusFilter)
+	if status != "scheduled" && status != "ongoing" && status != "completed" && status != "cancelled" {
+		status = "all"
+	}
+
+	const q = `
+		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
+		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
+		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		LEFT JOIN enrollments e ON e.schedule_id = ts.id
+		WHERE ($1::bigint = 0 OR ts.course_id = $1)
+		  AND ($2 = 'all' OR ts.status = $2)
+		GROUP BY ts.id, c.title, c.code, u.full_name
+		ORDER BY ts.starts_at DESC, ts.id DESC
+	`
+	rows, err := s.pool.Query(ctx, q, courseID, status)
+	if err != nil {
+		return nil, fmt.Errorf("list schedules: %w", err)
+	}
+	defer rows.Close()
+	return scanSchedules(rows)
+}
+
+// ListByCourse returns schedules for a single course ordered chronologically.
+func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Schedule, error) {
+	const q = `
+		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
+		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
+		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		LEFT JOIN enrollments e ON e.schedule_id = ts.id
+		WHERE ts.course_id = $1
+		GROUP BY ts.id, c.title, c.code, u.full_name
+		ORDER BY ts.starts_at ASC, ts.id ASC
+	`
+	rows, err := s.pool.Query(ctx, q, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("list schedules by course: %w", err)
+	}
+	defer rows.Close()
+	return scanSchedules(rows)
+}
+
+// GetByID fetches a single schedule.
+func (s *Service) GetByID(ctx context.Context, id int64) (Schedule, error) {
+	const q = `
+		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
+		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
+		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		LEFT JOIN enrollments e ON e.schedule_id = ts.id
+		WHERE ts.id = $1
+		GROUP BY ts.id, c.title, c.code, u.full_name
+	`
+	var sc Schedule
+	err := s.pool.QueryRow(ctx, q, id).Scan(
+		&sc.ID, &sc.CourseID, &sc.CourseTitle, &sc.CourseCode, &sc.InstructorID, &sc.InstructorName,
+		&sc.Title, &sc.DeliveryMode, &sc.LocationOrLink, &sc.StartsAt, &sc.EndsAt, &sc.Capacity, &sc.Status,
+		&sc.EnrolledCount,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Schedule{}, ErrNotFound
+	}
+	if err != nil {
+		return Schedule{}, fmt.Errorf("get schedule: %w", err)
+	}
+	return sc, nil
+}
+
+// Create inserts a new training schedule.
+func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip string) (int64, error) {
+	title, loc, startsAt, endsAt, capacity, err := parseAndValidate(in)
+	if err != nil {
+		return 0, err
+	}
+
+	var id int64
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		const q = `
+			INSERT INTO training_schedules (course_id, instructor_id, title, delivery_mode, location_or_link, starts_at, ends_at, capacity, status, created_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			RETURNING id
+		`
+		if err := tx.QueryRow(ctx, q,
+			in.CourseID, in.InstructorID, title, in.DeliveryMode, loc, startsAt, endsAt, capacity, in.Status, actorID,
+		).Scan(&id); err != nil {
+			if database.IsForeignKeyViolation(err) {
+				return fmt.Errorf("%w: kursus atau instruktur tidak valid", ErrValidation)
+			}
+			return fmt.Errorf("insert schedule: %w", err)
+		}
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "schedule.created",
+			EntityType:  "training_schedule",
+			EntityID:    &id,
+			Metadata:    map[string]any{"course_id": in.CourseID, "title": title},
+			IPAddress:   ip,
+		})
+	})
+	return id, err
+}
+
+// Update modifies an existing training schedule.
+func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in SaveInput, ip string) error {
+	title, loc, startsAt, endsAt, capacity, err := parseAndValidate(in)
+	if err != nil {
+		return err
+	}
+
+	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		const q = `
+			UPDATE training_schedules
+			SET instructor_id = $1, title = $2, delivery_mode = $3, location_or_link = $4,
+			    starts_at = $5, ends_at = $6, capacity = $7, status = $8, updated_at = NOW()
+			WHERE id = $9
+		`
+		tag, err := tx.Exec(ctx, q, in.InstructorID, title, in.DeliveryMode, loc, startsAt, endsAt, capacity, in.Status, scheduleID)
+		if err != nil {
+			return fmt.Errorf("update schedule: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "schedule.updated",
+			EntityType:  "training_schedule",
+			EntityID:    &scheduleID,
+			Metadata:    map[string]any{"title": title, "status": in.Status},
+			IPAddress:   ip,
+		})
+	})
+}
+
+// UpdateStatus changes a schedule status (e.g. cancelled/completed).
+func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, newStatus, ip string) error {
+	if newStatus != "scheduled" && newStatus != "ongoing" && newStatus != "completed" && newStatus != "cancelled" {
+		return fmt.Errorf("%w: status jadwal tidak valid", ErrValidation)
+	}
+	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE training_schedules SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, scheduleID)
+		if err != nil {
+			return fmt.Errorf("update schedule status: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "schedule.status_changed",
+			EntityType:  "training_schedule",
+			EntityID:    &scheduleID,
+			Metadata:    map[string]any{"status": newStatus},
+			IPAddress:   ip,
+		})
+	})
+}
+
+// ListAttendanceForSchedule returns eligible enrollees for the schedule's course along with any marked attendance.
+func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int64) (Schedule, []AttendanceRow, error) {
+	sc, err := s.GetByID(ctx, scheduleID)
+	if err != nil {
+		return Schedule{}, nil, err
+	}
+
+	const q = `
+		SELECT e.id, u.id, u.full_name, u.email,
+		       COALESCE(sa.status, ''), COALESCE(sa.notes, ''), sa.marked_at
+		FROM enrollments e
+		JOIN users u ON u.id = e.user_id
+		LEFT JOIN schedule_attendances sa ON sa.enrollment_id = e.id AND sa.schedule_id = $2
+		WHERE e.course_id = $1
+		  AND e.status IN ('active', 'completed')
+		  AND (e.schedule_id IS NULL OR e.schedule_id = $2)
+		ORDER BY u.full_name ASC
+	`
+	rows, err := s.pool.Query(ctx, q, sc.CourseID, scheduleID)
+	if err != nil {
+		return sc, nil, fmt.Errorf("list attendance rows: %w", err)
+	}
+	defer rows.Close()
+
+	var list []AttendanceRow
+	for rows.Next() {
+		var r AttendanceRow
+		if err := rows.Scan(&r.EnrollmentID, &r.UserID, &r.FullName, &r.Email, &r.Status, &r.Notes, &r.MarkedAt); err != nil {
+			return sc, nil, fmt.Errorf("scan attendance row: %w", err)
+		}
+		list = append(list, r)
+	}
+	return sc, list, rows.Err()
+}
+
+// MarkAttendance upserts manual attendance for an enrollment in scheduleID.
+func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrollmentID int64, status, notes, ip string) error {
+	if status != "present" && status != "absent" && status != "excused" {
+		return fmt.Errorf("%w: status kehadiran harus present, absent, atau excused", ErrValidation)
+	}
+	cleanNotes := strings.TrimSpace(notes)
+
+	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var scheduleCourseID int64
+		if err := tx.QueryRow(ctx, `SELECT course_id FROM training_schedules WHERE id = $1`, scheduleID).Scan(&scheduleCourseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lookup schedule course: %w", err)
+		}
+
+		var enrollCourseID int64
+		var enrollStatus string
+		if err := tx.QueryRow(ctx, `SELECT course_id, status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&enrollCourseID, &enrollStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("%w: enrollment peserta tidak ditemukan", ErrValidation)
+			}
+			return fmt.Errorf("lookup enrollment for attendance: %w", err)
+		}
+		if enrollCourseID != scheduleCourseID || (enrollStatus != "active" && enrollStatus != "completed") {
+			return fmt.Errorf("%w: peserta tidak terdaftar aktif pada kursus jadwal ini", ErrValidation)
+		}
+
+		const upsertQ = `
+			INSERT INTO schedule_attendances (schedule_id, enrollment_id, status, notes, marked_by, marked_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+			ON CONFLICT (schedule_id, enrollment_id) DO UPDATE
+			  SET status = EXCLUDED.status,
+			      notes = EXCLUDED.notes,
+			      marked_by = EXCLUDED.marked_by,
+			      marked_at = NOW(),
+			      updated_at = NOW()
+		`
+		if _, err := tx.Exec(ctx, upsertQ, scheduleID, enrollmentID, status, cleanNotes, actorID); err != nil {
+			return fmt.Errorf("upsert schedule attendance: %w", err)
+		}
+
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "schedule.attendance_marked",
+			EntityType:  "schedule_attendance",
+			EntityID:    &enrollmentID,
+			Metadata:    map[string]any{"schedule_id": scheduleID, "status": status},
+			IPAddress:   ip,
+		})
+	})
+}
+
+func scanSchedules(rows pgx.Rows) ([]Schedule, error) {
+	var list []Schedule
+	for rows.Next() {
+		var sc Schedule
+		if err := rows.Scan(
+			&sc.ID, &sc.CourseID, &sc.CourseTitle, &sc.CourseCode, &sc.InstructorID, &sc.InstructorName,
+			&sc.Title, &sc.DeliveryMode, &sc.LocationOrLink, &sc.StartsAt, &sc.EndsAt, &sc.Capacity, &sc.Status,
+			&sc.EnrolledCount,
+		); err != nil {
+			return nil, fmt.Errorf("scan schedule: %w", err)
+		}
+		list = append(list, sc)
+	}
+	return list, rows.Err()
+}
+
+func parseAndValidate(in SaveInput) (title, loc string, startsAt, endsAt time.Time, capacity *int, err error) {
+	title = strings.TrimSpace(in.Title)
+	loc = strings.TrimSpace(in.LocationOrLink)
+
+	if in.CourseID <= 0 {
+		err = fmt.Errorf("%w: kursus wajib dipilih", ErrValidation)
+		return
+	}
+	if title == "" {
+		err = fmt.Errorf("%w: judul jadwal wajib diisi", ErrValidation)
+		return
+	}
+	if in.DeliveryMode != "online" && in.DeliveryMode != "onsite" && in.DeliveryMode != "hybrid" {
+		err = fmt.Errorf("%w: metode pelaksanaan tidak valid", ErrValidation)
+		return
+	}
+	if in.Status != "scheduled" && in.Status != "ongoing" && in.Status != "completed" && in.Status != "cancelled" {
+		err = fmt.Errorf("%w: status jadwal tidak valid", ErrValidation)
+		return
+	}
+
+	startsAt, err = parseDateTimeLocal(in.StartsAtStr)
+	if err != nil {
+		err = fmt.Errorf("%w: waktu mulai tidak valid", ErrValidation)
+		return
+	}
+	endsAt, err = parseDateTimeLocal(in.EndsAtStr)
+	if err != nil {
+		err = fmt.Errorf("%w: waktu selesai tidak valid", ErrValidation)
+		return
+	}
+	if !endsAt.After(startsAt) {
+		err = fmt.Errorf("%w: waktu selesai harus lebih lambat dari waktu mulai", ErrValidation)
+		return
+	}
+
+	if capStr := strings.TrimSpace(in.CapacityStr); capStr != "" {
+		c, convErr := strconv.Atoi(capStr)
+		if convErr != nil || c <= 0 {
+			err = fmt.Errorf("%w: kapasitas peserta harus bilangan bulat positif", ErrValidation)
+			return
+		}
+		capacity = &c
+	}
+	return
+}
+
+func parseDateTimeLocal(raw string) (time.Time, error) {
+	s := strings.TrimSpace(raw)
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
+		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, errors.New("invalid datetime")
+}

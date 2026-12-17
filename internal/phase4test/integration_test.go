@@ -1,0 +1,641 @@
+package phase4test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"inpartner-lms/internal/auth"
+	"inpartner-lms/internal/course"
+	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/enrollment"
+	"inpartner-lms/internal/lesson"
+	"inpartner-lms/internal/module"
+	"inpartner-lms/internal/role"
+	"inpartner-lms/internal/schedule"
+	"inpartner-lms/internal/storage"
+	"inpartner-lms/internal/web"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
+)
+
+type testEnv struct {
+	pool      *pgxpool.Pool
+	store     *storage.LocalStore
+	server    *httptest.Server
+	courseSvc *course.Service
+	modSvc    *module.Service
+	lesSvc    *lesson.Service
+	schedSvc  *schedule.Service
+	enrollSvc *enrollment.Service
+	prefix    string
+}
+
+var csrfInputRe = regexp.MustCompile(`name="csrf_token"\s+value="([^"]+)"`)
+
+// Minimal 1x1 valid PNG bytes.
+var validPNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+	0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+	0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+	0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+	0x42, 0x60, 0x82,
+}
+
+func setupTestEnv(t *testing.T) *testEnv {
+	t.Helper()
+	_ = godotenv.Load("../../.env")
+	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if dbURL == "" {
+		t.Fatalf("DATABASE_URL must be set")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	pool, err := database.Connect(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("connect database: %v", err)
+	}
+	store, err := storage.NewLocalStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewLocalStore: %v", err)
+	}
+
+	roleSvc := role.NewService(pool)
+	_ = roleSvc
+	authSvc := auth.NewService(pool, 24*time.Hour)
+	courseSvc := course.NewService(pool, store)
+	modSvc := module.NewService(pool)
+	lesSvc := lesson.NewService(pool, store)
+	schedSvc := schedule.NewService(pool)
+	enrollSvc := enrollment.NewService(pool)
+
+	rateLimiter := web.NewLoginRateLimiter(20, 5*time.Minute)
+	authHandler := auth.NewHandler(authSvc, rateLimiter, "inpartner_session", 24*time.Hour, false)
+	courseHandler := course.NewHandler(courseSvc, store, enrollSvc)
+	moduleHandler := module.NewHandler(modSvc, courseSvc)
+	lessonHandler := lesson.NewHandler(lesSvc, courseSvc, modSvc, enrollSvc)
+	scheduleHandler := schedule.NewHandler(schedSvc, courseSvc)
+	enrollHandler := enrollment.NewHandler(enrollSvc, courseSvc, lesSvc, schedSvc)
+
+	router := web.NewRouter(web.Dependencies{
+		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+		IsProduction:      false,
+		AppEnv:            "test",
+		SessionCookieName: "inpartner_session",
+		DB:                pool,
+		SessionResolver:   authSvc,
+		RegisterRoutes: func(r chi.Router) {
+			authHandler.RegisterRoutes(r)
+			courseHandler.RegisterRoutes(r)
+			moduleHandler.RegisterRoutes(r)
+			lessonHandler.RegisterRoutes(r)
+			scheduleHandler.RegisterRoutes(r)
+			enrollHandler.RegisterRoutes(r)
+		},
+	})
+
+	srv := httptest.NewServer(router)
+	prefix := fmt.Sprintf("p4t_%d_", time.Now().UnixNano())
+
+	env := &testEnv{
+		pool:      pool,
+		store:     store,
+		server:    srv,
+		courseSvc: courseSvc,
+		modSvc:    modSvc,
+		lesSvc:    lesSvc,
+		schedSvc:  schedSvc,
+		enrollSvc: enrollSvc,
+		prefix:    prefix,
+	}
+
+	t.Cleanup(func() {
+		srv.Close()
+		cCtx, cCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cCancel()
+		userPat := prefix + "%"
+		coursePat := strings.ToUpper(prefix) + "%"
+
+		_, _ = pool.Exec(cCtx, `
+			DELETE FROM audit_logs
+			WHERE actor_user_id IN (SELECT id FROM users WHERE email LIKE $1)
+			   OR (entity_type = 'course' AND entity_id IN (SELECT id FROM courses WHERE code LIKE $2))
+		`, userPat, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM schedule_attendances WHERE enrollment_id IN (SELECT id FROM enrollments WHERE course_id IN (SELECT id FROM courses WHERE code LIKE $1))`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM enrollments WHERE course_id IN (SELECT id FROM courses WHERE code LIKE $1)`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM training_schedules WHERE course_id IN (SELECT id FROM courses WHERE code LIKE $1)`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM lesson_materials WHERE lesson_id IN (SELECT l.id FROM lessons l JOIN course_modules cm ON cm.id = l.module_id JOIN courses c ON c.id = cm.course_id WHERE c.code LIKE $1)`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM lessons WHERE module_id IN (SELECT cm.id FROM course_modules cm JOIN courses c ON c.id = cm.course_id WHERE c.code LIKE $1)`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM course_modules WHERE course_id IN (SELECT id FROM courses WHERE code LIKE $1)`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM course_instructors WHERE course_id IN (SELECT id FROM courses WHERE code LIKE $1)`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM courses WHERE code LIKE $1`, coursePat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, userPat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, userPat)
+		_, _ = pool.Exec(cCtx, `DELETE FROM users WHERE email LIKE $1`, userPat)
+		pool.Close()
+	})
+
+	return env
+}
+
+func (e *testEnv) createUser(t *testing.T, suffix, category, password string, roles ...string) int64 {
+	t.Helper()
+	ctx := context.Background()
+	hash, err := auth.HashPassword(ctx, password)
+	if err != nil {
+		t.Fatalf("HashPassword: %v", err)
+	}
+	email := e.prefix + suffix + "@test.inpartner.local"
+	var id int64
+	err = e.pool.QueryRow(ctx, `
+		INSERT INTO users (email, password_hash, full_name, category, status, organization_name, must_change_password)
+		VALUES ($1, $2, $3, $4, 'active', 'Test Org', FALSE)
+		RETURNING id
+	`, email, hash, "User "+suffix, category).Scan(&id)
+	if err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	if len(roles) > 0 {
+		_, err = e.pool.Exec(ctx, `
+			INSERT INTO user_roles (user_id, role_id)
+			SELECT $1, id FROM roles WHERE code = ANY($2)
+		`, id, roles)
+		if err != nil {
+			t.Fatalf("assign roles: %v", err)
+		}
+	}
+	return id
+}
+
+func newClient(t *testing.T) *http.Client {
+	t.Helper()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatalf("cookiejar: %v", err)
+	}
+	return &http.Client{
+		Jar: jar,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+func getWithCSRF(t *testing.T, client *http.Client, targetURL string) (string, int, string) {
+	t.Helper()
+	resp, err := client.Get(targetURL)
+	if err != nil {
+		t.Fatalf("GET %s: %v", targetURL, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	body := string(b)
+	m := csrfInputRe.FindStringSubmatch(body)
+	tok := ""
+	if len(m) == 2 {
+		tok = m[1]
+	}
+	return tok, resp.StatusCode, body
+}
+
+func loginUser(t *testing.T, env *testEnv, suffix, password string) *http.Client {
+	t.Helper()
+	client := newClient(t)
+	csrf, status, _ := getWithCSRF(t, client, env.server.URL+"/login")
+	if status != http.StatusOK || csrf == "" {
+		t.Fatalf("login GET failed: %d", status)
+	}
+	resp, err := client.PostForm(env.server.URL+"/login", url.Values{
+		"csrf_token": {csrf},
+		"email":      {env.prefix + suffix + "@test.inpartner.local"},
+		"password":   {password},
+	})
+	if err != nil {
+		t.Fatalf("login POST failed: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("expected 303 on login for %s, got %d", suffix, resp.StatusCode)
+	}
+	return client
+}
+
+func postMultipart(t *testing.T, client *http.Client, targetURL, csrf string, fields map[string]string, fileField, fileName string, fileBytes []byte) (int, string, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	_ = mw.WriteField("csrf_token", csrf)
+	for k, v := range fields {
+		_ = mw.WriteField(k, v)
+	}
+	if fileField != "" {
+		fw, err := mw.CreateFormFile(fileField, fileName)
+		if err != nil {
+			t.Fatalf("CreateFormFile: %v", err)
+		}
+		_, _ = fw.Write(fileBytes)
+	}
+	_ = mw.Close()
+
+	req, err := http.NewRequest(http.MethodPost, targetURL, &buf)
+	if err != nil {
+		t.Fatalf("NewRequest: %v", err)
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("POST multipart %s: %v", targetURL, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, resp.Header.Get("Location"), string(b)
+}
+
+func TestPhase4_CatalogVisibilityAndThumbnail(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+
+	adminID := env.createUser(t, "admin_cat", "internal", "Pass12345!", web.RoleLearningAdmin)
+	env.createUser(t, "int_user", "internal", "Pass12345!", web.RoleLearner)
+	env.createUser(t, "ext_user", "external", "Pass12345!", web.RoleLearner)
+
+	codeBase := strings.ToUpper(env.prefix)
+	slugBase := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
+	draftSlug := slugBase + "draft"
+	pubAllSlug := slugBase + "puball"
+	pubIntSlug := slugBase + "pubint"
+
+	_, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "DRAFT", Slug: draftSlug, Title: "Draft Course",
+		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	pubAllID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "PUBALL", Slug: pubAllSlug, Title: "Public Course",
+		Status: "published", Audience: "all", EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create pubAll: %v", err)
+	}
+	_, err = env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "PUBINT", Slug: pubIntSlug, Title: "Internal Only Course",
+		Status: "published", Audience: "internal_only", EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create pubInt: %v", err)
+	}
+
+	// Thumbnail upload (fake PNG rejected, valid PNG accepted & served)
+	adminClient := loginUser(t, env, "admin_cat", "Pass12345!")
+	adminCSRF, _, _ := getWithCSRF(t, adminClient, fmt.Sprintf("%s/admin/courses/%d/edit", env.server.URL, pubAllID))
+	badThumbStatus, _, _ := postMultipart(t, adminClient, fmt.Sprintf("%s/admin/courses/%d", env.server.URL, pubAllID), adminCSRF, map[string]string{
+		"code": codeBase + "PUBALL", "slug": pubAllSlug, "title": "Public Course",
+		"status": "published", "audience": "all", "enrollment_mode": "self_enroll",
+	}, "thumbnail", "bad.png", []byte("not-a-png"))
+	if badThumbStatus != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for fake PNG thumbnail, got %d", badThumbStatus)
+	}
+
+	okThumbStatus, _, _ := postMultipart(t, adminClient, fmt.Sprintf("%s/admin/courses/%d", env.server.URL, pubAllID), adminCSRF, map[string]string{
+		"code": codeBase + "PUBALL", "slug": pubAllSlug, "title": "Public Course",
+		"status": "published", "audience": "all", "enrollment_mode": "self_enroll",
+	}, "thumbnail", "cover.png", validPNG)
+	if okThumbStatus != http.StatusSeeOther {
+		t.Fatalf("expected 303 for valid PNG thumbnail, got %d", okThumbStatus)
+	}
+
+	anonClient := newClient(t)
+	_, stDraft, _ := getWithCSRF(t, anonClient, env.server.URL+"/courses/"+draftSlug)
+	if stDraft != http.StatusNotFound {
+		t.Fatalf("expected draft course -> 404, got %d", stDraft)
+	}
+	_, stPubAll, _ := getWithCSRF(t, anonClient, env.server.URL+"/courses/"+pubAllSlug)
+	if stPubAll != http.StatusOK {
+		t.Fatalf("expected public course -> 200, got %d", stPubAll)
+	}
+	_, stPubIntAnon, _ := getWithCSRF(t, anonClient, env.server.URL+"/courses/"+pubIntSlug)
+	if stPubIntAnon != http.StatusForbidden {
+		t.Fatalf("expected internal_only course for anon -> 403, got %d", stPubIntAnon)
+	}
+
+	// Serve thumbnail check
+	thumbResp, err := anonClient.Get(fmt.Sprintf("%s/courses/%d/thumbnail", env.server.URL, pubAllID))
+	if err != nil {
+		t.Fatalf("GET thumbnail: %v", err)
+	}
+	_ = thumbResp.Body.Close()
+	if thumbResp.StatusCode != http.StatusOK || thumbResp.Header.Get("Content-Type") != "image/png" || thumbResp.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected thumbnail response: code=%d ct=%s nosniff=%s", thumbResp.StatusCode, thumbResp.Header.Get("Content-Type"), thumbResp.Header.Get("X-Content-Type-Options"))
+	}
+
+	extClient := loginUser(t, env, "ext_user", "Pass12345!")
+	_, stPubIntExt, _ := getWithCSRF(t, extClient, env.server.URL+"/courses/"+pubIntSlug)
+	if stPubIntExt != http.StatusForbidden {
+		t.Fatalf("expected internal_only course for external user -> 403, got %d", stPubIntExt)
+	}
+
+	intClient := loginUser(t, env, "int_user", "Pass12345!")
+	_, stPubIntUser, _ := getWithCSRF(t, intClient, env.server.URL+"/courses/"+pubIntSlug)
+	if stPubIntUser != http.StatusOK {
+		t.Fatalf("expected internal_only course for internal user -> 200, got %d", stPubIntUser)
+	}
+}
+
+func TestPhase4_InstructorAssignmentAndMaterialSecurity(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+
+	adminID := env.createUser(t, "admin_inst", "internal", "Pass12345!", web.RoleLearningAdmin)
+	instAssignedID := env.createUser(t, "inst_yes", "internal", "Pass12345!", web.RoleInstructor)
+	env.createUser(t, "inst_no", "internal", "Pass12345!", web.RoleInstructor)
+	learnerEnrolledID := env.createUser(t, "lrn_yes", "external", "Pass12345!", web.RoleLearner)
+	env.createUser(t, "lrn_no", "external", "Pass12345!", web.RoleLearner)
+
+	codeBase := strings.ToUpper(env.prefix)
+	slugBase := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
+	courseID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "INST", Slug: slugBase + "inst", Title: "Instructor Course",
+		Status: "published", Audience: "all", EnrollmentMode: "admin_only",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create course: %v", err)
+	}
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instAssignedID, "127.0.0.1"); err != nil {
+		t.Fatalf("assign instructor: %v", err)
+	}
+	schedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
+		CourseID: courseID, InstructorID: &instAssignedID, Title: "Sesi Live 1",
+		DeliveryMode: "online", StartsAtStr: "2027-01-10T09:00", EndsAtStr: "2027-01-10T11:00", Status: "scheduled",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create schedule: %v", err)
+	}
+	enrollID, err := env.enrollSvc.Enroll(ctx, adminID, learnerEnrolledID, courseID, &schedID, false, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("enroll learner: %v", err)
+	}
+
+	instYesClient := loginUser(t, env, "inst_yes", "Pass12345!")
+	instNoClient := loginUser(t, env, "inst_no", "Pass12345!")
+
+	// Unassigned instructor blocked from curriculum & participants & attendance
+	for _, path := range []string{
+		fmt.Sprintf("/manage/courses/%d/curriculum", courseID),
+		fmt.Sprintf("/instructor/courses/%d/participants", courseID),
+		fmt.Sprintf("/manage/schedules/%d/attendance", schedID),
+	} {
+		_, st, _ := getWithCSRF(t, instNoClient, env.server.URL+path)
+		if st != http.StatusForbidden {
+			t.Fatalf("expected unassigned instructor on %s -> 403, got %d", path, st)
+		}
+	}
+
+	// Assigned instructor creates module -> lesson -> uploads material
+	csrf, stCur, _ := getWithCSRF(t, instYesClient, fmt.Sprintf("%s/manage/courses/%d/curriculum", env.server.URL, courseID))
+	if stCur != http.StatusOK {
+		t.Fatalf("assigned instructor curriculum expected 200, got %d", stCur)
+	}
+	modResp, err := instYesClient.PostForm(fmt.Sprintf("%s/manage/courses/%d/modules", env.server.URL, courseID), url.Values{
+		"csrf_token": {csrf}, "title": {"Modul 1"}, "sort_order": {"1"}, "is_published": {"on"},
+	})
+	if err != nil || modResp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("create module failed: err=%v status=%v", err, modResp)
+	}
+	_ = modResp.Body.Close()
+
+	mods, _ := env.modSvc.ListByCourse(ctx, courseID, false)
+	if len(mods) != 1 {
+		t.Fatalf("expected 1 module, got %d", len(mods))
+	}
+
+	csrfLes, _, _ := getWithCSRF(t, instYesClient, fmt.Sprintf("%s/manage/modules/%d/lessons/new", env.server.URL, mods[0].ID))
+	lesResp, err := instYesClient.PostForm(fmt.Sprintf("%s/manage/modules/%d/lessons", env.server.URL, mods[0].ID), url.Values{
+		"csrf_token": {csrfLes}, "title": {"Materi PDF"}, "content_type": {"document"},
+		"body_markdown": {"Silakan unduh panduan."}, "sort_order": {"1"}, "is_mandatory": {"on"}, "is_published": {"on"},
+	})
+	if err != nil || lesResp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("create lesson failed: err=%v status=%v", err, lesResp)
+	}
+	_ = lesResp.Body.Close()
+
+	curr, _ := env.lesSvc.ListCurriculum(ctx, courseID, false)
+	lessonID := curr[0].Lessons[0].ID
+
+	// Disallowed / spoofed upload rejected
+	csrfUpload, _, _ := getWithCSRF(t, instYesClient, fmt.Sprintf("%s/manage/lessons/%d/edit", env.server.URL, lessonID))
+	stBadExt, _, _ := postMultipart(t, instYesClient, fmt.Sprintf("%s/manage/lessons/%d/materials", env.server.URL, lessonID), csrfUpload, map[string]string{
+		"title": "Script",
+	}, "file", "evil.sh", []byte("#!/bin/sh\nwhoami\n"))
+	if stBadExt != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for .sh upload, got %d", stBadExt)
+	}
+
+	stSpoofPDF, _, _ := postMultipart(t, instYesClient, fmt.Sprintf("%s/manage/lessons/%d/materials", env.server.URL, lessonID), csrfUpload, map[string]string{
+		"title": "Fake PDF",
+	}, "file", "fake.pdf", []byte("<html><script>alert(1)</script></html>"))
+	if stSpoofPDF != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 for HTML spoofed as PDF, got %d", stSpoofPDF)
+	}
+
+	// Valid PDF uploaded
+	stGoodPDF, _, _ := postMultipart(t, instYesClient, fmt.Sprintf("%s/manage/lessons/%d/materials", env.server.URL, lessonID), csrfUpload, map[string]string{
+		"title": "Panduan Resmi",
+	}, "file", "panduan.pdf", []byte("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"))
+	if stGoodPDF != http.StatusSeeOther {
+		t.Fatalf("expected 303 for valid PDF upload, got %d", stGoodPDF)
+	}
+
+	lesUpdated, _ := env.lesSvc.GetLesson(ctx, lessonID)
+	if len(lesUpdated.Materials) != 1 {
+		t.Fatalf("expected 1 material attached, got %d", len(lesUpdated.Materials))
+	}
+	matID := lesUpdated.Materials[0].ID
+
+	// Enrolled learner downloads material successfully; unenrolled learner gets 403
+	lrnYesClient := loginUser(t, env, "lrn_yes", "Pass12345!")
+	lrnNoClient := loginUser(t, env, "lrn_no", "Pass12345!")
+
+	dlYes, err := lrnYesClient.Get(fmt.Sprintf("%s/materials/%d/download", env.server.URL, matID))
+	if err != nil {
+		t.Fatalf("enrolled learner download: %v", err)
+	}
+	dlBytes, _ := io.ReadAll(dlYes.Body)
+	_ = dlYes.Body.Close()
+	if dlYes.StatusCode != http.StatusOK || !strings.Contains(dlYes.Header.Get("Content-Disposition"), "attachment") || dlYes.Header.Get("X-Content-Type-Options") != "nosniff" || !bytes.HasPrefix(dlBytes, []byte("%PDF-1.4")) {
+		t.Fatalf("unexpected enrolled download response: code=%d cd=%s", dlYes.StatusCode, dlYes.Header.Get("Content-Disposition"))
+	}
+
+	dlNo, err := lrnNoClient.Get(fmt.Sprintf("%s/materials/%d/download", env.server.URL, matID))
+	if err != nil {
+		t.Fatalf("unenrolled learner download: %v", err)
+	}
+	_ = dlNo.Body.Close()
+	if dlNo.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for unenrolled learner downloading material, got %d", dlNo.StatusCode)
+	}
+
+	// Assigned instructor marks attendance -> persisted; unassigned instructor blocked
+	csrfAtt, _, _ := getWithCSRF(t, instYesClient, fmt.Sprintf("%s/manage/schedules/%d/attendance", env.server.URL, schedID))
+	attResp, err := instYesClient.PostForm(fmt.Sprintf("%s/manage/schedules/%d/attendance", env.server.URL, schedID), url.Values{
+		"csrf_token":    {csrfAtt},
+		"enrollment_id": {fmt.Sprintf("%d", enrollID)},
+		"status":        {"present"},
+		"notes":         {"Hadir tepat waktu"},
+	})
+	if err != nil || attResp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("mark attendance failed: err=%v resp=%v", err, attResp)
+	}
+	_ = attResp.Body.Close()
+
+	var attStatus string
+	if err := env.pool.QueryRow(ctx, `SELECT status FROM schedule_attendances WHERE schedule_id = $1 AND enrollment_id = $2`, schedID, enrollID).Scan(&attStatus); err != nil || attStatus != "present" {
+		t.Fatalf("expected attendance persisted as present, got %q err=%v", attStatus, err)
+	}
+
+	// Unassigned instructor POST attendance -> 403
+	csrfInstNo, _, _ := getWithCSRF(t, instNoClient, env.server.URL+"/instructor/courses")
+	unauthAtt, err := instNoClient.PostForm(fmt.Sprintf("%s/manage/schedules/%d/attendance", env.server.URL, schedID), url.Values{
+		"csrf_token": {csrfInstNo}, "enrollment_id": {fmt.Sprintf("%d", enrollID)}, "status": {"absent"},
+	})
+	if err != nil {
+		t.Fatalf("unauth attendance req: %v", err)
+	}
+	_ = unauthAtt.Body.Close()
+	if unauthAtt.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for unassigned instructor marking attendance, got %d", unauthAtt.StatusCode)
+	}
+}
+
+func TestPhase4_EnrollmentBusinessRulesAndPlayerAccess(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+
+	adminID := env.createUser(t, "admin_enr", "internal", "Pass12345!", web.RoleLearningAdmin)
+	lrn1ID := env.createUser(t, "lrn1", "external", "Pass12345!", web.RoleLearner)
+	lrn2ID := env.createUser(t, "lrn2", "external", "Pass12345!", web.RoleLearner)
+
+	codeBase := strings.ToUpper(env.prefix)
+	slugBase := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
+	draftID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "EDRAFT", Slug: slugBase + "edraft", Title: "Draft Enroll",
+		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	intOnlyID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "EINT", Slug: slugBase + "eint", Title: "Internal Enroll",
+		Status: "published", Audience: "internal_only", EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create intOnly: %v", err)
+	}
+	adminOnlyID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "EADM", Slug: slugBase + "eadm", Title: "Admin Only Enroll",
+		Status: "published", Audience: "all", EnrollmentMode: "admin_only",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create adminOnly: %v", err)
+	}
+	selfEnrollID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code: codeBase + "ESELF", Slug: slugBase + "eself", Title: "Self Enroll Cap 1",
+		Status: "published", Audience: "all", EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create selfEnroll: %v", err)
+	}
+
+	// Schedule with capacity = 1
+	capOneSchedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
+		CourseID: selfEnrollID, Title: "Batch Terbatas", DeliveryMode: "onsite",
+		StartsAtStr: "2027-02-01T09:00", EndsAtStr: "2027-02-01T16:00", CapacityStr: "1", Status: "scheduled",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create cap=1 schedule: %v", err)
+	}
+
+	// 1. Enrollment into unpublished/draft course fails
+	if _, err := env.enrollSvc.Enroll(ctx, adminID, lrn1ID, draftID, nil, false, "127.0.0.1"); err != enrollment.ErrCourseNotPublished {
+		t.Fatalf("expected ErrCourseNotPublished, got %v", err)
+	}
+
+	// 2. External user enrolling into internal_only course fails
+	lrn1Client := loginUser(t, env, "lrn1", "Pass12345!")
+	csrf1, _, _ := getWithCSRF(t, lrn1Client, env.server.URL+"/courses")
+	respInt, err := lrn1Client.PostForm(fmt.Sprintf("%s/courses/%d/enroll", env.server.URL, intOnlyID), url.Values{"csrf_token": {csrf1}})
+	if err != nil {
+		t.Fatalf("self enroll internal_only: %v", err)
+	}
+	_ = respInt.Body.Close()
+	if respInt.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for external user enrolling internal_only, got %d", respInt.StatusCode)
+	}
+
+	// 3. Self-enrolling into admin_only course fails (403)
+	respAdm, err := lrn1Client.PostForm(fmt.Sprintf("%s/courses/%d/enroll", env.server.URL, adminOnlyID), url.Values{"csrf_token": {csrf1}})
+	if err != nil {
+		t.Fatalf("self enroll admin_only: %v", err)
+	}
+	_ = respAdm.Body.Close()
+	if respAdm.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for self-enroll on admin_only course, got %d", respAdm.StatusCode)
+	}
+
+	// 4. Learner 1 cannot access learning player before enrollment (403)
+	_, preLearnStatus, _ := getWithCSRF(t, lrn1Client, fmt.Sprintf("%s/learn/courses/%d", env.server.URL, selfEnrollID))
+	if preLearnStatus != http.StatusForbidden {
+		t.Fatalf("expected 403 accessing course without enrollment, got %d", preLearnStatus)
+	}
+
+	// 5. Valid self-enrollment with schedule capacity=1 succeeds
+	respOk, err := lrn1Client.PostForm(fmt.Sprintf("%s/courses/%d/enroll", env.server.URL, selfEnrollID), url.Values{
+		"csrf_token":  {csrf1},
+		"schedule_id": {fmt.Sprintf("%d", capOneSchedID)},
+	})
+	if err != nil || respOk.StatusCode != http.StatusSeeOther {
+		t.Fatalf("expected 303 on valid self-enroll, got err=%v resp=%v", err, respOk)
+	}
+	_ = respOk.Body.Close()
+
+	// 6. Duplicate enrollment rejected (409)
+	if _, err := env.enrollSvc.Enroll(ctx, adminID, lrn1ID, selfEnrollID, nil, false, "127.0.0.1"); err != enrollment.ErrAlreadyEnrolled {
+		t.Fatalf("expected ErrAlreadyEnrolled, got %v", err)
+	}
+
+	// 7. Learner 2 exceeds capacity=1 on capOneSchedID -> ErrScheduleFull
+	if _, err := env.enrollSvc.Enroll(ctx, lrn2ID, lrn2ID, selfEnrollID, &capOneSchedID, true, "127.0.0.1"); err != enrollment.ErrScheduleFull {
+		t.Fatalf("expected ErrScheduleFull, got %v", err)
+	}
+
+	// 8. Enrolled Learner 1 can access /my-courses and /learn/courses/{id}
+	_, myStatus, myBody := getWithCSRF(t, lrn1Client, env.server.URL+"/my-courses")
+	if myStatus != http.StatusOK || !strings.Contains(myBody, "Self Enroll Cap 1") {
+		t.Fatalf("expected /my-courses 200 with course title, got %d", myStatus)
+	}
+	_, learnStatus, learnBody := getWithCSRF(t, lrn1Client, fmt.Sprintf("%s/learn/courses/%d", env.server.URL, selfEnrollID))
+	if learnStatus != http.StatusOK || !strings.Contains(learnBody, "Self Enroll Cap 1") {
+		t.Fatalf("expected /learn/courses/%d 200, got %d", selfEnrollID, learnStatus)
+	}
+}

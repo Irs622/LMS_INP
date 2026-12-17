@@ -1,0 +1,319 @@
+package schedule
+
+import (
+	"fmt"
+
+	"inpartner-lms/internal/course"
+	"inpartner-lms/internal/web"
+)
+
+func deliveryLabel(m string) string {
+	switch m {
+	case "online":
+		return "Online"
+	case "onsite":
+		return "Tatap Muka"
+	case "hybrid":
+		return "Hybrid"
+	default:
+		return m
+	}
+}
+
+func scheduleStatusLabel(s string) string {
+	switch s {
+	case "scheduled":
+		return "Terjadwal"
+	case "ongoing":
+		return "Berlangsung"
+	case "completed":
+		return "Selesai"
+	case "cancelled":
+		return "Dibatalkan"
+	default:
+		return s
+	}
+}
+
+templ AdminSchedulesPage(items []Schedule, courses []course.Course, selectedCourse int64, statusFilter, flash string) {
+	@web.BaseLayout("Jadwal Pelatihan") {
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h1 class="text-2xl font-bold">Manajemen Jadwal Pelatihan</h1>
+					<p class="text-sm text-base-content/70 mt-1">Atur jadwal pelaksanaan, instruktur, kuota peserta, dan pencatatan kehadiran.</p>
+				</div>
+				<a href="/admin/schedules/new" class="btn btn-primary btn-sm">+ Buat Jadwal</a>
+			</div>
+
+			if flash != "" {
+				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+			}
+
+			<form method="get" action="/admin/schedules" class="card bg-base-100 border border-base-300 shadow-xs">
+				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
+					<label class="form-control flex-1 min-w-52">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Filter Kursus</span></div>
+						<select name="course_id" class="select select-bordered select-sm w-full">
+							<option value="0">Semua Kursus</option>
+							for _, c := range courses {
+								<option value={ fmt.Sprintf("%d", c.ID) } selected?={ selectedCourse == c.ID }>{ c.Title }</option>
+							}
+						</select>
+					</label>
+					<label class="form-control w-44">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
+						<select name="status" class="select select-bordered select-sm w-full">
+							<option value="all" selected?={ statusFilter == "all" }>Semua</option>
+							<option value="scheduled" selected?={ statusFilter == "scheduled" }>Terjadwal</option>
+							<option value="ongoing" selected?={ statusFilter == "ongoing" }>Berlangsung</option>
+							<option value="completed" selected?={ statusFilter == "completed" }>Selesai</option>
+							<option value="cancelled" selected?={ statusFilter == "cancelled" }>Dibatalkan</option>
+						</select>
+					</label>
+					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+				</div>
+			</form>
+
+			<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+				<div class="overflow-x-auto">
+					<table class="table table-zebra text-sm">
+						<thead>
+							<tr>
+								<th>Jadwal &amp; Kursus</th>
+								<th>Waktu &amp; Metode</th>
+								<th>Kuota</th>
+								<th>Status</th>
+								<th>Aksi</th>
+							</tr>
+						</thead>
+						<tbody>
+							if len(items) == 0 {
+								<tr><td colspan="5" class="text-center py-8 text-base-content/60">Belum ada jadwal pelatihan.</td></tr>
+							} else {
+								for _, sc := range items {
+									<tr>
+										<td>
+											<div class="font-semibold">{ sc.Title }</div>
+											<div class="text-xs text-base-content/70">{ sc.CourseCode } &bull; { sc.CourseTitle }</div>
+											if sc.InstructorName != "" {
+												<div class="text-xs text-base-content/55">Instruktur: { sc.InstructorName }</div>
+											}
+										</td>
+										<td>
+											<div class="text-xs">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") } &ndash; { sc.EndsAt.Local().Format("15:04") }</div>
+											<div class="text-xs text-base-content/65">{ deliveryLabel(sc.DeliveryMode) }
+												if sc.LocationOrLink != "" {
+													&bull; { sc.LocationOrLink }
+												}
+											</div>
+										</td>
+										<td>
+											if sc.Capacity != nil {
+												<span>{ fmt.Sprintf("%d / %d", sc.EnrolledCount, *sc.Capacity) }</span>
+											} else {
+												<span>{ fmt.Sprintf("%d (Tak Terbatas)", sc.EnrolledCount) }</span>
+											}
+										</td>
+										<td><span class="badge badge-outline badge-sm">{ scheduleStatusLabel(sc.Status) }</span></td>
+										<td>
+											<div class="flex flex-wrap gap-2">
+												<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-outline btn-xs">Absensi</a>
+												<a href={ templ.SafeURL(fmt.Sprintf("/admin/schedules/%d/edit", sc.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
+											</div>
+										</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course, instructors []course.InstructorInfo, errMsg string) {
+	@web.BaseLayout("Form Jadwal Pelatihan") {
+		<div class="max-w-2xl mx-auto flex flex-col gap-6">
+			<div class="flex items-center justify-between">
+				<h1 class="text-2xl font-bold">
+					if existing == nil {
+						Buat Jadwal Pelatihan
+					} else {
+						Ubah Jadwal Pelatihan
+					}
+				</h1>
+				<a href="/admin/schedules" class="btn btn-ghost btn-sm">Kembali</a>
+			</div>
+
+			if errMsg != "" {
+				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+			}
+
+			<div class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body">
+					<form
+						method="post"
+						if existing == nil {
+							action="/admin/schedules"
+						} else {
+							action={ templ.SafeURL(fmt.Sprintf("/admin/schedules/%d", existing.ID)) }
+						}
+						class="flex flex-col gap-4"
+					>
+						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+
+						if existing == nil {
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Kursus *</span></div>
+								<select name="course_id" required class="select select-bordered w-full">
+									<option value="">Pilih kursus...</option>
+									for _, c := range courses {
+										<option value={ fmt.Sprintf("%d", c.ID) } selected?={ in.CourseID == c.ID }>{ c.Code } — { c.Title }</option>
+									}
+								</select>
+							</label>
+						} else {
+							<div class="text-sm font-medium text-base-content/80">
+								Kursus: <span class="font-bold">{ existing.CourseTitle }</span>
+							</div>
+						}
+
+						<label class="form-control w-full">
+							<div class="label"><span class="label-text font-medium">Judul Sesi / Angkatan *</span></div>
+							<input type="text" name="title" value={ in.Title } required placeholder="Mis. Batch Januari 2026" class="input input-bordered w-full"/>
+						</label>
+
+						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Metode Pelaksanaan *</span></div>
+								<select name="delivery_mode" class="select select-bordered w-full">
+									<option value="online" selected?={ in.DeliveryMode == "online" }>Online</option>
+									<option value="onsite" selected?={ in.DeliveryMode == "onsite" }>Tatap Muka (Onsite)</option>
+									<option value="hybrid" selected?={ in.DeliveryMode == "hybrid" }>Hybrid</option>
+								</select>
+							</label>
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Instruktur Sesi (opsional)</span></div>
+								<select name="instructor_id" class="select select-bordered w-full">
+									<option value="">Belum ditentukan</option>
+									for _, inst := range instructors {
+										<option value={ fmt.Sprintf("%d", inst.UserID) } selected?={ in.InstructorID != nil && *in.InstructorID == inst.UserID }>{ inst.FullName }</option>
+									}
+								</select>
+							</label>
+						</div>
+
+						<label class="form-control w-full">
+							<div class="label"><span class="label-text font-medium">Lokasi atau Tautan Meeting</span></div>
+							<input type="text" name="location_or_link" value={ in.LocationOrLink } placeholder="Ruang Training / URL Zoom/Meet" class="input input-bordered w-full"/>
+						</label>
+
+						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Waktu Mulai *</span></div>
+								<input type="datetime-local" name="starts_at" value={ in.StartsAtStr } required class="input input-bordered w-full"/>
+							</label>
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Waktu Selesai *</span></div>
+								<input type="datetime-local" name="ends_at" value={ in.EndsAtStr } required class="input input-bordered w-full"/>
+							</label>
+						</div>
+
+						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Kapasitas Peserta (kosongkan jika tanpa batas)</span></div>
+								<input type="number" min="1" name="capacity" value={ in.CapacityStr } class="input input-bordered w-full"/>
+							</label>
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Status</span></div>
+								<select name="status" class="select select-bordered w-full">
+									<option value="scheduled" selected?={ in.Status == "scheduled" }>Terjadwal</option>
+									<option value="ongoing" selected?={ in.Status == "ongoing" }>Berlangsung</option>
+									<option value="completed" selected?={ in.Status == "completed" }>Selesai</option>
+									<option value="cancelled" selected?={ in.Status == "cancelled" }>Dibatalkan</option>
+								</select>
+							</label>
+						</div>
+
+						<div class="flex justify-end gap-2 pt-2">
+							<a href="/admin/schedules" class="btn btn-ghost btn-sm">Batal</a>
+							<button type="submit" class="btn btn-primary">Simpan Jadwal</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
+	@web.BaseLayout("Absensi Pelatihan") {
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h1 class="text-2xl font-bold">Absensi: { sc.Title }</h1>
+					<p class="text-sm text-base-content/70 mt-1">{ sc.CourseTitle } &bull; { sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</p>
+				</div>
+				<a href="/dashboard" class="btn btn-ghost btn-sm">Kembali</a>
+			</div>
+
+			if flash != "" {
+				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+			}
+
+			<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+				<div class="overflow-x-auto">
+					<table class="table table-zebra text-sm">
+						<thead>
+							<tr>
+								<th>Peserta</th>
+								<th>Status Saat Ini</th>
+								<th>Catat Kehadiran</th>
+							</tr>
+						</thead>
+						<tbody>
+							if len(rows) == 0 {
+								<tr><td colspan="3" class="text-center py-8 text-base-content/60">Belum ada peserta terdaftar pada kursus ini.</td></tr>
+							} else {
+								for _, row := range rows {
+									<tr>
+										<td>
+											<div class="font-semibold">{ row.FullName }</div>
+											<div class="text-xs text-base-content/70">{ row.Email }</div>
+										</td>
+										<td>
+											if row.Status == "present" {
+												<span class="badge badge-success badge-sm">Hadir</span>
+											} else if row.Status == "absent" {
+												<span class="badge badge-error badge-sm">Tidak Hadir</span>
+											} else if row.Status == "excused" {
+												<span class="badge badge-warning badge-sm">Izin</span>
+											} else {
+												<span class="badge badge-ghost badge-sm">Belum Dicatat</span>
+											}
+										</td>
+										<td>
+											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="flex flex-wrap items-center gap-2">
+												<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+												<input type="hidden" name="enrollment_id" value={ fmt.Sprintf("%d", row.EnrollmentID) }/>
+												<select name="status" class="select select-bordered select-xs">
+													<option value="present" selected?={ row.Status == "present" || row.Status == "" }>Hadir</option>
+													<option value="absent" selected?={ row.Status == "absent" }>Tidak Hadir</option>
+													<option value="excused" selected?={ row.Status == "excused" }>Izin</option>
+												</select>
+												<input type="text" name="notes" value={ row.Notes } placeholder="Catatan opsional" class="input input-bordered input-xs w-44"/>
+												<button type="submit" class="btn btn-primary btn-xs">Simpan</button>
+											</form>
+										</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	}
+}
