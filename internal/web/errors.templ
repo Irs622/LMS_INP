@@ -1,0 +1,22 @@
+package web
+
+templ ErrorPage(heading, message, backURL string) {
+	@BaseLayout(heading) {
+		<div class="max-w-xl mx-auto mt-8">
+			<div class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body gap-4">
+					<div class="badge badge-error badge-outline">Akses / Permintaan</div>
+					<h1 class="text-2xl font-bold text-error">{ heading }</h1>
+					<p class="text-base-content/80 leading-relaxed">{ message }</p>
+					<div class="card-actions justify-end pt-2">
+						if backURL != "" {
+							<a href={ templ.SafeURL(backURL) } class="btn btn-primary btn-sm">Kembali</a>
+						} else {
+							<a href="/" class="btn btn-primary btn-sm">Ke Beranda</a>
+						}
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}

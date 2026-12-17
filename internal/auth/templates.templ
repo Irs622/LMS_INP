@@ -1,0 +1,160 @@
+package auth
+
+import "inpartner-lms/internal/web"
+
+templ LoginPage(email, errMsg, notice string) {
+	@web.BaseLayout("Masuk") {
+		<div class="max-w-md mx-auto mt-6">
+			<div class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body gap-5">
+					<div>
+						<h1 class="text-2xl font-bold">Masuk ke INPARTNER LMS</h1>
+						<p class="text-sm text-base-content/70 mt-1">
+							Gunakan email dan kata sandi akun Anda.
+						</p>
+					</div>
+
+					if notice != "" {
+						<div class="alert alert-info text-sm">
+							<span>{ notice }</span>
+						</div>
+					}
+
+					if errMsg != "" {
+						<div class="alert alert-error text-sm">
+							<span>{ errMsg }</span>
+						</div>
+					}
+
+					<form method="post" action="/login" class="flex flex-col gap-4">
+						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+						<label class="form-control w-full">
+							<div class="label">
+								<span class="label-text font-medium">Email</span>
+							</div>
+							<input
+								type="email"
+								name="email"
+								value={ email }
+								required
+								autocomplete="email"
+								placeholder="nama@perusahaan.co.id"
+								class="input input-bordered w-full"
+							/>
+						</label>
+
+						<label class="form-control w-full">
+							<div class="label">
+								<span class="label-text font-medium">Kata Sandi</span>
+							</div>
+							<input
+								type="password"
+								name="password"
+								required
+								autocomplete="current-password"
+								placeholder="Masukkan kata sandi"
+								class="input input-bordered w-full"
+							/>
+						</label>
+
+						<button type="submit" class="btn btn-primary w-full mt-2">
+							Masuk
+						</button>
+					</form>
+
+					<div class="divider text-xs text-base-content/50 my-0">Peserta Eksternal</div>
+					<p class="text-sm text-center text-base-content/75">
+						Belum memiliki akun?
+						<a href="/register" class="link link-primary font-medium">Daftar di sini</a>
+					</p>
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
+	@web.BaseLayout("Ganti Kata Sandi") {
+		<div class="max-w-lg mx-auto mt-4">
+			<div class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body gap-5">
+					<div>
+						<h1 class="text-2xl font-bold">Ganti Kata Sandi</h1>
+						<p class="text-sm text-base-content/70 mt-1">
+							Perbarui kata sandi akun Anda untuk menjaga keamanan akses.
+						</p>
+					</div>
+
+					if forced {
+						<div class="alert alert-warning text-sm">
+							<span>Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.</span>
+						</div>
+					}
+
+					if errMsg != "" {
+						<div class="alert alert-error text-sm">
+							<span>{ errMsg }</span>
+						</div>
+					}
+
+					if successMsg != "" {
+						<div class="alert alert-success text-sm">
+							<span>{ successMsg }</span>
+						</div>
+					}
+
+					<form method="post" action="/profile/change-password" class="flex flex-col gap-4">
+						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+						<label class="form-control w-full">
+							<div class="label">
+								<span class="label-text font-medium">Kata Sandi Saat Ini</span>
+							</div>
+							<input
+								type="password"
+								name="current_password"
+								required
+								autocomplete="current-password"
+								class="input input-bordered w-full"
+							/>
+						</label>
+
+						<label class="form-control w-full">
+							<div class="label">
+								<span class="label-text font-medium">Kata Sandi Baru (minimal 8 karakter)</span>
+							</div>
+							<input
+								type="password"
+								name="new_password"
+								required
+								minlength="8"
+								autocomplete="new-password"
+								class="input input-bordered w-full"
+							/>
+						</label>
+
+						<label class="form-control w-full">
+							<div class="label">
+								<span class="label-text font-medium">Konfirmasi Kata Sandi Baru</span>
+							</div>
+							<input
+								type="password"
+								name="confirm_password"
+								required
+								minlength="8"
+								autocomplete="new-password"
+								class="input input-bordered w-full"
+							/>
+						</label>
+
+						<div class="flex items-center justify-end gap-3 pt-2">
+							if !forced {
+								<a href="/profile" class="btn btn-ghost btn-sm">Batal</a>
+							}
+							<button type="submit" class="btn btn-primary">Simpan Kata Sandi</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+	}
+}

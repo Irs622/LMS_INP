@@ -1,0 +1,96 @@
+package web
+
+templ DashboardPage(p *Principal) {
+	@BaseLayout("Dashboard") {
+		<div class="flex flex-col gap-6">
+			<section class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body gap-4">
+					<div class="flex flex-wrap items-start justify-between gap-4">
+						<div>
+							<p class="text-xs uppercase tracking-wider text-base-content/60 font-semibold">Selamat Datang</p>
+							<h1 class="text-2xl font-bold mt-1">{ p.FullName }</h1>
+							<p class="text-sm text-base-content/70 mt-1">{ p.Email }</p>
+						</div>
+						<div class="flex flex-wrap items-center gap-2">
+							<span class="badge badge-outline">{ CategoryLabel(p.Category) }</span>
+							for _, code := range p.Roles {
+								<span class="badge badge-primary">{ RoleLabel(code) }</span>
+							}
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+				if p.HasRole(RoleLearner) {
+					<a href="/my-courses" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Kursus Saya</h2>
+							<p class="text-sm text-base-content/70">Akses modul belajar, materi unduhan, video pembelajaran, dan jadwal pelatihan Anda.</p>
+						</div>
+					</a>
+				}
+				<a href="/courses" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+					<div class="card-body">
+						<h2 class="card-title text-base">Katalog Kursus</h2>
+						<p class="text-sm text-base-content/70">Jelajahi program pelatihan yang tersedia sesuai kategori akun Anda.</p>
+					</div>
+				</a>
+				if p.HasRole(RoleInstructor) {
+					<a href="/instructor/courses" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Kursus yang Ditugaskan</h2>
+							<p class="text-sm text-base-content/70">Kelola modul, materi pembelajaran, absensi jadwal, dan pantau daftar peserta.</p>
+						</div>
+					</a>
+				}
+				if p.IsAdmin() {
+					<a href="/admin/courses" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Manajemen Kursus</h2>
+							<p class="text-sm text-base-content/70">Buat kursus, atur kebijakan kelulusan, tugaskan instruktur, serta kelola modul &amp; materi.</p>
+						</div>
+					</a>
+					<a href="/admin/schedules" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Jadwal &amp; Absensi Pelatihan</h2>
+							<p class="text-sm text-base-content/70">Atur jadwal online/onsite/hybrid, kuota peserta, dan catat kehadiran.</p>
+						</div>
+					</a>
+					<a href="/admin/enrollments" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Manajemen Enrollment</h2>
+							<p class="text-sm text-base-content/70">Daftarkan peserta aktif ke kursus serta pantau status kepesertaan.</p>
+						</div>
+					</a>
+					<a href="/admin/users" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Manajemen Pengguna</h2>
+							<p class="text-sm text-base-content/70">Buat akun internal, atur role, tangguhkan akun, dan reset password sementara.</p>
+						</div>
+					</a>
+					<a href="/admin/registrations" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Persetujuan Registrasi</h2>
+							<p class="text-sm text-base-content/70">Tinjau, setujui, atau tolak permohonan pendaftaran peserta eksternal.</p>
+						</div>
+					</a>
+				}
+				if p.HasRole(RoleSuperAdmin) {
+					<a href="/admin/roles" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Manajemen Role &amp; RBAC</h2>
+							<p class="text-sm text-base-content/70">Lihat definisi role tetap dan matriks kewenangan sistem.</p>
+						</div>
+					</a>
+				}
+				<a href="/profile" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+					<div class="card-body">
+						<h2 class="card-title text-base">Profil &amp; Keamanan Akun</h2>
+						<p class="text-sm text-base-content/70">Perbarui informasi profil atau ubah kata sandi Anda.</p>
+					</div>
+				</a>
+			</section>
+		</div>
+	}
+}

@@ -1,0 +1,53 @@
+package web
+
+templ HomePage(appEnv string) {
+	@BaseLayout("Beranda") {
+		<section class="hero bg-base-100 rounded-2xl border border-base-300 shadow-sm p-8 lg:p-12">
+			<div class="hero-content flex-col items-start text-left max-w-3xl p-0 gap-6">
+				<div class="badge badge-primary badge-outline font-medium">
+					PT Inpartner Optima Integra
+				</div>
+				<h1 class="text-3xl lg:text-4xl font-bold tracking-tight">
+					Portal Pembelajaran Terpadu INPARTNER LMS
+				</h1>
+				<p class="text-base-content/75 text-base leading-relaxed">
+					Platform terintegrasi untuk manajemen pelatihan internal dan eksternal, pendaftaran peserta, asesmen kompetensi, pelacakan progres belajar, serta penerbitan sertifikat terverifikasi.
+				</p>
+				<div class="flex flex-wrap items-center gap-3">
+					<a href="/courses" class="btn btn-outline">Jelajahi Katalog Kursus</a>
+					if PrincipalFromContext(ctx) != nil {
+						<a href="/dashboard" class="btn btn-primary">Buka Dashboard</a>
+					} else {
+						<a href="/login" class="btn btn-primary">Masuk ke Akun</a>
+						<a href="/register" class="btn btn-ghost">Daftar Peserta Eksternal</a>
+					}
+					<button
+						type="button"
+						class="btn btn-ghost btn-sm"
+						hx-get="/partials/status"
+						hx-target="#status-panel"
+						hx-swap="innerHTML"
+					>
+						Periksa Koneksi Database
+					</button>
+					<span class="badge badge-ghost">Mode: { appEnv }</span>
+				</div>
+				<div id="status-panel" class="w-full">
+					@StatusBadge(false, "Klik tombol di atas untuk menguji konektivitas PostgreSQL via HTMX.")
+				</div>
+			</div>
+		</section>
+	}
+}
+
+templ StatusBadge(healthy bool, message string) {
+	if healthy {
+		<div class="alert alert-success text-sm">
+			<span>{ message }</span>
+		</div>
+	} else {
+		<div class="alert bg-base-200 border border-base-300 text-sm">
+			<span>{ message }</span>
+		</div>
+	}
+}

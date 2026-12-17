@@ -1,0 +1,296 @@
+package registration
+
+import (
+	"fmt"
+	"inpartner-lms/internal/web"
+)
+
+type AdminListVM struct {
+	Items        []RequestRow
+	StatusFilter string
+	Search       string
+	Page         int
+	PageSize     int
+	Total        int
+	Flash        string
+	ErrorMsg     string
+}
+
+func (v AdminListVM) TotalPages() int {
+	if v.Total <= 0 || v.PageSize <= 0 {
+		return 1
+	}
+	pages := (v.Total + v.PageSize - 1) / v.PageSize
+	if pages < 1 {
+		return 1
+	}
+	return pages
+}
+
+templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
+	@web.BaseLayout("Pendaftaran Peserta Eksternal") {
+		<div class="max-w-lg mx-auto mt-4">
+			<div class="card bg-base-100 border border-base-300 shadow-sm">
+				<div class="card-body gap-5">
+					<div>
+						<h1 class="text-2xl font-bold">Pendaftaran Peserta Eksternal</h1>
+						<p class="text-sm text-base-content/70 mt-1">
+							Akun peserta eksternal memerlukan persetujuan administrator sebelum dapat digunakan untuk masuk ke sistem.
+						</p>
+					</div>
+
+					if submitted {
+						<div class="alert alert-success text-sm flex-col items-start gap-2">
+							<span class="font-semibold">Permohonan Pendaftaran Terkirim</span>
+							<span>Terima kasih. Akun Anda telah dibuat dengan status menunggu persetujuan administrator INPARTNER. Silakan hubungi koordinator pelatihan jika memerlukan percepatan aktivasi.</span>
+							<a href="/login" class="btn btn-sm btn-outline mt-2">Ke Halaman Masuk</a>
+						</div>
+					} else {
+						if errMsg != "" {
+							<div class="alert alert-error text-sm">
+								<span>{ errMsg }</span>
+							</div>
+						}
+
+						<form method="post" action="/register" class="flex flex-col gap-4">
+							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Nama Lengkap *</span></div>
+								<input type="text" name="full_name" value={ in.FullName } required class="input input-bordered w-full"/>
+							</label>
+
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Email *</span></div>
+								<input type="email" name="email" value={ in.Email } required autocomplete="email" class="input input-bordered w-full"/>
+							</label>
+
+							<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+								<label class="form-control w-full">
+									<div class="label"><span class="label-text font-medium">Instansi / Perusahaan</span></div>
+									<input type="text" name="organization_name" value={ in.OrganizationName } class="input input-bordered w-full"/>
+								</label>
+
+								<label class="form-control w-full">
+									<div class="label"><span class="label-text font-medium">Nomor Telepon / WhatsApp</span></div>
+									<input type="text" name="phone" value={ in.Phone } class="input input-bordered w-full"/>
+								</label>
+							</div>
+
+							<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+								<label class="form-control w-full">
+									<div class="label"><span class="label-text font-medium">Kata Sandi (min. 8 karakter) *</span></div>
+									<input type="password" name="password" required minlength="8" autocomplete="new-password" class="input input-bordered w-full"/>
+								</label>
+
+								<label class="form-control w-full">
+									<div class="label"><span class="label-text font-medium">Konfirmasi Kata Sandi *</span></div>
+									<input type="password" name="password_confirm" required minlength="8" autocomplete="new-password" class="input input-bordered w-full"/>
+								</label>
+							</div>
+
+							<label class="form-control w-full">
+								<div class="label"><span class="label-text font-medium">Catatan Pendaftar (opsional)</span></div>
+								<textarea name="applicant_notes" rows="2" class="textarea textarea-bordered w-full" placeholder="Program pelatihan yang ingin diikuti atau keterangan tambahan">{ in.ApplicantNotes }</textarea>
+							</label>
+
+							<button type="submit" class="btn btn-primary w-full mt-2">Kirim Permohonan Pendaftaran</button>
+						</form>
+
+						<p class="text-sm text-center text-base-content/75">
+							Sudah memiliki akun aktif?
+							<a href="/login" class="link link-primary font-medium">Masuk di sini</a>
+						</p>
+					}
+				</div>
+			</div>
+		</div>
+	}
+}
+
+templ AdminRegistrationsPage(vm AdminListVM) {
+	@web.BaseLayout("Persetujuan Registrasi Eksternal") {
+		<div class="flex flex-col gap-6">
+			<div>
+				<h1 class="text-2xl font-bold">Persetujuan Registrasi Eksternal</h1>
+				<p class="text-sm text-base-content/70 mt-1">
+					Tinjau permohonan akun eksternal. Persetujuan akan mengaktifkan akun dan memberikan role Peserta tanpa mendaftarkan ke kursus secara otomatis.
+				</p>
+			</div>
+
+			<form
+				method="get"
+				action="/admin/registrations"
+				hx-get="/admin/registrations"
+				hx-target="#registrations-table"
+				hx-swap="innerHTML"
+				hx-push-url="true"
+				class="card bg-base-100 border border-base-300 shadow-xs"
+			>
+				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
+					<label class="form-control flex-1 min-w-56">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Nama / Email / Instansi</span></div>
+						<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full"/>
+					</label>
+					<label class="form-control w-48">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Status Permohonan</span></div>
+						<select name="status" class="select select-bordered select-sm w-full">
+							<option value="pending" selected?={ vm.StatusFilter == "pending" }>Menunggu Persetujuan</option>
+							<option value="approved" selected?={ vm.StatusFilter == "approved" }>Disetujui</option>
+							<option value="rejected" selected?={ vm.StatusFilter == "rejected" }>Ditolak</option>
+							<option value="all" selected?={ vm.StatusFilter == "all" }>Semua Status</option>
+						</select>
+					</label>
+					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+				</div>
+			</form>
+
+			<div id="registrations-table">
+				@RegistrationsTablePartial(vm)
+			</div>
+		</div>
+	}
+}
+
+templ RegistrationsTablePartial(vm AdminListVM) {
+	<div class="flex flex-col gap-4">
+		if vm.Flash != "" {
+			<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+		}
+		if vm.ErrorMsg != "" {
+			<div class="alert alert-error text-sm"><span>{ vm.ErrorMsg }</span></div>
+		}
+
+		<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+			<div class="overflow-x-auto">
+				<table class="table table-zebra text-sm">
+					<thead>
+						<tr>
+							<th>Pendaftar</th>
+							<th>Instansi &amp; Kontak</th>
+							<th>Catatan</th>
+							<th>Status</th>
+							<th>Tinjauan / Aksi</th>
+						</tr>
+					</thead>
+					<tbody>
+						if len(vm.Items) == 0 {
+							<tr>
+								<td colspan="5" class="text-center py-8 text-base-content/60">
+									Tidak ada permohonan registrasi untuk filter ini.
+								</td>
+							</tr>
+						} else {
+							for _, item := range vm.Items {
+								<tr>
+									<td>
+										<div class="font-semibold">{ item.FullName }</div>
+										<div class="text-xs text-base-content/70">{ item.Email }</div>
+										<div class="text-xs text-base-content/50 mt-0.5">{ item.CreatedAt.Format("02 Jan 2006 15:04") }</div>
+									</td>
+									<td>
+										if item.OrganizationName != "" {
+											<div>{ item.OrganizationName }</div>
+										} else {
+											<div class="text-base-content/40">—</div>
+										}
+										if item.Phone != "" {
+											<div class="text-xs text-base-content/70">{ item.Phone }</div>
+										}
+									</td>
+									<td class="max-w-xs">
+										if item.ApplicantNotes != "" {
+											<p class="text-xs text-base-content/80 whitespace-pre-wrap">{ item.ApplicantNotes }</p>
+										} else {
+											<span class="text-xs text-base-content/40">Tidak ada catatan</span>
+										}
+									</td>
+									<td>
+										if item.Status == "pending" {
+											<span class="badge badge-warning badge-sm">Menunggu</span>
+										} else if item.Status == "approved" {
+											<span class="badge badge-success badge-sm">Disetujui</span>
+										} else {
+											<span class="badge badge-error badge-sm">Ditolak</span>
+										}
+									</td>
+									<td class="min-w-64">
+										if item.Status == "pending" {
+											<div class="flex flex-col gap-2">
+												<form
+													method="post"
+													action={ templ.SafeURL(fmt.Sprintf("/admin/registrations/%d/approve", item.ID)) }
+													hx-post={ fmt.Sprintf("/admin/registrations/%d/approve", item.ID) }
+													hx-target="#registrations-table"
+													hx-swap="innerHTML"
+													hx-confirm={ fmt.Sprintf("Setujui registrasi %s (%s)? Akun akan langsung diaktifkan.", item.FullName, item.Email) }
+													class="flex gap-2"
+												>
+													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+													<input type="hidden" name="current_status" value={ vm.StatusFilter }/>
+													<input type="hidden" name="q" value={ vm.Search }/>
+													<input type="text" name="review_notes" placeholder="Catatan opsional" class="input input-bordered input-xs flex-1"/>
+													<button type="submit" class="btn btn-success btn-xs">Setujui</button>
+												</form>
+												<form
+													method="post"
+													action={ templ.SafeURL(fmt.Sprintf("/admin/registrations/%d/reject", item.ID)) }
+													hx-post={ fmt.Sprintf("/admin/registrations/%d/reject", item.ID) }
+													hx-target="#registrations-table"
+													hx-swap="innerHTML"
+													hx-confirm={ fmt.Sprintf("Tolak registrasi %s (%s)? Akun tetap tidak aktif.", item.FullName, item.Email) }
+													class="flex gap-2"
+												>
+													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+													<input type="hidden" name="current_status" value={ vm.StatusFilter }/>
+													<input type="hidden" name="q" value={ vm.Search }/>
+													<input type="text" name="review_notes" required placeholder="Alasan penolakan (wajib)" class="input input-bordered input-xs flex-1"/>
+													<button type="submit" class="btn btn-error btn-outline btn-xs">Tolak</button>
+												</form>
+											</div>
+										} else {
+											<div class="text-xs text-base-content/75">
+												<div>Oleh: <span class="font-medium">{ item.ReviewerName }</span></div>
+												if item.ReviewedAt != nil {
+													<div>{ item.ReviewedAt.Format("02 Jan 2006 15:04") }</div>
+												}
+												if item.ReviewNotes != "" {
+													<div class="mt-1 italic text-base-content/65">"{ item.ReviewNotes }"</div>
+												}
+											</div>
+										}
+									</td>
+								</tr>
+							}
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		if vm.TotalPages() > 1 {
+			<div class="flex items-center justify-between text-xs text-base-content/70">
+				<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
+				<div class="join">
+					if vm.Page > 1 {
+						<a
+							href={ templ.SafeURL(fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page-1)) }
+							hx-get={ fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page-1) }
+							hx-target="#registrations-table"
+							hx-swap="innerHTML"
+							class="join-item btn btn-xs"
+						>Sebelumnya</a>
+					}
+					if vm.Page < vm.TotalPages() {
+						<a
+							href={ templ.SafeURL(fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page+1)) }
+							hx-get={ fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page+1) }
+							hx-target="#registrations-table"
+							hx-swap="innerHTML"
+							class="join-item btn btn-xs"
+						>Berikutnya</a>
+					}
+				</div>
+			</div>
+		}
+	</div>
+}

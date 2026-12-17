@@ -1,0 +1,234 @@
+package role
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/web"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrInvalidRole        = errors.New("role tidak valid")
+	ErrEmptyRoles         = errors.New("minimal satu role harus dipilih")
+	ErrSuperAdminRequired = errors.New("hanya Super Admin yang dapat mengelola role Super Admin")
+	ErrLastSuperAdmin     = errors.New("tidak dapat mencabut role Super Admin terakhir yang aktif")
+)
+
+var validRoleCodes = map[string]struct{}{
+	web.RoleSuperAdmin:    {},
+	web.RoleLearningAdmin: {},
+	web.RoleInstructor:    {},
+	web.RoleLearner:       {},
+}
+
+// Role represents a fixed RBAC role definition with optional active user count.
+type Role struct {
+	ID          int64
+	Code        string
+	Name        string
+	Description string
+	UserCount   int
+}
+
+// Service manages RBAC roles and user role assignments.
+type Service struct {
+	pool *pgxpool.Pool
+}
+
+// NewService constructs a role Service.
+func NewService(pool *pgxpool.Pool) *Service {
+	return &Service{pool: pool}
+}
+
+// ListAll returns all defined RBAC roles ordered by ID.
+func (s *Service) ListAll(ctx context.Context) ([]Role, error) {
+	const q = `SELECT id, code, name, description FROM roles ORDER BY id ASC`
+	rows, err := s.pool.Query(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("list roles: %w", err)
+	}
+	defer rows.Close()
+
+	var roles []Role
+	for rows.Next() {
+		var r Role
+		if err := rows.Scan(&r.ID, &r.Code, &r.Name, &r.Description); err != nil {
+			return nil, fmt.Errorf("scan role: %w", err)
+		}
+		roles = append(roles, r)
+	}
+	return roles, rows.Err()
+}
+
+// ListWithCounts returns all roles along with assigned user counts.
+func (s *Service) ListWithCounts(ctx context.Context) ([]Role, error) {
+	const q = `
+		SELECT r.id, r.code, r.name, r.description, COUNT(ur.user_id)::int AS user_count
+		FROM roles r
+		LEFT JOIN user_roles ur ON ur.role_id = r.id
+		GROUP BY r.id, r.code, r.name, r.description
+		ORDER BY r.id ASC
+	`
+	rows, err := s.pool.Query(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("list roles with counts: %w", err)
+	}
+	defer rows.Close()
+
+	var roles []Role
+	for rows.Next() {
+		var r Role
+		if err := rows.Scan(&r.ID, &r.Code, &r.Name, &r.Description, &r.UserCount); err != nil {
+			return nil, fmt.Errorf("scan role with count: %w", err)
+		}
+		roles = append(roles, r)
+	}
+	return roles, rows.Err()
+}
+
+// AssignRolesTx atomically replaces targetUserID's roles inside tx while enforcing RBAC invariants.
+func (s *Service) AssignRolesTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	actorID int64,
+	actorIsSuperAdmin bool,
+	targetUserID int64,
+	roleCodes []string,
+	ip string,
+) error {
+	cleanCodes, err := normalizeAndValidateCodes(roleCodes)
+	if err != nil {
+		return err
+	}
+
+	currentCodes, err := loadUserRolesTx(ctx, tx, targetUserID)
+	if err != nil {
+		return err
+	}
+
+	hadSuperAdmin := slices.Contains(currentCodes, web.RoleSuperAdmin)
+	willHaveSuperAdmin := slices.Contains(cleanCodes, web.RoleSuperAdmin)
+
+	if (hadSuperAdmin || willHaveSuperAdmin) && !actorIsSuperAdmin {
+		return ErrSuperAdminRequired
+	}
+
+	if hadSuperAdmin && !willHaveSuperAdmin {
+		var otherActiveSuperAdmins int
+		const countQ = `
+			SELECT COUNT(*)::int
+			FROM user_roles ur
+			JOIN users u ON u.id = ur.user_id
+			JOIN roles r ON r.id = ur.role_id
+			WHERE r.code = $1 AND u.status = 'active' AND u.id <> $2
+		`
+		if err := tx.QueryRow(ctx, countQ, web.RoleSuperAdmin, targetUserID).Scan(&otherActiveSuperAdmins); err != nil {
+			return fmt.Errorf("check remaining super admins: %w", err)
+		}
+		if otherActiveSuperAdmins == 0 {
+			return ErrLastSuperAdmin
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM user_roles WHERE user_id = $1`, targetUserID); err != nil {
+		return fmt.Errorf("clear existing user_roles: %w", err)
+	}
+
+	const insertQ = `
+		INSERT INTO user_roles (user_id, role_id, assigned_by)
+		SELECT $1, id, $2
+		FROM roles
+		WHERE code = ANY($3)
+	`
+	tag, err := tx.Exec(ctx, insertQ, targetUserID, actorID, cleanCodes)
+	if err != nil {
+		return fmt.Errorf("insert user_roles: %w", err)
+	}
+	if int(tag.RowsAffected()) != len(cleanCodes) {
+		return ErrInvalidRole
+	}
+
+	if err := audit.Write(ctx, tx, audit.Entry{
+		ActorUserID: &actorID,
+		Action:      "role.assigned",
+		EntityType:  "user",
+		EntityID:    &targetUserID,
+		Metadata: map[string]any{
+			"previous_roles": currentCodes,
+			"new_roles":      cleanCodes,
+		},
+		IPAddress: ip,
+	}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func normalizeAndValidateCodes(codes []string) ([]string, error) {
+	seen := make(map[string]struct{}, len(codes))
+	clean := make([]string, 0, len(codes))
+	for _, c := range codes {
+		if _, ok := validRoleCodes[c]; !ok {
+			return nil, ErrInvalidRole
+		}
+		if _, dup := seen[c]; !dup {
+			seen[c] = struct{}{}
+			clean = append(clean, c)
+		}
+	}
+	if len(clean) == 0 {
+		return nil, ErrEmptyRoles
+	}
+	return clean, nil
+}
+
+func loadUserRolesTx(ctx context.Context, tx pgx.Tx, userID int64) ([]string, error) {
+	const q = `
+		SELECT r.code
+		FROM user_roles ur
+		JOIN roles r ON r.id = ur.role_id
+		WHERE ur.user_id = $1
+		ORDER BY r.id ASC
+	`
+	rows, err := tx.Query(ctx, q, userID)
+	if err != nil {
+		return nil, fmt.Errorf("load user roles: %w", err)
+	}
+	defer rows.Close()
+
+	var codes []string
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, fmt.Errorf("scan user role: %w", err)
+		}
+		codes = append(codes, code)
+	}
+	return codes, rows.Err()
+}
+
+// IsValidRoleCode reports whether code is one of the 4 system roles.
+func IsValidRoleCode(code string) bool {
+	_, ok := validRoleCodes[code]
+	return ok
+}
+
+// HTTPStatusForError maps role domain errors to HTTP status codes.
+func HTTPStatusForError(err error) int {
+	switch {
+	case errors.Is(err, ErrSuperAdminRequired):
+		return http.StatusForbidden
+	case errors.Is(err, ErrEmptyRoles), errors.Is(err, ErrInvalidRole), errors.Is(err, ErrLastSuperAdmin):
+		return http.StatusUnprocessableEntity
+	default:
+		return http.StatusInternalServerError
+	}
+}

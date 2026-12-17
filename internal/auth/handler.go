@@ -1,0 +1,192 @@
+package auth
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"inpartner-lms/internal/web"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// Handler serves login, logout, and password change endpoints.
+type Handler struct {
+	svc         *Service
+	rateLimiter *web.LoginRateLimiter
+	cookieName  string
+	sessionTTL  time.Duration
+	isProd      bool
+}
+
+// NewHandler constructs an auth Handler.
+func NewHandler(svc *Service, rateLimiter *web.LoginRateLimiter, cookieName string, sessionTTL time.Duration, isProd bool) *Handler {
+	return &Handler{
+		svc:         svc,
+		rateLimiter: rateLimiter,
+		cookieName:  cookieName,
+		sessionTTL:  sessionTTL,
+		isProd:      isProd,
+	}
+}
+
+// RegisterRoutes mounts auth routes onto r.
+func (h *Handler) RegisterRoutes(r chi.Router) {
+	r.Get("/login", h.showLogin)
+	r.Post("/login", h.submitLogin)
+
+	r.With(web.RequireAuth).Post("/logout", h.logout)
+	r.With(web.RequireAuth).Get("/profile/change-password", h.showChangePassword)
+	r.With(web.RequireAuth).Post("/profile/change-password", h.submitChangePassword)
+}
+
+func (h *Handler) showLogin(w http.ResponseWriter, r *http.Request) {
+	if p := web.PrincipalFromContext(r.Context()); p != nil {
+		web.Redirect(w, r, "/dashboard")
+		return
+	}
+
+	notice := ""
+	switch r.URL.Query().Get("notice") {
+	case "logout":
+		notice = "Anda telah berhasil keluar."
+	case "registered":
+		notice = "Pendaftaran berhasil dikirim. Akun Anda akan aktif setelah disetujui oleh administrator."
+	}
+
+	web.Render(w, r, http.StatusOK, LoginPage("", "", notice))
+}
+
+func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, LoginPage("", "Permintaan tidak valid.", ""))
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+	password := r.FormValue("password")
+	ip := web.ClientIP(r)
+	ipKey := "ip:" + ip
+	emailKey := "email:" + email
+
+	if !h.rateLimiter.Allow(ipKey) || (email != "" && !h.rateLimiter.Allow(emailKey)) {
+		web.Render(w, r, http.StatusTooManyRequests, LoginPage(
+			email,
+			"Terlalu banyak percobaan masuk yang gagal. Silakan tunggu beberapa menit sebelum mencoba lagi.",
+			"",
+		))
+		return
+	}
+
+	rawToken, principal, err := h.svc.Authenticate(r.Context(), email, password, ip, r.UserAgent())
+	if err != nil {
+		h.rateLimiter.RecordFailure(ipKey)
+		if email != "" {
+			h.rateLimiter.RecordFailure(emailKey)
+		}
+
+		status := http.StatusUnauthorized
+		msg := "Email atau kata sandi tidak valid."
+		switch {
+		case errors.Is(err, ErrAccountInactive):
+			status = http.StatusForbidden
+			msg = err.Error()
+		case errors.Is(err, ErrAccountSuspended):
+			status = http.StatusForbidden
+			msg = err.Error()
+		case !errors.Is(err, ErrInvalidCredentials):
+			slog.Error("authenticate failed", "error", err)
+			status = http.StatusInternalServerError
+			msg = "Terjadi kesalahan sistem saat memproses login."
+		}
+
+		web.Render(w, r, status, LoginPage(email, msg, ""))
+		return
+	}
+
+	h.rateLimiter.Reset(ipKey)
+	h.rateLimiter.Reset(emailKey)
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     h.cookieName,
+		Value:    rawToken,
+		Path:     "/",
+		Expires:  time.Now().Add(h.sessionTTL),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProd,
+	})
+
+	if principal.MustChangePassword {
+		web.Redirect(w, r, "/profile/change-password")
+		return
+	}
+	web.Redirect(w, r, "/dashboard")
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	if p != nil {
+		if err := h.svc.Logout(r.Context(), p.SessionID, p.UserID, web.ClientIP(r)); err != nil {
+			slog.Error("logout error", "user_id", p.UserID, "error", err)
+		}
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     h.cookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProd,
+	})
+
+	web.Redirect(w, r, "/login?notice=logout")
+}
+
+func (h *Handler) showChangePassword(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	web.Render(w, r, http.StatusOK, ChangePasswordPage(p.MustChangePassword, "", ""))
+}
+
+func (h *Handler) submitChangePassword(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, ChangePasswordPage(p.MustChangePassword, "Permintaan tidak valid.", ""))
+		return
+	}
+
+	currentPassword := r.FormValue("current_password")
+	newPassword := r.FormValue("new_password")
+	confirmPassword := r.FormValue("confirm_password")
+
+	if newPassword != confirmPassword {
+		web.Render(w, r, http.StatusUnprocessableEntity, ChangePasswordPage(p.MustChangePassword, "Konfirmasi kata sandi baru tidak cocok.", ""))
+		return
+	}
+
+	err := h.svc.ChangePassword(r.Context(), p.UserID, p.SessionID, currentPassword, newPassword, web.ClientIP(r))
+	if err != nil {
+		status := http.StatusUnprocessableEntity
+		msg := err.Error()
+		if errors.Is(err, ErrInvalidCredentials) {
+			msg = "Kata sandi saat ini tidak sesuai."
+		} else if !errors.Is(err, ErrWeakPassword) && !errors.Is(err, ErrSamePassword) {
+			slog.Error("change password error", "user_id", p.UserID, "error", err)
+			status = http.StatusInternalServerError
+			msg = "Gagal memperbarui kata sandi."
+		}
+		web.Render(w, r, status, ChangePasswordPage(p.MustChangePassword, msg, ""))
+		return
+	}
+
+	if p.MustChangePassword {
+		web.Redirect(w, r, "/dashboard")
+		return
+	}
+	web.Render(w, r, http.StatusOK, ChangePasswordPage(false, "", "Kata sandi berhasil diperbarui. Sesi lain pada perangkat lain telah dicabut."))
+}

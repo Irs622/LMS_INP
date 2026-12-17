@@ -1,0 +1,88 @@
+package role
+
+import (
+	"fmt"
+	"inpartner-lms/internal/web"
+)
+
+templ RolesPage(roles []Role) {
+	@web.BaseLayout("Manajemen Role & RBAC") {
+		<div class="flex flex-col gap-6">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div>
+					<h1 class="text-2xl font-bold">Manajemen Role &amp; Matriks RBAC</h1>
+					<p class="text-sm text-base-content/70 mt-1">
+						Empat role tetap sistem dan rincian kewenangan yang ditegakkan oleh backend. Penugasan role dilakukan melalui menu Manajemen Pengguna.
+					</p>
+				</div>
+				<a href="/admin/users" class="btn btn-primary btn-sm">Kelola Role Pengguna</a>
+			</div>
+
+			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+				for _, r := range roles {
+					<div class="card bg-base-100 border border-base-300 shadow-xs">
+						<div class="card-body gap-2">
+							<div class="flex items-center justify-between gap-2">
+								<h2 class="card-title text-base">{ r.Name }</h2>
+								<span class="badge badge-primary badge-outline">{ fmt.Sprintf("%d pengguna", r.UserCount) }</span>
+							</div>
+							<p class="text-xs font-mono text-base-content/60">{ r.Code }</p>
+							<p class="text-sm text-base-content/80">{ r.Description }</p>
+						</div>
+					</div>
+				}
+			</div>
+
+			<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+				<div class="card-body p-0">
+					<div class="px-6 py-4 border-b border-base-300">
+						<h2 class="font-semibold text-base">Matriks Kewenangan Sistem</h2>
+					</div>
+					<div class="overflow-x-auto">
+						<table class="table table-zebra text-sm">
+							<thead>
+								<tr>
+									<th>Kemampuan / Resource</th>
+									<th>Super Admin</th>
+									<th>Admin Pembelajaran</th>
+									<th>Instruktur</th>
+									<th>Peserta</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>Manajemen Role &amp; Pengaturan Sistem</td>
+									<td><span class="badge badge-success badge-sm">Penuh</span></td>
+									<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
+									<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
+									<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
+								</tr>
+								<tr>
+									<td>Manajemen User Non-Super Admin &amp; Approval Registrasi</td>
+									<td><span class="badge badge-success badge-sm">Penuh</span></td>
+									<td><span class="badge badge-info badge-sm">Kelola</span></td>
+									<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
+									<td><span class="badge badge-ghost badge-sm">Profil Sendiri</span></td>
+								</tr>
+								<tr>
+									<td>Kursus, Modul, Materi, Jadwal &amp; Enrollment</td>
+									<td><span class="badge badge-success badge-sm">Penuh</span></td>
+									<td><span class="badge badge-info badge-sm">Kelola</span></td>
+									<td><span class="badge badge-warning badge-sm">Kursus Ditugaskan</span></td>
+									<td><span class="badge badge-ghost badge-sm">Kursus Diikuti</span></td>
+								</tr>
+								<tr>
+									<td>Asesmen, Progres, Sertifikat &amp; Laporan</td>
+									<td><span class="badge badge-success badge-sm">Penuh</span></td>
+									<td><span class="badge badge-info badge-sm">Kelola</span></td>
+									<td><span class="badge badge-warning badge-sm">Kursus Ditugaskan</span></td>
+									<td><span class="badge badge-ghost badge-sm">Milik Sendiri</span></td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</div>
+		</div>
+	}
+}
