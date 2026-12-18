@@ -13,20 +13,43 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// SeedAccount describes an initial user account configured via environment variables.
+type SeedAccount struct {
+	Role             string
+	Category         string
+	OrganizationName string
+	Email            string
+	FullName         string
+	Password         string
+}
+
 // Config holds typed runtime settings loaded from environment variables.
 type Config struct {
-	AppEnv            string
-	AppAddr           string
-	BaseURL           string
-	DatabaseURL       string
-	StorageDir        string
-	SessionCookieName string
-	SessionTTL        time.Duration
-	LogLevel          string
-	TrustedProxies    []netip.Prefix
-	SeedAdminEmail    string
-	SeedAdminName     string
-	SeedAdminPassword string
+	AppEnv                      string
+	AppAddr                     string
+	BaseURL                     string
+	DatabaseURL                 string
+	StorageDir                  string
+	SessionCookieName           string
+	SessionTTL                  time.Duration
+	LogLevel                    string
+	TrustedProxies              []netip.Prefix
+	SeedAdminEmail              string
+	SeedAdminName               string
+	SeedAdminPassword           string
+	SeedLearningAdminEmail      string
+	SeedLearningAdminName       string
+	SeedLearningAdminPassword   string
+	SeedInstructorEmail         string
+	SeedInstructorName          string
+	SeedInstructorPassword      string
+	SeedLearnerEmail            string
+	SeedLearnerName             string
+	SeedLearnerPassword         string
+	SeedExternalLearnerEmail    string
+	SeedExternalLearnerName     string
+	SeedExternalLearnerPassword string
+	SeedExternalLearnerOrg      string
 }
 
 // Load reads optional .env in the working directory and parses validated configuration.
@@ -47,9 +70,22 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		StorageDir:        envOrDefault(getenv, "STORAGE_DIR", "./storage"),
 		SessionCookieName: envOrDefault(getenv, "SESSION_COOKIE_NAME", "inpartner_session"),
 		LogLevel:          strings.ToLower(envOrDefault(getenv, "LOG_LEVEL", "info")),
-		SeedAdminEmail:    strings.ToLower(strings.TrimSpace(getenv("SEED_ADMIN_EMAIL"))),
-		SeedAdminName:     strings.TrimSpace(getenv("SEED_ADMIN_NAME")),
-		SeedAdminPassword: getenv("SEED_ADMIN_PASSWORD"),
+		SeedAdminEmail:              strings.ToLower(strings.TrimSpace(getenv("SEED_ADMIN_EMAIL"))),
+		SeedAdminName:               strings.TrimSpace(getenv("SEED_ADMIN_NAME")),
+		SeedAdminPassword:           getenv("SEED_ADMIN_PASSWORD"),
+		SeedLearningAdminEmail:      strings.ToLower(strings.TrimSpace(getenv("SEED_LEARNING_ADMIN_EMAIL"))),
+		SeedLearningAdminName:       strings.TrimSpace(getenv("SEED_LEARNING_ADMIN_NAME")),
+		SeedLearningAdminPassword:   getenv("SEED_LEARNING_ADMIN_PASSWORD"),
+		SeedInstructorEmail:         strings.ToLower(strings.TrimSpace(getenv("SEED_INSTRUCTOR_EMAIL"))),
+		SeedInstructorName:          strings.TrimSpace(getenv("SEED_INSTRUCTOR_NAME")),
+		SeedInstructorPassword:      getenv("SEED_INSTRUCTOR_PASSWORD"),
+		SeedLearnerEmail:            strings.ToLower(strings.TrimSpace(getenv("SEED_LEARNER_EMAIL"))),
+		SeedLearnerName:             strings.TrimSpace(getenv("SEED_LEARNER_NAME")),
+		SeedLearnerPassword:         getenv("SEED_LEARNER_PASSWORD"),
+		SeedExternalLearnerEmail:    strings.ToLower(strings.TrimSpace(getenv("SEED_EXTERNAL_LEARNER_EMAIL"))),
+		SeedExternalLearnerName:     strings.TrimSpace(getenv("SEED_EXTERNAL_LEARNER_NAME")),
+		SeedExternalLearnerPassword: getenv("SEED_EXTERNAL_LEARNER_PASSWORD"),
+		SeedExternalLearnerOrg:      strings.TrimSpace(getenv("SEED_EXTERNAL_LEARNER_ORG")),
 	}
 
 	ttlHoursStr := envOrDefault(getenv, "SESSION_TTL_HOURS", "24")
@@ -104,6 +140,95 @@ func (c Config) Validate() error {
 // IsProduction reports whether the application runs in production mode.
 func (c Config) IsProduction() bool {
 	return c.AppEnv == "production"
+}
+
+// SeedAccounts returns the required super_admin seed account followed by any configured optional role accounts.
+func (c Config) SeedAccounts() ([]SeedAccount, error) {
+	if c.SeedAdminEmail == "" || c.SeedAdminName == "" || c.SeedAdminPassword == "" {
+		return nil, errors.New("SEED_ADMIN_EMAIL, SEED_ADMIN_NAME, and SEED_ADMIN_PASSWORD are required")
+	}
+
+	accounts := []SeedAccount{
+		{
+			Role:             "super_admin",
+			Category:         "internal",
+			OrganizationName: "PT Inpartner Optima Integra",
+			Email:            c.SeedAdminEmail,
+			FullName:         c.SeedAdminName,
+			Password:         c.SeedAdminPassword,
+		},
+	}
+
+	extOrg := c.SeedExternalLearnerOrg
+	if extOrg == "" {
+		extOrg = "PT Mitra Eksternal"
+	}
+
+	optional := []struct {
+		prefix   string
+		role     string
+		category string
+		org      string
+		email    string
+		name     string
+		password string
+	}{
+		{
+			prefix:   "SEED_LEARNING_ADMIN",
+			role:     "learning_admin",
+			category: "internal",
+			org:      "PT Inpartner Optima Integra",
+			email:    c.SeedLearningAdminEmail,
+			name:     c.SeedLearningAdminName,
+			password: c.SeedLearningAdminPassword,
+		},
+		{
+			prefix:   "SEED_INSTRUCTOR",
+			role:     "instructor",
+			category: "internal",
+			org:      "PT Inpartner Optima Integra",
+			email:    c.SeedInstructorEmail,
+			name:     c.SeedInstructorName,
+			password: c.SeedInstructorPassword,
+		},
+		{
+			prefix:   "SEED_LEARNER",
+			role:     "learner",
+			category: "internal",
+			org:      "PT Inpartner Optima Integra",
+			email:    c.SeedLearnerEmail,
+			name:     c.SeedLearnerName,
+			password: c.SeedLearnerPassword,
+		},
+		{
+			prefix:   "SEED_EXTERNAL_LEARNER",
+			role:     "learner",
+			category: "external",
+			org:      extOrg,
+			email:    c.SeedExternalLearnerEmail,
+			name:     c.SeedExternalLearnerName,
+			password: c.SeedExternalLearnerPassword,
+		},
+	}
+
+	for _, opt := range optional {
+		if opt.email == "" && opt.name == "" && opt.password == "" {
+			continue
+		}
+		if opt.email == "" || opt.name == "" || opt.password == "" {
+			return nil, fmt.Errorf("%s_EMAIL, %s_NAME, and %s_PASSWORD must all be set together", opt.prefix, opt.prefix, opt.prefix)
+		}
+		accounts = append(accounts, SeedAccount{
+			Role:             opt.role,
+			Category:         opt.category,
+			OrganizationName: opt.org,
+			Email:            opt.email,
+			FullName:         opt.name,
+			Password:         opt.password,
+		})
+	}
+
+	return accounts, nil
 }
 
 // NewLogger constructs a structured slog.Logger configured for the runtime environment.

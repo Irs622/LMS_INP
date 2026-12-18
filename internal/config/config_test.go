@@ -132,3 +132,93 @@ func TestLoadFromEnv_TrustedProxies(t *testing.T) {
 		}
 	})
 }
+
+func TestConfig_SeedAccounts(t *testing.T) {
+	t.Run("missing super_admin vars fails", func(t *testing.T) {
+		cfg, err := LoadFromEnv(func(k string) string {
+			if k == "DATABASE_URL" {
+				return "postgres://u:p@127.0.0.1:5432/db"
+			}
+			return ""
+		})
+		if err != nil {
+			t.Fatalf("LoadFromEnv: %v", err)
+		}
+		if _, err := cfg.SeedAccounts(); err == nil {
+			t.Fatal("expected error when SEED_ADMIN_* is missing")
+		}
+	})
+
+	t.Run("only super_admin configured returns 1 account", func(t *testing.T) {
+		env := map[string]string{
+			"DATABASE_URL":        "postgres://u:p@127.0.0.1:5432/db",
+			"SEED_ADMIN_EMAIL":    "Admin@Inpartner.co.id",
+			"SEED_ADMIN_NAME":     "Super Admin",
+			"SEED_ADMIN_PASSWORD": "ChangeMe123!",
+		}
+		cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatalf("LoadFromEnv: %v", err)
+		}
+		accounts, err := cfg.SeedAccounts()
+		if err != nil {
+			t.Fatalf("SeedAccounts: %v", err)
+		}
+		if len(accounts) != 1 || accounts[0].Role != "super_admin" || accounts[0].Email != "admin@inpartner.co.id" {
+			t.Fatalf("unexpected accounts: %+v", accounts)
+		}
+	})
+
+	t.Run("all 5 role and category accounts configured", func(t *testing.T) {
+		env := map[string]string{
+			"DATABASE_URL":                   "postgres://u:p@127.0.0.1:5432/db",
+			"SEED_ADMIN_EMAIL":               "admin@inpartner.co.id",
+			"SEED_ADMIN_NAME":                "Super Admin",
+			"SEED_ADMIN_PASSWORD":            "Pass1!",
+			"SEED_LEARNING_ADMIN_EMAIL":      "learning.admin@inpartner.co.id",
+			"SEED_LEARNING_ADMIN_NAME":       "Learning Admin",
+			"SEED_LEARNING_ADMIN_PASSWORD":   "Pass2!",
+			"SEED_INSTRUCTOR_EMAIL":          "instructor@inpartner.co.id",
+			"SEED_INSTRUCTOR_NAME":           "Instruktur",
+			"SEED_INSTRUCTOR_PASSWORD":       "Pass3!",
+			"SEED_LEARNER_EMAIL":             "learner@inpartner.co.id",
+			"SEED_LEARNER_NAME":              "Peserta Internal",
+			"SEED_LEARNER_PASSWORD":          "Pass4!",
+			"SEED_EXTERNAL_LEARNER_EMAIL":    "eksternal@mitra.co.id",
+			"SEED_EXTERNAL_LEARNER_NAME":     "Peserta Eksternal",
+			"SEED_EXTERNAL_LEARNER_PASSWORD": "Pass5!",
+			"SEED_EXTERNAL_LEARNER_ORG":      "PT Mitra Nusantara",
+		}
+		cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatalf("LoadFromEnv: %v", err)
+		}
+		accounts, err := cfg.SeedAccounts()
+		if err != nil {
+			t.Fatalf("SeedAccounts: %v", err)
+		}
+		if len(accounts) != 5 {
+			t.Fatalf("expected 5 accounts, got %d", len(accounts))
+		}
+		if accounts[4].Role != "learner" || accounts[4].Category != "external" || accounts[4].OrganizationName != "PT Mitra Nusantara" {
+			t.Fatalf("unexpected external learner account: %+v", accounts[4])
+		}
+	})
+
+	t.Run("partial optional account returns validation error", func(t *testing.T) {
+		env := map[string]string{
+			"DATABASE_URL":          "postgres://u:p@127.0.0.1:5432/db",
+			"SEED_ADMIN_EMAIL":      "admin@inpartner.co.id",
+			"SEED_ADMIN_NAME":       "Super Admin",
+			"SEED_ADMIN_PASSWORD":   "Pass1!",
+			"SEED_INSTRUCTOR_EMAIL": "instructor@inpartner.co.id",
+		}
+		cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatalf("LoadFromEnv: %v", err)
+		}
+		if _, err := cfg.SeedAccounts(); err == nil {
+			t.Fatal("expected error for partial SEED_INSTRUCTOR_* config")
+		}
+	})
+}

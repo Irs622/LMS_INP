@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"inpartner-lms/internal/database"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
@@ -23,12 +25,13 @@ func main() {
 	}
 	logger := cfg.NewLogger()
 
-	if cfg.SeedAdminEmail == "" || cfg.SeedAdminName == "" || cfg.SeedAdminPassword == "" {
-		logger.Error("SEED_ADMIN_EMAIL, SEED_ADMIN_NAME, and SEED_ADMIN_PASSWORD are required")
+	accounts, err := cfg.SeedAccounts()
+	if err != nil {
+		logger.Error("invalid seed account configuration", "error", err)
 		os.Exit(1)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	pool, err := database.Connect(ctx, cfg.DatabaseURL)
@@ -38,22 +41,29 @@ func main() {
 	}
 	defer pool.Close()
 
+	for _, acc := range accounts {
+		if err := seedAccount(ctx, pool, logger, acc); err != nil {
+			logger.Error("failed seeding initial account", "role", acc.Role, "email", acc.Email, "error", err)
+			os.Exit(1)
+		}
+	}
+}
+
+func seedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, acc config.SeedAccount) error {
 	var existingID int64
-	err = pool.QueryRow(ctx, `SELECT id FROM users WHERE email = $1`, cfg.SeedAdminEmail).Scan(&existingID)
+	err := pool.QueryRow(ctx, `SELECT id FROM users WHERE email = $1`, acc.Email).Scan(&existingID)
 	if err == nil {
-		logger.Info("super_admin already exists; seed is a no-op", "email", cfg.SeedAdminEmail, "user_id", existingID)
-		return
+		logger.Info("seed account already exists; skipping", "role", acc.Role, "email", acc.Email, "user_id", existingID)
+		return nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		logger.Error("failed checking existing super_admin", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("check existing user: %w", err)
 	}
 
 	// Hash password outside the DB transaction to avoid holding connections during Argon2id work.
-	passwordHash, err := auth.HashPassword(ctx, cfg.SeedAdminPassword)
+	passwordHash, err := auth.HashPassword(ctx, acc.Password)
 	if err != nil {
-		logger.Error("failed to hash seed admin password", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("hash password: %w", err)
 	}
 
 	var createdUserID int64
@@ -61,11 +71,11 @@ func main() {
 	err = database.WithTx(ctx, pool, func(tx pgx.Tx) error {
 		const insertUserSQL = `
 			INSERT INTO users (email, password_hash, full_name, category, status, organization_name, must_change_password)
-			VALUES ($1, $2, $3, 'internal', 'active', 'PT Inpartner Optima Integra', FALSE)
+			VALUES ($1, $2, $3, $4, 'active', $5, FALSE)
 			ON CONFLICT (email) DO NOTHING
 			RETURNING id
 		`
-		err := tx.QueryRow(ctx, insertUserSQL, cfg.SeedAdminEmail, passwordHash, cfg.SeedAdminName).Scan(&createdUserID)
+		err := tx.QueryRow(ctx, insertUserSQL, acc.Email, passwordHash, acc.FullName, acc.Category, acc.OrganizationName).Scan(&createdUserID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -75,23 +85,23 @@ func main() {
 
 		const assignRoleSQL = `
 			INSERT INTO user_roles (user_id, role_id)
-			SELECT $1, id FROM roles WHERE code = 'super_admin'
+			SELECT $1, id FROM roles WHERE code = $2
 			ON CONFLICT (user_id, role_id) DO NOTHING
 		`
-		tag, err := tx.Exec(ctx, assignRoleSQL, createdUserID)
+		tag, err := tx.Exec(ctx, assignRoleSQL, createdUserID, acc.Role)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return errors.New("super_admin role not found; run database migrations first")
+			return fmt.Errorf("role %q not found; run database migrations first", acc.Role)
 		}
 
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &createdUserID,
-			Action:      "seed.super_admin_created",
+			Action:      "seed." + acc.Role + "_created",
 			EntityType:  "user",
 			EntityID:    &createdUserID,
-			Metadata:    map[string]any{"email": cfg.SeedAdminEmail},
+			Metadata:    map[string]any{"email": acc.Email, "role": acc.Role, "category": acc.Category},
 		}); err != nil {
 			return err
 		}
@@ -100,13 +110,13 @@ func main() {
 		return nil
 	})
 	if err != nil {
-		logger.Error("failed seeding initial super_admin", "error", err)
-		os.Exit(1)
+		return err
 	}
 
 	if seeded {
-		logger.Info("seeded initial super_admin", "email", cfg.SeedAdminEmail, "user_id", createdUserID)
+		logger.Info("seeded initial account", "role", acc.Role, "category", acc.Category, "email", acc.Email, "user_id", createdUserID)
 	} else {
-		logger.Info("super_admin already exists; seed is a no-op", "email", cfg.SeedAdminEmail)
+		logger.Info("seed account already exists; skipping", "role", acc.Role, "email", acc.Email)
 	}
+	return nil
 }
