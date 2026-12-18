@@ -18,8 +18,9 @@ const (
 type contextKey string
 
 const (
-	principalContextKey contextKey = "inpartner_principal"
-	csrfContextKey      contextKey = "inpartner_csrf_token"
+	principalContextKey   contextKey = "inpartner_principal"
+	csrfContextKey        contextKey = "inpartner_csrf_token"
+	currentPathContextKey contextKey = "inpartner_current_path"
 )
 
 // Principal represents the authenticated, active user attached to a request context.
@@ -86,6 +87,33 @@ func WithCSRFToken(ctx context.Context, token string) context.Context {
 func CSRFTokenFromContext(ctx context.Context) string {
 	tok, _ := ctx.Value(csrfContextKey).(string)
 	return tok
+}
+
+// WithCurrentPath stores the current request URL path in ctx for active navigation rendering.
+func WithCurrentPath(ctx context.Context, path string) context.Context {
+	return context.WithValue(ctx, currentPathContextKey, path)
+}
+
+// CurrentPathFromContext retrieves the current request URL path from ctx.
+func CurrentPathFromContext(ctx context.Context) string {
+	p, _ := ctx.Value(currentPathContextKey).(string)
+	return p
+}
+
+// IsActivePath reports whether currentPath matches target route or is nested under it.
+func IsActivePath(currentPath, target string) bool {
+	if currentPath == "" || target == "" {
+		return false
+	}
+	if target == "/" {
+		return currentPath == "/"
+	}
+	return currentPath == target || strings.HasPrefix(currentPath, target+"/")
+}
+
+// IsAdminRouteActive reports whether currentPath falls under /admin/.
+func IsAdminRouteActive(currentPath string) bool {
+	return strings.HasPrefix(currentPath, "/admin/")
 }
 
 // ClientIP extracts a clean client IP string from r.RemoteAddr (after chi RealIP middleware).

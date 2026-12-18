@@ -61,7 +61,7 @@ func (h *Handler) listManage(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -72,14 +72,14 @@ func (h *Handler) listManage(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen kursus ini.", "/dashboard"))
 		return
 	}
 
 	items, err := h.svc.ListByCourse(r.Context(), courseID)
 	if err != nil {
 		slog.Error("list course assessments failed", "course_id", courseID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar asesmen.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar asesmen.", "/dashboard"))
 		return
 	}
 
@@ -95,7 +95,7 @@ func (h *Handler) showCreate(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -106,7 +106,7 @@ func (h *Handler) showCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen kursus ini.", "/dashboard"))
 		return
 	}
 
@@ -123,7 +123,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -134,7 +134,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen kursus ini.", "/dashboard"))
 		return
 	}
 
@@ -154,7 +154,7 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	assessID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -165,7 +165,7 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen ini.", "/dashboard"))
 		return
 	}
 
@@ -191,7 +191,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	assessID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -202,7 +202,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola asesmen ini.", "/dashboard"))
 		return
 	}
 
@@ -222,7 +222,7 @@ func (h *Handler) deleteAssessment(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	assessID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -233,7 +233,7 @@ func (h *Handler) deleteAssessment(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk menghapus asesmen ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk menghapus asesmen ini.", "/dashboard"))
 		return
 	}
 
@@ -250,7 +250,7 @@ func (h *Handler) addQuestion(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	assessID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -261,7 +261,7 @@ func (h *Handler) addQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola soal asesmen ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola soal asesmen ini.", "/dashboard"))
 		return
 	}
 
@@ -281,7 +281,7 @@ func (h *Handler) deleteQuestion(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	questionID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || questionID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID soal tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID soal tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -298,7 +298,7 @@ func (h *Handler) deleteQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk menghapus soal ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk menghapus soal ini.", "/dashboard"))
 		return
 	}
 
@@ -314,7 +314,7 @@ func (h *Handler) resultsManage(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	assessID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID asesmen tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -325,7 +325,7 @@ func (h *Handler) resultsManage(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk melihat hasil asesmen ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk melihat hasil asesmen ini.", "/dashboard"))
 		return
 	}
 
@@ -338,7 +338,7 @@ func (h *Handler) learnerOverview(w http.ResponseWriter, r *http.Request) {
 	courseID, err1 := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	assessID, err2 := strconv.ParseInt(chi.URLParam(r, "assessmentID"), 10, 64)
 	if err1 != nil || err2 != nil || courseID <= 0 || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Parameter Tidak Valid", "ID kursus atau asesmen tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Parameter Tidak Valid", "ID kursus atau asesmen tidak valid.", "/my-courses"))
 		return
 	}
 
@@ -356,7 +356,7 @@ func (h *Handler) startAttempt(w http.ResponseWriter, r *http.Request) {
 	courseID, err1 := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	assessID, err2 := strconv.ParseInt(chi.URLParam(r, "assessmentID"), 10, 64)
 	if err1 != nil || err2 != nil || courseID <= 0 || assessID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Parameter Tidak Valid", "ID kursus atau asesmen tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Parameter Tidak Valid", "ID kursus atau asesmen tidak valid.", "/my-courses"))
 		return
 	}
 
@@ -373,7 +373,7 @@ func (h *Handler) takeAttempt(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	attemptID, err := strconv.ParseInt(chi.URLParam(r, "attemptID"), 10, 64)
 	if err != nil || attemptID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID percobaan tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID percobaan tidak valid.", "/my-courses"))
 		return
 	}
 
@@ -390,7 +390,7 @@ func (h *Handler) submitAttempt(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	attemptID, err := strconv.ParseInt(chi.URLParam(r, "attemptID"), 10, 64)
 	if err != nil || attemptID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID percobaan tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID percobaan tidak valid.", "/my-courses"))
 		return
 	}
 
@@ -434,7 +434,7 @@ func (h *Handler) attemptResult(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	attemptID, err := strconv.ParseInt(chi.URLParam(r, "attemptID"), 10, 64)
 	if err != nil || attemptID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID percobaan tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID percobaan tidak valid.", "/my-courses"))
 		return
 	}
 

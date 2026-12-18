@@ -9,77 +9,74 @@ import (
 templ MyProgressPage(items []LearnerProgressItem) {
 	@web.BaseLayout("Progres Belajar") {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-surface p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Progres Pembelajaran Saya</h1>
-					<p class="text-sm text-base-content/70 mt-1">Pantau penyelesaian materi wajib, kelulusan asesmen, kehadiran, dan status kelulusan kursus.</p>
+					<h1 class="inp-h1 text-[#102E57]">Progres Pembelajaran Saya</h1>
+					<p class="text-sm text-[#334760] mt-1">Pantau penyelesaian materi wajib, kelulusan asesmen, kehadiran, dan status kelulusan kursus.</p>
 				</div>
-				<a href="/my-courses" class="btn btn-outline btn-sm">Kursus Saya</a>
-			</div>
+				<a href="/my-courses" class="btn btn-outline min-h-[44px]">Kursus Saya</a>
+			</section>
 
 			if len(items) == 0 {
-				<div class="card bg-base-100 border border-base-300">
-					<div class="card-body items-center text-center py-12 gap-3">
-						<p class="text-base-content/65">Anda belum terdaftar pada kursus mana pun.</p>
-						<a href="/courses" class="btn btn-primary btn-sm">Jelajahi Katalog Kursus</a>
-					</div>
+				<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
+					<h2 class="text-base font-bold text-[#102E57]">Belum ada progres belajar</h2>
+					<p class="text-sm text-[#334760] max-w-md">Anda belum terdaftar pada kursus mana pun. Buka katalog untuk memulai pembelajaran.</p>
+					<a href="/courses" class="btn btn-primary min-h-[44px] mt-1">Jelajahi Katalog Kursus</a>
 				</div>
 			} else {
 				<div class="grid grid-cols-1 gap-4">
 					for _, item := range items {
-						<article class="card bg-base-100 border border-base-300 shadow-xs">
-							<div class="card-body gap-4">
-								<div class="flex flex-wrap items-start justify-between gap-3">
-									<div>
-										<span class="badge badge-outline badge-xs font-mono">{ item.CourseCode }</span>
-										<h2 class="text-lg font-bold mt-1">{ item.CourseTitle }</h2>
-										<p class="text-xs text-base-content/60">Terdaftar: { item.EnrolledAt.Local().Format("02 Jan 2006") }</p>
+						<article class={ "inp-surface p-5 sm:p-6 flex flex-col gap-4", templ.KV("border-t-2 border-t-[#C29938]", item.Status == "completed") }>
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div>
+									<span class="badge badge-outline badge-xs font-mono">{ item.CourseCode }</span>
+									<h2 class="text-lg font-bold text-[#102E57] mt-1">{ item.CourseTitle }</h2>
+									<p class="text-xs text-[#52657D] mt-0.5">Terdaftar: { item.EnrolledAt.Local().Format("02 Jan 2006") }</p>
+								</div>
+								<div class="flex items-center gap-2">
+									if item.Status == "completed" {
+										<span class="badge badge-success">Selesai</span>
+									} else {
+										<span class="badge badge-info">Sedang Berjalan</span>
+									}
+									<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } class="btn btn-primary btn-sm min-h-[40px]">Buka Kursus</a>
+								</div>
+							</div>
+
+							<div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-[#D5DFEC] pt-3 text-sm">
+								<div class="flex flex-col gap-1.5">
+									<div class="flex justify-between text-xs">
+										<span class="text-[#334760] font-medium">Materi Wajib</span>
+										<span class="font-bold text-[#102E57] inp-tabular">{ fmt.Sprintf("%d/%d (%d%%)", item.Snapshot.CompletedMandatoryLessons, item.Snapshot.TotalMandatoryLessons, item.Snapshot.LessonPercent) }</span>
 									</div>
-									<div class="flex items-center gap-2">
-										if item.Status == "completed" {
-											<span class="badge badge-success">Selesai</span>
-										} else {
-											<span class="badge badge-info">Sedang Berjalan</span>
-										}
-										<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } class="btn btn-primary btn-xs">Buka Kursus</a>
-									</div>
+									<progress class="progress progress-primary w-full" value={ fmt.Sprintf("%d", item.Snapshot.LessonPercent) } max="100"></progress>
 								</div>
 
-								<div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-base-200 pt-3 text-sm">
-									<div class="flex flex-col gap-1">
-										<div class="flex justify-between text-xs">
-											<span class="text-base-content/70">Materi Wajib</span>
-											<span class="font-semibold">{ fmt.Sprintf("%d/%d (%d%%)", item.Snapshot.CompletedMandatoryLessons, item.Snapshot.TotalMandatoryLessons, item.Snapshot.LessonPercent) }</span>
-										</div>
-										<progress class="progress progress-primary w-full" value={ fmt.Sprintf("%d", item.Snapshot.LessonPercent) } max="100"></progress>
-									</div>
-
-									<div class="flex flex-col gap-1 text-xs">
-										<span class="text-base-content/70">Asesmen Wajib</span>
-										if item.Snapshot.RequireAssessments {
-											<div class="font-semibold">
-												{ fmt.Sprintf("%d/%d lulus", item.Snapshot.PassedRequiredAssessments, item.Snapshot.TotalRequiredAssessments) }
-												if item.Snapshot.AvgBestScore != nil {
-													<span class="text-base-content/65 font-normal"> (Rata-rata terbaik: { fmt.Sprintf("%.1f%%", *item.Snapshot.AvgBestScore) })</span>
-												}
-											</div>
-										} else {
-											<span class="text-base-content/60">Tidak diwajibkan</span>
-										}
-									</div>
-
-									<div class="flex flex-col gap-1 text-xs">
-										<span class="text-base-content/70">Kehadiran Pelatihan</span>
-										if item.Snapshot.RequireAttendance {
-											if item.Snapshot.AttendancePresent {
-												<span class="badge badge-success badge-xs">Hadir Tercatat</span>
-											} else {
-												<span class="badge badge-warning badge-xs">Menunggu Kehadiran</span>
+								<div class="flex flex-col gap-1 text-xs">
+									<span class="text-[#334760] font-medium">Asesmen Wajib</span>
+									if item.Snapshot.RequireAssessments {
+										<div class="font-semibold text-[#0F1E33] inp-tabular">
+											{ fmt.Sprintf("%d/%d lulus", item.Snapshot.PassedRequiredAssessments, item.Snapshot.TotalRequiredAssessments) }
+											if item.Snapshot.AvgBestScore != nil {
+												<span class="text-[#52657D] font-normal"> (Rata-rata terbaik: { fmt.Sprintf("%.1f%%", *item.Snapshot.AvgBestScore) })</span>
 											}
+										</div>
+									} else {
+										<span class="text-[#52657D]">Tidak diwajibkan</span>
+									}
+								</div>
+
+								<div class="flex flex-col gap-1 text-xs">
+									<span class="text-[#334760] font-medium">Kehadiran Pelatihan</span>
+									if item.Snapshot.RequireAttendance {
+										if item.Snapshot.AttendancePresent {
+											<span class="badge badge-success badge-xs">Hadir Tercatat</span>
 										} else {
-											<span class="text-base-content/60">Tidak diwajibkan</span>
+											<span class="badge badge-warning badge-xs">Menunggu Kehadiran</span>
 										}
-									</div>
+									} else {
+										<span class="text-[#52657D]">Tidak diwajibkan</span>
+									}
 								</div>
 							</div>
 						</article>

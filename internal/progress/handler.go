@@ -36,7 +36,7 @@ func (h *Handler) myProgress(w http.ResponseWriter, r *http.Request) {
 	items, err := h.svc.ListLearnerProgress(r.Context(), p.UserID)
 	if err != nil {
 		slog.Error("list learner progress failed", "user_id", p.UserID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat progres pembelajaran Anda.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat progres pembelajaran Anda.", "/dashboard"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, MyProgressPage(items))
@@ -47,20 +47,20 @@ func (h *Handler) completeLesson(w http.ResponseWriter, r *http.Request) {
 	courseID, err1 := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	lessonID, err2 := strconv.ParseInt(chi.URLParam(r, "lessonID"), 10, 64)
 	if err1 != nil || err2 != nil || courseID <= 0 || lessonID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Parameter Tidak Valid", "ID kursus atau pelajaran tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Parameter Tidak Valid", "ID kursus atau pelajaran tidak valid.", "/my-courses"))
 		return
 	}
 
 	_, justCompleted, err := h.svc.MarkLessonCompleted(r.Context(), p.UserID, courseID, lessonID, web.ClientIP(r))
 	if err != nil {
 		status := http.StatusInternalServerError
-		heading := "500 — Kesalahan Sistem"
+		heading := "500: Kesalahan Sistem"
 		if errors.Is(err, ErrAccessDenied) {
 			status = http.StatusForbidden
-			heading = "403 — Akses Kursus Ditolak"
+			heading = "403: Akses Kursus Ditolak"
 		} else if errors.Is(err, ErrNotFound) {
 			status = http.StatusNotFound
-			heading = "404 — Pelajaran Tidak Ditemukan"
+			heading = "404: Pelajaran Tidak Ditemukan"
 		}
 		web.Render(w, r, status, web.ErrorPage(heading, err.Error(), "/my-courses"))
 		return

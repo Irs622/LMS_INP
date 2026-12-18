@@ -2,21 +2,23 @@ package web
 
 templ ErrorPage(heading, message, backURL string) {
 	@BaseLayout(heading) {
-		<div class="max-w-xl mx-auto mt-8">
-			<div class="card bg-base-100 border border-base-300 shadow-sm">
-				<div class="card-body gap-4">
-					<div class="badge badge-error badge-outline">Akses / Permintaan</div>
-					<h1 class="text-2xl font-bold text-error">{ heading }</h1>
-					<p class="text-base-content/80 leading-relaxed">{ message }</p>
-					<div class="card-actions justify-end pt-2">
+		<div class="max-w-xl mx-auto mt-6 sm:mt-10">
+			<section class="inp-surface overflow-hidden">
+				<div class="px-6 py-3 bg-[#FEF2F2] border-b border-[#FECACA] flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#991B1B]">
+					<span>Status Permintaan</span>
+				</div>
+				<div class="p-6 sm:p-8 flex flex-col gap-4">
+					<h1 class="inp-h2 text-[#991B1B]">{ heading }</h1>
+					<p class="text-sm sm:text-base text-[#334760] leading-relaxed">{ message }</p>
+					<div class="flex justify-end pt-2">
 						if backURL != "" {
-							<a href={ templ.SafeURL(backURL) } class="btn btn-primary btn-sm">Kembali</a>
+							<a href={ templ.SafeURL(backURL) } class="btn btn-primary min-h-[44px]">Kembali</a>
 						} else {
-							<a href="/" class="btn btn-primary btn-sm">Ke Beranda</a>
+							<a href="/" class="btn btn-primary min-h-[44px]">Ke Beranda</a>
 						}
 					</div>
 				</div>
-			</div>
+			</section>
 		</div>
 	}
 }

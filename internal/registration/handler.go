@@ -97,7 +97,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListRequests(r.Context(), statusFilter, search, page, pageSize)
 	if err != nil {
 		slog.Error("list registration requests failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar registrasi.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar registrasi.", "/dashboard"))
 		return
 	}
 
@@ -132,7 +132,7 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	reqID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || reqID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID permohonan tidak valid.", "/admin/registrations"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID permohonan tidak valid.", "/admin/registrations"))
 		return
 	}
 
@@ -168,7 +168,7 @@ func (h *Handler) reject(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	reqID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || reqID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID permohonan tidak valid.", "/admin/registrations"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID permohonan tidak valid.", "/admin/registrations"))
 		return
 	}
 

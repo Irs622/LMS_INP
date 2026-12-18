@@ -2,75 +2,346 @@ package web
 
 templ BaseLayout(title string) {
 	<!DOCTYPE html>
-	<html lang="id" data-theme="corporate">
-		<head>
-			<meta charset="utf-8"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<title>{ title } — { BrandingFromContext(ctx).AppName }</title>
-			<link rel="stylesheet" href="/static/css/app.css"/>
-			<script src="/static/js/htmx.min.js" defer></script>
-		</head>
+	<html lang="id" data-theme="inpartner">
+		@siteHead(title, false)
 		<body
-			class="min-h-screen flex flex-col bg-base-200 text-base-content"
+			class="min-h-screen flex flex-col bg-base-200 text-base-content overflow-x-hidden"
 			hx-headers={ CSRFHeaderJSON(ctx) }
 		>
-			<header class="navbar bg-base-100 border-b border-base-300 shadow-xs px-4 lg:px-8 gap-2">
-				<div class="flex-1">
-					<a href="/" class="flex items-center gap-3 font-bold text-lg tracking-tight text-primary">
-						<span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-content text-sm font-extrabold">
-							{ BrandInitials(BrandingFromContext(ctx).AppName) }
-						</span>
-						<span>{ BrandingFromContext(ctx).AppName }</span>
-					</a>
-				</div>
-				<nav class="flex flex-wrap items-center gap-1 lg:gap-1.5 text-sm">
-					if p := PrincipalFromContext(ctx); p != nil {
-						<a href="/dashboard" class="btn btn-ghost btn-sm">Dashboard</a>
-						<a href="/courses" class="btn btn-ghost btn-sm">Katalog</a>
-						if p.HasRole(RoleLearner) {
-							<a href="/my-courses" class="btn btn-ghost btn-sm">Kursus Saya</a>
-							<a href="/my-progress" class="btn btn-ghost btn-sm">Progres</a>
-							<a href="/my-certificates" class="btn btn-ghost btn-sm">Sertifikat</a>
-						}
-						if p.HasRole(RoleInstructor) {
-							<a href="/instructor/courses" class="btn btn-ghost btn-sm">Mengajar</a>
-						}
-						if p.IsAdmin() {
-							<a href="/admin/courses" class="btn btn-ghost btn-sm">Kursus</a>
-							<a href="/admin/schedules" class="btn btn-ghost btn-sm">Jadwal</a>
-							<a href="/admin/enrollments" class="btn btn-ghost btn-sm">Enrollment</a>
-							<a href="/admin/users" class="btn btn-ghost btn-sm">Pengguna</a>
-							<a href="/admin/registrations" class="btn btn-ghost btn-sm">Registrasi</a>
-							<a href="/admin/certificates" class="btn btn-ghost btn-sm">Sertifikat</a>
-							<a href="/admin/reports" class="btn btn-ghost btn-sm">Laporan</a>
-							<a href="/admin/audit-logs" class="btn btn-ghost btn-sm">Audit</a>
-						}
-						if p.HasRole(RoleSuperAdmin) {
-							<a href="/admin/roles" class="btn btn-ghost btn-sm">Role</a>
-							<a href="/admin/settings" class="btn btn-ghost btn-sm">Pengaturan</a>
-						}
-						<a href="/profile" class="btn btn-ghost btn-sm">Profil</a>
-						<form method="post" action="/logout" class="inline">
-							<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
-							<button type="submit" class="btn btn-outline btn-sm">Keluar</button>
-						</form>
-					} else {
-						<a href="/" class="btn btn-ghost btn-sm">Beranda</a>
-						<a href="/courses" class="btn btn-ghost btn-sm">Katalog</a>
-						<a href="/verify" class="btn btn-ghost btn-sm">Verifikasi</a>
-						<a href="/register" class="btn btn-ghost btn-sm">Daftar</a>
-						<a href="/login" class="btn btn-primary btn-sm">Masuk</a>
-					}
-				</nav>
-			</header>
-			<main class="flex-1 container mx-auto px-4 py-8 lg:px-8 max-w-6xl">
+			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
+			@siteHeader()
+			@mobileNavDrawer()
+			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
 				{ children... }
 			</main>
-			<footer class="footer footer-center p-6 bg-base-100 border-t border-base-300 text-base-content/70 text-xs">
-				<aside>
-					<p>{ BrandingFromContext(ctx).AppName } &copy; 2026 { BrandingFromContext(ctx).OrgName }. Seluruh hak cipta dilindungi.</p>
-				</aside>
-			</footer>
+			@siteFooter(false)
 		</body>
 	</html>
+}
+
+templ LandingLayout(title string) {
+	<!DOCTYPE html>
+	<html lang="id" data-theme="inpartner">
+		@siteHead(title, true)
+		<body
+			class="min-h-screen flex flex-col bg-white text-[#0C2949] overflow-x-hidden"
+			hx-headers={ CSRFHeaderJSON(ctx) }
+		>
+			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
+			@siteHeader()
+			@mobileNavDrawer()
+			<main id="main-content" tabindex="-1" class="flex-1 w-full bg-white min-w-0">
+				{ children... }
+			</main>
+			@siteFooter(true)
+		</body>
+	</html>
+}
+
+templ siteHead(title string, loadLandingJS bool) {
+	<head>
+		<meta charset="utf-8"/>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+		<title>{ title } | { BrandingFromContext(ctx).AppName }</title>
+		<link rel="icon" type="image/svg+xml" href="/static/img/logo-mark.svg"/>
+		<link rel="stylesheet" href="/static/css/app.css"/>
+		<script src="/static/js/htmx.min.js" defer></script>
+		<script src="/static/js/nav.js" defer></script>
+		if loadLandingJS {
+			<script src="/static/js/landing.js" defer></script>
+		}
+	</head>
+}
+
+templ siteHeader() {
+	<header class="inp-header sticky top-0 z-40">
+		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 h-20 flex items-center justify-between gap-4">
+			<a href="/" class="flex items-center gap-3 shrink-0 min-h-[44px]">
+				@brandLogoMark(false)
+				<span class="text-base font-extrabold tracking-tight leading-6">
+					if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
+						<span class="text-[#0C2949]">{ lead } </span>
+						<span class="text-[#095CC3]">{ accent }</span>
+					} else {
+						<span class="text-[#0C2949]">{ lead }</span>
+					}
+				</span>
+			</a>
+
+			if p := PrincipalFromContext(ctx); p != nil {
+				<nav aria-label="Navigasi utama" class="hidden lg:flex items-center gap-5 h-20">
+					@desktopNavLink("/dashboard", "Dashboard")
+					@desktopNavLink("/courses", "Katalog")
+					if p.HasRole(RoleLearner) {
+						@desktopNavLink("/my-courses", "Kursus Saya")
+						@desktopNavLink("/my-progress", "Progres")
+						@desktopNavLink("/my-certificates", "Sertifikat")
+					}
+					if p.HasRole(RoleInstructor) {
+						@desktopNavLink("/instructor/courses", "Mengajar")
+					}
+					if p.IsAdmin() {
+						<div class="relative flex items-center h-20" data-dropdown-root>
+							<button
+								type="button"
+								data-dropdown-toggle
+								aria-expanded="false"
+								aria-controls="admin-nav-menu"
+								class={ "inp-nav-link gap-1.5", templ.KV("inp-nav-link-active", IsAdminRouteActive(CurrentPathFromContext(ctx))) }
+							>
+								<span>Kelola</span>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 opacity-80" aria-hidden="true">
+									<path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"></path>
+								</svg>
+							</button>
+							<div
+								id="admin-nav-menu"
+								data-dropdown-menu
+								class="hidden absolute right-0 top-[4.5rem] w-64 rounded-lg bg-white text-[#0C2949] border border-[#D8E7F4] shadow-lg p-2 z-50"
+							>
+								<div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#506981]">Pembelajaran</div>
+								@dropdownNavLink("/admin/courses", "Kursus")
+								@dropdownNavLink("/admin/schedules", "Jadwal Pelatihan")
+								@dropdownNavLink("/admin/enrollments", "Enrollment")
+								<div class="border-t border-[#D8E7F4] my-1.5"></div>
+								<div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#506981]">Pengguna &amp; Sertifikat</div>
+								@dropdownNavLink("/admin/users", "Pengguna")
+								@dropdownNavLink("/admin/registrations", "Persetujuan Registrasi")
+								@dropdownNavLink("/admin/certificates", "Sertifikat")
+								<div class="border-t border-[#D8E7F4] my-1.5"></div>
+								<div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#506981]">Pengawasan</div>
+								@dropdownNavLink("/admin/reports", "Laporan & Ekspor CSV")
+								@dropdownNavLink("/admin/audit-logs", "Audit Log")
+								if p.HasRole(RoleSuperAdmin) {
+									@dropdownNavLink("/admin/roles", "Role & RBAC")
+									@dropdownNavLink("/admin/settings", "Pengaturan Sistem")
+								}
+							</div>
+						</div>
+					}
+					<div class="h-5 w-px bg-[#CAD5E2] mx-1" aria-hidden="true"></div>
+					@desktopNavLink("/profile", "Profil")
+					<form method="post" action="/logout" class="inline">
+						<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
+						<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#CAD5E2] bg-white hover:bg-[#DFF1FE] text-[#0C2949] text-sm font-semibold transition-colors">
+							Keluar
+						</button>
+					</form>
+				</nav>
+			} else {
+				<nav aria-label="Navigasi utama" class="hidden lg:flex items-center gap-7 h-20">
+					@desktopNavLink("/", "Beranda")
+					@desktopNavLink("/courses", "Katalog kursus")
+					<a href="/#latihan" class="inp-nav-link">Latihan</a>
+					<a href="/#cara-belajar" class="inp-nav-link">Cara belajar</a>
+					@desktopNavLink("/verify", "Verifikasi sertifikat")
+				</nav>
+				<div class="hidden lg:flex items-center gap-3 shrink-0">
+					<a href="/register" class="inline-flex items-center justify-center min-h-[44px] px-3 text-sm font-bold text-[#0C2949] hover:text-[#095CC3] transition-colors">
+						Daftar
+					</a>
+					<a href="/login" class="inline-flex items-center justify-center min-h-[44px] px-6 py-2 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors">
+						Masuk
+					</a>
+				</div>
+			}
+
+			<button
+				type="button"
+				data-mobile-menu-open
+				aria-expanded="false"
+				aria-controls="mobile-nav-drawer"
+				class="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-lg bg-white hover:bg-[#DFF1FE] border border-[#CAD5E2] text-[#0C2949] text-sm font-semibold transition-colors"
+			>
+				<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5" aria-hidden="true">
+					<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"></path>
+				</svg>
+				<span>Menu</span>
+			</button>
+		</div>
+	</header>
+}
+
+templ mobileNavDrawer() {
+	<div id="mobile-nav-drawer" class="hidden fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu navigasi">
+		<div class="fixed inset-0 bg-[#0C2949]/60" data-mobile-menu-close></div>
+		<div class="relative ml-auto flex h-full w-full max-w-xs flex-col bg-white text-[#0C2949] shadow-xl border-l border-[#D8E7F4]">
+			<div class="flex items-center justify-between px-4 h-20 bg-[#EFF9FF] text-[#0C2949] border-b border-[#D8E7F4]">
+				<div class="flex items-center gap-2.5">
+					@brandLogoMark(false)
+					<span class="font-extrabold text-sm tracking-tight">{ BrandingFromContext(ctx).AppName }</span>
+				</div>
+				<button
+					type="button"
+					data-mobile-menu-close
+					class="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-lg bg-white hover:bg-[#DFF1FE] border border-[#CAD5E2] text-[#0C2949] text-sm font-semibold"
+				>
+					Tutup
+				</button>
+			</div>
+			<nav aria-label="Navigasi seluler" class="flex-1 overflow-y-auto p-4 flex flex-col gap-1">
+				if p := PrincipalFromContext(ctx); p != nil {
+					<div class="px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider text-[#506981]">Utama</div>
+					@drawerNavLink("/dashboard", "Dashboard")
+					@drawerNavLink("/courses", "Katalog Kursus")
+					if p.HasRole(RoleLearner) {
+						<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#506981]">Pembelajaran Saya</div>
+						@drawerNavLink("/my-courses", "Kursus Saya")
+						@drawerNavLink("/my-progress", "Progres Belajar")
+						@drawerNavLink("/my-certificates", "Sertifikat Saya")
+					}
+					if p.HasRole(RoleInstructor) {
+						<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#506981]">Pengajaran</div>
+						@drawerNavLink("/instructor/courses", "Kursus yang Ditugaskan")
+					}
+					if p.IsAdmin() {
+						<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#506981]">Pengelolaan</div>
+						@drawerNavLink("/admin/courses", "Kursus")
+						@drawerNavLink("/admin/schedules", "Jadwal Pelatihan")
+						@drawerNavLink("/admin/enrollments", "Enrollment")
+						@drawerNavLink("/admin/users", "Pengguna")
+						@drawerNavLink("/admin/registrations", "Persetujuan Registrasi")
+						@drawerNavLink("/admin/certificates", "Sertifikat")
+						@drawerNavLink("/admin/reports", "Laporan & Ekspor CSV")
+						@drawerNavLink("/admin/audit-logs", "Audit Log")
+						if p.HasRole(RoleSuperAdmin) {
+							@drawerNavLink("/admin/roles", "Role & RBAC")
+							@drawerNavLink("/admin/settings", "Pengaturan Sistem")
+						}
+					}
+					<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#506981]">Akun</div>
+					@drawerNavLink("/profile", "Profil & Keamanan")
+					<form method="post" action="/logout" class="pt-3">
+						<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
+						<button type="submit" class="btn btn-outline w-full min-h-[44px] border-[#991B1B] text-[#991B1B] hover:bg-[#FEF2F2] hover:border-[#991B1B]">
+							Keluar
+						</button>
+					</form>
+				} else {
+					@drawerNavLink("/", "Beranda")
+					@drawerNavLink("/courses", "Katalog kursus")
+					<a href="/#latihan" data-mobile-menu-link class="inp-drawer-link">Latihan</a>
+					<a href="/#cara-belajar" data-mobile-menu-link class="inp-drawer-link">Cara belajar</a>
+					@drawerNavLink("/verify", "Verifikasi sertifikat")
+					<div class="pt-4 mt-2 border-t border-[#D8E7F4] flex flex-col gap-2.5">
+						<a href="/register" class="btn btn-outline w-full min-h-[44px] border-[#CAD5E2] text-[#0C2949] hover:bg-[#EFF9FF]">
+							Daftar
+						</a>
+						<a href="/login" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold">
+							Masuk
+						</a>
+					</div>
+				}
+			</nav>
+		</div>
+	</div>
+}
+
+templ siteFooter(showPreviewNote bool) {
+	<footer class="inp-dark-band border-t border-white/15 text-white">
+		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16">
+			<div class="py-12 lg:py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
+				<div class="md:col-span-6 flex flex-col items-start">
+					<a href="/" class="inline-flex items-center gap-3 min-h-[44px]">
+						@brandLogoMark(true)
+						<span class="text-base font-extrabold tracking-tight leading-6">
+							if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
+								<span class="text-white">{ lead } </span>
+								<span class="text-[#84CFFF]">{ accent }</span>
+							} else {
+								<span class="text-white">{ lead }</span>
+							}
+						</span>
+					</a>
+					<p class="mt-4 max-w-sm text-base text-[#DFF1FE] leading-7">
+						Ruang belajar bagi karyawan dan mitra { BrandingFromContext(ctx).OrgName }.
+					</p>
+					<div class="mt-5 inline-flex items-center gap-2 text-sm text-[#CAD5E2]">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 shrink-0" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M10 17.5s5.5-4.35 5.5-9a5.5 5.5 0 10-11 0c0 4.65 5.5 9 5.5 9z"></path>
+							<circle cx="10" cy="8.5" r="2"></circle>
+						</svg>
+						<span>Jakarta, Indonesia</span>
+					</div>
+				</div>
+
+				<nav aria-label="Pembelajaran" class="md:col-span-3 flex flex-col items-start">
+					<h2 class="text-base font-bold text-[#84CFFF] min-h-[44px] flex items-center">Pembelajaran</h2>
+					<a href="/courses" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Katalog kursus</a>
+					<a href="/#latihan" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Latihan</a>
+					<a href="/#cara-belajar" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Cara belajar</a>
+				</nav>
+
+				<nav aria-label="Akses" class="md:col-span-3 flex flex-col items-start">
+					<h2 class="text-base font-bold text-[#84CFFF] min-h-[44px] flex items-center">Akses</h2>
+					if PrincipalFromContext(ctx) != nil {
+						<a href="/dashboard" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Dashboard</a>
+						<a href="/profile" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Profil</a>
+						<a href="/verify" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Verifikasi sertifikat</a>
+					} else {
+						<a href="/login" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Masuk</a>
+						<a href="/register" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Daftar akun</a>
+						<a href="/verify" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Verifikasi sertifikat</a>
+					}
+				</nav>
+			</div>
+
+			<div class="py-5 border-t border-white/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#CAD5E2]">
+					<span>&copy; 2026 { BrandingFromContext(ctx).OrgName }</span>
+					if showPreviewNote {
+						<span>Pratinjau interaktif &middot; Data simulasi</span>
+					}
+				</div>
+				<button
+					type="button"
+					data-scroll-top
+					class="inline-flex items-center gap-3 min-h-[44px] text-xs font-semibold text-white hover:text-[#84CFFF] transition-colors"
+				>
+					<span>Kembali ke atas</span>
+					<span class="inline-flex items-center justify-center w-11 h-11 rounded-full border border-white/30" aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" class="w-4 h-4">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M10 15.833V4.167m0 0L4.167 10M10 4.167L15.833 10"></path>
+						</svg>
+					</span>
+				</button>
+			</div>
+		</div>
+	</footer>
+}
+
+templ brandLogoMark(dark bool) {
+	if dark {
+		<img src="/static/img/logo-mark-dark.svg" alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
+	} else {
+		<img src="/static/img/logo-mark.svg" alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
+	}
+}
+
+templ desktopNavLink(href, label string) {
+	if IsActivePath(CurrentPathFromContext(ctx), href) {
+		<a href={ templ.SafeURL(href) } aria-current="page" class="inp-nav-link inp-nav-link-active">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(href) } class="inp-nav-link">{ label }</a>
+	}
+}
+
+templ dropdownNavLink(href, label string) {
+	if IsActivePath(CurrentPathFromContext(ctx), href) {
+		<a href={ templ.SafeURL(href) } aria-current="page" class="flex items-center min-h-[2.25rem] px-2.5 py-1.5 rounded-md text-sm font-semibold bg-[#DFF1FE] text-[#064F95]">
+			{ label }
+		</a>
+	} else {
+		<a href={ templ.SafeURL(href) } class="flex items-center min-h-[2.25rem] px-2.5 py-1.5 rounded-md text-sm text-[#0C2949] hover:bg-[#EFF9FF]">
+			{ label }
+		</a>
+	}
+}
+
+templ drawerNavLink(href, label string) {
+	if IsActivePath(CurrentPathFromContext(ctx), href) {
+		<a href={ templ.SafeURL(href) } aria-current="page" class="inp-drawer-link inp-drawer-link-active">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(href) } class="inp-drawer-link">{ label }</a>
+	}
 }

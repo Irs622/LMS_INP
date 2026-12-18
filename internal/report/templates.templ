@@ -189,13 +189,13 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 					</thead>
 					<tbody>
 						if len(vm.CourseRows) == 0 {
-							<tr><td colspan="5" class="text-center py-6 text-base-content/60">Tidak ada data kursus.</td></tr>
+							<tr><td colspan="5" class="text-center py-6 text-[#52657D]">Tidak ada data kursus.</td></tr>
 						} else {
 							for _, cr := range vm.CourseRows {
 								<tr>
 									<td>
 										<div class="font-medium">{ cr.CourseTitle }</div>
-										<div class="text-xs font-mono text-base-content/60">{ cr.CourseCode }</div>
+										<div class="text-xs font-mono text-[#52657D]">{ cr.CourseCode }</div>
 									</td>
 									<td>{ fmt.Sprintf("%d", cr.TotalEnrollments) }</td>
 									<td>{ fmt.Sprintf("%d (%.1f%%)", cr.CompletedCount, cr.CompletionRatePct) }</td>
@@ -226,7 +226,7 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 					</thead>
 					<tbody>
 						if len(vm.EnrollmentRows) == 0 {
-							<tr><td colspan="5" class="text-center py-8 text-base-content/60">Tidak ada data enrollment sesuai filter.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-[#52657D]">Tidak ada data enrollment sesuai filter.</td></tr>
 						} else {
 							for _, er := range vm.EnrollmentRows {
 								<tr>
@@ -236,7 +236,7 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 									</td>
 									<td>
 										<div class="font-medium">{ er.CourseTitle }</div>
-										<div class="text-xs font-mono text-base-content/60">{ er.CourseCode }</div>
+										<div class="text-xs font-mono text-[#52657D]">{ er.CourseCode }</div>
 									</td>
 									<td><span class="badge badge-outline badge-xs">{ er.Status }</span></td>
 									<td class="text-xs">
@@ -250,7 +250,7 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 											<div class="font-mono">{ er.CertificateNumber }</div>
 											<span class="badge badge-ghost badge-xs">{ er.CertificateStatus }</span>
 										} else {
-											<span class="text-base-content/50">-</span>
+											<span class="text-[#52657D]">-</span>
 										}
 									</td>
 								</tr>
@@ -389,7 +389,7 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="6" class="text-center py-8 text-base-content/60">Belum ada catatan audit.</td></tr>
+							<tr><td colspan="6" class="text-center py-8 text-[#52657D]">Belum ada catatan audit.</td></tr>
 						} else {
 							for _, item := range vm.Items {
 								<tr>
@@ -397,7 +397,7 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 									<td>
 										<div class="font-medium">{ item.ActorName }</div>
 										if item.ActorEmail != "" {
-											<div class="text-base-content/60">{ item.ActorEmail }</div>
+											<div class="text-[#52657D]">{ item.ActorEmail }</div>
 										}
 									</td>
 									<td class="font-mono">{ item.Action }</td>

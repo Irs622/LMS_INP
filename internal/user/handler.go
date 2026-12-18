@@ -50,7 +50,7 @@ func (h *Handler) showProfile(w http.ResponseWriter, r *http.Request) {
 	u, err := h.svc.GetByID(r.Context(), p.UserID)
 	if err != nil {
 		slog.Error("load profile failed", "user_id", p.UserID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat data profil.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat data profil.", "/dashboard"))
 		return
 	}
 	flash := ""
@@ -111,7 +111,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.List(r.Context(), f)
 	if err != nil {
 		slog.Error("list users failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar pengguna.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar pengguna.", "/dashboard"))
 		return
 	}
 
@@ -144,7 +144,7 @@ func (h *Handler) showCreateForm(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	roles, err := h.availableRoles(r, p.HasRole(web.RoleSuperAdmin))
 	if err != nil {
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar role.", "/admin/users"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar role.", "/admin/users"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, CreateInternalUserPage(CreateInternalInput{OrganizationName: "PT Inpartner Optima Integra"}, roles, ""))
@@ -183,7 +183,7 @@ func (h *Handler) showEditForm(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	targetID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || targetID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
 		return
 	}
 
@@ -198,13 +198,13 @@ func (h *Handler) showEditForm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if slices.Contains(u.Roles, web.RoleSuperAdmin) && !p.HasRole(web.RoleSuperAdmin) {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", ErrForbiddenEscalation.Error(), "/admin/users"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", ErrForbiddenEscalation.Error(), "/admin/users"))
 		return
 	}
 
 	roles, err := h.availableRoles(r, p.HasRole(web.RoleSuperAdmin))
 	if err != nil {
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat role.", "/admin/users"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat role.", "/admin/users"))
 		return
 	}
 
@@ -216,12 +216,12 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 	actorIsSuper := p.HasRole(web.RoleSuperAdmin)
 	targetID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || targetID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
 		return
 	}
 
 	if err := r.ParseForm(); err != nil {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
 		return
 	}
 
@@ -253,11 +253,11 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	targetID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || targetID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
 		return
 	}
 
@@ -283,11 +283,11 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	targetID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || targetID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
 		return
 	}
 

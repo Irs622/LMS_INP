@@ -50,6 +50,19 @@ func LoadBranding(provider BrandingProvider) func(http.Handler) http.Handler {
 	}
 }
 
+// BrandNameParts splits appName into a lead part and trailing accent word for two-tone wordmarks.
+func BrandNameParts(appName string) (lead, accent string) {
+	trimmed := strings.TrimSpace(appName)
+	if trimmed == "" {
+		return "INPARTNER", "LMS"
+	}
+	words := strings.Fields(trimmed)
+	if len(words) >= 2 {
+		return strings.Join(words[:len(words)-1], " "), words[len(words)-1]
+	}
+	return trimmed, ""
+}
+
 // BrandInitials derives a short 2-3 letter navbar monogram from appName.
 func BrandInitials(appName string) string {
 	trimmed := strings.TrimSpace(appName)

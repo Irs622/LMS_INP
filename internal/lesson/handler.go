@@ -56,7 +56,7 @@ func (h *Handler) curriculum(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -67,14 +67,14 @@ func (h *Handler) curriculum(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola kursus ini.", "/dashboard"))
 		return
 	}
 
 	curriculum, err := h.svc.ListCurriculum(r.Context(), courseID, false)
 	if err != nil {
 		slog.Error("list curriculum failed", "course_id", courseID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat kurikulum kursus.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat kurikulum kursus.", "/dashboard"))
 		return
 	}
 
@@ -97,7 +97,7 @@ func (h *Handler) showCreateLesson(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	moduleID, err := strconv.ParseInt(chi.URLParam(r, "moduleID"), 10, 64)
 	if err != nil || moduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -108,7 +108,7 @@ func (h *Handler) showCreateLesson(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, m.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
 		return
 	}
 
@@ -125,7 +125,7 @@ func (h *Handler) createLesson(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	moduleID, err := strconv.ParseInt(chi.URLParam(r, "moduleID"), 10, 64)
 	if err != nil || moduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -136,7 +136,7 @@ func (h *Handler) createLesson(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, m.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
 		return
 	}
 
@@ -156,7 +156,7 @@ func (h *Handler) showEditLesson(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	lessonID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || lessonID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -167,7 +167,7 @@ func (h *Handler) showEditLesson(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
 		return
 	}
 
@@ -202,7 +202,7 @@ func (h *Handler) updateLesson(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	lessonID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || lessonID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -213,7 +213,7 @@ func (h *Handler) updateLesson(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
 		return
 	}
 
@@ -233,7 +233,7 @@ func (h *Handler) deleteLesson(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	lessonID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || lessonID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -244,7 +244,7 @@ func (h *Handler) deleteLesson(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
 		return
 	}
 
@@ -261,7 +261,7 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	lessonID, err := strconv.ParseInt(chi.URLParam(r, "lessonID"), 10, 64)
 	if err != nil || lessonID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pelajaran tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -272,7 +272,7 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengunggah materi pada kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengunggah materi pada kursus ini.", "/dashboard"))
 		return
 	}
 
@@ -296,7 +296,7 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 
 	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
 	if err != nil {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Gagal Membaca File", "File gagal dibaca.", fmt.Sprintf("/manage/lessons/%d/edit", lessonID)))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Gagal Membaca File", "File gagal dibaca.", fmt.Sprintf("/manage/lessons/%d/edit", lessonID)))
 		return
 	}
 	if int64(len(data)) > maxBytes {
@@ -320,7 +320,7 @@ func (h *Handler) deleteMaterial(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || matID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID materi tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID materi tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -331,7 +331,7 @@ func (h *Handler) deleteMaterial(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, info.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk menghapus materi ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk menghapus materi ini.", "/dashboard"))
 		return
 	}
 
@@ -348,7 +348,7 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || matID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID materi tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID materi tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -366,14 +366,14 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 		canDownload, _ = h.enrollChecker.IsEnrolled(r.Context(), p.UserID, info.CourseID)
 	}
 	if !canDownload {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda harus terdaftar pada kursus ini untuk mengunduh materi pembelajaran.", "/my-courses"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda harus terdaftar pada kursus ini untuk mengunduh materi pembelajaran.", "/my-courses"))
 		return
 	}
 
 	rc, err := h.svc.OpenMaterial(info.Material.StorageKey)
 	if err != nil {
 		slog.Error("open material file failed", "material_id", matID, "error", err)
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404 — Berkas Tidak Ditemukan", "Berkas materi tidak tersedia di penyimpanan.", "/my-courses"))
+		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Berkas Tidak Ditemukan", "Berkas materi tidak tersedia di penyimpanan.", "/my-courses"))
 		return
 	}
 	defer rc.Close()

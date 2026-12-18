@@ -76,7 +76,7 @@ func RequireRole(allowedRoles ...string) func(http.Handler) http.Handler {
 			}
 			if !principal.HasAnyRole(allowedRoles...) {
 				Render(w, r, http.StatusForbidden, ErrorPage(
-					"403 — Akses Ditolak",
+					"403: Akses Ditolak",
 					"Anda tidak memiliki izin untuk mengakses halaman atau tindakan ini.",
 					"/dashboard",
 				))
