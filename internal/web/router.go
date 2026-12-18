@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
 
 	webassets "inpartner-lms/web"
@@ -45,9 +46,11 @@ type Dependencies struct {
 	IsProduction      bool
 	AppEnv            string
 	SessionCookieName string
+	TrustedProxies    []netip.Prefix
 	DB                Pinger
 	SessionResolver   SessionResolver
 	DashboardStats    DashboardStatsProvider
+	Branding          BrandingProvider
 	RegisterRoutes    func(r chi.Router)
 }
 
@@ -56,13 +59,13 @@ func NewRouter(deps Dependencies) http.Handler {
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
+	r.Use(TrustedRealIP(deps.TrustedProxies))
 	if deps.Logger != nil {
 		r.Use(RequestLogger(deps.Logger))
 	}
 	r.Use(middleware.Recoverer)
 	r.Use(SecurityHeaders(deps.IsProduction))
-	r.Use(middleware.Timeout(30 * time.Second))
+	r.Use(RequestTimeout(30*time.Second, 5*time.Minute))
 
 	staticSub, err := fs.Sub(webassets.StaticFS, "static")
 	if err != nil {
@@ -72,6 +75,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Get("/healthz", handleHealthz(deps.DB))
 
 	r.Group(func(webRouter chi.Router) {
+		webRouter.Use(LoadBranding(deps.Branding))
 		webRouter.Use(LoadSession(deps.SessionCookieName, deps.SessionResolver))
 		webRouter.Use(CSRFMiddleware(deps.IsProduction))
 		webRouter.Use(RequirePasswordChanged)

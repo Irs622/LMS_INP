@@ -584,9 +584,7 @@ templ LearningPlayerPage(vm PlayerVM) {
 								}
 
 								if vm.ActiveLesson.BodyMarkdown != "" {
-									<div class="prose max-w-none text-sm leading-relaxed whitespace-pre-wrap">
-										{ vm.ActiveLesson.BodyMarkdown }
-									</div>
+									@web.SafeMarkdown(vm.ActiveLesson.BodyMarkdown)
 								}
 
 								if vm.ActiveLesson.ExternalURL != "" {

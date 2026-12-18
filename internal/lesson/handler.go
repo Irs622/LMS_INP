@@ -278,7 +278,7 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 
 	maxBytes := h.svc.MaxUploadBytes(r.Context())
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+(1<<20))
-	if err := r.ParseMultipartForm(maxBytes); err != nil {
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
 		m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
 		web.Render(w, r, http.StatusRequestEntityTooLarge, LessonFormPage(c, m, &l, lessonToInput(l), "Ukuran file melebihi batas unggahan maksimum.", ""))

@@ -1,6 +1,7 @@
 package lesson
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
@@ -532,17 +533,17 @@ func ValidateAndDetectUpload(filename string, data []byte) (ext, mimeType string
 		}
 		return ".pdf", "application/pdf", nil
 	case ".docx":
-		if detected != "application/zip" {
+		if detected != "application/zip" || !validateOOXMLZip(data, "word/document.xml") {
 			return "", "", ErrInvalidFile
 		}
 		return ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", nil
 	case ".pptx":
-		if detected != "application/zip" {
+		if detected != "application/zip" || !validateOOXMLZip(data, "ppt/presentation.xml") {
 			return "", "", ErrInvalidFile
 		}
 		return ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", nil
 	case ".xlsx":
-		if detected != "application/zip" {
+		if detected != "application/zip" || !validateOOXMLZip(data, "xl/workbook.xml") {
 			return "", "", ErrInvalidFile
 		}
 		return ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
@@ -564,6 +565,26 @@ func ValidateAndDetectUpload(filename string, data []byte) (ext, mimeType string
 	default:
 		return "", "", ErrInvalidFile
 	}
+}
+
+func validateOOXMLZip(data []byte, requiredEntry string) bool {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil || len(zr.File) == 0 || len(zr.File) > 5000 {
+		return false
+	}
+	var hasContentTypes, hasRequired bool
+	for _, f := range zr.File {
+		switch f.Name {
+		case "[Content_Types].xml":
+			hasContentTypes = true
+		case requiredEntry:
+			hasRequired = true
+		}
+		if hasContentTypes && hasRequired {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateSafeURL allows empty URLs or http/https URLs with a non-empty host.

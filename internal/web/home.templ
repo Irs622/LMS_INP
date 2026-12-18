@@ -5,10 +5,10 @@ templ HomePage(appEnv string) {
 		<section class="hero bg-base-100 rounded-2xl border border-base-300 shadow-sm p-8 lg:p-12">
 			<div class="hero-content flex-col items-start text-left max-w-3xl p-0 gap-6">
 				<div class="badge badge-primary badge-outline font-medium">
-					PT Inpartner Optima Integra
+					{ BrandingFromContext(ctx).OrgName }
 				</div>
 				<h1 class="text-3xl lg:text-4xl font-bold tracking-tight">
-					Portal Pembelajaran Terpadu INPARTNER LMS
+					Portal Pembelajaran Terpadu { BrandingFromContext(ctx).AppName }
 				</h1>
 				<p class="text-base-content/75 text-base leading-relaxed">
 					Platform terintegrasi untuk manajemen pelatihan internal dan eksternal, pendaftaran peserta, asesmen kompetensi, pelacakan progres belajar, serta penerbitan sertifikat terverifikasi.

@@ -125,3 +125,21 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
 | Akses Pembelajaran & Ujian (sebagai peserta) | Jika enrolled | Jika enrolled | Jika enrolled (bukan course yg diajar sendiri*) | Ya (jika enrolled) |
 
 *\*Catatan batas konflik kepentingan: Instructor yang di-assign ke sebuah course bertugas mengelola materi, absensi, dan memantau hasil peserta pada course tersebut; secara default sistem tidak menggabungkan peran peserta dan pengajar pada enrollment yang sama kecuali diaktifkan secara eksplisit melalui role `learner`.*
+
+---
+
+## ADR-010: Umpan Balik Status Akun Saat Login (UX vs Account Enumeration)
+
+- **Status:** Disetujui (Trade-off Terdokumentasi)
+- **Keputusan:** Saat autentikasi pada `POST /login` (`internal/auth/handler.go`), kredensial yang valid pada akun non-aktif tetap menampilkan pesan status spesifik sesuai kondisi akun:
+  - Akun `inactive` dengan pengajuan `pending`: informasi bahwa akun menunggu persetujuan administrator.
+  - Akun dengan pengajuan terakhir `rejected`: informasi penolakan beserta `review_notes` admin dan arahan daftar ulang.
+  - Akun `suspended`: informasi bahwa akun ditangguhkan oleh administrator.
+  - Password salah atau email tidak terdaftar: pesan generik `"Email atau kata sandi tidak valid."`
+- **Alasan & Trade-off:**
+  - Sesuai **ADR-005**, MVP beroperasi **tanpa SMTP/email notifikasi**, sehingga halaman login merupakan satu-satunya kanal mandiri bagi pendaftar eksternal untuk mengetahui apakah pengajuan disetujui, menunggu, atau ditolak agar dapat memperbaiki data saat daftar ulang.
+  - Trade-off-nya adalah sinyal keberadaan email bila penyerang mengetahui sekaligus pasangan email + password yang benar atau mencoba akun berstatus khusus.
+- **Kontrol Kompensasi:**
+  - `LoginRateLimiter` per-IP dan per-email (5 percobaan gagal per 5 menit) yang dilindungi oleh `TrustedRealIP` (`TRUSTED_PROXIES`) sehingga header forwarding tidak dapat dipalsukan langsung oleh klien.
+  - Verifikasi Argon2id dengan *bounded concurrency semaphore* (maks. 4 paralel) mencegah *brute-force* berkecepatan tinggi maupun OOM.
+  - Seluruh percobaan gagal dan perubahan status akun tercatat pada `audit_logs` dan log terstruktur `slog`.

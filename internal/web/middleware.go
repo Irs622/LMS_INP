@@ -1,13 +1,88 @@
 package web
 
 import (
+	"context"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5/middleware"
 )
+
+// TrustedRealIP updates r.RemoteAddr from X-Real-IP or X-Forwarded-For only when the immediate peer is in trusted.
+func TrustedRealIP(trusted []netip.Prefix) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if len(trusted) > 0 {
+				peerAddr, ok := parseAddrFromRemote(r.RemoteAddr)
+				if ok && isTrustedAddr(peerAddr, trusted) {
+					if clientIP, found := extractForwardedClientIP(r, trusted); found {
+						r.RemoteAddr = clientIP.String()
+					}
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func parseAddrFromRemote(remoteAddr string) (netip.Addr, bool) {
+	raw := strings.TrimSpace(remoteAddr)
+	if raw == "" {
+		return netip.Addr{}, false
+	}
+	if host, _, err := net.SplitHostPort(raw); err == nil {
+		raw = host
+	}
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	return addr.Unmap(), true
+}
+
+func isTrustedAddr(addr netip.Addr, trusted []netip.Prefix) bool {
+	for _, pfx := range trusted {
+		if pfx.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+func extractForwardedClientIP(r *http.Request, trusted []netip.Prefix) (netip.Addr, bool) {
+	if xRealIP := strings.TrimSpace(r.Header.Get("X-Real-IP")); xRealIP != "" {
+		if addr, err := netip.ParseAddr(xRealIP); err == nil {
+			return addr.Unmap(), true
+		}
+	}
+
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff == "" {
+		return netip.Addr{}, false
+	}
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		candidate := strings.TrimSpace(parts[i])
+		if candidate == "" {
+			continue
+		}
+		addr, err := netip.ParseAddr(candidate)
+		if err != nil {
+			return netip.Addr{}, false
+		}
+		addr = addr.Unmap()
+		if isTrustedAddr(addr, trusted) {
+			continue
+		}
+		return addr, true
+	}
+	return netip.Addr{}, false
+}
 
 // RequestLogger emits structured request logs using slog.
 func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
@@ -33,6 +108,32 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			)
 		})
 	}
+}
+
+// RequestTimeout applies transferTimeout to multipart uploads and file downloads, and defaultTimeout otherwise.
+func RequestTimeout(defaultTimeout, transferTimeout time.Duration) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			timeout := defaultTimeout
+			if isFileTransferRequest(r) {
+				timeout = transferTimeout
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
+			defer cancel()
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+func isFileTransferRequest(r *http.Request) bool {
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		return true
+	}
+	if r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/download") || strings.HasSuffix(r.URL.Path, "/thumbnail")) {
+		return true
+	}
+	return false
 }
 
 // SecurityHeaders applies baseline HTTP security headers to all responses.

@@ -101,9 +101,11 @@ func main() {
 		IsProduction:      cfg.IsProduction(),
 		AppEnv:            cfg.AppEnv,
 		SessionCookieName: cfg.SessionCookieName,
+		TrustedProxies:    cfg.TrustedProxies,
 		DB:                pool,
 		SessionResolver:   authSvc,
 		DashboardStats:    reportSvc,
+		Branding:          reportSvc,
 		RegisterRoutes: func(r chi.Router) {
 			authHandler.RegisterRoutes(r)
 			regHandler.RegisterRoutes(r)
@@ -125,8 +127,8 @@ func main() {
 		Addr:              cfg.AppAddr,
 		Handler:           router,
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		ReadTimeout:       5 * time.Minute,
+		WriteTimeout:      5 * time.Minute,
 		IdleTimeout:       60 * time.Second,
 	}
 

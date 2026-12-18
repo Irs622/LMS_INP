@@ -11,9 +11,30 @@ import (
 )
 
 const (
-	pageWidth  = 841.89
-	pageHeight = 595.28
+	pageWidth         = 841.89
+	pageHeight        = 595.28
+	contentMarginX    = 54.0
+	maxPrintableWidth = pageWidth - 2*contentMarginX
 )
+
+// Standard Adobe Type 1 Helvetica (F1) and Helvetica-Bold (F2) character widths (1/1000 em) for ASCII 32..126.
+var helveticaWidths = [95]int{
+	278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+	556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+	1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+	667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+	333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+	556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+}
+
+var helveticaBoldWidths = [95]int{
+	278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+	556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+	975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+	667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+	333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+	611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+}
 
 var indonesianMonths = [...]string{
 	"",
@@ -92,35 +113,42 @@ func GenerateCertificatePDF(data PDFData) ([]byte, error) {
 
 	// Top decorative navy header bar.
 	cs.WriteString("0.09 0.21 0.38 rg\n36 515 769.89 44.28 re f\n")
-	writeCenteredText(&cs, "F2", 14, 1.0, 1.0, 1.0, 532, strings.ToUpper(orgName))
+	orgHeader := strings.ToUpper(orgName)
+	orgFont := fitFontSize("F2", 14, 9, maxPrintableWidth, orgHeader)
+	writeCenteredText(&cs, "F2", orgFont, 1.0, 1.0, 1.0, 532, orgHeader)
 
 	// Title & Certificate Number.
 	writeCenteredText(&cs, "F2", 28, 0.09, 0.21, 0.38, 456, "SERTIFIKAT PENYELESAIAN")
-	writeCenteredText(&cs, "F1", 11, 0.35, 0.38, 0.44, 434, "Nomor: "+data.CertificateNumber)
+	certNumFont := fitFontSize("F1", 11, 8.5, maxPrintableWidth, "Nomor: "+data.CertificateNumber)
+	writeCenteredText(&cs, "F1", certNumFont, 0.35, 0.38, 0.44, 434, "Nomor: "+data.CertificateNumber)
 
 	// Accent divider.
 	cs.WriteString("0.76 0.60 0.22 RG 1.5 w\n310 420 m 531.89 420 l S\n")
 
 	// Recipient block.
 	writeCenteredText(&cs, "F1", 13, 0.28, 0.30, 0.35, 386, "Diberikan kepada:")
-	nameFont := 26.0
-	if len(data.RecipientName) > 32 {
-		nameFont = 21.0
-	}
+	nameFont := fitFontSize("F2", 26, 14, maxPrintableWidth, data.RecipientName)
 	writeCenteredText(&cs, "F2", nameFont, 0.06, 0.12, 0.24, 350, data.RecipientName)
 	if strings.TrimSpace(data.RecipientOrg) != "" {
-		writeCenteredText(&cs, "F1", 12, 0.35, 0.38, 0.44, 328, data.RecipientOrg)
+		orgSubFont := fitFontSize("F1", 12, 8.5, maxPrintableWidth, data.RecipientOrg)
+		writeCenteredText(&cs, "F1", orgSubFont, 0.35, 0.38, 0.44, 328, data.RecipientOrg)
 	}
 
 	// Course block.
 	writeCenteredText(&cs, "F1", 13, 0.28, 0.30, 0.35, 292, "Telah berhasil menyelesaikan seluruh persyaratan program pelatihan:")
-	courseLines := wrapText(data.CourseTitle, 52)
+	courseFont := 18.0
+	courseLines := wrapTextByWidth("F2", courseFont, maxPrintableWidth, data.CourseTitle)
+	if len(courseLines) > 3 {
+		courseFont = 14.5
+		courseLines = wrapTextByWidth("F2", courseFont, maxPrintableWidth, data.CourseTitle)
+	}
 	if len(courseLines) > 3 {
 		courseLines = courseLines[:3]
 	}
 	courseY := 260.0
 	for _, line := range courseLines {
-		writeCenteredText(&cs, "F2", 18, 0.09, 0.21, 0.38, courseY, line)
+		lineFont := fitFontSize("F2", courseFont, 11, maxPrintableWidth, line)
+		writeCenteredText(&cs, "F2", lineFont, 0.09, 0.21, 0.38, courseY, line)
 		courseY -= 24
 	}
 
@@ -130,8 +158,10 @@ func GenerateCertificatePDF(data PDFData) ([]byte, error) {
 
 	// Signatory block (bottom-left).
 	cs.WriteString("0.20 0.24 0.30 RG 0.8 w\n74 102 m 290 102 l S\n")
-	writeText(&cs, "F2", 12, 0.09, 0.21, 0.38, 74, 84, signatoryName)
-	writeText(&cs, "F1", 10, 0.35, 0.38, 0.44, 74, 68, signatoryTitle)
+	sigNameFont := fitFontSize("F2", 12, 8.5, 360, signatoryName)
+	sigTitleFont := fitFontSize("F1", 10, 8, 360, signatoryTitle)
+	writeText(&cs, "F2", sigNameFont, 0.09, 0.21, 0.38, 74, 84, signatoryName)
+	writeText(&cs, "F1", sigTitleFont, 0.35, 0.38, 0.44, 74, 68, signatoryTitle)
 
 	// Vector QR Code (bottom-right).
 	qrSize := 92.0
@@ -154,7 +184,9 @@ func GenerateCertificatePDF(data PDFData) ([]byte, error) {
 		}
 	}
 	writeText(&cs, "F1", 8, 0.35, 0.38, 0.44, 684, 54, "Pindai QR untuk verifikasi")
-	writeText(&cs, "F1", 7.5, 0.45, 0.48, 0.54, 74, 44, "Verifikasi online: "+verifyURL)
+	verifyLine := "Verifikasi online: " + verifyURL
+	verifyFont := fitFontSize("F1", 7.5, 5.5, 590, verifyLine)
+	writeText(&cs, "F1", verifyFont, 0.45, 0.48, 0.54, 74, 44, verifyLine)
 
 	cs.WriteString("Q\n")
 	streamBytes := cs.Bytes()
@@ -192,26 +224,51 @@ func GenerateCertificatePDF(data PDFData) ([]byte, error) {
 }
 
 func writeText(buf *bytes.Buffer, font string, size, r, g, b, x, y float64, text string) {
-	safe := escapePDFString(text)
+	safe := escapePDFBytes(toWinAnsi(text))
 	fmt.Fprintf(buf, "BT /%s %.2f Tf %.3f %.3f %.3f rg %.2f %.2f Td (%s) Tj ET\n", font, size, r, g, b, x, y, safe)
 }
 
 func writeCenteredText(buf *bytes.Buffer, font string, size, r, g, b, y float64, text string) {
-	safe := escapePDFString(text)
-	// Approximate average glyph width for Helvetica (~0.52 * fontSize) to center cleanly on A4 landscape.
-	widthFactor := 0.50
-	if font == "F2" {
-		widthFactor = 0.54
-	}
-	estWidth := float64(len(safe)) * size * widthFactor
+	winAnsi := toWinAnsi(text)
+	estWidth := measurePDFWidth(font, size, winAnsi)
 	x := (pageWidth - estWidth) / 2
-	if x < 54 {
-		x = 54
+	if x < contentMarginX {
+		x = contentMarginX
 	}
-	writeText(buf, font, size, r, g, b, x, y, text)
+	fmt.Fprintf(buf, "BT /%s %.2f Tf %.3f %.3f %.3f rg %.2f %.2f Td (%s) Tj ET\n", font, size, r, g, b, x, y, escapePDFBytes(winAnsi))
 }
 
-func wrapText(s string, maxChars int) []string {
+func measurePDFWidth(font string, size float64, winAnsi string) float64 {
+	widths := &helveticaWidths
+	if font == "F2" {
+		widths = &helveticaBoldWidths
+	}
+	total := 0
+	for i := 0; i < len(winAnsi); i++ {
+		b := winAnsi[i]
+		if b >= 32 && b <= 126 {
+			total += widths[b-32]
+		} else {
+			total += 556
+		}
+	}
+	return float64(total) * size / 1000.0
+}
+
+func fitFontSize(font string, maxSize, minSize, maxWidth float64, text string) float64 {
+	winAnsi := toWinAnsi(text)
+	w := measurePDFWidth(font, maxSize, winAnsi)
+	if w <= maxWidth || w <= 0 {
+		return maxSize
+	}
+	scaled := maxSize * (maxWidth / w)
+	if scaled < minSize {
+		return minSize
+	}
+	return scaled
+}
+
+func wrapTextByWidth(font string, size, maxWidth float64, s string) []string {
 	words := strings.Fields(strings.TrimSpace(s))
 	if len(words) == 0 {
 		return nil
@@ -219,8 +276,9 @@ func wrapText(s string, maxChars int) []string {
 	var lines []string
 	cur := words[0]
 	for _, w := range words[1:] {
-		if len(cur)+1+len(w) <= maxChars {
-			cur += " " + w
+		candidate := cur + " " + w
+		if measurePDFWidth(font, size, toWinAnsi(candidate)) <= maxWidth {
+			cur = candidate
 		} else {
 			lines = append(lines, cur)
 			cur = w
@@ -230,19 +288,18 @@ func wrapText(s string, maxChars int) []string {
 	return lines
 }
 
-func escapePDFString(s string) string {
+func toWinAnsi(s string) string {
 	var b strings.Builder
 	for _, r := range s {
 		switch r {
-		case '(', ')', '\\':
-			b.WriteByte('\\')
-			b.WriteRune(r)
 		case '–', '—':
 			b.WriteByte('-')
 		case '’', '‘':
 			b.WriteByte('\'')
 		case '“', '”':
 			b.WriteByte('"')
+		case '…':
+			b.WriteString("...")
 		default:
 			if r >= 32 && r <= 126 {
 				b.WriteRune(r)
@@ -253,6 +310,21 @@ func escapePDFString(s string) string {
 			} else {
 				b.WriteByte('?')
 			}
+		}
+	}
+	return b.String()
+}
+
+func escapePDFBytes(winAnsi string) string {
+	var b strings.Builder
+	for i := 0; i < len(winAnsi); i++ {
+		ch := winAnsi[i]
+		switch ch {
+		case '(', ')', '\\':
+			b.WriteByte('\\')
+			b.WriteByte(ch)
+		default:
+			b.WriteByte(ch)
 		}
 	}
 	return b.String()

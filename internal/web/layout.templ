@@ -6,7 +6,7 @@ templ BaseLayout(title string) {
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<title>{ title } — INPARTNER LMS</title>
+			<title>{ title } — { BrandingFromContext(ctx).AppName }</title>
 			<link rel="stylesheet" href="/static/css/app.css"/>
 			<script src="/static/js/htmx.min.js" defer></script>
 		</head>
@@ -18,9 +18,9 @@ templ BaseLayout(title string) {
 				<div class="flex-1">
 					<a href="/" class="flex items-center gap-3 font-bold text-lg tracking-tight text-primary">
 						<span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-content text-sm font-extrabold">
-							INP
+							{ BrandInitials(BrandingFromContext(ctx).AppName) }
 						</span>
-						<span>INPARTNER LMS</span>
+						<span>{ BrandingFromContext(ctx).AppName }</span>
 					</a>
 				</div>
 				<nav class="flex flex-wrap items-center gap-1 lg:gap-1.5 text-sm">
@@ -68,7 +68,7 @@ templ BaseLayout(title string) {
 			</main>
 			<footer class="footer footer-center p-6 bg-base-100 border-t border-base-300 text-base-content/70 text-xs">
 				<aside>
-					<p>INPARTNER LMS &copy; 2026 PT Inpartner Optima Integra. Seluruh hak cipta dilindungi.</p>
+					<p>{ BrandingFromContext(ctx).AppName } &copy; 2026 { BrandingFromContext(ctx).OrgName }. Seluruh hak cipta dilindungi.</p>
 				</aside>
 			</footer>
 		</body>

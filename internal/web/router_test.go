@@ -109,3 +109,44 @@ func TestPartialStatus(t *testing.T) {
 		t.Fatalf("unexpected partial body: %s", rec.Body.String())
 	}
 }
+
+type stubBrandingProvider struct {
+	brand SiteBranding
+}
+
+func (s stubBrandingProvider) GetSiteBranding(context.Context) SiteBranding {
+	return s.brand
+}
+
+func TestDynamicSiteBranding(t *testing.T) {
+	h := NewRouter(Dependencies{
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		AppEnv: "test",
+		DB:     stubPinger{},
+		Branding: stubBrandingProvider{
+			brand: SiteBranding{
+				AppName: "Akademi Mitra",
+				OrgName: "PT Mitra Nusantara",
+			},
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Beranda — Akademi Mitra",
+		"Portal Pembelajaran Terpadu Akademi Mitra",
+		"PT Mitra Nusantara",
+		">AM<",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected home response to contain %q", want)
+		}
+	}
+}

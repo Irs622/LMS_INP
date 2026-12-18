@@ -93,6 +93,12 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 				}
 			}
 
+			defer func() {
+				if r.MultipartForm != nil {
+					_ = r.MultipartForm.RemoveAll()
+				}
+			}()
+
 			ctx := WithCSRFToken(r.Context(), expectedToken)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

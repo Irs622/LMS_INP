@@ -1,6 +1,10 @@
 package lesson
 
-import "testing"
+import (
+	"archive/zip"
+	"bytes"
+	"testing"
+)
 
 func TestValidateAndDetectUpload(t *testing.T) {
 	ext, mime, err := ValidateAndDetectUpload("panduan.pdf", []byte("%PDF-1.4\n1 0 obj\n"))
@@ -19,6 +23,54 @@ func TestValidateAndDetectUpload(t *testing.T) {
 	// Disallowed executable/script extension must be rejected
 	if _, _, err := ValidateAndDetectUpload("shell.sh", []byte("#!/bin/sh\necho hi\n")); err == nil {
 		t.Fatal("expected .sh file to be rejected")
+	}
+
+	buildZip := func(entries ...string) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		for _, name := range entries {
+			w, err := zw.Create(name)
+			if err != nil {
+				t.Fatalf("create zip entry %s: %v", name, err)
+			}
+			_, _ = w.Write([]byte("<xml/>"))
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatalf("close zip: %v", err)
+		}
+		return buf.Bytes()
+	}
+
+	// Plain .zip renamed to .docx must be rejected
+	if _, _, err := ValidateAndDetectUpload("archive.docx", buildZip("readme.txt")); err == nil {
+		t.Fatal("expected plain zip renamed to .docx to be rejected")
+	}
+
+	// Valid .xlsx renamed to .docx must be rejected
+	xlsxBytes := buildZip("[Content_Types].xml", "xl/workbook.xml")
+	if _, _, err := ValidateAndDetectUpload("sheet.docx", xlsxBytes); err == nil {
+		t.Fatal("expected xlsx disguised as .docx to be rejected")
+	}
+
+	// Valid OOXML files must be accepted with exact MIME types
+	ooxmlCases := []struct {
+		filename string
+		data     []byte
+		wantExt  string
+		wantMIME string
+	}{
+		{"modul.docx", buildZip("[Content_Types].xml", "word/document.xml"), ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+		{"slide.pptx", buildZip("[Content_Types].xml", "ppt/presentation.xml"), ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+		{"nilai.xlsx", xlsxBytes, ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+	}
+	for _, tc := range ooxmlCases {
+		gotExt, gotMIME, err := ValidateAndDetectUpload(tc.filename, tc.data)
+		if err != nil {
+			t.Fatalf("expected valid %s, got err: %v", tc.filename, err)
+		}
+		if gotExt != tc.wantExt || gotMIME != tc.wantMIME {
+			t.Fatalf("unexpected result for %s: ext=%s mime=%s", tc.filename, gotExt, gotMIME)
+		}
 	}
 }
 

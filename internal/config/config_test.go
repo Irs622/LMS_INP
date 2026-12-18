@@ -1,6 +1,7 @@
 package config
 
 import (
+	"net/netip"
 	"testing"
 	"time"
 )
@@ -22,6 +23,11 @@ func TestLoadFromEnv_ValidDevelopmentDefaults(t *testing.T) {
 	}
 	if cfg.IsProduction() {
 		t.Fatal("expected IsProduction() == false")
+	}
+	if len(cfg.TrustedProxies) != 2 ||
+		cfg.TrustedProxies[0] != netip.MustParsePrefix("127.0.0.1/32") ||
+		cfg.TrustedProxies[1] != netip.MustParsePrefix("::1/128") {
+		t.Fatalf("unexpected default TrustedProxies: %v", cfg.TrustedProxies)
 	}
 }
 
@@ -83,4 +89,46 @@ func TestLoadFromEnv_InvalidTTLAndEnv(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoadFromEnv_TrustedProxies(t *testing.T) {
+	t.Run("custom CIDR and single IP", func(t *testing.T) {
+		env := map[string]string{
+			"DATABASE_URL":    "postgres://u:p@127.0.0.1:5432/db",
+			"TRUSTED_PROXIES": "10.0.0.0/8, 172.16.0.1",
+		}
+		cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(cfg.TrustedProxies) != 2 ||
+			cfg.TrustedProxies[0] != netip.MustParsePrefix("10.0.0.0/8") ||
+			cfg.TrustedProxies[1] != netip.MustParsePrefix("172.16.0.1/32") {
+			t.Fatalf("unexpected TrustedProxies: %v", cfg.TrustedProxies)
+		}
+	})
+
+	t.Run("none disables trusted proxies", func(t *testing.T) {
+		env := map[string]string{
+			"DATABASE_URL":    "postgres://u:p@127.0.0.1:5432/db",
+			"TRUSTED_PROXIES": "none",
+		}
+		cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(cfg.TrustedProxies) != 0 {
+			t.Fatalf("expected empty TrustedProxies for none, got %v", cfg.TrustedProxies)
+		}
+	})
+
+	t.Run("invalid entry rejected", func(t *testing.T) {
+		env := map[string]string{
+			"DATABASE_URL":    "postgres://u:p@127.0.0.1:5432/db",
+			"TRUSTED_PROXIES": "127.0.0.1,not-an-ip",
+		}
+		if _, err := LoadFromEnv(func(k string) string { return env[k] }); err == nil {
+			t.Fatal("expected error for invalid TRUSTED_PROXIES entry")
+		}
+	})
 }

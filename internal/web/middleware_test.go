@@ -5,6 +5,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -110,5 +111,109 @@ func TestCSRFMiddleware_BodySizeAndMultipart(t *testing.T) {
 	nextOK.ServeHTTP(recMulti, reqMulti)
 	if recMulti.Code != http.StatusOK {
 		t.Fatalf("expected 200 for valid multipart POST, got %d", recMulti.Code)
+	}
+}
+
+func TestTrustedRealIP(t *testing.T) {
+	trusted := []netip.Prefix{
+		netip.MustParsePrefix("127.0.0.1/32"),
+		netip.MustParsePrefix("::1/128"),
+	}
+
+	captureIP := func(mw func(http.Handler) http.Handler, req *http.Request) string {
+		var got string
+		h := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = ClientIP(r)
+			w.WriteHeader(http.StatusOK)
+		}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return got
+	}
+
+	mw := TrustedRealIP(trusted)
+
+	t.Run("untrusted peer cannot spoof forwarding headers", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		req.RemoteAddr = "198.51.100.77:54321"
+		req.Header.Set("X-Real-IP", "10.0.0.1")
+		req.Header.Set("X-Forwarded-For", "1.1.1.1, 2.2.2.2")
+		req.Header.Set("True-Client-IP", "3.3.3.3")
+		if got := captureIP(mw, req); got != "198.51.100.77" {
+			t.Fatalf("expected peer IP 198.51.100.77, got %q", got)
+		}
+	})
+
+	t.Run("trusted peer prefers valid X-Real-IP over spoofed XFF", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		req.RemoteAddr = "127.0.0.1:41234"
+		req.Header.Set("X-Real-IP", "203.0.113.5")
+		req.Header.Set("X-Forwarded-For", "1.1.1.1, 203.0.113.5")
+		if got := captureIP(mw, req); got != "203.0.113.5" {
+			t.Fatalf("expected 203.0.113.5, got %q", got)
+		}
+	})
+
+	t.Run("trusted peer walks XFF right-to-left and skips spoofed left entries", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		req.RemoteAddr = "127.0.0.1:41234"
+		req.Header.Set("X-Forwarded-For", "1.1.1.1, 203.0.113.5")
+		if got := captureIP(mw, req); got != "203.0.113.5" {
+			t.Fatalf("expected 203.0.113.5, got %q", got)
+		}
+	})
+
+	t.Run("trusted peer skips chained trusted proxy in XFF", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		req.RemoteAddr = "[::1]:41234"
+		req.Header.Set("X-Forwarded-For", "198.51.100.2, 127.0.0.1")
+		if got := captureIP(mw, req); got != "198.51.100.2" {
+			t.Fatalf("expected 198.51.100.2, got %q", got)
+		}
+	})
+
+	t.Run("trusted peer with malformed header keeps peer IP", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		req.RemoteAddr = "127.0.0.1:41234"
+		req.Header.Set("X-Real-IP", "invalid-ip")
+		req.Header.Set("X-Forwarded-For", "203.0.113.5, garbage")
+		if got := captureIP(mw, req); got != "127.0.0.1" {
+			t.Fatalf("expected fallback to 127.0.0.1, got %q", got)
+		}
+	})
+}
+
+func TestRequestTimeout(t *testing.T) {
+	mw := RequestTimeout(30*time.Second, 5*time.Minute)
+
+	captureRemaining := func(req *http.Request) time.Duration {
+		var rem time.Duration
+		h := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			deadline, ok := r.Context().Deadline()
+			if !ok {
+				t.Fatal("expected request context to have deadline")
+			}
+			rem = time.Until(deadline)
+			w.WriteHeader(http.StatusOK)
+		}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rem
+	}
+
+	reqPage := httptest.NewRequest(http.MethodGet, "/courses", nil)
+	if rem := captureRemaining(reqPage); rem > 31*time.Second || rem < 25*time.Second {
+		t.Fatalf("expected ~30s deadline for regular page, got %v", rem)
+	}
+
+	reqUpload := httptest.NewRequest(http.MethodPost, "/manage/lessons/1/materials", nil)
+	reqUpload.Header.Set("Content-Type", "multipart/form-data; boundary=abc")
+	if rem := captureRemaining(reqUpload); rem < 4*time.Minute {
+		t.Fatalf("expected ~5m deadline for multipart upload, got %v", rem)
+	}
+
+	reqDownload := httptest.NewRequest(http.MethodGet, "/materials/1/download", nil)
+	if rem := captureRemaining(reqDownload); rem < 4*time.Minute {
+		t.Fatalf("expected ~5m deadline for download, got %v", rem)
 	}
 }

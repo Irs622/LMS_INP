@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"inpartner-lms/internal/audit"
@@ -178,14 +179,65 @@ func WriteReportCSV(w io.Writer, rows []EnrollmentReportRow) error {
 	return cw.Error()
 }
 
+const brandingCacheTTL = 30 * time.Second
+
 // Service provides read-only analytics, CSV export, audit log viewing, and system settings updates.
 type Service struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	brandingMu     sync.RWMutex
+	brandingCache  web.SiteBranding
+	brandingExpiry time.Time
 }
 
 // NewService constructs a report Service.
 func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool}
+}
+
+// GetSiteBranding implements web.BrandingProvider with a short in-memory TTL cache.
+func (s *Service) GetSiteBranding(ctx context.Context) web.SiteBranding {
+	now := time.Now()
+	s.brandingMu.RLock()
+	if now.Before(s.brandingExpiry) {
+		cached := s.brandingCache
+		s.brandingMu.RUnlock()
+		return cached
+	}
+	s.brandingMu.RUnlock()
+
+	brand := web.SiteBranding{
+		AppName: web.DefaultAppName,
+		OrgName: web.DefaultOrgName,
+	}
+	rows, err := s.pool.Query(ctx, `SELECT key, value FROM system_settings WHERE key IN ('app_name', 'org_name')`)
+	if err != nil {
+		return brand
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var k, v string
+		if scanErr := rows.Scan(&k, &v); scanErr != nil {
+			continue
+		}
+		trimmed := strings.TrimSpace(v)
+		if trimmed == "" {
+			continue
+		}
+		switch k {
+		case "app_name":
+			brand.AppName = trimmed
+		case "org_name":
+			brand.OrgName = trimmed
+		}
+	}
+
+	s.brandingMu.Lock()
+	s.brandingCache = brand
+	s.brandingExpiry = time.Now().Add(brandingCacheTTL)
+	s.brandingMu.Unlock()
+
+	return brand
 }
 
 // GetDashboardStats implements web.DashboardStatsProvider for /dashboard KPI summary cards.
@@ -557,7 +609,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 		return fmt.Errorf("%w: tidak ada pengaturan yang diubah", ErrValidation)
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		const updQ = `
 			UPDATE system_settings
 			SET value = $1, updated_by = $2, updated_at = NOW()
@@ -577,6 +629,12 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 			IPAddress:   ip,
 		})
 	})
+	if err == nil {
+		s.brandingMu.Lock()
+		s.brandingExpiry = time.Time{}
+		s.brandingMu.Unlock()
+	}
+	return err
 }
 
 func isValidCertPrefix(s string) bool {
