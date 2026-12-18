@@ -452,7 +452,7 @@ func TestPhase5_AttemptLifecycleGradingAndExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start attempt 2: %v", err)
 	}
-	if _, err := env.pool.Exec(ctx, `UPDATE assessment_attempts SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, att2); err != nil {
+	if _, err := env.pool.Exec(ctx, `UPDATE assessment_attempts SET started_at = NOW() - INTERVAL '10 minutes', expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, att2); err != nil {
 		t.Fatalf("backdate expires_at: %v", err)
 	}
 	if _, err := env.assessSvc.SubmitAttempt(ctx, lrn1ID, att2, map[int64]int64{q1ID: q1Right, q2ID: q2Right}, "127.0.0.1"); !errors.Is(err, assessment.ErrAttemptExpired) {
