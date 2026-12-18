@@ -251,6 +251,8 @@ templ InstructorCoursesPage(courses []course.Course) {
 								<div class="card-actions justify-end pt-2">
 									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-xs">Modul &amp; Materi</a>
 									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-xs">Asesmen</a>
+									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-xs">Sertifikat</a>
+									<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/report", c.ID)) } class="btn btn-outline btn-xs">Laporan</a>
 									<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-primary btn-xs">Peserta &amp; Jadwal</a>
 								</div>
 							</div>
@@ -270,9 +272,11 @@ templ InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, 
 					<h1 class="text-2xl font-bold">Peserta &amp; Jadwal: { c.Title }</h1>
 					<p class="text-sm text-base-content/70 mt-1 font-mono">{ c.Code }</p>
 				</div>
-				<div class="flex gap-2">
+				<div class="flex flex-wrap gap-2">
 					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm">Kelola Kurikulum</a>
 					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm">Kelola Asesmen</a>
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-sm">Sertifikat</a>
+					<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/report", c.ID)) } class="btn btn-outline btn-sm">Laporan</a>
 					<a href="/instructor/courses" class="btn btn-ghost btn-sm">Kembali</a>
 				</div>
 			</div>
@@ -419,6 +423,7 @@ templ LearningPlayerPage(vm PlayerVM) {
 				<div class="flex items-center gap-2">
 					if vm.Enrollment.Status == "completed" {
 						<span class="badge badge-success">Kursus Selesai</span>
+						<a href="/my-certificates" class="btn btn-success btn-sm">Lihat Sertifikat</a>
 					}
 					<a href="/my-courses" class="btn btn-ghost btn-sm">Kembali ke Kursus Saya</a>
 				</div>

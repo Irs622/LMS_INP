@@ -47,5 +47,5 @@ make migrate-down          # rollback satu langkah migrasi
 - **Phase 3 — Authentication, User Management & RBAC:** Selesai (login/logout, session DB, CSRF, rate limiter, registrasi eksternal + approval/daftar ulang, manajemen user internal, `must_change_password`, matriks RBAC 4 role).
 - **Phase 4 — Learning Management:** Selesai (katalog kursus publik/internal, penugasan instruktur, modul, pelajaran, upload/unduh materi aman, jadwal pelatihan & absensi manual, enrollment transaksional, halaman belajar peserta).
 - **Phase 5 — Assessment & Progress:** Selesai (kuis/asesmen pilihan ganda & benar/salah, timer server-side, penilaian otomatis tanpa bocor kunci jawaban, pelacakan `lesson_progress`, halaman `/my-progress`, evaluasi completion policy).
-- **Phase 6 — Certificate & Reporting:** Berikutnya.
-- **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Direncanakan.
+- **Phase 6 — Certificate & Reporting:** Selesai (penerbitan sertifikat otomatis & manual idempoten, penomoran `certificate_sequences`, PDF vektor + QR code pure-Go, retry PDF gagal, verifikasi publik `/verify/{token}`, pencabutan sertifikat, dashboard KPI, laporan & ekspor CSV aman, Audit Log viewer, dan Pengaturan Sistem Super Admin).
+- **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Berikutnya.

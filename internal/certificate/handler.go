@@ -1,0 +1,310 @@
+package certificate
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"inpartner-lms/internal/course"
+	"inpartner-lms/internal/web"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// Handler serves public certificate verification, learner certificate download, and admin certificate management.
+type Handler struct {
+	svc       *Service
+	courseSvc *course.Service
+}
+
+// NewHandler constructs a certificate Handler.
+func NewHandler(svc *Service, courseSvc *course.Service) *Handler {
+	return &Handler{
+		svc:       svc,
+		courseSvc: courseSvc,
+	}
+}
+
+// RegisterRoutes mounts public, learner, instructor, and admin certificate routes onto r.
+func (h *Handler) RegisterRoutes(r chi.Router) {
+	r.Get("/verify", h.verifyForm)
+	r.Get("/verify/{token}", h.verifyToken)
+
+	r.Group(func(authGroup chi.Router) {
+		authGroup.Use(web.RequireAuth)
+		authGroup.Get("/my-certificates", h.myCertificates)
+		authGroup.Get("/certificates/{id}/download", h.download)
+	})
+
+	r.Group(func(mgr chi.Router) {
+		mgr.Use(web.RequireRole(web.RoleSuperAdmin, web.RoleLearningAdmin, web.RoleInstructor))
+		mgr.Get("/manage/courses/{courseID}/certificates", h.courseCertificates)
+	})
+
+	r.Group(func(admin chi.Router) {
+		admin.Use(web.RequireRole(web.RoleSuperAdmin, web.RoleLearningAdmin))
+		admin.Get("/admin/certificates", h.listAdmin)
+		admin.Post("/admin/certificates/issue", h.issueManual)
+		admin.Post("/admin/certificates/{id}/retry-pdf", h.retryPDF)
+		admin.Post("/admin/certificates/{id}/revoke", h.revoke)
+	})
+}
+
+func (h *Handler) verifyForm(w http.ResponseWriter, r *http.Request) {
+	if tok := strings.TrimSpace(r.URL.Query().Get("token")); tok != "" {
+		web.Redirect(w, r, "/verify/"+url.PathEscape(tok))
+		return
+	}
+	web.Render(w, r, http.StatusOK, VerifyLookupPage(""))
+}
+
+func (h *Handler) verifyToken(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimSpace(chi.URLParam(r, "token"))
+	cert, err := h.svc.GetByVerificationToken(r.Context(), token)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			web.Render(w, r, http.StatusNotFound, VerifyResultPage(nil, token))
+			return
+		}
+		slog.Error("verify certificate failed", "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memverifikasi sertifikat.", "/verify"))
+		return
+	}
+	web.Render(w, r, http.StatusOK, VerifyResultPage(&cert, token))
+}
+
+func (h *Handler) myCertificates(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	items, err := h.svc.ListLearnerCertificates(r.Context(), p.UserID)
+	if err != nil {
+		slog.Error("list learner certificates failed", "user_id", p.UserID, "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar sertifikat Anda.", "/dashboard"))
+		return
+	}
+	web.Render(w, r, http.StatusOK, MyCertificatesPage(items))
+}
+
+func (h *Handler) courseCertificates(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
+	if err != nil || courseID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		return
+	}
+
+	c, err := h.courseSvc.GetByID(r.Context(), courseID)
+	if err != nil {
+		web.Render(w, r, http.StatusNotFound, web.ErrorPage("Kursus Tidak Ditemukan", "Kursus tidak ditemukan.", "/dashboard"))
+		return
+	}
+	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
+	if err != nil || !allowed {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk melihat sertifikat kursus ini.", "/dashboard"))
+		return
+	}
+
+	items, err := h.svc.ListByCourse(r.Context(), courseID)
+	if err != nil {
+		slog.Error("list course certificates failed", "course_id", courseID, "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat sertifikat kursus.", "/dashboard"))
+		return
+	}
+	web.Render(w, r, http.StatusOK, CourseCertificatesPage(c, items))
+}
+
+func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || certID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID sertifikat tidak valid.", "/my-certificates"))
+		return
+	}
+
+	cert, err := h.svc.GetByID(r.Context(), certID)
+	if err != nil {
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Sertifikat Tidak Ditemukan", err.Error(), "/my-certificates"))
+		return
+	}
+
+	allowed := cert.UserID == p.UserID || p.IsAdmin()
+	if !allowed && p.HasRole(web.RoleInstructor) && h.courseSvc != nil {
+		allowed, _ = h.courseSvc.IsInstructorAssigned(r.Context(), cert.CourseID, p.UserID)
+	}
+	if !allowed {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak memiliki izin untuk mengunduh sertifikat ini.", "/my-certificates"))
+		return
+	}
+	if cert.Status == "revoked" && !p.IsAdmin() {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage(
+			"403 — Sertifikat Dicabut",
+			"Sertifikat ini telah dicabut dan tidak dapat diunduh.",
+			"/my-certificates",
+		))
+		return
+	}
+
+	if cert.PDFStatus == "pending" || (cert.PDFStatus == "generated" && cert.PDFStorageKey == "") {
+		if renderErr := h.svc.RenderPDF(r.Context(), cert.ID); renderErr == nil {
+			if reloaded, reloadErr := h.svc.GetByID(r.Context(), cert.ID); reloadErr == nil {
+				cert = reloaded
+			}
+		}
+	}
+
+	if cert.PDFStatus != "generated" || cert.PDFStorageKey == "" {
+		web.Render(w, r, http.StatusServiceUnavailable, web.ErrorPage(
+			"PDF Sertifikat Belum Tersedia",
+			"Dokumen PDF sertifikat sedang diproses atau gagal dibuat. Silakan hubungi administrator untuk retry PDF.",
+			"/my-certificates",
+		))
+		return
+	}
+
+	rc, err := h.svc.OpenPDF(cert.PDFStorageKey)
+	if err != nil {
+		slog.Error("open certificate pdf failed", "certificate_id", certID, "error", err)
+		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404 — Berkas PDF Tidak Ditemukan", "Berkas PDF sertifikat tidak ditemukan di penyimpanan.", "/my-certificates"))
+		return
+	}
+	defer rc.Close()
+
+	filename := sanitizeCertFilename(cert.CertificateNumber) + ".pdf"
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = io.Copy(w, rc)
+}
+
+func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
+	if statusFilter == "" {
+		statusFilter = "all"
+	}
+	pdfStatusFilter := strings.TrimSpace(r.URL.Query().Get("pdf_status"))
+	if pdfStatusFilter == "" {
+		pdfStatusFilter = "all"
+	}
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	const pageSize = 20
+
+	items, total, err := h.svc.ListAdmin(r.Context(), statusFilter, pdfStatusFilter, search, page, pageSize)
+	if err != nil {
+		slog.Error("list admin certificates failed", "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar sertifikat.", "/dashboard"))
+		return
+	}
+
+	eligible, _ := h.svc.ListCompletedWithoutCertificate(r.Context())
+
+	flash := ""
+	switch r.URL.Query().Get("flash") {
+	case "issued":
+		flash = "Sertifikat berhasil diterbitkan."
+	case "retried":
+		flash = "Pembuatan PDF sertifikat berhasil dijalankan ulang."
+	case "revoked":
+		flash = "Sertifikat berhasil dicabut dan dicatat dalam audit log."
+	}
+
+	vm := AdminCertificatesVM{
+		Items:           items,
+		Eligible:        eligible,
+		StatusFilter:    statusFilter,
+		PDFStatusFilter: pdfStatusFilter,
+		Search:          search,
+		Page:            page,
+		PageSize:        pageSize,
+		Total:           total,
+		Flash:           flash,
+		ErrorMsg:        strings.TrimSpace(r.URL.Query().Get("err")),
+	}
+	if web.IsHTMX(r) {
+		web.Render(w, r, http.StatusOK, AdminCertificatesTablePartial(vm))
+		return
+	}
+	web.Render(w, r, http.StatusOK, AdminCertificatesPage(vm))
+}
+
+func (h *Handler) issueManual(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	_ = r.ParseForm()
+	enrollmentID, err := strconv.ParseInt(r.FormValue("enrollment_id"), 10, 64)
+	if err != nil || enrollmentID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Enrollment Tidak Valid", "Pilih enrollment selesai yang valid.", "/admin/certificates"))
+		return
+	}
+	if _, err := h.svc.IssueManual(r.Context(), p.UserID, enrollmentID, web.ClientIP(r)); err != nil {
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menerbitkan Sertifikat", err.Error(), "/admin/certificates"))
+		return
+	}
+	web.Redirect(w, r, "/admin/certificates?flash=issued")
+}
+
+func (h *Handler) retryPDF(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || certID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID sertifikat tidak valid.", "/admin/certificates"))
+		return
+	}
+	if err := h.svc.RetryPDF(r.Context(), p.UserID, certID, web.ClientIP(r)); err != nil {
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Membuat Ulang PDF", err.Error(), "/admin/certificates"))
+		return
+	}
+	web.Redirect(w, r, "/admin/certificates?flash=retried")
+}
+
+func (h *Handler) revoke(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || certID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID sertifikat tidak valid.", "/admin/certificates"))
+		return
+	}
+	_ = r.ParseForm()
+	if err := h.svc.Revoke(r.Context(), p.UserID, certID, r.FormValue("revocation_reason"), web.ClientIP(r)); err != nil {
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mencabut Sertifikat", err.Error(), "/admin/certificates"))
+		return
+	}
+	web.Redirect(w, r, "/admin/certificates?flash=revoked")
+}
+
+func sanitizeCertFilename(raw string) string {
+	replaced := strings.ReplaceAll(strings.ReplaceAll(raw, "/", "-"), "\\", "-")
+	var b strings.Builder
+	for _, r := range replaced {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-._")
+	if out == "" {
+		return "sertifikat"
+	}
+	return out
+}
+
+func mapErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, ErrAlreadyRevoked):
+		return http.StatusConflict
+	case errors.Is(err, ErrEnrollmentNotCompleted), errors.Is(err, ErrReasonRequired):
+		return http.StatusUnprocessableEntity
+	default:
+		return http.StatusInternalServerError
+	}
+}

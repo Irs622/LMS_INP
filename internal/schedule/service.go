@@ -67,6 +67,7 @@ type AttendanceRow struct {
 // CompletionEvaluator re-evaluates course completion policies inside an open transaction.
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
+	AfterCompletionCommit(ctx context.Context)
 }
 
 // Service manages training schedules and manual attendance records.
@@ -359,7 +360,7 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 	}
 	cleanNotes := strings.TrimSpace(notes)
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var scheduleCourseID int64
 		if err := tx.QueryRow(ctx, `SELECT course_id FROM training_schedules WHERE id = $1`, scheduleID).Scan(&scheduleCourseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -412,6 +413,13 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if status == "present" && s.completionEval != nil {
+		s.completionEval.AfterCompletionCommit(ctx)
+	}
+	return nil
 }
 
 func validateInstructorEligibleTx(ctx context.Context, tx pgx.Tx, instructorID *int64) error {

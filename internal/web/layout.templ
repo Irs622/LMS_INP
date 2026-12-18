@@ -30,6 +30,7 @@ templ BaseLayout(title string) {
 						if p.HasRole(RoleLearner) {
 							<a href="/my-courses" class="btn btn-ghost btn-sm">Kursus Saya</a>
 							<a href="/my-progress" class="btn btn-ghost btn-sm">Progres</a>
+							<a href="/my-certificates" class="btn btn-ghost btn-sm">Sertifikat</a>
 						}
 						if p.HasRole(RoleInstructor) {
 							<a href="/instructor/courses" class="btn btn-ghost btn-sm">Mengajar</a>
@@ -40,9 +41,13 @@ templ BaseLayout(title string) {
 							<a href="/admin/enrollments" class="btn btn-ghost btn-sm">Enrollment</a>
 							<a href="/admin/users" class="btn btn-ghost btn-sm">Pengguna</a>
 							<a href="/admin/registrations" class="btn btn-ghost btn-sm">Registrasi</a>
+							<a href="/admin/certificates" class="btn btn-ghost btn-sm">Sertifikat</a>
+							<a href="/admin/reports" class="btn btn-ghost btn-sm">Laporan</a>
+							<a href="/admin/audit-logs" class="btn btn-ghost btn-sm">Audit</a>
 						}
 						if p.HasRole(RoleSuperAdmin) {
 							<a href="/admin/roles" class="btn btn-ghost btn-sm">Role</a>
+							<a href="/admin/settings" class="btn btn-ghost btn-sm">Pengaturan</a>
 						}
 						<a href="/profile" class="btn btn-ghost btn-sm">Profil</a>
 						<form method="post" action="/logout" class="inline">
@@ -52,6 +57,7 @@ templ BaseLayout(title string) {
 					} else {
 						<a href="/" class="btn btn-ghost btn-sm">Beranda</a>
 						<a href="/courses" class="btn btn-ghost btn-sm">Katalog</a>
+						<a href="/verify" class="btn btn-ghost btn-sm">Verifikasi</a>
 						<a href="/register" class="btn btn-ghost btn-sm">Daftar</a>
 						<a href="/login" class="btn btn-primary btn-sm">Masuk</a>
 					}

@@ -22,6 +22,7 @@ var (
 // CertificateIssuer allows Phase 6 certificate issuance to hook into course completion without creating an import cycle.
 type CertificateIssuer interface {
 	IssueOnCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64) (int64, bool, error)
+	ProcessPendingPDFs(ctx context.Context) int
 }
 
 // PolicyInput holds the evaluated metrics and course policy flags for completion checking.
@@ -227,7 +228,15 @@ func (s *Service) MarkLessonCompleted(ctx context.Context, userID, courseID, les
 	if err != nil {
 		return enrollment.CourseProgressSnapshot{}, false, err
 	}
+	s.AfterCompletionCommit(ctx)
 	return snap, justCompleted, nil
+}
+
+// AfterCompletionCommit triggers out-of-transaction post-completion work such as certificate PDF rendering.
+func (s *Service) AfterCompletionCommit(ctx context.Context) {
+	if s.certIssuer != nil {
+		s.certIssuer.ProcessPendingPDFs(ctx)
+	}
 }
 
 // EvaluateCompletionTx evaluates completion policies for enrollmentID inside an existing transaction.

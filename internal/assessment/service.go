@@ -33,6 +33,7 @@ var (
 // CompletionEvaluator re-evaluates course completion policies inside an open transaction.
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
+	AfterCompletionCommit(ctx context.Context)
 }
 
 // Assessment represents an assessments row with summary counts for management views.
@@ -1064,7 +1065,7 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 
 // SubmitAttempt locks enrollment -> attempt, persists expiration if overdue, or grades answers on the server and triggers completion evaluation.
 func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, selected map[int64]int64, ip string) (courseID int64, err error) {
-	var expired bool
+	var expired, passed bool
 
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var enrollmentID int64
@@ -1174,6 +1175,7 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 			return err
 		}
 
+		passed = outcome.Passed
 		if outcome.Passed && s.completionEval != nil {
 			if err := s.completionEval.EvaluateCompletionTx(ctx, tx, enrollmentID, ip); err != nil {
 				return err
@@ -1186,6 +1188,9 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 	}
 	if expired {
 		return courseID, ErrAttemptExpired
+	}
+	if passed && s.completionEval != nil {
+		s.completionEval.AfterCompletionCommit(ctx)
 	}
 	return courseID, nil
 }

@@ -12,6 +12,7 @@ import (
 
 	"inpartner-lms/internal/assessment"
 	"inpartner-lms/internal/auth"
+	"inpartner-lms/internal/certificate"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/database"
@@ -20,6 +21,7 @@ import (
 	"inpartner-lms/internal/module"
 	"inpartner-lms/internal/progress"
 	"inpartner-lms/internal/registration"
+	"inpartner-lms/internal/report"
 	"inpartner-lms/internal/role"
 	"inpartner-lms/internal/schedule"
 	"inpartner-lms/internal/storage"
@@ -66,7 +68,10 @@ func main() {
 	enrollmentSvc := enrollment.NewService(pool)
 	progressSvc := progress.NewService(pool)
 	assessmentSvc := assessment.NewService(pool, progressSvc)
+	certSvc := certificate.NewService(pool, store, cfg.BaseURL)
+	reportSvc := report.NewService(pool)
 
+	progressSvc.SetCertificateIssuer(certSvc)
 	scheduleSvc.SetCompletionEvaluator(progressSvc)
 
 	rateLimiter := web.NewLoginRateLimiter(5, 5*time.Minute)
@@ -84,9 +89,12 @@ func main() {
 	enrollmentHandler.SetAssessmentReader(assessmentSvc)
 	progressHandler := progress.NewHandler(progressSvc)
 	assessmentHandler := assessment.NewHandler(assessmentSvc, courseSvc, moduleSvc)
+	certHandler := certificate.NewHandler(certSvc, courseSvc)
+	reportHandler := report.NewHandler(reportSvc, courseSvc)
 
 	go runSessionCleanupLoop(ctx, authSvc, logger)
 	go runRateLimiterCleanupLoop(ctx, rateLimiter)
+	go runCertificatePDFWorker(ctx, certSvc, logger)
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:            logger,
@@ -95,6 +103,7 @@ func main() {
 		SessionCookieName: cfg.SessionCookieName,
 		DB:                pool,
 		SessionResolver:   authSvc,
+		DashboardStats:    reportSvc,
 		RegisterRoutes: func(r chi.Router) {
 			authHandler.RegisterRoutes(r)
 			regHandler.RegisterRoutes(r)
@@ -107,6 +116,8 @@ func main() {
 			enrollmentHandler.RegisterRoutes(r)
 			progressHandler.RegisterRoutes(r)
 			assessmentHandler.RegisterRoutes(r)
+			certHandler.RegisterRoutes(r)
+			reportHandler.RegisterRoutes(r)
 		},
 	})
 
@@ -178,6 +189,25 @@ func runRateLimiterCleanupLoop(ctx context.Context, limiter *web.LoginRateLimite
 			return
 		case <-ticker.C:
 			limiter.Cleanup()
+		}
+	}
+}
+
+func runCertificatePDFWorker(ctx context.Context, certSvc *certificate.Service, logger *slog.Logger) {
+	ticker := time.NewTicker(1 * time.Minute)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			cleanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			rendered := certSvc.ProcessPendingPDFs(cleanCtx)
+			cancel()
+			if rendered > 0 {
+				logger.Info("rendered pending certificate PDFs", "count", rendered)
+			}
 		}
 	}
 }

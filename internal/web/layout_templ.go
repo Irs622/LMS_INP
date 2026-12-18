@@ -63,7 +63,7 @@ func BaseLayout(title string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if p.HasRole(RoleLearner) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<a href=\"/my-courses\" class=\"btn btn-ghost btn-sm\">Kursus Saya</a> <a href=\"/my-progress\" class=\"btn btn-ghost btn-sm\">Progres</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<a href=\"/my-courses\" class=\"btn btn-ghost btn-sm\">Kursus Saya</a> <a href=\"/my-progress\" class=\"btn btn-ghost btn-sm\">Progres</a> <a href=\"/my-certificates\" class=\"btn btn-ghost btn-sm\">Sertifikat</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -83,7 +83,7 @@ func BaseLayout(title string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if p.IsAdmin() {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"/admin/courses\" class=\"btn btn-ghost btn-sm\">Kursus</a> <a href=\"/admin/schedules\" class=\"btn btn-ghost btn-sm\">Jadwal</a> <a href=\"/admin/enrollments\" class=\"btn btn-ghost btn-sm\">Enrollment</a> <a href=\"/admin/users\" class=\"btn btn-ghost btn-sm\">Pengguna</a> <a href=\"/admin/registrations\" class=\"btn btn-ghost btn-sm\">Registrasi</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"/admin/courses\" class=\"btn btn-ghost btn-sm\">Kursus</a> <a href=\"/admin/schedules\" class=\"btn btn-ghost btn-sm\">Jadwal</a> <a href=\"/admin/enrollments\" class=\"btn btn-ghost btn-sm\">Enrollment</a> <a href=\"/admin/users\" class=\"btn btn-ghost btn-sm\">Pengguna</a> <a href=\"/admin/registrations\" class=\"btn btn-ghost btn-sm\">Registrasi</a> <a href=\"/admin/certificates\" class=\"btn btn-ghost btn-sm\">Sertifikat</a> <a href=\"/admin/reports\" class=\"btn btn-ghost btn-sm\">Laporan</a> <a href=\"/admin/audit-logs\" class=\"btn btn-ghost btn-sm\">Audit</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -93,7 +93,7 @@ func BaseLayout(title string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if p.HasRole(RoleSuperAdmin) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<a href=\"/admin/roles\" class=\"btn btn-ghost btn-sm\">Role</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<a href=\"/admin/roles\" class=\"btn btn-ghost btn-sm\">Role</a> <a href=\"/admin/settings\" class=\"btn btn-ghost btn-sm\">Pengaturan</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -105,7 +105,7 @@ func BaseLayout(title string) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(CSRFTokenFromContext(ctx)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 49, Col: 79}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 54, Col: 79}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
@@ -116,7 +116,7 @@ func BaseLayout(title string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<a href=\"/\" class=\"btn btn-ghost btn-sm\">Beranda</a> <a href=\"/courses\" class=\"btn btn-ghost btn-sm\">Katalog</a> <a href=\"/register\" class=\"btn btn-ghost btn-sm\">Daftar</a> <a href=\"/login\" class=\"btn btn-primary btn-sm\">Masuk</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<a href=\"/\" class=\"btn btn-ghost btn-sm\">Beranda</a> <a href=\"/courses\" class=\"btn btn-ghost btn-sm\">Katalog</a> <a href=\"/verify\" class=\"btn btn-ghost btn-sm\">Verifikasi</a> <a href=\"/register\" class=\"btn btn-ghost btn-sm\">Daftar</a> <a href=\"/login\" class=\"btn btn-primary btn-sm\">Masuk</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

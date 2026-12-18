@@ -19,6 +19,26 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// DashboardStats holds optional role-scoped KPI summary counts rendered on /dashboard.
+type DashboardStats struct {
+	HasAdmin           bool
+	TotalUsers         int
+	PendingRegs        int
+	PublishedCourses   int
+	ActiveEnrollments  int
+	CompletedEnrolls   int
+	ActiveCertificates int
+	HasLearner         bool
+	LearnerCourses     int
+	LearnerCompleted   int
+	LearnerCerts       int
+}
+
+// DashboardStatsProvider loads role-appropriate dashboard metrics without importing report from web.
+type DashboardStatsProvider interface {
+	GetDashboardStats(ctx context.Context, p *Principal) (DashboardStats, error)
+}
+
 // Dependencies groups shared services needed to build the HTTP router.
 type Dependencies struct {
 	Logger            *slog.Logger
@@ -27,6 +47,7 @@ type Dependencies struct {
 	SessionCookieName string
 	DB                Pinger
 	SessionResolver   SessionResolver
+	DashboardStats    DashboardStatsProvider
 	RegisterRoutes    func(r chi.Router)
 }
 
@@ -62,7 +83,15 @@ func NewRouter(deps Dependencies) http.Handler {
 
 		webRouter.With(RequireAuth).Get("/dashboard", func(w http.ResponseWriter, r *http.Request) {
 			p := PrincipalFromContext(r.Context())
-			Render(w, r, http.StatusOK, DashboardPage(p))
+			var stats DashboardStats
+			if deps.DashboardStats != nil {
+				if loaded, err := deps.DashboardStats.GetDashboardStats(r.Context(), p); err == nil {
+					stats = loaded
+				} else {
+					slog.Warn("load dashboard stats failed", "user_id", p.UserID, "error", err)
+				}
+			}
+			Render(w, r, http.StatusOK, DashboardPage(p, stats))
 		})
 
 		if deps.RegisterRoutes != nil {

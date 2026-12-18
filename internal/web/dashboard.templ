@@ -1,6 +1,8 @@
 package web
 
-templ DashboardPage(p *Principal) {
+import "fmt"
+
+templ DashboardPage(p *Principal, stats DashboardStats) {
 	@BaseLayout("Dashboard") {
 		<div class="flex flex-col gap-6">
 			<section class="card bg-base-100 border border-base-300 shadow-sm">
@@ -21,6 +23,46 @@ templ DashboardPage(p *Principal) {
 				</div>
 			</section>
 
+			if stats.HasAdmin {
+				<section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Pengguna Terdaftar</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.TotalUsers) }</div>
+						<div class="stat-desc text-xs">{ fmt.Sprintf("%d registrasi pending", stats.PendingRegs) }</div>
+					</div>
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Kursus Publik</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.PublishedCourses) }</div>
+						<div class="stat-desc text-xs">{ fmt.Sprintf("%d enrollment aktif", stats.ActiveEnrollments) }</div>
+					</div>
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Kursus Diselesaikan</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.CompletedEnrolls) }</div>
+						<div class="stat-desc text-xs">Total enrollment selesai</div>
+					</div>
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Sertifikat Aktif</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.ActiveCertificates) }</div>
+						<div class="stat-desc text-xs">Terverifikasi publik</div>
+					</div>
+				</section>
+			} else if stats.HasLearner {
+				<section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Kursus Diikuti</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.LearnerCourses) }</div>
+					</div>
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Kursus Selesai</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.LearnerCompleted) }</div>
+					</div>
+					<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
+						<div class="stat-title text-xs">Sertifikat Diperoleh</div>
+						<div class="stat-value text-xl">{ fmt.Sprintf("%d", stats.LearnerCerts) }</div>
+					</div>
+				</section>
+			}
+
 			<section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 				if p.HasRole(RoleLearner) {
 					<a href="/my-courses" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
@@ -33,6 +75,12 @@ templ DashboardPage(p *Principal) {
 						<div class="card-body">
 							<h2 class="card-title text-base">Progres Belajar</h2>
 							<p class="text-sm text-base-content/70">Pantau penyelesaian materi wajib, nilai asesmen, dan status kelulusan kursus.</p>
+						</div>
+					</a>
+					<a href="/my-certificates" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Sertifikat Saya</h2>
+							<p class="text-sm text-base-content/70">Unduh sertifikat PDF dan akses tautan verifikasi resmi kelulusan Anda.</p>
 						</div>
 					</a>
 				}
@@ -81,12 +129,36 @@ templ DashboardPage(p *Principal) {
 							<p class="text-sm text-base-content/70">Tinjau, setujui, atau tolak permohonan pendaftaran peserta eksternal.</p>
 						</div>
 					</a>
+					<a href="/admin/certificates" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Manajemen Sertifikat</h2>
+							<p class="text-sm text-base-content/70">Terbitkan sertifikat, retry PDF gagal, serta kelola pencabutan sertifikat.</p>
+						</div>
+					</a>
+					<a href="/admin/reports" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Laporan &amp; Ekspor CSV</h2>
+							<p class="text-sm text-base-content/70">Analitik penyelesaian kursus, kelulusan asesmen, dan ekspor data CSV.</p>
+						</div>
+					</a>
+					<a href="/admin/audit-logs" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Audit Log</h2>
+							<p class="text-sm text-base-content/70">Tinjau riwayat aktivitas administratif dan keamanan sistem secara read-only.</p>
+						</div>
+					</a>
 				}
 				if p.HasRole(RoleSuperAdmin) {
 					<a href="/admin/roles" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
 						<div class="card-body">
 							<h2 class="card-title text-base">Manajemen Role &amp; RBAC</h2>
 							<p class="text-sm text-base-content/70">Lihat definisi role tetap dan matriks kewenangan sistem.</p>
+						</div>
+					</a>
+					<a href="/admin/settings" class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors">
+						<div class="card-body">
+							<h2 class="card-title text-base">Pengaturan Sistem</h2>
+							<p class="text-sm text-base-content/70">Atur identitas organisasi, prefix/penandatangan sertifikat, dan batas unggahan.</p>
 						</div>
 					</a>
 				}

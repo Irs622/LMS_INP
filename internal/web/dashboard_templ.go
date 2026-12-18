@@ -9,7 +9,9 @@ package web
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-func DashboardPage(p *Principal) templ.Component {
+import "fmt"
+
+func DashboardPage(p *Principal, stats DashboardStats) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -45,7 +47,7 @@ func DashboardPage(p *Principal) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(p.FullName)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 11, Col: 55}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 13, Col: 55}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -58,7 +60,7 @@ func DashboardPage(p *Principal) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(p.Email)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 12, Col: 61}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 14, Col: 61}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -71,7 +73,7 @@ func DashboardPage(p *Principal) templ.Component {
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(CategoryLabel(p.Category))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 15, Col: 68}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 17, Col: 68}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
@@ -89,7 +91,7 @@ func DashboardPage(p *Principal) templ.Component {
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(RoleLabel(code))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 17, Col: 59}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 19, Col: 59}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
@@ -100,39 +102,171 @@ func DashboardPage(p *Principal) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div></div></div></section><section class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div></div></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if p.HasRole(RoleLearner) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<a href=\"/my-courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Kursus Saya</h2><p class=\"text-sm text-base-content/70\">Akses modul belajar, materi unduhan, video pembelajaran, dan jadwal pelatihan Anda.</p></div></a> <a href=\"/my-progress\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Progres Belajar</h2><p class=\"text-sm text-base-content/70\">Pantau penyelesaian materi wajib, nilai asesmen, dan status kelulusan kursus.</p></div></a> ")
+			if stats.HasAdmin {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<section class=\"grid grid-cols-2 md:grid-cols-4 gap-4\"><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Pengguna Terdaftar</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var7 string
+				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.TotalUsers))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 30, Col: 75}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div><div class=\"stat-desc text-xs\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var8 string
+				templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d registrasi pending", stats.PendingRegs))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 31, Col: 94}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div></div><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Kursus Publik</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var9 string
+				templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.PublishedCourses))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 35, Col: 81}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</div><div class=\"stat-desc text-xs\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var10 string
+				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d enrollment aktif", stats.ActiveEnrollments))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 36, Col: 98}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div></div><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Kursus Diselesaikan</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var11 string
+				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.CompletedEnrolls))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 40, Col: 81}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div><div class=\"stat-desc text-xs\">Total enrollment selesai</div></div><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Sertifikat Aktif</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var12 string
+				templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.ActiveCertificates))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 45, Col: 83}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</div><div class=\"stat-desc text-xs\">Terverifikasi publik</div></div></section>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			} else if stats.HasLearner {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<section class=\"grid grid-cols-1 sm:grid-cols-3 gap-4\"><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Kursus Diikuti</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var13 string
+				templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerCourses))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 53, Col: 79}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</div></div><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Kursus Selesai</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var14 string
+				templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerCompleted))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 57, Col: 81}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</div></div><div class=\"stat bg-base-100 border border-base-300 rounded-xl p-4\"><div class=\"stat-title text-xs\">Sertifikat Diperoleh</div><div class=\"stat-value text-xl\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var15 string
+				templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerCerts))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 61, Col: 77}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</div></div></section>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"/courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Katalog Kursus</h2><p class=\"text-sm text-base-content/70\">Jelajahi program pelatihan yang tersedia sesuai kategori akun Anda.</p></div></a> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<section class=\"grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			if p.HasRole(RoleLearner) {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<a href=\"/my-courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Kursus Saya</h2><p class=\"text-sm text-base-content/70\">Akses modul belajar, materi unduhan, video pembelajaran, dan jadwal pelatihan Anda.</p></div></a> <a href=\"/my-progress\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Progres Belajar</h2><p class=\"text-sm text-base-content/70\">Pantau penyelesaian materi wajib, nilai asesmen, dan status kelulusan kursus.</p></div></a> <a href=\"/my-certificates\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Sertifikat Saya</h2><p class=\"text-sm text-base-content/70\">Unduh sertifikat PDF dan akses tautan verifikasi resmi kelulusan Anda.</p></div></a> ")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<a href=\"/courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Katalog Kursus</h2><p class=\"text-sm text-base-content/70\">Jelajahi program pelatihan yang tersedia sesuai kategori akun Anda.</p></div></a> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if p.HasRole(RoleInstructor) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<a href=\"/instructor/courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Kursus yang Ditugaskan</h2><p class=\"text-sm text-base-content/70\">Kelola modul, materi pembelajaran, absensi jadwal, dan pantau daftar peserta.</p></div></a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<a href=\"/instructor/courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Kursus yang Ditugaskan</h2><p class=\"text-sm text-base-content/70\">Kelola modul, materi pembelajaran, absensi jadwal, dan pantau daftar peserta.</p></div></a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
 			if p.IsAdmin() {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<a href=\"/admin/courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Kursus</h2><p class=\"text-sm text-base-content/70\">Buat kursus, atur kebijakan kelulusan, tugaskan instruktur, serta kelola modul &amp; materi.</p></div></a> <a href=\"/admin/schedules\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Jadwal &amp; Absensi Pelatihan</h2><p class=\"text-sm text-base-content/70\">Atur jadwal online/onsite/hybrid, kuota peserta, dan catat kehadiran.</p></div></a> <a href=\"/admin/enrollments\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Enrollment</h2><p class=\"text-sm text-base-content/70\">Daftarkan peserta aktif ke kursus serta pantau status kepesertaan.</p></div></a> <a href=\"/admin/users\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Pengguna</h2><p class=\"text-sm text-base-content/70\">Buat akun internal, atur role, tangguhkan akun, dan reset password sementara.</p></div></a> <a href=\"/admin/registrations\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Persetujuan Registrasi</h2><p class=\"text-sm text-base-content/70\">Tinjau, setujui, atau tolak permohonan pendaftaran peserta eksternal.</p></div></a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<a href=\"/admin/courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Kursus</h2><p class=\"text-sm text-base-content/70\">Buat kursus, atur kebijakan kelulusan, tugaskan instruktur, serta kelola modul &amp; materi.</p></div></a> <a href=\"/admin/schedules\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Jadwal &amp; Absensi Pelatihan</h2><p class=\"text-sm text-base-content/70\">Atur jadwal online/onsite/hybrid, kuota peserta, dan catat kehadiran.</p></div></a> <a href=\"/admin/enrollments\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Enrollment</h2><p class=\"text-sm text-base-content/70\">Daftarkan peserta aktif ke kursus serta pantau status kepesertaan.</p></div></a> <a href=\"/admin/users\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Pengguna</h2><p class=\"text-sm text-base-content/70\">Buat akun internal, atur role, tangguhkan akun, dan reset password sementara.</p></div></a> <a href=\"/admin/registrations\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Persetujuan Registrasi</h2><p class=\"text-sm text-base-content/70\">Tinjau, setujui, atau tolak permohonan pendaftaran peserta eksternal.</p></div></a> <a href=\"/admin/certificates\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Sertifikat</h2><p class=\"text-sm text-base-content/70\">Terbitkan sertifikat, retry PDF gagal, serta kelola pencabutan sertifikat.</p></div></a> <a href=\"/admin/reports\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Laporan &amp; Ekspor CSV</h2><p class=\"text-sm text-base-content/70\">Analitik penyelesaian kursus, kelulusan asesmen, dan ekspor data CSV.</p></div></a> <a href=\"/admin/audit-logs\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Audit Log</h2><p class=\"text-sm text-base-content/70\">Tinjau riwayat aktivitas administratif dan keamanan sistem secara read-only.</p></div></a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
 			if p.HasRole(RoleSuperAdmin) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<a href=\"/admin/roles\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Role &amp; RBAC</h2><p class=\"text-sm text-base-content/70\">Lihat definisi role tetap dan matriks kewenangan sistem.</p></div></a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<a href=\"/admin/roles\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Manajemen Role &amp; RBAC</h2><p class=\"text-sm text-base-content/70\">Lihat definisi role tetap dan matriks kewenangan sistem.</p></div></a> <a href=\"/admin/settings\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Pengaturan Sistem</h2><p class=\"text-sm text-base-content/70\">Atur identitas organisasi, prefix/penandatangan sertifikat, dan batas unggahan.</p></div></a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<a href=\"/profile\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Profil &amp; Keamanan Akun</h2><p class=\"text-sm text-base-content/70\">Perbarui informasi profil atau ubah kata sandi Anda.</p></div></a></section></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<a href=\"/profile\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Profil &amp; Keamanan Akun</h2><p class=\"text-sm text-base-content/70\">Perbarui informasi profil atau ubah kata sandi Anda.</p></div></a></section></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
