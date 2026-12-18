@@ -16,6 +16,7 @@ Sistem Manajemen Pembelajaran (*Learning Management System*) untuk **PT Inpartne
 - [docs/architecture.md](docs/architecture.md) — Struktur modul, DAG dependensi, kontrol OWASP Top 10, & blueprint VPS
 - [docs/erd.md](docs/erd.md) — Entity Relationship Diagram & spesifikasi skema database (23 tabel)
 - [docs/transactions.md](docs/transactions.md) — Alur transaksi kritis & strategi *row locking*
+- [docs/deployment.md](docs/deployment.md) — Panduan deployment production, backup terenkripsi, uji restore, & rollback
 
 ## Menjalankan Secara Lokal
 
@@ -36,6 +37,9 @@ Aplikasi berjalan pada alamat default `http://127.0.0.1:8080` (health check ters
 
 ```bash
 make build                 # kompilasi binary server, migrate, dan seed ke bin/
+make build-linux           # cross-compile binary statis linux/amd64 ke bin/linux-amd64/
+make verify-scripts        # validasi sintaks skrip operasional deploy/scripts/*.sh
+make restore-drill         # uji backup terenkripsi + restore terisolasi (memerlukan DB aktif)
 make migrate-status        # cek status migrasi Goose
 make migrate-down          # rollback satu langkah migrasi
 ```
@@ -48,4 +52,4 @@ make migrate-down          # rollback satu langkah migrasi
 - **Phase 4 — Learning Management:** Selesai (katalog kursus publik/internal, penugasan instruktur, modul, pelajaran, upload/unduh materi aman, jadwal pelatihan & absensi manual, enrollment transaksional, halaman belajar peserta).
 - **Phase 5 — Assessment & Progress:** Selesai (kuis/asesmen pilihan ganda & benar/salah, timer server-side, penilaian otomatis tanpa bocor kunci jawaban, pelacakan `lesson_progress`, halaman `/my-progress`, evaluasi completion policy).
 - **Phase 6 — Certificate & Reporting:** Selesai (penerbitan sertifikat otomatis & manual idempoten, penomoran `certificate_sequences`, PDF vektor + QR code pure-Go, retry PDF gagal, verifikasi publik `/verify/{token}`, pencabutan sertifikat, dashboard KPI, laporan & ekspor CSV aman, Audit Log viewer, dan Pengaturan Sistem Super Admin).
-- **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Berikutnya.
+- **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Selesai (konfigurasi Nginx + TLS & rate limiting, unit systemd hardened + backup timer harian, skrip backup terenkripsi offsite, restore, restore-drill, atomic release deploy, rollback, dan runbook [docs/deployment.md](docs/deployment.md); eksekusi `restore-drill.sh` pada VPS target wajib dijalankan sebelum Go-Live sesuai ADR-002).

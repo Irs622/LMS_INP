@@ -1,0 +1,40 @@
+[Unit]
+Description=INPARTNER LMS Web Application
+Documentation=https://github.com/Irs622/LMS_INP
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=inpartner
+Group=inpartner
+WorkingDirectory=/opt/inpartner-lms/current
+EnvironmentFile=/etc/inpartner-lms/env
+ExecStart=/opt/inpartner-lms/current/server
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+KillSignal=SIGTERM
+
+# Security & filesystem isolation
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/inpartner-lms/storage
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0027
+LimitNOFILE=65536
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=inpartner-lms
+
+[Install]
+WantedBy=multi-user.target

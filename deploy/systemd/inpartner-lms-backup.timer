@@ -1,0 +1,11 @@
+[Unit]
+Description=Run INPARTNER LMS daily encrypted backup
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+RandomizedDelaySec=10m
+Persistent=true
+Unit=inpartner-lms-backup.service
+
+[Install]
+WantedBy=timers.target

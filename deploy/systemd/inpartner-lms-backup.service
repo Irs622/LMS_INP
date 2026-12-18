@@ -1,0 +1,18 @@
+[Unit]
+Description=INPARTNER LMS Encrypted Daily Backup
+After=postgresql.service network-online.target
+
+[Service]
+Type=oneshot
+User=inpartner
+Group=inpartner
+EnvironmentFile=/etc/inpartner-lms/backup.env
+ExecStart=/opt/inpartner-lms/scripts/backup.sh
+UMask=0077
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=inpartner-lms-backup
