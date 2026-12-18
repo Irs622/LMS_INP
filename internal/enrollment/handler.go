@@ -315,11 +315,11 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 
 func mapErrorStatus(err error) int {
 	switch {
-	case errors.Is(err, ErrAudienceForbidden), errors.Is(err, ErrSelfEnrollDisabled), errors.Is(err, ErrAccessDenied):
+	case errors.Is(err, ErrAudienceForbidden), errors.Is(err, ErrSelfEnrollDisabled), errors.Is(err, ErrAccessDenied), errors.Is(err, ErrInstructorConflict):
 		return http.StatusForbidden
 	case errors.Is(err, ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrAlreadyEnrolled), errors.Is(err, ErrScheduleFull):
+	case errors.Is(err, ErrAlreadyEnrolled), errors.Is(err, ErrScheduleFull), errors.Is(err, ErrAlreadyCompleted):
 		return http.StatusConflict
 	case errors.Is(err, ErrCourseNotPublished), errors.Is(err, ErrScheduleInvalid), errors.Is(err, ErrUserNotActive), errors.Is(err, ErrValidation):
 		return http.StatusUnprocessableEntity

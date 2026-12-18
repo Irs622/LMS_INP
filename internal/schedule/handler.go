@@ -50,8 +50,14 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	if statusFilter == "" {
 		statusFilter = "all"
 	}
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	const pageSize = 20
 
-	items, err := h.svc.ListAll(r.Context(), courseID, statusFilter)
+	items, total, err := h.svc.ListAdmin(r.Context(), courseID, statusFilter, search, page, pageSize)
 	if err != nil {
 		slog.Error("list schedules failed", "error", err)
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat jadwal pelatihan.", "/dashboard"))
@@ -69,7 +75,22 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 		flash = "Status jadwal pelatihan diperbarui."
 	}
 
-	web.Render(w, r, http.StatusOK, AdminSchedulesPage(items, courses, courseID, statusFilter, flash))
+	vm := AdminSchedulesVM{
+		Items:        items,
+		Courses:      courses,
+		CourseFilter: courseID,
+		StatusFilter: statusFilter,
+		Search:       search,
+		Page:         page,
+		PageSize:     pageSize,
+		Total:        total,
+		Flash:        flash,
+	}
+	if web.IsHTMX(r) {
+		web.Render(w, r, http.StatusOK, SchedulesTablePartial(vm))
+		return
+	}
+	web.Render(w, r, http.StatusOK, AdminSchedulesPage(vm))
 }
 
 func (h *Handler) showCreate(w http.ResponseWriter, r *http.Request) {

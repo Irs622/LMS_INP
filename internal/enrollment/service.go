@@ -9,6 +9,7 @@ import (
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,6 +25,8 @@ var (
 	ErrScheduleFull       = errors.New("kuota jadwal pelatihan sudah penuh")
 	ErrUserNotActive      = errors.New("akun pengguna harus aktif untuk didaftarkan ke kursus")
 	ErrAccessDenied       = errors.New("Anda belum terdaftar aktif pada kursus ini")
+	ErrInstructorConflict = errors.New("instruktur yang ditugaskan pada kursus ini tidak dapat mendaftar sebagai peserta tanpa role Peserta")
+	ErrAlreadyCompleted   = errors.New("status enrollment yang sudah selesai tidak dapat diubah")
 	ErrValidation         = errors.New("data enrollment tidak valid")
 )
 
@@ -141,6 +144,28 @@ func (s *Service) Enroll(ctx context.Context, actorID, targetUserID, courseID in
 			return ErrSelfEnrollDisabled
 		}
 
+		// ADR-009: assigned instructor cannot enroll as a learner in the same course without an explicit learner role.
+		var isAssignedInstructor bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
+			return fmt.Errorf("check course instructor conflict: %w", err)
+		}
+		if isAssignedInstructor {
+			var hasLearnerRole bool
+			if err := tx.QueryRow(ctx, `
+				SELECT EXISTS (
+					SELECT 1
+					FROM user_roles ur
+					JOIN roles r ON r.id = ur.role_id
+					WHERE ur.user_id = $1 AND r.code = $2
+				)
+			`, targetUserID, web.RoleLearner).Scan(&hasLearnerRole); err != nil {
+				return fmt.Errorf("check learner role for assigned instructor: %w", err)
+			}
+			if !hasLearnerRole {
+				return ErrInstructorConflict
+			}
+		}
+
 		if scheduleID != nil && *scheduleID > 0 {
 			var (
 				schedCourseID int64
@@ -211,6 +236,17 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var currentStatus string
+		if err := tx.QueryRow(ctx, `SELECT status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&currentStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock enrollment: %w", err)
+		}
+		if currentStatus == "completed" {
+			return ErrAlreadyCompleted
+		}
+
 		tag, err := tx.Exec(ctx, `
 			UPDATE enrollments
 			SET status = $1, completed_at = NULL, updated_at = NOW()

@@ -398,7 +398,7 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 													<button type="submit" class="btn btn-success btn-xs">Publikasikan</button>
 												</form>
 											} else {
-												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) } hx-confirm="Arsipkan kursus ini?">
+												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) } hx-boost="true" hx-confirm="Arsipkan kursus ini?">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="hidden" name="status" value="archived"/>
 													<button type="submit" class="btn btn-ghost btn-xs">Arsipkan</button>
@@ -497,7 +497,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 											<div class="font-medium">{ inst.FullName }</div>
 											<div class="text-xs text-base-content/60">{ inst.Email }</div>
 										</div>
-										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors/%d/remove", c.ID, inst.UserID)) } hx-confirm="Hapus penugasan instruktur ini?">
+										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors/%d/remove", c.ID, inst.UserID)) } hx-boost="true" hx-confirm="Hapus penugasan instruktur ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 											<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
 										</form>

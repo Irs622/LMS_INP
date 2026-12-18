@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+const maxTrackedKeys = 10000
+
 // LoginRateLimiter bounds repeated failed login attempts using an in-memory sliding window.
 type LoginRateLimiter struct {
 	mu          sync.Mutex
@@ -44,8 +46,31 @@ func (l *LoginRateLimiter) RecordFailure(key string) {
 	defer l.mu.Unlock()
 
 	now := time.Now()
+	if _, exists := l.attempts[key]; !exists && len(l.attempts) >= maxTrackedKeys {
+		for k := range l.attempts {
+			l.pruneLocked(k, now)
+		}
+	}
 	recent := l.pruneLocked(key, now)
 	l.attempts[key] = append(recent, now)
+}
+
+// Cleanup removes expired attempt entries across all tracked keys and returns the number of removed keys.
+func (l *LoginRateLimiter) Cleanup() int {
+	if l == nil {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	now := time.Now()
+	removed := 0
+	for k := range l.attempts {
+		if len(l.pruneLocked(k, now)) == 0 {
+			removed++
+		}
+	}
+	return removed
 }
 
 // Reset clears failure history for key after a successful login.

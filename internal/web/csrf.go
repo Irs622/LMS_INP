@@ -6,10 +6,17 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 )
 
-const anonCSRFCookieName = "inpartner_csrf"
+const (
+	anonCSRFCookieName          = "inpartner_csrf"
+	maxFormBodyBytes      int64 = 1 << 20  // 1 MiB for regular URL-encoded forms
+	maxMultipartBodyBytes int64 = 52 << 20 // 52 MiB upper bound matching 50 MiB upload cap + multipart overhead
+	maxMultipartMemory    int64 = 8 << 20  // 8 MiB RAM buffer before spilling to temp files
+)
 
 // CSRFMiddleware enforces Go CrossOriginProtection plus per-session / double-submit synchronizer tokens.
 func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
@@ -56,7 +63,29 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 			if !isSafe {
 				submitted := r.Header.Get("X-CSRF-Token")
 				if submitted == "" {
-					submitted = r.FormValue("csrf_token")
+					if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+						r.Body = http.MaxBytesReader(w, r.Body, maxMultipartBodyBytes)
+						if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
+							var maxErr *http.MaxBytesError
+							if errors.As(err, &maxErr) {
+								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413 — Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
+								return
+							}
+						} else {
+							submitted = r.FormValue("csrf_token")
+						}
+					} else {
+						r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+						if err := r.ParseForm(); err != nil {
+							var maxErr *http.MaxBytesError
+							if errors.As(err, &maxErr) {
+								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413 — Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
+								return
+							}
+						} else {
+							submitted = r.FormValue("csrf_token")
+						}
+					}
 				}
 				if !tokensEqual(expectedToken, submitted) {
 					Render(w, r, http.StatusForbidden, ErrorPage("403 — Token Keamanan Tidak Valid", "Sesi formulir Anda telah kedaluwarsa atau token CSRF tidak valid. Muat ulang halaman lalu coba kembali.", r.URL.Path))

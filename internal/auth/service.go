@@ -27,6 +27,18 @@ var (
 	ErrSamePassword       = errors.New("kata sandi baru harus berbeda dengan kata sandi saat ini")
 )
 
+// AccountRejectedError indicates an inactive account whose latest registration request was rejected.
+type AccountRejectedError struct {
+	Reason string
+}
+
+func (e *AccountRejectedError) Error() string {
+	if reason := strings.TrimSpace(e.Reason); reason != "" {
+		return fmt.Sprintf("permohonan registrasi Anda ditolak oleh administrator (Alasan: %s). Anda dapat memperbaiki data dan mendaftar ulang melalui halaman registrasi.", reason)
+	}
+	return "permohonan registrasi Anda ditolak oleh administrator. Anda dapat mendaftar ulang melalui halaman registrasi."
+}
+
 // Service handles credential verification, PostgreSQL-backed sessions, and password changes.
 type Service struct {
 	pool       *pgxpool.Pool
@@ -95,13 +107,29 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 
 	switch status {
 	case "inactive":
+		var regStatus, reviewNotes string
+		regErr := s.pool.QueryRow(ctx, `
+			SELECT status, review_notes
+			FROM registration_requests
+			WHERE user_id = $1
+			ORDER BY created_at DESC, id DESC
+			LIMIT 1
+		`, userID).Scan(&regStatus, &reviewNotes)
+		meta := map[string]any{}
+		if regErr == nil {
+			meta["registration_status"] = regStatus
+		}
 		_ = audit.Write(ctx, s.pool, audit.Entry{
 			ActorUserID: &userID,
 			Action:      "auth.login_blocked_inactive",
 			EntityType:  "user",
 			EntityID:    &userID,
+			Metadata:    meta,
 			IPAddress:   ip,
 		})
+		if regErr == nil && regStatus == "rejected" {
+			return "", nil, &AccountRejectedError{Reason: reviewNotes}
+		}
 		return "", nil, ErrAccountInactive
 	case "suspended":
 		_ = audit.Write(ctx, s.pool, audit.Entry{

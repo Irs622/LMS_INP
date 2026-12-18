@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -193,6 +194,11 @@ func (h *Handler) showEditForm(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusNotFound
 		}
 		web.Render(w, r, status, web.ErrorPage("Pengguna Tidak Ditemukan", err.Error(), "/admin/users"))
+		return
+	}
+
+	if slices.Contains(u.Roles, web.RoleSuperAdmin) && !p.HasRole(web.RoleSuperAdmin) {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", ErrForbiddenEscalation.Error(), "/admin/users"))
 		return
 	}
 

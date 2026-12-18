@@ -58,7 +58,7 @@ func main() {
 	regSvc := registration.NewService(pool)
 	userSvc := user.NewService(pool, roleSvc)
 	courseSvc := course.NewService(pool, store)
-	moduleSvc := module.NewService(pool)
+	moduleSvc := module.NewService(pool, store)
 	lessonSvc := lesson.NewService(pool, store)
 	scheduleSvc := schedule.NewService(pool)
 	enrollmentSvc := enrollment.NewService(pool)
@@ -76,6 +76,7 @@ func main() {
 	enrollmentHandler := enrollment.NewHandler(enrollmentSvc, courseSvc, lessonSvc, scheduleSvc)
 
 	go runSessionCleanupLoop(ctx, authSvc, logger)
+	go runRateLimiterCleanupLoop(ctx, rateLimiter)
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:            logger,
@@ -151,6 +152,20 @@ func runSessionCleanupLoop(ctx context.Context, authSvc *auth.Service, logger *s
 			} else if deleted > 0 {
 				logger.Info("cleaned expired sessions", "deleted", deleted)
 			}
+		}
+	}
+}
+
+func runRateLimiterCleanupLoop(ctx context.Context, limiter *web.LoginRateLimiter) {
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			limiter.Cleanup()
 		}
 	}
 }

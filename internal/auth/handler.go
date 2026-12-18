@@ -89,7 +89,11 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 
 		status := http.StatusUnauthorized
 		msg := "Email atau kata sandi tidak valid."
+		var rejectedErr *AccountRejectedError
 		switch {
+		case errors.As(err, &rejectedErr):
+			status = http.StatusForbidden
+			msg = rejectedErr.Error()
 		case errors.Is(err, ErrAccountInactive):
 			status = http.StatusForbidden
 			msg = err.Error()

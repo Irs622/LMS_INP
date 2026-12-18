@@ -257,9 +257,21 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var userID int64
+		if err := tx.QueryRow(ctx, `SELECT user_id FROM registration_requests WHERE id = $1`, requestID).Scan(&userID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrRequestNotFound
+			}
+			return fmt.Errorf("lookup registration request user: %w", err)
+		}
+
+		// Follow canonical lock hierarchy (users -> registration_requests) to prevent deadlocks.
+		if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
+			return fmt.Errorf("lock applicant user: %w", err)
+		}
+
 		var reqStatus string
-		const lockReqQ = `SELECT user_id, status FROM registration_requests WHERE id = $1 FOR UPDATE`
-		err := tx.QueryRow(ctx, lockReqQ, requestID).Scan(&userID, &reqStatus)
+		const lockReqQ = `SELECT status FROM registration_requests WHERE id = $1 FOR UPDATE`
+		err := tx.QueryRow(ctx, lockReqQ, requestID).Scan(&reqStatus)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRequestNotFound
 		}
@@ -268,10 +280,6 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 		}
 		if reqStatus != "pending" {
 			return ErrRequestAlreadyProcessed
-		}
-
-		if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
-			return fmt.Errorf("lock applicant user: %w", err)
 		}
 
 		const updReqQ = `

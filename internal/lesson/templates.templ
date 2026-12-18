@@ -93,7 +93,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 								</div>
 								<div class="flex flex-wrap items-center gap-2">
 									<a href={ templ.SafeURL(fmt.Sprintf("/manage/modules/%d/lessons/new", cm.Module.ID)) } class="btn btn-primary btn-xs">+ Tambah Pelajaran</a>
-									<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/modules/%d/delete", cm.Module.ID)) } hx-confirm="Hapus modul ini beserta seluruh pelajarannya?">
+									<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/modules/%d/delete", cm.Module.ID)) } hx-boost="true" hx-confirm="Hapus modul ini beserta seluruh pelajarannya?">
 										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 										<button type="submit" class="btn btn-error btn-outline btn-xs">Hapus Modul</button>
 									</form>
@@ -126,7 +126,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 											</div>
 											<div class="flex items-center gap-2">
 												<a href={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/edit", l.ID)) } class="btn btn-ghost btn-xs">Ubah &amp; Lampiran</a>
-												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/delete", l.ID)) } hx-confirm="Hapus pelajaran ini?">
+												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/delete", l.ID)) } hx-boost="true" hx-confirm="Hapus pelajaran ini?">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
 												</form>
@@ -249,7 +249,7 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 										</div>
 										<div class="flex items-center gap-2">
 											<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="btn btn-outline btn-xs">Unduh</a>
-											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/materials/%d/delete", mat.ID)) } hx-confirm="Hapus file materi ini?">
+											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/materials/%d/delete", mat.ID)) } hx-boost="true" hx-confirm="Hapus file materi ini?">
 												<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 												<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
 											</form>

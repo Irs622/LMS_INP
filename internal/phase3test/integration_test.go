@@ -460,6 +460,12 @@ func TestPhase3_RegistrationWorkflowAndReapplication(t *testing.T) {
 		t.Fatalf("expected rejected user to remain inactive, got %q err=%v", userStatus, err)
 	}
 
+	// Rejected applicant attempting login with valid password sees rejection reason
+	_, rejLoginCode, rejLoginBody := loginClient(t, env, extEmail, "BudiPass123!")
+	if rejLoginCode != http.StatusForbidden || !strings.Contains(rejLoginBody, "Mohon lengkapi nama instansi lengkap") {
+		t.Fatalf("expected 403 with rejection reason on login, got %d body_contains=%v", rejLoginCode, strings.Contains(rejLoginBody, "Mohon lengkapi nama instansi lengkap"))
+	}
+
 	// 6. Rejected user re-applies with same email -> creates NEW pending request while preserving rejected row
 	csrf3, _, _ := fetchCSRFToken(t, anonClient, env.server.URL+"/register")
 	reapplyCode, _, _ := postForm(t, anonClient, env.server.URL+"/register", url.Values{
@@ -548,6 +554,12 @@ func TestPhase3_RBACAuthorizationBoundaries(t *testing.T) {
 	})
 	if escCode != http.StatusForbidden {
 		t.Fatalf("expected 403 when learning_admin tries to assign super_admin, got %d", escCode)
+	}
+
+	// Learning Admin cannot open Super Admin edit page
+	_, editSuperStatus, _ := fetchCSRFToken(t, lAdminClient, fmt.Sprintf("%s/admin/users/%d/edit", env.server.URL, superID))
+	if editSuperStatus != http.StatusForbidden {
+		t.Fatalf("expected 403 when learning_admin opens super_admin edit page, got %d", editSuperStatus)
 	}
 
 	// Learning Admin cannot suspend a super_admin

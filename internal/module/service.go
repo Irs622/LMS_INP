@@ -32,14 +32,20 @@ type Module struct {
 	UpdatedAt   time.Time
 }
 
+// FileDeleter removes orphaned stored material files after a module is deleted.
+type FileDeleter interface {
+	Delete(storageKey string) error
+}
+
 // Service manages course modules.
 type Service struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	store FileDeleter
 }
 
 // NewService constructs a module Service.
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+func NewService(pool *pgxpool.Pool, store FileDeleter) *Service {
+	return &Service{pool: pool, store: store}
 }
 
 // ListByCourse returns modules for courseID ordered by sort_order.
@@ -157,11 +163,34 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 	})
 }
 
-// Delete removes a module unless its lessons already have recorded learner progress.
+// Delete removes a module and its physical material files unless its lessons already have recorded learner progress.
 func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string) (int64, error) {
 	var courseID int64
+	var storageKeys []string
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `DELETE FROM course_modules WHERE id = $1 RETURNING course_id`, moduleID).Scan(&courseID)
+		rows, err := tx.Query(ctx, `
+			SELECT lm.storage_key
+			FROM lesson_materials lm
+			JOIN lessons l ON l.id = lm.lesson_id
+			WHERE l.module_id = $1
+		`, moduleID)
+		if err != nil {
+			return fmt.Errorf("list module material keys: %w", err)
+		}
+		for rows.Next() {
+			var k string
+			if err := rows.Scan(&k); err != nil {
+				rows.Close()
+				return fmt.Errorf("scan module material key: %w", err)
+			}
+			storageKeys = append(storageKeys, k)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+
+		err = tx.QueryRow(ctx, `DELETE FROM course_modules WHERE id = $1 RETURNING course_id`, moduleID).Scan(&courseID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -180,5 +209,13 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 			IPAddress:   ip,
 		})
 	})
-	return courseID, err
+	if err != nil {
+		return 0, err
+	}
+	if s.store != nil {
+		for _, k := range storageKeys {
+			_ = s.store.Delete(k)
+		}
+	}
+	return courseID, nil
 }

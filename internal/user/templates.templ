@@ -413,6 +413,7 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 					<form
 						method="post"
 						action={ templ.SafeURL(fmt.Sprintf("/admin/users/%d/reset-password", u.ID)) }
+						hx-boost="true"
 						hx-confirm={ fmt.Sprintf("Atur ulang kata sandi untuk %s?", u.FullName) }
 						class="flex flex-wrap gap-3 items-end"
 					>

@@ -2,10 +2,40 @@ package schedule
 
 import (
 	"fmt"
+	"net/url"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
 )
+
+// AdminSchedulesVM carries filtered & paginated schedule rows for the admin management view.
+type AdminSchedulesVM struct {
+	Items        []Schedule
+	Courses      []course.Course
+	CourseFilter int64
+	StatusFilter string
+	Search       string
+	Page         int
+	PageSize     int
+	Total        int
+	Flash        string
+}
+
+func (vm AdminSchedulesVM) TotalPages() int {
+	if vm.PageSize <= 0 || vm.Total == 0 {
+		return 1
+	}
+	p := vm.Total / vm.PageSize
+	if vm.Total%vm.PageSize != 0 {
+		p++
+	}
+	return p
+}
+
+func (vm AdminSchedulesVM) PageURL(page int) string {
+	return fmt.Sprintf("/admin/schedules?q=%s&course_id=%d&status=%s&page=%d",
+		url.QueryEscape(vm.Search), vm.CourseFilter, url.QueryEscape(vm.StatusFilter), page)
+}
 
 func deliveryLabel(m string) string {
 	switch m {
@@ -35,7 +65,7 @@ func scheduleStatusLabel(s string) string {
 	}
 }
 
-templ AdminSchedulesPage(items []Schedule, courses []course.Course, selectedCourse int64, statusFilter, flash string) {
+templ AdminSchedulesPage(vm AdminSchedulesVM) {
 	@web.BaseLayout("Jadwal Pelatihan") {
 		<div class="flex flex-col gap-6">
 			<div class="flex flex-wrap items-center justify-between gap-4">
@@ -46,91 +76,139 @@ templ AdminSchedulesPage(items []Schedule, courses []course.Course, selectedCour
 				<a href="/admin/schedules/new" class="btn btn-primary btn-sm">+ Buat Jadwal</a>
 			</div>
 
-			if flash != "" {
-				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+			if vm.Flash != "" {
+				<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
 			}
 
-			<form method="get" action="/admin/schedules" class="card bg-base-100 border border-base-300 shadow-xs">
+			<form
+				method="get"
+				action="/admin/schedules"
+				hx-get="/admin/schedules"
+				hx-target="#schedules-table"
+				hx-swap="innerHTML"
+				hx-push-url="true"
+				class="card bg-base-100 border border-base-300 shadow-xs"
+			>
 				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
-					<label class="form-control flex-1 min-w-52">
+					<label class="form-control flex-1 min-w-48">
+						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Jadwal / Kursus / Instruktur</span></div>
+						<input type="search" name="q" value={ vm.Search } placeholder="Ketik judul, kode kursus, lokasi..." class="input input-bordered input-sm w-full"/>
+					</label>
+					<label class="form-control w-52">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Filter Kursus</span></div>
 						<select name="course_id" class="select select-bordered select-sm w-full">
 							<option value="0">Semua Kursus</option>
-							for _, c := range courses {
-								<option value={ fmt.Sprintf("%d", c.ID) } selected?={ selectedCourse == c.ID }>{ c.Title }</option>
+							for _, c := range vm.Courses {
+								<option value={ fmt.Sprintf("%d", c.ID) } selected?={ vm.CourseFilter == c.ID }>{ c.Title }</option>
 							}
 						</select>
 					</label>
-					<label class="form-control w-44">
+					<label class="form-control w-40">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
 						<select name="status" class="select select-bordered select-sm w-full">
-							<option value="all" selected?={ statusFilter == "all" }>Semua</option>
-							<option value="scheduled" selected?={ statusFilter == "scheduled" }>Terjadwal</option>
-							<option value="ongoing" selected?={ statusFilter == "ongoing" }>Berlangsung</option>
-							<option value="completed" selected?={ statusFilter == "completed" }>Selesai</option>
-							<option value="cancelled" selected?={ statusFilter == "cancelled" }>Dibatalkan</option>
+							<option value="all" selected?={ vm.StatusFilter == "all" }>Semua</option>
+							<option value="scheduled" selected?={ vm.StatusFilter == "scheduled" }>Terjadwal</option>
+							<option value="ongoing" selected?={ vm.StatusFilter == "ongoing" }>Berlangsung</option>
+							<option value="completed" selected?={ vm.StatusFilter == "completed" }>Selesai</option>
+							<option value="cancelled" selected?={ vm.StatusFilter == "cancelled" }>Dibatalkan</option>
 						</select>
 					</label>
 					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
 				</div>
 			</form>
 
-			<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-				<div class="overflow-x-auto">
-					<table class="table table-zebra text-sm">
-						<thead>
-							<tr>
-								<th>Jadwal &amp; Kursus</th>
-								<th>Waktu &amp; Metode</th>
-								<th>Kuota</th>
-								<th>Status</th>
-								<th>Aksi</th>
-							</tr>
-						</thead>
-						<tbody>
-							if len(items) == 0 {
-								<tr><td colspan="5" class="text-center py-8 text-base-content/60">Belum ada jadwal pelatihan.</td></tr>
-							} else {
-								for _, sc := range items {
-									<tr>
-										<td>
-											<div class="font-semibold">{ sc.Title }</div>
-											<div class="text-xs text-base-content/70">{ sc.CourseCode } &bull; { sc.CourseTitle }</div>
-											if sc.InstructorName != "" {
-												<div class="text-xs text-base-content/55">Instruktur: { sc.InstructorName }</div>
-											}
-										</td>
-										<td>
-											<div class="text-xs">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") } &ndash; { sc.EndsAt.Local().Format("15:04") }</div>
-											<div class="text-xs text-base-content/65">{ deliveryLabel(sc.DeliveryMode) }
-												if sc.LocationOrLink != "" {
-													&bull; { sc.LocationOrLink }
-												}
-											</div>
-										</td>
-										<td>
-											if sc.Capacity != nil {
-												<span>{ fmt.Sprintf("%d / %d", sc.EnrolledCount, *sc.Capacity) }</span>
-											} else {
-												<span>{ fmt.Sprintf("%d (Tak Terbatas)", sc.EnrolledCount) }</span>
-											}
-										</td>
-										<td><span class="badge badge-outline badge-sm">{ scheduleStatusLabel(sc.Status) }</span></td>
-										<td>
-											<div class="flex flex-wrap gap-2">
-												<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-outline btn-xs">Absensi</a>
-												<a href={ templ.SafeURL(fmt.Sprintf("/admin/schedules/%d/edit", sc.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
-											</div>
-										</td>
-									</tr>
-								}
-							}
-						</tbody>
-					</table>
-				</div>
+			<div id="schedules-table">
+				@SchedulesTablePartial(vm)
 			</div>
 		</div>
 	}
+}
+
+templ SchedulesTablePartial(vm AdminSchedulesVM) {
+	<div class="flex flex-col gap-4">
+		<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+			<div class="overflow-x-auto">
+				<table class="table table-zebra text-sm">
+					<thead>
+						<tr>
+							<th>Jadwal &amp; Kursus</th>
+							<th>Waktu &amp; Metode</th>
+							<th>Kuota</th>
+							<th>Status</th>
+							<th>Aksi</th>
+						</tr>
+					</thead>
+					<tbody>
+						if len(vm.Items) == 0 {
+							<tr><td colspan="5" class="text-center py-8 text-base-content/60">Belum ada jadwal pelatihan.</td></tr>
+						} else {
+							for _, sc := range vm.Items {
+								<tr>
+									<td>
+										<div class="font-semibold">{ sc.Title }</div>
+										<div class="text-xs text-base-content/70">{ sc.CourseCode } &bull; { sc.CourseTitle }</div>
+										if sc.InstructorName != "" {
+											<div class="text-xs text-base-content/55">Instruktur: { sc.InstructorName }</div>
+										}
+									</td>
+									<td>
+										<div class="text-xs">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") } &ndash; { sc.EndsAt.Local().Format("15:04") }</div>
+										<div class="text-xs text-base-content/65">{ deliveryLabel(sc.DeliveryMode) }
+											if sc.LocationOrLink != "" {
+												&bull; { sc.LocationOrLink }
+											}
+										</div>
+									</td>
+									<td>
+										if sc.Capacity != nil {
+											<span>{ fmt.Sprintf("%d / %d", sc.EnrolledCount, *sc.Capacity) }</span>
+										} else {
+											<span>{ fmt.Sprintf("%d (Tak Terbatas)", sc.EnrolledCount) }</span>
+										}
+									</td>
+									<td><span class="badge badge-outline badge-sm">{ scheduleStatusLabel(sc.Status) }</span></td>
+									<td>
+										<div class="flex flex-wrap gap-2">
+											<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-outline btn-xs">Absensi</a>
+											<a href={ templ.SafeURL(fmt.Sprintf("/admin/schedules/%d/edit", sc.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
+										</div>
+									</td>
+								</tr>
+							}
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		if vm.TotalPages() > 1 {
+			<div class="flex items-center justify-between text-xs text-base-content/70">
+				<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
+				<div class="join">
+					if vm.Page > 1 {
+						<a
+							href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
+							hx-get={ vm.PageURL(vm.Page - 1) }
+							hx-target="#schedules-table"
+							hx-swap="innerHTML"
+							hx-push-url="true"
+							class="join-item btn btn-xs"
+						>Sebelumnya</a>
+					}
+					if vm.Page < vm.TotalPages() {
+						<a
+							href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
+							hx-get={ vm.PageURL(vm.Page + 1) }
+							hx-target="#schedules-table"
+							hx-swap="innerHTML"
+							hx-push-url="true"
+							class="join-item btn btn-xs"
+						>Berikutnya</a>
+					}
+				</div>
+			</div>
+		}
+	</div>
 }
 
 templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course, instructors []course.InstructorInfo, errMsg string) {

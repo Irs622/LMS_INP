@@ -3,6 +3,7 @@ package phase4test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -84,7 +85,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	_ = roleSvc
 	authSvc := auth.NewService(pool, 24*time.Hour)
 	courseSvc := course.NewService(pool, store)
-	modSvc := module.NewService(pool)
+	modSvc := module.NewService(pool, store)
 	lesSvc := lesson.NewService(pool, store)
 	schedSvc := schedule.NewService(pool)
 	enrollSvc := enrollment.NewService(pool)
@@ -637,5 +638,63 @@ func TestPhase4_EnrollmentBusinessRulesAndPlayerAccess(t *testing.T) {
 	_, learnStatus, learnBody := getWithCSRF(t, lrn1Client, fmt.Sprintf("%s/learn/courses/%d", env.server.URL, selfEnrollID))
 	if learnStatus != http.StatusOK || !strings.Contains(learnBody, "Self Enroll Cap 1") {
 		t.Fatalf("expected /learn/courses/%d 200, got %d", selfEnrollID, learnStatus)
+	}
+
+	// 9. Assigned instructor without learner role cannot enroll into their assigned course (ADR-009)
+	instOnlyID := env.createUser(t, "inst_conflict", "internal", "Pass12345!", web.RoleInstructor)
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, selfEnrollID, instOnlyID, "127.0.0.1"); err != nil {
+		t.Fatalf("assign instructor for conflict test: %v", err)
+	}
+	if _, err := env.enrollSvc.Enroll(ctx, instOnlyID, instOnlyID, selfEnrollID, nil, true, "127.0.0.1"); !errors.Is(err, enrollment.ErrInstructorConflict) {
+		t.Fatalf("expected ErrInstructorConflict for assigned instructor without learner role, got %v", err)
+	}
+	instConflictClient := loginUser(t, env, "inst_conflict", "Pass12345!")
+	csrfInst, _, _ := getWithCSRF(t, instConflictClient, env.server.URL+"/courses")
+	respConflict, err := instConflictClient.PostForm(fmt.Sprintf("%s/courses/%d/enroll", env.server.URL, selfEnrollID), url.Values{"csrf_token": {csrfInst}})
+	if err != nil {
+		t.Fatalf("self enroll conflict HTTP: %v", err)
+	}
+	_ = respConflict.Body.Close()
+	if respConflict.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for assigned instructor self-enroll without learner role, got %d", respConflict.StatusCode)
+	}
+
+	// 10. Schedule creation with non-instructor user fails validation
+	if _, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
+		CourseID:     selfEnrollID,
+		InstructorID: &lrn1ID,
+		Title:        "Jadwal Instruktur Tidak Valid",
+		DeliveryMode: "online",
+		StartsAtStr:  "2027-03-01T09:00",
+		EndsAtStr:    "2027-03-01T11:00",
+		Status:       "scheduled",
+	}, "127.0.0.1"); !errors.Is(err, schedule.ErrValidation) {
+		t.Fatalf("expected schedule.ErrValidation for non-instructor instructor_id, got %v", err)
+	}
+
+	// 11. Deleting a module removes attached physical material files from disk
+	delModID, err := env.modSvc.Create(ctx, adminID, selfEnrollID, "Modul Hapus File", "", 9, true, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create module for delete test: %v", err)
+	}
+	delLesID, err := env.lesSvc.CreateLesson(ctx, adminID, delModID, lesson.SaveLessonInput{
+		Title: "Pelajaran Lampiran", ContentType: "document", SortOrder: 1, IsPublished: true,
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create lesson for delete test: %v", err)
+	}
+	if _, err := env.lesSvc.UploadMaterial(ctx, adminID, delLesID, "Dokumen Hapus", "hapus.pdf", []byte("%PDF-1.4\n%%EOF\n"), "127.0.0.1"); err != nil {
+		t.Fatalf("upload material for delete test: %v", err)
+	}
+	lesBeforeDel, err := env.lesSvc.GetLesson(ctx, delLesID)
+	if err != nil || len(lesBeforeDel.Materials) != 1 {
+		t.Fatalf("expected 1 material before module delete, got %d err=%v", len(lesBeforeDel.Materials), err)
+	}
+	storageKey := lesBeforeDel.Materials[0].StorageKey
+	if _, err := env.modSvc.Delete(ctx, adminID, delModID, "127.0.0.1"); err != nil {
+		t.Fatalf("delete module: %v", err)
+	}
+	if _, openErr := env.lesSvc.OpenMaterial(storageKey); openErr == nil {
+		t.Fatalf("expected physical material file %q to be deleted after module delete", storageKey)
 	}
 }

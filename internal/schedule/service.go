@@ -10,6 +10,7 @@ import (
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -71,6 +72,62 @@ type Service struct {
 // NewService constructs a schedule Service.
 func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool}
+}
+
+// ListAdmin returns filtered, searched, and paginated training schedules for admin management.
+func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, search string, page, pageSize int) ([]Schedule, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+	status := strings.TrimSpace(statusFilter)
+	if status != "scheduled" && status != "ongoing" && status != "completed" && status != "cancelled" {
+		status = "all"
+	}
+	searchLike := ""
+	if trimmed := strings.TrimSpace(search); trimmed != "" {
+		searchLike = "%" + strings.ToLower(trimmed) + "%"
+	}
+
+	const countQ = `
+		SELECT COUNT(*)::int
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		WHERE ($1::bigint = 0 OR ts.course_id = $1)
+		  AND ($2 = 'all' OR ts.status = $2)
+		  AND ($3 = '' OR LOWER(ts.title) LIKE $3 OR LOWER(c.title) LIKE $3 OR LOWER(c.code) LIKE $3 OR LOWER(ts.location_or_link) LIKE $3 OR LOWER(COALESCE(u.full_name, '')) LIKE $3)
+	`
+	var total int
+	if err := s.pool.QueryRow(ctx, countQ, courseID, status, searchLike).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count admin schedules: %w", err)
+	}
+
+	const listQ = `
+		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
+		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
+		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		LEFT JOIN enrollments e ON e.schedule_id = ts.id
+		WHERE ($1::bigint = 0 OR ts.course_id = $1)
+		  AND ($2 = 'all' OR ts.status = $2)
+		  AND ($3 = '' OR LOWER(ts.title) LIKE $3 OR LOWER(c.title) LIKE $3 OR LOWER(c.code) LIKE $3 OR LOWER(ts.location_or_link) LIKE $3 OR LOWER(COALESCE(u.full_name, '')) LIKE $3)
+		GROUP BY ts.id, c.title, c.code, u.full_name
+		ORDER BY ts.starts_at DESC, ts.id DESC
+		LIMIT $4 OFFSET $5
+	`
+	rows, err := s.pool.Query(ctx, listQ, courseID, status, searchLike, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list admin schedules: %w", err)
+	}
+	defer rows.Close()
+
+	items, err := scanSchedules(rows)
+	return items, total, err
 }
 
 // ListAll returns training schedules optionally filtered by courseID and status.
@@ -160,6 +217,10 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 
 	var id int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := validateInstructorEligibleTx(ctx, tx, in.InstructorID); err != nil {
+			return err
+		}
+
 		const q = `
 			INSERT INTO training_schedules (course_id, instructor_id, title, delivery_mode, location_or_link, starts_at, ends_at, capacity, status, created_by)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -193,6 +254,10 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := validateInstructorEligibleTx(ctx, tx, in.InstructorID); err != nil {
+			return err
+		}
+
 		const q = `
 			UPDATE training_schedules
 			SET instructor_id = $1, title = $2, delivery_mode = $3, location_or_link = $4,
@@ -327,6 +392,29 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			IPAddress:   ip,
 		})
 	})
+}
+
+func validateInstructorEligibleTx(ctx context.Context, tx pgx.Tx, instructorID *int64) error {
+	if instructorID == nil || *instructorID <= 0 {
+		return nil
+	}
+	var eligible bool
+	const q = `
+		SELECT EXISTS (
+			SELECT 1
+			FROM users u
+			JOIN user_roles ur ON ur.user_id = u.id
+			JOIN roles r ON r.id = ur.role_id
+			WHERE u.id = $1 AND u.status = 'active' AND r.code = $2
+		)
+	`
+	if err := tx.QueryRow(ctx, q, *instructorID, web.RoleInstructor).Scan(&eligible); err != nil {
+		return fmt.Errorf("check schedule instructor eligibility: %w", err)
+	}
+	if !eligible {
+		return fmt.Errorf("%w: instruktur jadwal harus pengguna aktif dengan role Instruktur", ErrValidation)
+	}
+	return nil
 }
 
 func scanSchedules(rows pgx.Rows) ([]Schedule, error) {

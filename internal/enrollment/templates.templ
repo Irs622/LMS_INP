@@ -195,7 +195,7 @@ templ EnrollmentsTablePartial(vm AdminEnrollmentsVM) {
 								</td>
 								<td>
 									if item.Status == "active" {
-										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/enrollments/%d/status", item.ID)) } hx-confirm="Batalkan kepesertaan ini?">
+										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/enrollments/%d/status", item.ID)) } hx-boost="true" hx-confirm="Batalkan kepesertaan ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 											<input type="hidden" name="status" value="dropped"/>
 											<button type="submit" class="btn btn-ghost btn-xs text-error">Batalkan</button>
