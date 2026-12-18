@@ -502,7 +502,7 @@ templ LearnerOverviewPage(ov LearnerAssessmentOverview, errMsg string) {
 
 templ TakeAttemptPage(v LearnerAttemptView, errMsg string) {
 	@web.BaseLayout("Mengerjakan: " + v.Title) {
-		<script src="/static/js/timer.js" defer></script>
+		<script src={ web.AssetURL("/static/js/timer.js") } defer></script>
 		<div class="max-w-3xl mx-auto flex flex-col gap-6">
 			<section class="inp-hero-band p-5 flex flex-wrap items-center justify-between gap-4">
 				<div>

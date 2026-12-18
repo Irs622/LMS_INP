@@ -45,6 +45,45 @@ func TestLoginRateLimiter_Cleanup(t *testing.T) {
 	}
 }
 
+func TestLoginRateLimiter_HardCapEviction(t *testing.T) {
+	lim := newLoginRateLimiterWithCap(2, time.Minute, 3)
+
+	lim.RecordFailure("ip:1")
+	time.Sleep(2 * time.Millisecond)
+	lim.RecordFailure("ip:2")
+	time.Sleep(2 * time.Millisecond)
+	lim.RecordFailure("ip:3")
+	time.Sleep(2 * time.Millisecond)
+	lim.RecordFailure("ip:4")
+	time.Sleep(2 * time.Millisecond)
+	lim.RecordFailure("ip:5")
+
+	if len(lim.attempts) != 3 {
+		t.Fatalf("expected map size capped at 3, got %d", len(lim.attempts))
+	}
+	if _, exists := lim.attempts["ip:1"]; exists {
+		t.Fatal("expected oldest key ip:1 to be evicted")
+	}
+	if _, exists := lim.attempts["ip:2"]; exists {
+		t.Fatal("expected second oldest key ip:2 to be evicted")
+	}
+	for _, k := range []string{"ip:3", "ip:4", "ip:5"} {
+		if _, exists := lim.attempts[k]; !exists {
+			t.Fatalf("expected newer key %s to remain tracked", k)
+		}
+	}
+
+	// Recording beyond maxAttempts on a tracked key must cap slice length and block Allow.
+	lim.RecordFailure("ip:5")
+	lim.RecordFailure("ip:5")
+	if len(lim.attempts["ip:5"]) != 2 {
+		t.Fatalf("expected per-key slice capped at maxAttempts=2, got %d", len(lim.attempts["ip:5"]))
+	}
+	if lim.Allow("ip:5") {
+		t.Fatal("expected ip:5 to be blocked after reaching maxAttempts")
+	}
+}
+
 func TestPrincipalRolesAndRBACMiddleware(t *testing.T) {
 	learner := &Principal{UserID: 10, Status: "active", Roles: []string{RoleLearner}}
 	if learner.IsAdmin() {

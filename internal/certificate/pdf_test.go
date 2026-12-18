@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -99,6 +100,68 @@ func TestPDFMetricsAndLongTextFit(t *testing.T) {
 	}
 	if !bytes.HasPrefix(pdfBytes, []byte("%PDF-1.4")) {
 		t.Fatal("expected valid PDF header")
+	}
+
+	reTd := regexp.MustCompile(`([0-9]+\.[0-9]+) [0-9]+\.[0-9]+ Td`)
+	for _, match := range reTd.FindAllSubmatch(pdfBytes, -1) {
+		x, err := strconv.ParseFloat(string(match[1]), 64)
+		if err != nil {
+			t.Fatalf("parse Td x: %v", err)
+		}
+		if x < contentMarginX {
+			t.Fatalf("expected x coordinate >= %.2f, got %.2f", contentMarginX, x)
+		}
+	}
+}
+
+func TestPDFNonASCIIAndDiacritics(t *testing.T) {
+	// 1. NFD combining diacritics normalize to WinAnsi bytes and escape cleanly as octal in PDF stream.
+	winNFD := toWinAnsi("Jose\u0301 Marti\u0301nez")
+	if strings.Contains(winNFD, "?") {
+		t.Fatalf("unexpected '?' in normalized NFD text: %q", winNFD)
+	}
+	escaped := escapePDFBytes(winNFD)
+	if !strings.Contains(escaped, `\351`) || !strings.Contains(escaped, `\355`) {
+		t.Fatalf("expected octal escapes \\351 and \\355 for é/í, got %q", escaped)
+	}
+
+	// 2. Latin Extended characters transliterate cleanly to ASCII without '?'.
+	if got := toWinAnsi("Đorđević Łukasz Aydın Sūrya"); got != "Dordevic Lukasz Aydin Surya" {
+		t.Fatalf("transliteration = %q, want %q", got, "Dordevic Lukasz Aydin Surya")
+	}
+
+	// 3. Zero-width invisible characters are stripped without '?'.
+	if got := toWinAnsi("Siti\u200B Rahma\uFEFFwati"); got != "Siti Rahmawati" {
+		t.Fatalf("zero-width strip = %q, want %q", got, "Siti Rahmawati")
+	}
+
+	// 4. Proportional high-byte WinAnsi widths are respected.
+	narrowAccented := measurePDFWidth("F1", 12, toWinAnsi("íííí"))
+	wideAccented := measurePDFWidth("F1", 12, toWinAnsi("ÆÆÆÆ"))
+	if narrowAccented >= wideAccented {
+		t.Fatalf("expected WinAnsi íííí (%.2f) < ÆÆÆÆ (%.2f)", narrowAccented, wideAccented)
+	}
+
+	// 5. Full PDF generation with accented recipient, org, and course title produces valid PDF.
+	pdfBytes, err := GenerateCertificatePDF(PDFData{
+		OrgName:           "PT Inpartner Optima Integra — Divisi Café & Energía",
+		CertificateNumber: "INP/CERT/2026/00105",
+		RecipientName:     "José\u200B María Đorđević-Łukasz",
+		RecipientOrg:      "Aydın Teknoloji & Sūrya Mandiri",
+		CourseTitle:       "Pelatihan Manajemen Risiko, Evaluasi Nestlé & Analisis Data Lanjutan",
+		IssuedAt:          time.Date(2026, time.December, 18, 9, 0, 0, 0, time.UTC),
+		SignatoryName:     "Direktur Utama PT Inpartner Optima Integra",
+		SignatoryTitle:    "Direktur",
+		VerifyURL:         "https://lms.inpartner.co.id/verify/0123456789abcdef0123456789abcdef",
+	})
+	if err != nil {
+		t.Fatalf("GenerateCertificatePDF accented: %v", err)
+	}
+	if !bytes.HasPrefix(pdfBytes, []byte("%PDF-1.4")) || !bytes.Contains(pdfBytes, []byte("%%EOF")) {
+		t.Fatal("expected valid PDF 1.4 header and trailer")
+	}
+	if ct := http.DetectContentType(pdfBytes); ct != "application/pdf" {
+		t.Fatalf("expected application/pdf, got %q", ct)
 	}
 
 	reTd := regexp.MustCompile(`([0-9]+\.[0-9]+) [0-9]+\.[0-9]+ Td`)

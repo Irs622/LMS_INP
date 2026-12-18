@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -189,4 +190,166 @@ func TestHeadRoutes_HomeAndHealthz(t *testing.T) {
 			t.Fatalf("HEAD %s: missing Content-Security-Policy header", tc.path)
 		}
 	}
+}
+
+func TestAssetURL_CacheBusting(t *testing.T) {
+	cssURL := AssetURL("/static/css/app.css")
+	matched, err := regexp.MatchString(`^/static/css/app\.css\?v=[0-9a-f]{10}$`, cssURL)
+	if err != nil {
+		t.Fatalf("regex error: %v", err)
+	}
+	if !matched {
+		t.Fatalf("expected versioned CSS URL with 10-hex hash, got %q", cssURL)
+	}
+	if unknown := AssetURL("/static/does-not-exist.js"); unknown != "/static/does-not-exist.js" {
+		t.Fatalf("expected unknown asset path unchanged, got %q", unknown)
+	}
+
+	h := newTestRouter(stubPinger{}, false)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /: expected 200, got %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, wantPath := range []string{
+		AssetURL("/static/css/app.css"),
+		AssetURL("/static/js/htmx.min.js"),
+		AssetURL("/static/js/nav.js"),
+		AssetURL("/static/js/landing.js"),
+	} {
+		if !strings.Contains(body, wantPath) {
+			t.Fatalf("expected home HTML to reference versioned asset %q", wantPath)
+		}
+		assetReq := httptest.NewRequest(http.MethodGet, wantPath, nil)
+		assetRec := httptest.NewRecorder()
+		h.ServeHTTP(assetRec, assetReq)
+		if assetRec.Code != http.StatusOK {
+			t.Fatalf("GET %s: expected 200, got %d", wantPath, assetRec.Code)
+		}
+	}
+}
+
+type stubLandingCourseProvider struct {
+	courses      []LandingCourse
+	lastCategory string
+}
+
+func (s *stubLandingCourseProvider) ListLandingCourses(_ context.Context, viewerCategory string, _ int) ([]LandingCourse, error) {
+	s.lastCategory = viewerCategory
+	return s.courses, nil
+}
+
+func TestHomeLandingCourses_LiveAndFallback(t *testing.T) {
+	// 1. Live public-only courses: hides Internal tab and renders live course info.
+	prov := &stubLandingCourseProvider{
+		courses: []LandingCourse{
+			{
+				ID:             "live-course-1",
+				ShortTitle:     "Manajemen Proyek Live",
+				FullTitle:      "Manajemen Proyek Live",
+				Category:       "LIVE-01",
+				AccessLabel:    "Publik",
+				AccessKey:      "public",
+				DurationSort:   4,
+				DurationLabel:  "4 pelajaran",
+				RemainingSeats: 9,
+				HasSeatCap:     true,
+				SeatLabel:      "9 kursi tersisa",
+				Summary:        "Ringkasan live dari database.",
+				Instructor:     "Dewi Lestari",
+				ImageURL:       AssetURL("/static/img/course-meal.jpg"),
+				Href:           "/courses/live-course-1",
+			},
+		},
+	}
+
+	h := NewRouter(Dependencies{
+		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+		AppEnv:         "test",
+		DB:             stubPinger{},
+		LandingCourses: prov,
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET / with live courses: expected 200, got %d", rec.Code)
+	}
+	if prov.lastCategory != "" {
+		t.Fatalf("expected empty viewerCategory for guest, got %q", prov.lastCategory)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Manajemen Proyek Live",
+		"/courses/live-course-1",
+		"4 pelajaran",
+		"9 kursi tersisa",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected live landing HTML to contain %q", want)
+		}
+	}
+	if strings.Contains(body, `data-course-filter="internal"`) {
+		t.Fatal("expected Internal filter tab to be hidden when no internal courses are present")
+	}
+
+	// 2. External vs internal principal category forwarding via auth session resolver.
+	extResolver := stubSessionResolver{principal: &Principal{UserID: 2, Status: "active", Category: "external", Roles: []string{RoleLearner}}}
+	hExt := NewRouter(Dependencies{
+		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+		AppEnv:            "test",
+		SessionCookieName: "inpartner_session",
+		DB:                stubPinger{},
+		SessionResolver:   extResolver,
+		LandingCourses:    prov,
+	})
+	reqExt := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqExt.AddCookie(&http.Cookie{Name: "inpartner_session", Value: "tok"})
+	hExt.ServeHTTP(httptest.NewRecorder(), reqExt)
+	if prov.lastCategory != "" {
+		t.Fatalf("expected empty viewerCategory for external user, got %q", prov.lastCategory)
+	}
+
+	intResolver := stubSessionResolver{principal: &Principal{UserID: 3, Status: "active", Category: "internal", Roles: []string{RoleLearner}}}
+	hInt := NewRouter(Dependencies{
+		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+		AppEnv:            "test",
+		SessionCookieName: "inpartner_session",
+		DB:                stubPinger{},
+		SessionResolver:   intResolver,
+		LandingCourses:    prov,
+	})
+	reqInt := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqInt.AddCookie(&http.Cookie{Name: "inpartner_session", Value: "tok"})
+	hInt.ServeHTTP(httptest.NewRecorder(), reqInt)
+	if prov.lastCategory != "internal" {
+		t.Fatalf("expected internal viewerCategory for internal user, got %q", prov.lastCategory)
+	}
+
+	// 3. Empty provider falls back gracefully to curated showcase courses.
+	hEmpty := NewRouter(Dependencies{
+		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+		AppEnv:         "test",
+		DB:             stubPinger{},
+		LandingCourses: &stubLandingCourseProvider{},
+	})
+	recEmpty := httptest.NewRecorder()
+	hEmpty.ServeHTTP(recEmpty, httptest.NewRequest(http.MethodGet, "/", nil))
+	if recEmpty.Code != http.StatusOK {
+		t.Fatalf("GET / fallback: expected 200, got %d", recEmpty.Code)
+	}
+	if !strings.Contains(recEmpty.Body.String(), "Pratinjau kurikulum") {
+		t.Fatal("expected fallback showcase badge 'Pratinjau kurikulum'")
+	}
+}
+
+type stubSessionResolver struct {
+	principal *Principal
+}
+
+func (s stubSessionResolver) ResolveSession(context.Context, string) (*Principal, error) {
+	return s.principal, nil
 }

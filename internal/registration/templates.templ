@@ -33,7 +33,7 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 			<section class="inp-surface overflow-hidden">
 				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]">
 					<div class="flex items-start gap-3">
-						<img src="/static/img/logo-mark-dark.svg" alt="" width="32" height="28" class="w-8 h-7 object-contain shrink-0 mt-0.5"/>
+						<img src={ web.AssetURL("/static/img/logo-mark-dark.svg") } alt="" width="32" height="28" class="w-8 h-7 object-contain shrink-0 mt-0.5"/>
 						<div>
 							<p class="text-xs font-semibold uppercase tracking-wider text-[#84CFFF]">
 								{ web.BrandingFromContext(ctx).OrgName }

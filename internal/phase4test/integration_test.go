@@ -105,6 +105,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 		SessionCookieName: "inpartner_session",
 		DB:                pool,
 		SessionResolver:   authSvc,
+		LandingCourses:    courseSvc,
 		RegisterRoutes: func(r chi.Router) {
 			authHandler.RegisterRoutes(r)
 			courseHandler.RegisterRoutes(r)
@@ -696,5 +697,106 @@ func TestPhase4_EnrollmentBusinessRulesAndPlayerAccess(t *testing.T) {
 	}
 	if _, openErr := env.lesSvc.OpenMaterial(storageKey); openErr == nil {
 		t.Fatalf("expected physical material file %q to be deleted after module delete", storageKey)
+	}
+}
+
+func TestLandingPage_LiveCoursesAndAudienceIsolation(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+
+	adminID := env.createUser(t, "land_admin", "internal", "Pass12345!", web.RoleLearningAdmin)
+	_ = env.createUser(t, "land_ext", "external", "Pass12345!", web.RoleLearner)
+	_ = env.createUser(t, "land_int", "internal", "Pass12345!", web.RoleLearner)
+
+	slugPrefix := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
+	pubCode := strings.ToUpper(env.prefix) + "LPUB"
+	pubSlug := slugPrefix + "lpub"
+	pubTitle := "Landing Publik " + env.prefix
+	pubID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code:           pubCode,
+		Slug:           pubSlug,
+		Title:          pubTitle,
+		Summary:        "Kursus publik terstruktur untuk uji landing page.",
+		Status:         "published",
+		Audience:       "all",
+		EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create public course: %v", err)
+	}
+
+	modID, err := env.modSvc.Create(ctx, adminID, pubID, "Modul Landing", "", 1, true, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create module: %v", err)
+	}
+	if _, err := env.lesSvc.CreateLesson(ctx, adminID, modID, lesson.SaveLessonInput{
+		Title: "Pelajaran Landing", ContentType: "article", BodyMarkdown: "Konten", SortOrder: 1, IsPublished: true,
+	}, "127.0.0.1"); err != nil {
+		t.Fatalf("create lesson: %v", err)
+	}
+	if _, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
+		CourseID:     pubID,
+		Title:        "Batch Landing",
+		DeliveryMode: "online",
+		StartsAtStr:  "2027-06-01T09:00",
+		EndsAtStr:    "2027-06-01T12:00",
+		CapacityStr:  "15",
+		Status:       "scheduled",
+	}, "127.0.0.1"); err != nil {
+		t.Fatalf("create schedule: %v", err)
+	}
+
+	intCode := strings.ToUpper(env.prefix) + "LINT"
+	intSlug := slugPrefix + "lint"
+	intTitle := "Landing Internal Rahasia " + env.prefix
+	if _, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code:           intCode,
+		Slug:           intSlug,
+		Title:          intTitle,
+		Summary:        "Kursus internal yang tidak boleh tampil ke publik.",
+		Status:         "published",
+		Audience:       "internal_only",
+		EnrollmentMode: "admin_only",
+	}, "127.0.0.1"); err != nil {
+		t.Fatalf("create internal course: %v", err)
+	}
+
+	// 1. Guest sees public course and its live metadata, never internal_only course.
+	guestClient := newClient(t)
+	_, stGuest, bodyGuest := getWithCSRF(t, guestClient, env.server.URL+"/")
+	if stGuest != http.StatusOK {
+		t.Fatalf("guest GET /: expected 200, got %d", stGuest)
+	}
+	if !strings.Contains(bodyGuest, pubTitle) || !strings.Contains(bodyGuest, "/courses/"+pubSlug) {
+		t.Fatalf("expected guest landing to contain public course %q and /courses/%s", pubTitle, pubSlug)
+	}
+	if !strings.Contains(bodyGuest, "15 kursi tersisa") {
+		t.Fatalf("expected guest landing to show remaining seats for public schedule")
+	}
+	if strings.Contains(bodyGuest, intTitle) || strings.Contains(bodyGuest, "/courses/"+intSlug) {
+		t.Fatalf("guest landing leaked internal_only course %q", intTitle)
+	}
+
+	// 2. External learner sees public course, never internal_only course.
+	extClient := loginUser(t, env, "land_ext", "Pass12345!")
+	_, stExt, bodyExt := getWithCSRF(t, extClient, env.server.URL+"/")
+	if stExt != http.StatusOK {
+		t.Fatalf("external GET /: expected 200, got %d", stExt)
+	}
+	if !strings.Contains(bodyExt, pubTitle) {
+		t.Fatalf("expected external landing to contain public course %q", pubTitle)
+	}
+	if strings.Contains(bodyExt, intTitle) {
+		t.Fatalf("external landing leaked internal_only course %q", intTitle)
+	}
+
+	// 3. Internal user sees both public and internal_only courses.
+	intClient := loginUser(t, env, "land_int", "Pass12345!")
+	_, stInt, bodyInt := getWithCSRF(t, intClient, env.server.URL+"/")
+	if stInt != http.StatusOK {
+		t.Fatalf("internal GET /: expected 200, got %d", stInt)
+	}
+	if !strings.Contains(bodyInt, pubTitle) || !strings.Contains(bodyInt, intTitle) {
+		t.Fatalf("expected internal landing to include both %q and %q", pubTitle, intTitle)
 	}
 }

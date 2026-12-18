@@ -43,12 +43,12 @@ templ siteHead(title string, loadLandingJS bool) {
 		<meta charset="utf-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 		<title>{ title } | { BrandingFromContext(ctx).AppName }</title>
-		<link rel="icon" type="image/svg+xml" href="/static/img/logo-mark.svg"/>
-		<link rel="stylesheet" href="/static/css/app.css"/>
-		<script src="/static/js/htmx.min.js" defer></script>
-		<script src="/static/js/nav.js" defer></script>
+		<link rel="icon" type="image/svg+xml" href={ AssetURL("/static/img/logo-mark.svg") }/>
+		<link rel="stylesheet" href={ AssetURL("/static/css/app.css") }/>
+		<script src={ AssetURL("/static/js/htmx.min.js") } defer></script>
+		<script src={ AssetURL("/static/js/nav.js") } defer></script>
 		if loadLandingJS {
-			<script src="/static/js/landing.js" defer></script>
+			<script src={ AssetURL("/static/js/landing.js") } defer></script>
 		}
 	</head>
 }
@@ -312,9 +312,9 @@ templ siteFooter(showPreviewNote bool) {
 
 templ brandLogoMark(dark bool) {
 	if dark {
-		<img src="/static/img/logo-mark-dark.svg" alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
+		<img src={ AssetURL("/static/img/logo-mark-dark.svg") } alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
 	} else {
-		<img src="/static/img/logo-mark.svg" alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
+		<img src={ AssetURL("/static/img/logo-mark.svg") } alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
 	}
 }
 

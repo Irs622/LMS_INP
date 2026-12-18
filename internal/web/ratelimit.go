@@ -12,14 +12,23 @@ type LoginRateLimiter struct {
 	mu          sync.Mutex
 	maxAttempts int
 	window      time.Duration
+	maxKeys     int
 	attempts    map[string][]time.Time
 }
 
 // NewLoginRateLimiter constructs a LoginRateLimiter allowing maxAttempts failures per window.
 func NewLoginRateLimiter(maxAttempts int, window time.Duration) *LoginRateLimiter {
+	return newLoginRateLimiterWithCap(maxAttempts, window, maxTrackedKeys)
+}
+
+func newLoginRateLimiterWithCap(maxAttempts int, window time.Duration, maxKeys int) *LoginRateLimiter {
+	if maxKeys <= 0 {
+		maxKeys = maxTrackedKeys
+	}
 	return &LoginRateLimiter{
 		maxAttempts: maxAttempts,
 		window:      window,
+		maxKeys:     maxKeys,
 		attempts:    make(map[string][]time.Time),
 	}
 }
@@ -46,13 +55,40 @@ func (l *LoginRateLimiter) RecordFailure(key string) {
 	defer l.mu.Unlock()
 
 	now := time.Now()
-	if _, exists := l.attempts[key]; !exists && len(l.attempts) >= maxTrackedKeys {
+	if _, exists := l.attempts[key]; !exists && l.maxKeys > 0 && len(l.attempts) >= l.maxKeys {
 		for k := range l.attempts {
 			l.pruneLocked(k, now)
 		}
+		for len(l.attempts) >= l.maxKeys {
+			l.evictOldestLocked()
+		}
 	}
 	recent := l.pruneLocked(key, now)
-	l.attempts[key] = append(recent, now)
+	recent = append(recent, now)
+	if l.maxAttempts > 0 && len(recent) > l.maxAttempts {
+		recent = recent[len(recent)-l.maxAttempts:]
+	}
+	l.attempts[key] = recent
+}
+
+func (l *LoginRateLimiter) evictOldestLocked() {
+	var oldestKey string
+	var oldestTime time.Time
+	first := true
+	for k, ts := range l.attempts {
+		var latest time.Time
+		if len(ts) > 0 {
+			latest = ts[len(ts)-1]
+		}
+		if first || latest.Before(oldestTime) {
+			oldestKey = k
+			oldestTime = latest
+			first = false
+		}
+	}
+	if !first {
+		delete(l.attempts, oldestKey)
+	}
 }
 
 // Cleanup removes expired attempt entries across all tracked keys and returns the number of removed keys.

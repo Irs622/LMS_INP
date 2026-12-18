@@ -43,7 +43,11 @@
         detailImg.alt = "Pratinjau kursus " + title;
       }
       if (detailCategory) detailCategory.textContent = item.getAttribute("data-category") || "";
-      if (detailDuration) detailDuration.textContent = (item.getAttribute("data-duration") || "0") + " jam";
+      if (detailDuration) {
+        detailDuration.textContent =
+          item.getAttribute("data-duration-label") ||
+          (item.getAttribute("data-duration") || "0") + " jam";
+      }
       if (detailTitle) detailTitle.textContent = title;
       if (detailSummary) detailSummary.textContent = item.getAttribute("data-summary") || "";
       if (detailInstructor) detailInstructor.textContent = item.getAttribute("data-instructor") || "";
@@ -64,6 +68,7 @@
 
       var visibleRows = [];
       var seatsSum = 0;
+      var hasSeatCap = false;
 
       sorted.forEach(function (row) {
         courseList.appendChild(row);
@@ -72,7 +77,10 @@
         row.classList.toggle("hidden", !visible);
         if (visible) {
           visibleRows.push(row);
-          seatsSum += Number(row.getAttribute("data-seats") || 0);
+          if (row.getAttribute("data-has-seat-cap") === "true") {
+            hasSeatCap = true;
+            seatsSum += Number(row.getAttribute("data-seats") || 0);
+          }
         }
       });
 
@@ -80,7 +88,9 @@
         courseCountEl.textContent = visibleRows.length + " kursus";
       }
       if (courseSeatsTotalEl) {
-        courseSeatsTotalEl.textContent = seatsSum + " kursi tersisa";
+        courseSeatsTotalEl.textContent = hasSeatCap
+          ? seatsSum + " kursi tersisa"
+          : visibleRows.length + " kursus tersedia";
       }
 
       var currentSelected = visibleRows.find(function (row) {

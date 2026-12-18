@@ -106,6 +106,7 @@ func main() {
 		SessionResolver:   authSvc,
 		DashboardStats:    reportSvc,
 		Branding:          reportSvc,
+		LandingCourses:    courseSvc,
 		RegisterRoutes: func(r chi.Router) {
 			authHandler.RegisterRoutes(r)
 			regHandler.RegisterRoutes(r)

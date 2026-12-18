@@ -51,6 +51,7 @@ type Dependencies struct {
 	SessionResolver   SessionResolver
 	DashboardStats    DashboardStatsProvider
 	Branding          BrandingProvider
+	LandingCourses    LandingCourseProvider
 	RegisterRoutes    func(r chi.Router)
 }
 
@@ -83,7 +84,21 @@ func NewRouter(deps Dependencies) http.Handler {
 		webRouter.Use(RequirePasswordChanged)
 
 		webRouter.Get("/", func(w http.ResponseWriter, r *http.Request) {
-			Render(w, r, http.StatusOK, HomePage(deps.AppEnv))
+			var liveCourses []LandingCourse
+			if deps.LandingCourses != nil {
+				viewerCategory := ""
+				if p := PrincipalFromContext(r.Context()); p != nil && (p.Category == "internal" || p.IsAdmin()) {
+					viewerCategory = "internal"
+				}
+				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), viewerCategory, 8)
+				if err != nil {
+					slog.Warn("load landing courses failed", "error", err)
+				} else {
+					liveCourses = loaded
+				}
+			}
+			showcase := BuildLandingShowcase(liveCourses)
+			Render(w, r, http.StatusOK, HomePage(deps.AppEnv, showcase))
 		})
 		webRouter.Head("/", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")

@@ -173,6 +173,167 @@ func (s *Service) ListCatalog(ctx context.Context, viewerCategory, search string
 	return items, total, err
 }
 
+var fallbackCourseImages = [...]string{
+	"/static/img/course-meal.jpg",
+	"/static/img/course-ai.jpg",
+	"/static/img/course-finance.jpg",
+	"/static/img/course-operations.jpg",
+	"/static/img/course-presentation.jpg",
+}
+
+// ListLandingCourses loads published courses with lesson counts, instructors, and remaining schedule seats for the landing showcase.
+func (s *Service) ListLandingCourses(ctx context.Context, viewerCategory string, limit int) ([]web.LandingCourse, error) {
+	if limit <= 0 {
+		limit = 8
+	}
+	if limit > 20 {
+		limit = 20
+	}
+
+	includeInternal := viewerCategory == "internal"
+
+	const q = `
+		SELECT
+			c.id,
+			c.code,
+			c.slug,
+			c.title,
+			c.summary,
+			COALESCE(c.thumbnail_storage_key, ''),
+			c.audience,
+			COALESCE((
+				SELECT COUNT(*)::int
+				FROM lessons l
+				JOIN course_modules m ON m.id = l.module_id
+				WHERE m.course_id = c.id AND m.is_published = TRUE AND l.is_published = TRUE
+			), 0) AS lesson_count,
+			COALESCE((
+				SELECT STRING_AGG(u.full_name, ', ' ORDER BY u.full_name)
+				FROM course_instructors ci
+				JOIN users u ON u.id = ci.user_id
+				WHERE ci.course_id = c.id
+			), '') AS instructors,
+			COALESCE(sched.open_schedules, 0)::int,
+			COALESCE(sched.capped_schedules, 0)::int,
+			COALESCE(sched.remaining_seats, 0)::int
+		FROM courses c
+		LEFT JOIN LATERAL (
+			SELECT
+				COUNT(*)::int AS open_schedules,
+				COUNT(*) FILTER (WHERE ts.capacity IS NOT NULL)::int AS capped_schedules,
+				COALESCE(SUM(GREATEST(ts.capacity - COALESCE(ec.enrolled_cnt, 0), 0)) FILTER (WHERE ts.capacity IS NOT NULL), 0)::int AS remaining_seats
+			FROM training_schedules ts
+			LEFT JOIN LATERAL (
+				SELECT COUNT(*)::int AS enrolled_cnt
+				FROM enrollments e
+				WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
+			) ec ON TRUE
+			WHERE ts.course_id = c.id
+			  AND ts.status IN ('scheduled', 'ongoing')
+			  AND ts.ends_at > NOW()
+		) sched ON TRUE
+		WHERE c.status = 'published'
+		  AND ($1::bool OR c.audience = 'all')
+		ORDER BY c.updated_at DESC, c.id DESC
+		LIMIT $2
+	`
+
+	rows, err := s.pool.Query(ctx, q, includeInternal, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list landing courses: %w", err)
+	}
+	defer rows.Close()
+
+	var items []web.LandingCourse
+	for rows.Next() {
+		var (
+			id              int64
+			code            string
+			slug            string
+			title           string
+			summary         string
+			thumbnailKey    string
+			audience        string
+			lessonCount     int
+			instructors     string
+			openSchedules   int
+			cappedSchedules int
+			remainingSeats  int
+		)
+		if err := rows.Scan(
+			&id, &code, &slug, &title, &summary, &thumbnailKey, &audience,
+			&lessonCount, &instructors, &openSchedules, &cappedSchedules, &remainingSeats,
+		); err != nil {
+			return nil, fmt.Errorf("scan landing course: %w", err)
+		}
+
+		category := strings.TrimSpace(code)
+		if category == "" {
+			category = "Pelatihan INPARTNER"
+		}
+
+		accessKey := "public"
+		accessLabel := "Publik"
+		if audience == "internal_only" {
+			accessKey = "internal"
+			accessLabel = "Internal"
+		}
+
+		durationLabel := "Mandiri"
+		if lessonCount > 0 {
+			durationLabel = fmt.Sprintf("%d pelajaran", lessonCount)
+		}
+
+		hasSeatCap := cappedSchedules > 0
+		seatLabel := "Kursus mandiri"
+		if hasSeatCap {
+			seatLabel = fmt.Sprintf("%d kursi tersisa", remainingSeats)
+		} else if openSchedules > 0 {
+			remainingSeats = 0
+			seatLabel = "Kuota terbuka"
+		} else {
+			remainingSeats = 0
+		}
+
+		cleanSummary := strings.TrimSpace(summary)
+		if cleanSummary == "" {
+			cleanSummary = "Pelatihan terstruktur bersama praktisi INPARTNER Academy."
+		}
+
+		cleanInstructor := strings.TrimSpace(instructors)
+		if cleanInstructor == "" {
+			cleanInstructor = "Tim Praktisi INPARTNER"
+		}
+
+		imageURL := web.AssetURL(fallbackCourseImages[int(id)%len(fallbackCourseImages)])
+		if thumbnailKey != "" {
+			imageURL = fmt.Sprintf("/courses/%d/thumbnail", id)
+		}
+
+		items = append(items, web.LandingCourse{
+			ID:             slug,
+			ShortTitle:     title,
+			FullTitle:      title,
+			Category:       category,
+			AccessLabel:    accessLabel,
+			AccessKey:      accessKey,
+			DurationSort:   lessonCount,
+			DurationLabel:  durationLabel,
+			RemainingSeats: remainingSeats,
+			HasSeatCap:     hasSeatCap,
+			SeatLabel:      seatLabel,
+			Summary:        cleanSummary,
+			Instructor:     cleanInstructor,
+			ImageURL:       imageURL,
+			Href:           "/courses/" + slug,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate landing courses: %w", err)
+	}
+	return items, nil
+}
+
 // GetPublishedBySlug loads a published course enforcing audience visibility.
 func (s *Service) GetPublishedBySlug(ctx context.Context, slug, viewerCategory string) (Course, error) {
 	normSlug := strings.ToLower(strings.TrimSpace(slug))

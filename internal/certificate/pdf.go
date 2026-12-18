@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/skip2/go-qrcode"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -238,16 +240,59 @@ func writeCenteredText(buf *bytes.Buffer, font string, size, r, g, b, y float64,
 	fmt.Fprintf(buf, "BT /%s %.2f Tf %.3f %.3f %.3f rg %.2f %.2f Td (%s) Tj ET\n", font, size, r, g, b, x, y, escapePDFBytes(winAnsi))
 }
 
+// WinAnsi 128..255 widths for Helvetica (F1) and Helvetica-Bold (F2) in 1/1000 em.
+var helveticaWinAnsiHighWidths = map[byte]int{
+	0x80: 556, 0x82: 222, 0x83: 556, 0x84: 333, 0x85: 1000, 0x86: 556, 0x87: 556, 0x88: 333,
+	0x89: 1000, 0x8A: 667, 0x8B: 333, 0x8C: 1000, 0x8E: 611,
+	0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x95: 350, 0x96: 556, 0x97: 1000, 0x98: 333,
+	0x99: 1000, 0x9A: 500, 0x9B: 333, 0x9C: 944, 0x9E: 500, 0x9F: 667,
+	0xA0: 278, 0xA1: 333, 0xA2: 556, 0xA3: 556, 0xA4: 556, 0xA5: 556, 0xA6: 260, 0xA7: 556,
+	0xA8: 333, 0xA9: 737, 0xAA: 370, 0xAB: 556, 0xAC: 584, 0xAD: 333, 0xAE: 737, 0xAF: 333,
+	0xB0: 400, 0xB1: 584, 0xB2: 333, 0xB3: 333, 0xB4: 333, 0xB5: 556, 0xB6: 537, 0xB7: 278,
+	0xB8: 333, 0xB9: 333, 0xBA: 365, 0xBB: 556, 0xBC: 834, 0xBD: 834, 0xBE: 834, 0xBF: 611,
+	0xC0: 667, 0xC1: 667, 0xC2: 667, 0xC3: 667, 0xC4: 667, 0xC5: 667, 0xC6: 1000, 0xC7: 722,
+	0xC8: 667, 0xC9: 667, 0xCA: 667, 0xCB: 667, 0xCC: 278, 0xCD: 278, 0xCE: 278, 0xCF: 278,
+	0xD0: 722, 0xD1: 722, 0xD2: 778, 0xD3: 778, 0xD4: 778, 0xD5: 778, 0xD6: 778, 0xD7: 584,
+	0xD8: 778, 0xD9: 722, 0xDA: 722, 0xDB: 722, 0xDC: 722, 0xDD: 667, 0xDE: 667, 0xDF: 611,
+	0xE0: 556, 0xE1: 556, 0xE2: 556, 0xE3: 556, 0xE4: 556, 0xE5: 556, 0xE6: 889, 0xE7: 500,
+	0xE8: 556, 0xE9: 556, 0xEA: 556, 0xEB: 556, 0xEC: 278, 0xED: 278, 0xEE: 278, 0xEF: 278,
+	0xF0: 556, 0xF1: 556, 0xF2: 556, 0xF3: 556, 0xF4: 556, 0xF5: 556, 0xF6: 556, 0xF7: 584,
+	0xF8: 611, 0xF9: 556, 0xFA: 556, 0xFB: 556, 0xFC: 556, 0xFD: 500, 0xFE: 556, 0xFF: 500,
+}
+
+var helveticaBoldWinAnsiHighWidths = map[byte]int{
+	0x80: 556, 0x82: 278, 0x83: 556, 0x84: 500, 0x85: 1000, 0x86: 556, 0x87: 556, 0x88: 333,
+	0x89: 1000, 0x8A: 667, 0x8B: 333, 0x8C: 1000, 0x8E: 611,
+	0x91: 278, 0x92: 278, 0x93: 500, 0x94: 500, 0x95: 350, 0x96: 556, 0x97: 1000, 0x98: 333,
+	0x99: 1000, 0x9A: 556, 0x9B: 333, 0x9C: 944, 0x9E: 500, 0x9F: 667,
+	0xA0: 278, 0xA1: 333, 0xA2: 556, 0xA3: 556, 0xA4: 556, 0xA5: 556, 0xA6: 280, 0xA7: 556,
+	0xA8: 333, 0xA9: 737, 0xAA: 370, 0xAB: 556, 0xAC: 584, 0xAD: 333, 0xAE: 737, 0xAF: 333,
+	0xB0: 400, 0xB1: 584, 0xB2: 333, 0xB3: 333, 0xB4: 333, 0xB5: 611, 0xB6: 556, 0xB7: 278,
+	0xB8: 333, 0xB9: 333, 0xBA: 365, 0xBB: 556, 0xBC: 834, 0xBD: 834, 0xBE: 834, 0xBF: 611,
+	0xC0: 722, 0xC1: 722, 0xC2: 722, 0xC3: 722, 0xC4: 722, 0xC5: 722, 0xC6: 1000, 0xC7: 722,
+	0xC8: 667, 0xC9: 667, 0xCA: 667, 0xCB: 667, 0xCC: 278, 0xCD: 278, 0xCE: 278, 0xCF: 278,
+	0xD0: 722, 0xD1: 722, 0xD2: 778, 0xD3: 778, 0xD4: 778, 0xD5: 778, 0xD6: 778, 0xD7: 584,
+	0xD8: 778, 0xD9: 722, 0xDA: 722, 0xDB: 722, 0xDC: 722, 0xDD: 667, 0xDE: 667, 0xDF: 611,
+	0xE0: 556, 0xE1: 556, 0xE2: 556, 0xE3: 556, 0xE4: 556, 0xE5: 556, 0xE6: 944, 0xE7: 556,
+	0xE8: 556, 0xE9: 556, 0xEA: 556, 0xEB: 556, 0xEC: 278, 0xED: 278, 0xEE: 278, 0xEF: 278,
+	0xF0: 611, 0xF1: 611, 0xF2: 611, 0xF3: 611, 0xF4: 611, 0xF5: 611, 0xF6: 611, 0xF7: 584,
+	0xF8: 611, 0xF9: 611, 0xFA: 611, 0xFB: 611, 0xFC: 611, 0xFD: 556, 0xFE: 611, 0xFF: 556,
+}
+
 func measurePDFWidth(font string, size float64, winAnsi string) float64 {
 	widths := &helveticaWidths
+	highWidths := helveticaWinAnsiHighWidths
 	if font == "F2" {
 		widths = &helveticaBoldWidths
+		highWidths = helveticaBoldWinAnsiHighWidths
 	}
 	total := 0
 	for i := 0; i < len(winAnsi); i++ {
 		b := winAnsi[i]
 		if b >= 32 && b <= 126 {
 			total += widths[b-32]
+		} else if w, ok := highWidths[b]; ok {
+			total += w
 		} else {
 			total += 556
 		}
@@ -288,10 +333,39 @@ func wrapTextByWidth(font string, size, maxWidth float64, s string) []string {
 	return lines
 }
 
+var winAnsiExtendedByte = map[rune]byte{
+	'€': 0x80,
+	'Š': 0x8A,
+	'Œ': 0x8C,
+	'Ž': 0x8E,
+	'•': 0x95,
+	'™': 0x99,
+	'š': 0x9A,
+	'œ': 0x9C,
+	'ž': 0x9E,
+	'Ÿ': 0x9F,
+}
+
+var latinTransliterations = map[rune]string{
+	'đ': "d",
+	'Đ': "D",
+	'ł': "l",
+	'Ł': "L",
+	'ı': "i",
+	'İ': "I",
+	'ŋ': "ng",
+	'Ŋ': "NG",
+	'ø': "o",
+	'Ø': "O",
+}
+
 func toWinAnsi(s string) string {
+	normalized := norm.NFC.String(s)
 	var b strings.Builder
-	for _, r := range s {
+	for _, r := range normalized {
 		switch r {
+		case '\u200B', '\u200C', '\u200D', '\uFEFF', '\u00AD':
+			continue
 		case '–', '—':
 			b.WriteByte('-')
 		case '’', '‘':
@@ -300,15 +374,39 @@ func toWinAnsi(s string) string {
 			b.WriteByte('"')
 		case '…':
 			b.WriteString("...")
+		case '\n', '\r', '\t', '\u00A0':
+			b.WriteByte(' ')
 		default:
 			if r >= 32 && r <= 126 {
-				b.WriteRune(r)
-			} else if r >= 160 && r <= 255 {
 				b.WriteByte(byte(r))
-			} else if r == '\n' || r == '\r' || r == '\t' {
+			} else if r >= 161 && r <= 255 {
+				b.WriteByte(byte(r))
+			} else if wb, ok := winAnsiExtendedByte[r]; ok {
+				b.WriteByte(wb)
+			} else if unicode.IsSpace(r) {
 				b.WriteByte(' ')
+			} else if tr, ok := latinTransliterations[r]; ok {
+				b.WriteString(tr)
 			} else {
-				b.WriteByte('?')
+				wrote := false
+				for _, dr := range norm.NFD.String(string(r)) {
+					if unicode.Is(unicode.Mn, dr) {
+						continue
+					}
+					if dr >= 32 && dr <= 126 {
+						b.WriteByte(byte(dr))
+						wrote = true
+					} else if dr >= 161 && dr <= 255 {
+						b.WriteByte(byte(dr))
+						wrote = true
+					} else if tr, ok := latinTransliterations[dr]; ok {
+						b.WriteString(tr)
+						wrote = true
+					}
+				}
+				if !wrote {
+					b.WriteByte('?')
+				}
 			}
 		}
 	}
@@ -319,10 +417,12 @@ func escapePDFBytes(winAnsi string) string {
 	var b strings.Builder
 	for i := 0; i < len(winAnsi); i++ {
 		ch := winAnsi[i]
-		switch ch {
-		case '(', ')', '\\':
+		switch {
+		case ch == '(', ch == ')', ch == '\\':
 			b.WriteByte('\\')
 			b.WriteByte(ch)
+		case ch < 32 || ch >= 127:
+			fmt.Fprintf(&b, "\\%03o", ch)
 		default:
 			b.WriteByte(ch)
 		}
