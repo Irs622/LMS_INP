@@ -38,6 +38,25 @@ templ LandingLayout(title string) {
 	</html>
 }
 
+templ CatalogLayout(title string) {
+	<!DOCTYPE html>
+	<html lang="id" data-theme="inpartner">
+		@siteHead(title, false)
+		<body
+			class="min-h-screen flex flex-col bg-[#EFF9FF] text-[#0C2949] overflow-x-hidden"
+			hx-headers={ CSRFHeaderJSON(ctx) }
+		>
+			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
+			@siteHeader()
+			@mobileNavDrawer()
+			<main id="main-content" tabindex="-1" class="flex-1 w-full bg-[#EFF9FF] min-w-0">
+				{ children... }
+			</main>
+			@siteFooter(false)
+		</body>
+	</html>
+}
+
 templ siteHead(title string, loadLandingJS bool) {
 	<head>
 		<meta charset="utf-8"/>

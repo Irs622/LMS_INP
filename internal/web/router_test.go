@@ -89,6 +89,7 @@ func TestStaticAssetsServedLocally(t *testing.T) {
 		"/static/js/htmx.min.js",
 		"/static/js/nav.js",
 		"/static/js/landing.js",
+		"/static/js/catalog.js",
 		"/static/img/hero-workshop.jpg",
 		"/static/img/logo-mark.svg",
 		"/static/img/logo-mark-dark.svg",

@@ -56,18 +56,39 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	viewerCategory := ""
-	if p != nil {
-		viewerCategory = p.Category
+	if p != nil && (p.Category == "internal" || p.IsAdmin()) {
+		viewerCategory = "internal"
 	}
 
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	q := r.URL.Query()
+	search := strings.TrimSpace(q.Get("q"))
+	topic := strings.TrimSpace(q.Get("topic"))
+	audience := strings.ToLower(strings.TrimSpace(q.Get("audience")))
+	if audience != "public" && (audience != "internal" || viewerCategory != "internal") {
+		audience = ""
+	}
+	sortBy := strings.ToLower(strings.TrimSpace(q.Get("sort")))
+	switch sortBy {
+	case "lessons_desc", "seats_desc", "title_asc":
+	default:
+		sortBy = "recommended"
+	}
+	page, _ := strconv.Atoi(q.Get("page"))
 	if page < 1 {
 		page = 1
 	}
 	const pageSize = 12
 
-	items, total, err := h.svc.ListCatalog(r.Context(), viewerCategory, search, page, pageSize)
+	filter := CatalogFilter{
+		Search:   search,
+		Topic:    topic,
+		Audience: audience,
+		Sort:     sortBy,
+		Page:     page,
+		PageSize: pageSize,
+	}
+
+	res, err := h.svc.ListCatalogCards(r.Context(), viewerCategory, filter)
 	if err != nil {
 		slog.Error("list catalog courses failed", "error", err)
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat katalog kursus.", "/"))
@@ -75,14 +96,13 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	vm := CatalogVM{
-		Items:    items,
-		Search:   search,
+		Result:   res,
+		Filter:   filter,
 		Page:     page,
 		PageSize: pageSize,
-		Total:    total,
 	}
 	if web.IsHTMX(r) {
-		web.Render(w, r, http.StatusOK, CatalogGridPartial(vm))
+		web.Render(w, r, http.StatusOK, CatalogResultsPartial(vm))
 		return
 	}
 	web.Render(w, r, http.StatusOK, CatalogPage(vm))

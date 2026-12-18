@@ -122,7 +122,21 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 
 ---
 
-## 5. Aturan Kebersihan UI & Copywriting (R-02, R-32, R-38)
+## 5. Halaman Katalog Kursus (`/courses`)
+
+- **Keselarasan Token:** Menggunakan kanvas `#EFF9FF` (`--inp-sky-50`), wadah gambar `#DFF1FE` (`--inp-sky-100`), aksen `#095CC3` (`--inp-blue-700`), dan batas komponen interaktif `#7A8FA8` (`--inp-border-ui`, rasio `3.11:1` di atas `#EFF9FF`) agar konsisten dengan palet `DESIGN.md` dan memenuhi WCAG 1.4.11.
+- **Alasan Hierarki Grid Seragam (R-14 / R-31):** Seluruh kartu kursus pada grid 3 kolom (`1` kolom mobile, `2` tablet, `3` desktop) memakai tinggi gambar dan struktur seragam karena setiap kursus adalah entitas direktori setara yang dipindai sejajar berdasarkan badge akses, topik, durasi pelajaran, instruktur, dan sisa kursi.
+- **Relevansi Ikon Fungsional (R-04):**
+  - *Search* (`catalogIconSearch`): menandakan bidang pencarian judul, topik, atau instruktur di bilah filter utama.
+  - *Chevron* (`catalogIconChevron`): menandakan kontrol dropdown pemilihan topik dan urutan kursus.
+  - *Globe* (`catalogIconGlobe`): menandakan kursus akses publik (`audience = 'all'`).
+  - *Lock* (`catalogIconLock`): menandakan kursus akses terbatas internal (`audience = 'internal_only'`).
+  - *Clock* (`catalogIconClock`): menyertai label jumlah pelajaran atau status belajar mandiri pada kartu.
+  - *Users* (`catalogIconUsers`): menyertai label ketersediaan kuota kursi jadwal pelatihan pada footer kartu.
+
+---
+
+## 6. Aturan Kebersihan UI & Copywriting (R-02, R-32, R-38)
 
 - **Dilarang** memakai karakter em dash (`—`) di `.templ`, `.js`, maupun `.go` UI handler.
 - **Dilarang** menaruh `<script>` inline atau `onclick=` karena CSP menuntut `script-src 'self'`.

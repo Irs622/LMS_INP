@@ -800,3 +800,156 @@ func TestLandingPage_LiveCoursesAndAudienceIsolation(t *testing.T) {
 		t.Fatalf("expected internal landing to include both %q and %q", pubTitle, intTitle)
 	}
 }
+
+func TestCatalogPage_FiltersTabsSortAndAudienceIsolation(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+
+	adminID := env.createUser(t, "cat_admin", "internal", "Pass12345!", web.RoleLearningAdmin)
+	instID := env.createUser(t, "cat_inst", "internal", "Pass12345!", web.RoleInstructor)
+	_ = env.createUser(t, "cat_ext", "external", "Pass12345!", web.RoleLearner)
+	_ = env.createUser(t, "cat_int", "internal", "Pass12345!", web.RoleLearner)
+
+	slugPrefix := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
+	pubCode := strings.ToUpper(env.prefix) + "CPUB"
+	pubSlug := slugPrefix + "cpub"
+	pubTitle := "Catalog Publik " + env.prefix
+	pubID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code:           pubCode,
+		Slug:           pubSlug,
+		Title:          pubTitle,
+		Summary:        "Ringkasan kursus publik untuk uji katalog.",
+		Status:         "published",
+		Audience:       "all",
+		EnrollmentMode: "self_enroll",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create public course: %v", err)
+	}
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, pubID, instID, "127.0.0.1"); err != nil {
+		t.Fatalf("assign instructor: %v", err)
+	}
+	modID, err := env.modSvc.Create(ctx, adminID, pubID, "Modul Katalog", "", 1, true, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create module: %v", err)
+	}
+	if _, err := env.lesSvc.CreateLesson(ctx, adminID, modID, lesson.SaveLessonInput{
+		Title: "Pelajaran Katalog", ContentType: "article", BodyMarkdown: "Konten", SortOrder: 1, IsPublished: true,
+	}, "127.0.0.1"); err != nil {
+		t.Fatalf("create lesson: %v", err)
+	}
+	if _, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
+		CourseID:     pubID,
+		Title:        "Batch Katalog",
+		DeliveryMode: "online",
+		StartsAtStr:  "2027-07-01T09:00",
+		EndsAtStr:    "2027-07-01T12:00",
+		CapacityStr:  "18",
+		Status:       "scheduled",
+	}, "127.0.0.1"); err != nil {
+		t.Fatalf("create schedule: %v", err)
+	}
+
+	intCode := strings.ToUpper(env.prefix) + "CINT"
+	intSlug := slugPrefix + "cint"
+	intTitle := "Catalog Internal Rahasia " + env.prefix
+	intID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
+		Code:           intCode,
+		Slug:           intSlug,
+		Title:          intTitle,
+		Summary:        "Kursus internal untuk uji tab dan isolasi.",
+		Status:         "published",
+		Audience:       "internal_only",
+		EnrollmentMode: "admin_only",
+	}, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("create internal course: %v", err)
+	}
+	if _, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
+		CourseID:     intID,
+		Title:        "Batch Internal",
+		DeliveryMode: "onsite",
+		StartsAtStr:  "2027-07-02T09:00",
+		EndsAtStr:    "2027-07-02T12:00",
+		CapacityStr:  "5",
+		Status:       "scheduled",
+	}, "127.0.0.1"); err != nil {
+		t.Fatalf("create internal schedule: %v", err)
+	}
+
+	// 1. Guest GET /courses renders new Figma catalog layout, hides internal course & Internal tab.
+	guestClient := newClient(t)
+	_, stGuest, bodyGuest := getWithCSRF(t, guestClient, env.server.URL+"/courses")
+	if stGuest != http.StatusOK {
+		t.Fatalf("guest GET /courses: expected 200, got %d", stGuest)
+	}
+	for _, want := range []string{
+		"Katalog",
+		"kursus",
+		"Judul, topik, atau instruktur",
+		"Semua topik",
+		pubTitle,
+		"User cat_inst",
+		"1 pelajaran",
+		"18 kursi tersisa",
+	} {
+		if !strings.Contains(bodyGuest, want) {
+			t.Fatalf("expected guest /courses to contain %q", want)
+		}
+	}
+	if strings.Contains(bodyGuest, intTitle) || strings.Contains(bodyGuest, "audience=internal") {
+		t.Fatalf("guest /courses leaked internal course or Internal tab")
+	}
+
+	// 2. Search by instructor name finds the public course; external user cannot access internal via query.
+	_, stSearch, bodySearch := getWithCSRF(t, guestClient, env.server.URL+"/courses?q=cat_inst")
+	if stSearch != http.StatusOK || !strings.Contains(bodySearch, pubTitle) {
+		t.Fatalf("expected instructor search to match %q (status=%d)", pubTitle, stSearch)
+	}
+	extClient := loginUser(t, env, "cat_ext", "Pass12345!")
+	_, stExtInt, bodyExtInt := getWithCSRF(t, extClient, env.server.URL+"/courses?audience=internal&topic="+url.QueryEscape(intCode))
+	if stExtInt != http.StatusOK || strings.Contains(bodyExtInt, intTitle) {
+		t.Fatalf("external user leaked internal course via filter params")
+	}
+
+	// 3. Internal user sees both courses, Internal tab, audience filter, and seats_desc sort.
+	intClient := loginUser(t, env, "cat_int", "Pass12345!")
+	_, stInt, bodyInt := getWithCSRF(t, intClient, env.server.URL+"/courses?sort=seats_desc")
+	if stInt != http.StatusOK {
+		t.Fatalf("internal GET /courses: expected 200, got %d", stInt)
+	}
+	if !strings.Contains(bodyInt, pubTitle) || !strings.Contains(bodyInt, intTitle) || !strings.Contains(bodyInt, "audience=internal") {
+		t.Fatalf("expected internal /courses to show public, internal, and Internal tab")
+	}
+	if strings.Index(bodyInt, pubTitle) > strings.Index(bodyInt, intTitle) {
+		t.Fatalf("expected seats_desc sort to place %q (18 seats) before %q (5 seats)", pubTitle, intTitle)
+	}
+
+	_, stIntOnly, bodyIntOnly := getWithCSRF(t, intClient, env.server.URL+"/courses?audience=internal")
+	if stIntOnly != http.StatusOK || !strings.Contains(bodyIntOnly, intTitle) || strings.Contains(bodyIntOnly, pubTitle) {
+		t.Fatalf("expected audience=internal to show only %q", intTitle)
+	}
+
+	// 4. HTMX request returns partial fragment without full HTML shell.
+	htmxReq, err := http.NewRequest(http.MethodGet, env.server.URL+"/courses?audience=public&topic="+url.QueryEscape(pubCode), nil)
+	if err != nil {
+		t.Fatalf("new HTMX request: %v", err)
+	}
+	htmxReq.Header.Set("HX-Request", "true")
+	htmxResp, err := intClient.Do(htmxReq)
+	if err != nil {
+		t.Fatalf("HTMX GET /courses: %v", err)
+	}
+	defer htmxResp.Body.Close()
+	htmxBytes, _ := io.ReadAll(htmxResp.Body)
+	htmxBody := string(htmxBytes)
+	if htmxResp.StatusCode != http.StatusOK {
+		t.Fatalf("HTMX GET /courses: expected 200, got %d", htmxResp.StatusCode)
+	}
+	if strings.Contains(htmxBody, "<html") {
+		t.Fatal("expected HTMX response to return partial without <html> shell")
+	}
+	if !strings.Contains(htmxBody, pubTitle) || !strings.Contains(htmxBody, "1 kursus · 18 kursi tersisa") {
+		t.Fatalf("expected HTMX partial to include %q and summary line", pubTitle)
+	}
+}
