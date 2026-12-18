@@ -83,7 +83,15 @@ func TestHomeAndSecurityHeaders(t *testing.T) {
 
 func TestStaticAssetsServedLocally(t *testing.T) {
 	h := newTestRouter(stubPinger{}, false)
-	for _, assetPath := range []string{"/static/css/app.css", "/static/js/htmx.min.js"} {
+	for _, assetPath := range []string{
+		"/static/css/app.css",
+		"/static/js/htmx.min.js",
+		"/static/js/nav.js",
+		"/static/js/landing.js",
+		"/static/img/hero-workshop.jpg",
+		"/static/img/logo-mark.svg",
+		"/static/img/logo-mark-dark.svg",
+	} {
 		req := httptest.NewRequest(http.MethodGet, assetPath, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -140,13 +148,45 @@ func TestDynamicSiteBranding(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Beranda — Akademi Mitra",
-		"Portal Pembelajaran Terpadu Akademi Mitra",
+		"Beranda | Akademi Mitra",
+		"Akademi",
+		"Mitra",
 		"PT Mitra Nusantara",
-		">AM<",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected home response to contain %q", want)
+		}
+	}
+}
+
+func TestHeadRoutes_HomeAndHealthz(t *testing.T) {
+	h := newTestRouter(stubPinger{}, true)
+
+	for _, tc := range []struct {
+		path     string
+		wantType string
+	}{
+		{"/", "text/html; charset=utf-8"},
+		{"/healthz", "application/json; charset=utf-8"},
+	} {
+		req := httptest.NewRequest(http.MethodHead, tc.path, nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("HEAD %s: expected 200, got %d", tc.path, rec.Code)
+		}
+		if rec.Body.Len() != 0 {
+			t.Fatalf("HEAD %s: expected empty body, got %q", tc.path, rec.Body.String())
+		}
+		if ct := rec.Header().Get("Content-Type"); ct != tc.wantType {
+			t.Fatalf("HEAD %s: expected Content-Type %q, got %q", tc.path, tc.wantType, ct)
+		}
+		if rec.Header().Get("X-Frame-Options") != "DENY" {
+			t.Fatalf("HEAD %s: missing X-Frame-Options header", tc.path)
+		}
+		if rec.Header().Get("Content-Security-Policy") == "" {
+			t.Fatalf("HEAD %s: missing Content-Security-Policy header", tc.path)
 		}
 	}
 }

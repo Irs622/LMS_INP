@@ -38,80 +38,924 @@ func HomePage(appEnv string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"hero bg-base-100 rounded-2xl border border-base-300 shadow-sm p-8 lg:p-12\"><div class=\"hero-content flex-col items-start text-left max-w-3xl p-0 gap-6\"><div class=\"badge badge-primary badge-outline font-medium\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(BrandingFromContext(ctx).OrgName)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 8, Col: 39}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><h1 class=\"text-3xl lg:text-4xl font-bold tracking-tight\">Portal Pembelajaran Terpadu ")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(BrandingFromContext(ctx).AppName)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 11, Col: 67}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</h1><p class=\"text-base-content/75 text-base leading-relaxed\">Platform terintegrasi untuk manajemen pelatihan internal dan eksternal, pendaftaran peserta, asesmen kompetensi, pelacakan progres belajar, serta penerbitan sertifikat terverifikasi.</p><div class=\"flex flex-wrap items-center gap-3\"><a href=\"/courses\" class=\"btn btn-outline\">Jelajahi Katalog Kursus</a> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!-- Section 1: Hero --> <section id=\"beranda\" class=\"relative overflow-hidden bg-gradient-to-r from-[#DFF1FE] via-[#EFF9FF] to-white border-b border-[#D8E7F4] lg:min-h-[640px] lg:flex lg:items-center\"><div class=\"hidden lg:block absolute inset-y-0 right-0 w-[68%] pointer-events-none\" aria-hidden=\"true\"><img src=\"/static/img/hero-workshop.jpg\" alt=\"\" width=\"1536\" height=\"864\" fetchpriority=\"high\" decoding=\"async\" class=\"h-full w-full object-cover object-right\"><div class=\"absolute inset-0 bg-gradient-to-r from-[#DFF1FE] via-[#DFF1FE]/90 via-35% to-transparent\"></div></div><div class=\"relative w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24\"><div class=\"max-w-[640px]\"><h1 class=\"text-4xl sm:text-5xl lg:text-[68px] font-bold tracking-tight text-[#0C2949] leading-[1.12]\">Dari ruang kelas<br><span class=\"inp-serif font-medium text-[#095CC3] leading-[1.18]\">ke dunia kerja.</span></h1><p class=\"mt-6 max-w-[468px] text-base sm:text-lg text-[#305473] leading-7\">Belajar bersama praktisi INPARTNER Academy lewat studi kasus tentang pengelolaan program, keuangan, dan AI.</p><div class=\"mt-8 flex flex-wrap items-center gap-4 sm:gap-7\"><a href=\"/courses\" class=\"inline-flex items-center justify-center gap-3 min-h-[52px] px-6 py-3 bg-[#095CC3] hover:bg-[#064F95] text-white text-base font-bold rounded-lg transition-colors\"><span>Jelajahi kursus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-5 h-5\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4.167 10h11.666m0 0L10.833 5m5 5l-5 5\"></path></svg></a> <a href=\"#latihan\" class=\"inline-flex items-center gap-2.5 min-h-[48px] px-2 text-base font-bold text-[#0C2949] hover:text-[#095CC3] transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-5 h-5\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6.25 4.75l9.25 5.25-9.25 5.25V4.75z\"></path></svg> <span>Coba latihan</span></a> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if PrincipalFromContext(ctx) != nil {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<a href=\"/dashboard\" class=\"btn btn-primary\">Buka Dashboard</a> ")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<a href=\"/login\" class=\"btn btn-primary\">Masuk ke Akun</a> <a href=\"/register\" class=\"btn btn-ghost\">Daftar Peserta Eksternal</a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"/dashboard\" class=\"inline-flex items-center min-h-[48px] px-2 text-sm font-bold text-[#095CC3] hover:text-[#064F95] underline underline-offset-4\">Buka dashboard</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<button type=\"button\" class=\"btn btn-ghost btn-sm\" hx-get=\"/partials/status\" hx-target=\"#status-panel\" hx-swap=\"innerHTML\">Periksa Koneksi Database</button> <span class=\"badge badge-ghost\">Mode: ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div></div><div class=\"mt-8 lg:hidden\"><img src=\"/static/img/hero-workshop.jpg\" alt=\"Tiga peserta lokakarya mendiskusikan hasil kerja di depan laptop\" width=\"1536\" height=\"864\" loading=\"eager\" decoding=\"async\" class=\"w-full aspect-video object-cover rounded-xl border border-[#D8E7F4]\"></div></div></section><!-- Section 2: Pilihan kursus --> <section id=\"kursus\" class=\"bg-white\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Pilihan <span class=\"inp-serif font-medium text-[#095CC3]\">kursus</span></h2><a href=\"/courses\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Buka katalog lengkap</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div><div class=\"mt-6 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4\"><div role=\"tablist\" aria-label=\"Filter kategori kursus\" class=\"flex items-center gap-6\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" data-course-filter=\"all\" class=\"min-h-[48px] px-1 border-b-2 border-[#095CC3] text-sm font-bold text-[#095CC3] transition-colors\">Semua</button> <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-course-filter=\"public\" class=\"min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors\">Publik</button> <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-course-filter=\"internal\" class=\"min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors\">Internal</button></div><p data-course-seats-total class=\"text-sm text-[#506981] py-2\">56 kursi tersisa</p></div><div class=\"mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-5 min-w-0\"><div class=\"flex items-center justify-between gap-3 pb-2\"><span data-course-count class=\"text-xs text-[#506981]\">5 kursus</span><div class=\"flex items-center gap-2\"><label for=\"course-sort-select\" class=\"text-xs text-[#506981]\">Urutkan:</label> <select id=\"course-sort-select\" data-course-sort class=\"min-h-[44px] px-2.5 py-1 bg-white border border-[#CAD5E2] rounded-lg text-xs font-bold text-[#0C2949]\"><option value=\"recommended\" selected>Rekomendasi</option> <option value=\"duration-asc\">Durasi terpendek</option> <option value=\"seats-desc\">Kursi terbanyak</option></select></div></div><div data-course-list class=\"flex flex-col border-t border-[#D8E7F4]\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(appEnv)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 33, Col: 51}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
+			templ_7745c5c3_Err = courseShowcaseRow(
+				"meal",
+				"Pemantauan dan evaluasi program",
+				"Monitoring, Evaluation, Accountability, and Learning (MEAL)",
+				"Manajemen Program",
+				"Publik",
+				"public",
+				"12",
+				"12",
+				"1",
+				"Rancang sistem pemantauan dan evaluasi program yang terukur, akuntabel, dan berorientasi pada pembelajaran.",
+				"Ratna Wulandari",
+				"/static/img/course-meal.jpg",
+				"/courses?q=MEAL",
+				true,
+			).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span></div><div id=\"status-panel\" class=\"w-full\">")
+			templ_7745c5c3_Err = courseShowcaseRow(
+				"ai",
+				"AI untuk produktivitas kerja",
+				"AI untuk Produktivitas Kerja",
+				"Kecerdasan Buatan",
+				"Publik",
+				"public",
+				"8",
+				"6",
+				"2",
+				"Terapkan AI generatif secara aman dan terstruktur untuk menyusun ringkasan rapat, analisis dokumen, serta draf laporan.",
+				"Bima Pratama",
+				"/static/img/course-ai.jpg",
+				"/courses?q=AI",
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = StatusBadge(false, "Klik tombol di atas untuk menguji konektivitas PostgreSQL via HTMX.").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = courseShowcaseRow(
+				"finance",
+				"Keuangan untuk pemimpin tim",
+				"Keuangan untuk Pemimpin Tim",
+				"Keuangan & Tata Kelola",
+				"Internal",
+				"internal",
+				"10",
+				"10",
+				"3",
+				"Pahami anggaran unit, pengendalian biaya proyek, dan pembacaan arus kas untuk mendukung keputusan manajerial.",
+				"Nadia Kusuma",
+				"/static/img/course-finance.jpg",
+				"/courses?q=Keuangan",
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div></div></section>")
+			templ_7745c5c3_Err = courseShowcaseRow(
+				"operations",
+				"Operation Management",
+				"Operation Management",
+				"Operasional & Layanan",
+				"Internal",
+				"internal",
+				"10",
+				"14",
+				"4",
+				"Rancang alur kerja lintas tim, standar kualitas layanan, serta pengelolaan kapasitas agar proyek selesai tepat waktu.",
+				"Hendra Wijaya",
+				"/static/img/course-operations.jpg",
+				"/courses?q=Operation",
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = courseShowcaseRow(
+				"presentation",
+				"Presentation Skill",
+				"Presentation Skill",
+				"Komunikasi Profesional",
+				"Publik",
+				"public",
+				"6",
+				"14",
+				"5",
+				"Susun narasi presentasi berbasis data yang ringkas, meyakinkan pemangku kepentingan, dan siap menghadapi sesi tanya jawab.",
+				"Sinta Permata",
+				"/static/img/course-presentation.jpg",
+				"/courses?q=Presentation",
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div></div><div class=\"lg:col-span-7 min-w-0\" data-course-detail><img data-detail-img src=\"/static/img/course-meal.jpg\" alt=\"Pratinjau kursus Monitoring, Evaluation, Accountability, and Learning (MEAL)\" width=\"960\" height=\"414\" loading=\"lazy\" decoding=\"async\" class=\"w-full h-56 sm:h-[276px] object-cover rounded-xl border border-[#D8E7F4]\"><div class=\"pt-5 flex items-center justify-between gap-4\"><span data-detail-category class=\"text-xs font-semibold text-[#095CC3]\">Manajemen Program</span><div class=\"inline-flex items-center gap-1.5 text-xs font-semibold text-[#305473]\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.3\" class=\"w-3.5 h-3.5 shrink-0\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"></circle> <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M8 4.75V8l2.25 1.5\"></path></svg> <span data-detail-duration>12 jam</span></div></div><h3 data-detail-title class=\"mt-3 text-2xl sm:text-3xl font-bold text-[#0C2949] leading-tight\">Monitoring, Evaluation, Accountability, and Learning (MEAL)</h3><p data-detail-summary class=\"mt-3 text-base text-[#305473] leading-7\">Rancang sistem pemantauan dan evaluasi program yang terukur, akuntabel, dan berorientasi pada pembelajaran.</p><div class=\"mt-6 pt-5 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs text-[#506981]\">Instruktur</p><p data-detail-instructor class=\"mt-1 text-sm font-bold text-[#0C2949]\">Ratna Wulandari</p></div><a data-detail-cta href=\"/courses?q=MEAL\" class=\"inline-flex items-center justify-center gap-3 min-h-[44px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors\"><span>Lihat silabus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div></div></div></div></section><!-- Section 3: Latihan studi kasus --> <section id=\"latihan\" class=\"inp-dark-band\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-6\"><div class=\"max-w-xl\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight\">Latihan <span class=\"inp-serif font-medium text-[#84CFFF]\">studi kasus</span></h2><p class=\"mt-3 text-base text-[#DFF1FE] leading-6\">Coba satu soal per topik tanpa masuk. Hasilnya tidak memengaruhi nilai kursus.</p></div><div class=\"flex items-center gap-4\"><span data-case-progress-text class=\"text-sm font-semibold text-white\">0 dari 3 kasus selesai</span><div class=\"flex items-center gap-1.5\" aria-hidden=\"true\"><span data-case-bar=\"0\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span> <span data-case-bar=\"1\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span> <span data-case-bar=\"2\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span></div></div></div><div role=\"tablist\" aria-label=\"Topik latihan studi kasus\" class=\"mt-7 border-b border-white/25 flex flex-wrap gap-6 sm:gap-9\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" data-case-tab=\"0\" class=\"min-h-[56px] border-b-[3px] border-[#84CFFF] flex items-center gap-2 text-base font-semibold text-[#84CFFF] transition-colors\"><span class=\"inp-mono text-xs font-semibold\">01</span> <span>AI</span></button> <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-case-tab=\"1\" class=\"min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-[#DFF1FE] hover:text-white transition-colors\"><span class=\"inp-mono text-xs font-semibold\">02</span> <span>Evaluasi program</span></button> <button type=\"button\" role=\"tab\" aria-selected=\"false\" data-case-tab=\"2\" class=\"min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-[#DFF1FE] hover:text-white transition-colors\"><span class=\"inp-mono text-xs font-semibold\">03</span> <span>Keuangan</span></button></div><div class=\"mt-6 bg-white text-[#0C2949] rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12\"><div class=\"lg:col-span-5 bg-[#DFF1FE] flex flex-col\"><img data-case-img src=\"/static/img/course-ai.jpg\" alt=\"Ilustrasi studi kasus AI\" width=\"960\" height=\"414\" loading=\"lazy\" decoding=\"async\" class=\"w-full h-56 sm:h-60 object-cover\"><div class=\"p-6 sm:p-8 flex-1 flex flex-col\"><h3 data-case-title class=\"text-2xl font-bold text-[#0C2949] leading-8\">Tenggat dalam ringkasan rapat</h3><p data-case-desc class=\"mt-3 text-base text-[#305473] leading-7\">Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.</p><a data-case-syllabus href=\"/courses?q=AI\" class=\"mt-auto pt-4 inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-[#095CC3] hover:text-[#064F95]\"><span>Lihat silabus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div></div><div class=\"lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between\"><div><h3 data-case-question class=\"text-2xl font-bold text-[#0C2949] leading-8\">Apa yang Anda lakukan sebelum membagikan ringkasan?</h3><fieldset class=\"mt-5\"><legend class=\"sr-only\">Pilih langkah terbaik</legend><div data-case-options class=\"flex flex-col gap-3\"><label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-[#CAD5E2] hover:border-[#095CC3] flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"0\" class=\"radio radio-primary radio-sm\"> <span>Gunakan tanggal dari rapat sebelumnya</span></label> <label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-[#CAD5E2] hover:border-[#095CC3] flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"1\" class=\"radio radio-primary radio-sm\"> <span>Tandai tenggat untuk dikonfirmasi</span></label> <label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-[#CAD5E2] hover:border-[#095CC3] flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"2\" class=\"radio radio-primary radio-sm\"> <span>Kirim ringkasan tanpa mengubahnya</span></label></div></fieldset><div data-case-feedback aria-live=\"polite\" class=\"hidden mt-4 rounded-lg border px-4 py-3 text-sm leading-6\"></div></div><div class=\"pt-6 flex flex-wrap items-center justify-end gap-3\"><button type=\"button\" data-case-submit disabled class=\"inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#F0F4F9] text-[#506981] text-sm font-bold transition-colors disabled:opacity-100\"><span>Periksa jawaban</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></button></div></div></div></div></section><!-- Section 4: Cara belajar --> <section id=\"cara-belajar\" class=\"bg-[#DFF1FE]\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-6\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Cara <span class=\"inp-serif font-medium text-[#095CC3]\">belajar</span></h2><p class=\"mt-4 max-w-md text-base text-[#305473] leading-7\">Empat langkah dari memilih kursus hingga mendapatkan sertifikat digital.</p><div class=\"mt-6\"><img src=\"/static/img/how-it-works.jpg\" alt=\"Peserta belajar bersama melalui ruang belajar digital INPARTNER LMS\" width=\"1200\" height=\"800\" loading=\"lazy\" decoding=\"async\" class=\"w-full rounded-xl object-cover aspect-[3/2] border border-[#CAD5E2]\"></div></div><div class=\"lg:col-span-6 flex flex-col\" data-steps-accordion>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = learningStepItem(
+				"1",
+				"Pilih kursus",
+				"Bandingkan silabus, durasi, dan sisa kuota. Pilih kelas publik jika Anda peserta eksternal. Kelas internal khusus untuk karyawan.",
+				"/courses",
+				"Jelajahi katalog",
+				true,
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = learningStepItem(
+				"2",
+				"Daftar dan mulai belajar",
+				"Masuk menggunakan akun karyawan internal atau ajukan pendaftaran peserta eksternal. Setelah disetujui admin, pilih jadwal yang tersedia untuk mulai belajar.",
+				"/register",
+				"Daftar peserta eksternal",
+				false,
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = learningStepItem(
+				"3",
+				"Selesaikan materi dan asesmen",
+				"Pelajari modul materi wajib, ikuti sesi jadwal yang ditentukan, dan kerjakan asesmen berbatas waktu untuk memenuhi syarat kelulusan.",
+				"",
+				"",
+				false,
+				false,
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = learningStepItem(
+				"4",
+				"Unduh sertifikat",
+				"Ketika progres materi, kehadiran, dan skor asesmen memenuhi syarat, sertifikat PDF bernomor resmi serta kode QR terbit otomatis dan siap diverifikasi.",
+				"/verify",
+				"Verifikasi sertifikat",
+				false,
+				true,
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div></section><!-- Section 5: Verifikasi sertifikat + Pertanyaan umum --> <section id=\"verifikasi\" class=\"bg-white\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-24\"><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Verifikasi <span class=\"inp-serif font-medium text-[#095CC3]\">sertifikat</span></h2><p class=\"mt-5 max-w-lg text-base text-[#305473] leading-7\">Periksa status sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p><form method=\"get\" action=\"/verify\" class=\"mt-7 max-w-[612px]\"><label for=\"landing-verify-token\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nomor sertifikat atau kode verifikasi</label><div class=\"mt-2 flex flex-col sm:flex-row gap-3\"><input id=\"landing-verify-token\" type=\"text\" name=\"token\" required placeholder=\"Contoh: INP-AI-00014\" class=\"inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981]\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors shrink-0\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><circle cx=\"7.25\" cy=\"7.25\" r=\"4.5\"></circle> <path stroke-linecap=\"round\" d=\"M10.5 10.5L13.5 13.5\"></path></svg> <span>Cek sertifikat</span></button></div></form><div class=\"mt-3 flex flex-wrap items-center gap-5\"><button type=\"button\" data-fill-sample-code=\"INP-AI-00014\" class=\"min-h-[44px] text-sm font-semibold text-[#095CC3] hover:text-[#064F95] hover:underline underline-offset-4 transition-colors\">Gunakan kode contoh</button> <button type=\"button\" data-toggle-sample-result aria-expanded=\"false\" aria-controls=\"sample-verify-result\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors\"><span>Lihat contoh hasil</span> <svg data-sample-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.4\" class=\"w-4 h-4 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></button></div><div id=\"sample-verify-result\" class=\"hidden mt-4 max-w-[612px] rounded-xl border border-[#D8E7F4] bg-[#EFF9FF] p-5\"><div class=\"flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#D8E7F4]\"><span class=\"text-xs font-bold uppercase tracking-wider text-[#064F95]\">Contoh Hasil Verifikasi (Data Simulasi)</span> <span class=\"inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-2.5 py-0.5 text-xs font-bold text-[#14532D]\">Sah dan Berlaku</span></div><dl class=\"mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm\"><div><dt class=\"text-xs text-[#506981]\">Nomor Sertifikat</dt><dd class=\"inp-mono font-semibold text-[#0C2949]\">INP/CERT/2026/00014</dd></div><div><dt class=\"text-xs text-[#506981]\">Kode Verifikasi</dt><dd class=\"inp-mono font-bold text-[#095CC3]\">INP-AI-00014</dd></div><div><dt class=\"text-xs text-[#506981]\">Nama Peserta</dt><dd class=\"font-semibold text-[#0C2949]\">Nadia Kusuma (Contoh)</dd></div><div><dt class=\"text-xs text-[#506981]\">Kursus</dt><dd class=\"font-semibold text-[#0C2949]\">AI untuk Produktivitas Kerja</dd></div></dl></div></div><div class=\"lg:col-span-5 bg-[#DFF1FE] rounded-xl p-6 sm:p-9 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-[#0C2949]\"><div class=\"px-5 py-5 border border-[#C49A55]\"><div class=\"flex items-center justify-center gap-2\"><img src=\"/static/img/logo-mark.svg\" alt=\"\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-[#0C2949]\">INPARTNER Academy</span></div><p class=\"mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-44 pb-1 border-b-2 border-[#C49A55] text-center\"><span class=\"inp-mono text-sm text-[#0C2949]\">INP/CERT/2026/00014</span></div><div class=\"mt-5 pt-3 border-t border-[#E4D1B2] flex items-center justify-between gap-4\"><div><p class=\"text-xs text-[#506981]\">Kode verifikasi</p><p class=\"mt-1 inp-mono text-sm font-bold text-[#095CC3]\">INP-AI-00014</p></div><button type=\"button\" data-sample-qr-btn aria-label=\"Lihat contoh hasil verifikasi dari kode QR contoh\" class=\"p-1.5 bg-white border border-[#CAD5E2] rounded-md hover:border-[#095CC3] transition-colors shrink-0\"><svg viewBox=\"0 0 36 36\" class=\"w-16 h-16\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" fill=\"#FFFFFF\"></rect> <rect x=\"2\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"24\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"27\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"2\" y=\"24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"27\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"3\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"19\" y=\"6\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"11\" width=\"3\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"20\" y=\"14\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"27\" y=\"15\" width=\"7\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"3\" y=\"15\" width=\"8\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"7\" y=\"19\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"14\" y=\"20\" width=\"5\" height=\"5\" fill=\"#095CC3\"></rect> <rect x=\"22\" y=\"20\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect> <rect x=\"28\" y=\"21\" width=\"6\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"28\" width=\"4\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"25\" y=\"29\" width=\"4\" height=\"5\" fill=\"#0C2949\"></rect> <rect x=\"31\" y=\"27\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect></svg></button></div></div></div></div><p class=\"mt-5 text-center text-sm text-[#305473]\">Contoh sertifikat &middot; Pindai atau pilih kode QR untuk melihat hasilnya.</p></div></div><div class=\"mt-14 pt-9 border-t border-[#D8E7F4]\"><h3 class=\"text-2xl sm:text-3xl font-bold text-[#0C2949] leading-9\">Pertanyaan umum</h3><div class=\"mt-4 divide-y divide-[#D8E7F4] border-b border-[#D8E7F4]\" data-faq-accordion>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = faqItem(
+				"faq-1",
+				"Di mana saya menemukan kode verifikasi?",
+				"Lihat nomor atau kode verifikasi pada sertifikat digital. Anda juga bisa memindai kode QR dengan kamera ponsel untuk langsung membuka hasil verifikasi.",
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = faqItem(
+				"faq-2",
+				"Apa arti status sah dan dicabut?",
+				"Sah berarti sertifikat tercatat dan masih berlaku. Dicabut berarti penerbit telah membatalkan sertifikat. Halaman hasil menampilkan alasan pencabutan jika tersedia.",
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = faqItem(
+				"faq-3",
+				"Bagaimana jika sertifikat tidak ditemukan?",
+				"Salin kembali kode lengkap, termasuk tanda hubung atau garis miring. Jika masih belum ditemukan, hubungi admin pembelajaran untuk memeriksa status penerbitan.",
+			).Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div></div></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = BaseLayout("Beranda").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = LandingLayout("Beranda").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		return nil
 	})
+}
+
+func courseShowcaseRow(id, shortTitle, fullTitle, category, accessLabel, accessKey, hours, seats, order, summary, instructor, imagePath, ctaHref string, active bool) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<button type=\"button\" data-course-item data-id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var4 string
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 629, Col: 14}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" data-access=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var5 string
+			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(accessKey).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 630, Col: 25}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" data-duration=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var6 string
+			templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(hours).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 631, Col: 23}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" data-seats=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(seats).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 632, Col: 20}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" data-order=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(order).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 633, Col: 20}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" data-category=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(category).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 634, Col: 26}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" data-title=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var10 string
+			templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fullTitle).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 635, Col: 24}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" data-summary=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var11 string
+			templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(summary).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 636, Col: 24}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" data-instructor=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var12 string
+			templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(instructor).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 637, Col: 30}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" data-image=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var13 string
+			templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(imagePath).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 638, Col: 24}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" data-cta=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var14 string
+			templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(ctaHref).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 639, Col: 20}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" aria-pressed=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var15 string
+			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(boolAttr(active)).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 640, Col: 33}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var16 = []any{"w-full text-left pr-3 py-4 border-b border-[#D8E7F4] flex items-center gap-4 border-l-[3px] transition-colors",
+				templ.KV("bg-[#DFF1FE] border-l-[#095CC3]", active),
+				templ.KV("bg-white hover:bg-[#EFF9FF] border-l-transparent", !active),
+			}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var16...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var17 string
+			templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var16).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var18 string
+		templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(imagePath).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 648, Col: 18}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" alt=\"\" width=\"96\" height=\"64\" loading=\"lazy\" decoding=\"async\" class=\"ml-3 w-24 h-16 rounded-md object-cover shrink-0 border border-[#D8E7F4]\"> <span class=\"flex-1 min-w-0\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<span data-row-title class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var19 = []any{"block text-base font-bold leading-5", templ.KV("text-[#064F95]", active), templ.KV("text-[#0C2949]", !active)}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var19...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var20 string
+			templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var19).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var21 string
+		templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(shortTitle)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 658, Col: 16}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</span> <span class=\"block mt-1.5 text-xs text-[#506981] leading-4\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var22 string
+		templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(accessLabel)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 661, Col: 17}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " &middot; ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var23 string
+		templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(hours)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 661, Col: 36}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, " jam &middot; ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var24 string
+		templ_7745c5c3_Var24, templ_7745c5c3_Err = templ.JoinStringErrs(seats)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 661, Col: 59}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var24))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, " kursi tersisa</span></span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-[#095CC3] shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></button>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func learningStepItem(num, title, body, linkHref, linkLabel string, openByDefault, isLast bool) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var26 = []any{"relative flex flex-col", templ.KV("pb-7", !isLast)}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var26...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var27 string
+			templ_7745c5c3_Var27, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var26).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var27)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" data-step-item")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if !isLast {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<div class=\"w-px bg-[#095CC3]/30 absolute left-[21px] top-11 bottom-0\" aria-hidden=\"true\"></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<button type=\"button\" data-step-trigger aria-expanded=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var28 string
+		templ_7745c5c3_Var28, templ_7745c5c3_Err = templruntime.NewAttributeExpression(boolAttr(openByDefault)).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 678, Col: 42}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var28)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "\" aria-controls=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var29 string
+		templ_7745c5c3_Var29, templ_7745c5c3_Err = templruntime.NewAttributeExpression("step-panel-" + num).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 679, Col: 38}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var29)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" class=\"w-full min-h-[44px] flex items-center gap-5 text-left group\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<span data-step-badge class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var30 = []any{"relative z-10 w-11 h-11 rounded-full border flex items-center justify-center text-base font-bold shrink-0 transition-colors",
+				templ.KV("bg-[#095CC3] border-[#095CC3] text-white", openByDefault),
+				templ.KV("bg-[#DFF1FE] border-[#095CC3]/40 text-[#064F95]", !openByDefault),
+			}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var30...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var31 string
+			templ_7745c5c3_Var31, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var30).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var31)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, ">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var32 string
+		templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(num)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 690, Col: 9}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span> <span class=\"flex-1 text-xl font-bold text-[#0C2949] group-hover:text-[#095CC3] leading-7 transition-colors\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var33 string
+		templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(title)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 693, Col: 11}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</span> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<svg data-step-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var34 = []any{"w-4 h-4 text-[#064F95] shrink-0 transition-transform", templ.KV("rotate-180", openByDefault)}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var34...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var35 string
+			templ_7745c5c3_Var35, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var34).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var35)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "\" aria-hidden=\"true\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></button>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		{
+			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+			templ_7745c5c3_Buffer := templ.GetBuffer()
+			var templ_7745c5c3_ElementScripts []templ.ComponentScript
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<div id=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var36 string
+			templ_7745c5c3_Var36, templ_7745c5c3_Err = templruntime.NewAttributeExpression("step-panel-" + num).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 708, Col: 31}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var36)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" data-step-panel class=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var37 = []any{"pl-16 pt-2", templ.KV("hidden", !openByDefault)}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var37...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var38 string
+			templ_7745c5c3_Var38, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var37).String()).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var38)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "><p class=\"max-w-lg text-base text-[#305473] leading-7\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var39 string
+		templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(body)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 709, Col: 64}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</p>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if linkHref != "" && linkLabel != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<div class=\"pt-2\"><a href=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var40 string
+			templ_7745c5c3_Var40, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(linkHref)).ResolveURL(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 712, Col: 38}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var40)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-[#095CC3] hover:text-[#064F95]\"><span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var41 string
+			templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(linkLabel)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 713, Col: 23}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "</div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func faqItem(id, question, answer string) templ.Component {
+	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
+			return templ_7745c5c3_CtxErr
+		}
+		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+		if !templ_7745c5c3_IsBuffer {
+			defer func() {
+				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err == nil {
+					templ_7745c5c3_Err = templ_7745c5c3_BufErr
+				}
+			}()
+		}
+		ctx = templ.InitializeContext(ctx)
+		ctx = templ.ClearChildren(ctx)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div data-faq-item><button type=\"button\" data-faq-trigger aria-expanded=\"false\" aria-controls=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var43 string
+		templ_7745c5c3_Var43, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 730, Col: 21}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var43)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "\" class=\"w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors\"><span>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var44 string
+		templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(question)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 733, Col: 19}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</span> <svg data-faq-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-[#0C2949] shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></button><div id=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var45 string
+		templ_7745c5c3_Var45, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 738, Col: 14}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var45)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" data-faq-panel class=\"hidden pb-5 pr-6 max-w-2xl\"><p class=\"text-sm text-[#305473] leading-7\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var46 string
+		templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(answer)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 739, Col: 55}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</p></div></div>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		return nil
+	})
+}
+
+func boolAttr(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
 }
 
 func StatusBadge(healthy bool, message string) templ.Component {
@@ -132,38 +976,38 @@ func StatusBadge(healthy bool, message string) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		if healthy {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<div class=\"alert alert-success text-sm\"><span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<div class=\"rounded-md border border-[#BBF7D0] bg-[#ECFDF3] px-3.5 py-2.5 text-xs font-medium text-[#14532D] flex items-center gap-2\"><span class=\"inline-block h-2 w-2 rounded-full bg-[#14532D] shrink-0\" aria-hidden=\"true\"></span> <span>Status Aktif: ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var7 string
-			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			var templ_7745c5c3_Var48 string
+			templ_7745c5c3_Var48, templ_7745c5c3_Err = templ.JoinStringErrs(message)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 46, Col: 18}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 755, Col: 32}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var48))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</span></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</span></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<div class=\"alert bg-base-200 border border-base-300 text-sm\"><span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<div class=\"rounded-md border border-[#D8E7F4] bg-[#EFF9FF] px-3.5 py-2.5 text-xs text-[#305473]\"><span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(message)
+			var templ_7745c5c3_Var49 string
+			templ_7745c5c3_Var49, templ_7745c5c3_Err = templ.JoinStringErrs(message)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 50, Col: 18}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 759, Col: 18}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var49))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</span></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</span></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

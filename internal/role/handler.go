@@ -28,7 +28,7 @@ func (h *Handler) listRoles(w http.ResponseWriter, r *http.Request) {
 	roles, err := h.svc.ListWithCounts(r.Context())
 	if err != nil {
 		slog.Error("list roles failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar role.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar role.", "/dashboard"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, RolesPage(roles))

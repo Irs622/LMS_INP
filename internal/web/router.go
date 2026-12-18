@@ -73,8 +73,10 @@ func NewRouter(deps Dependencies) http.Handler {
 	}
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
 	r.Get("/healthz", handleHealthz(deps.DB))
+	r.Head("/healthz", handleHealthz(deps.DB))
 
 	r.Group(func(webRouter chi.Router) {
+		webRouter.Use(TrackCurrentPath)
 		webRouter.Use(LoadBranding(deps.Branding))
 		webRouter.Use(LoadSession(deps.SessionCookieName, deps.SessionResolver))
 		webRouter.Use(CSRFMiddleware(deps.IsProduction))
@@ -82,6 +84,10 @@ func NewRouter(deps Dependencies) http.Handler {
 
 		webRouter.Get("/", func(w http.ResponseWriter, r *http.Request) {
 			Render(w, r, http.StatusOK, HomePage(deps.AppEnv))
+		})
+		webRouter.Head("/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
 		})
 		webRouter.Get("/partials/status", handlePartialStatus(deps.DB))
 
@@ -107,34 +113,33 @@ func NewRouter(deps Dependencies) http.Handler {
 }
 
 func handleHealthz(db Pinger) http.HandlerFunc {
+	writeHealthJSON := func(w http.ResponseWriter, r *http.Request, status int, dbState, appState string) {
+		w.WriteHeader(status)
+		if r.Method == http.MethodHead {
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"status":   appState,
+			"database": dbState,
+		})
+	}
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 
 		if db == nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_ = json.NewEncoder(w).Encode(map[string]string{
-				"status":   "degraded",
-				"database": "down",
-			})
+			writeHealthJSON(w, r, http.StatusServiceUnavailable, "down", "degraded")
 			return
 		}
 
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		if err := db.Ping(ctx); err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_ = json.NewEncoder(w).Encode(map[string]string{
-				"status":   "degraded",
-				"database": "down",
-			})
+			writeHealthJSON(w, r, http.StatusServiceUnavailable, "down", "degraded")
 			return
 		}
 
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status":   "ok",
-			"database": "up",
-		})
+		writeHealthJSON(w, r, http.StatusOK, "up", "ok")
 	}
 }
 

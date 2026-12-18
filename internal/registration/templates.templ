@@ -30,79 +30,87 @@ func (v AdminListVM) TotalPages() int {
 templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 	@web.BaseLayout("Pendaftaran Peserta Eksternal") {
 		<div class="max-w-lg mx-auto mt-4">
-			<div class="card bg-base-100 border border-base-300 shadow-sm">
-				<div class="card-body gap-5">
-					<div>
-						<h1 class="text-2xl font-bold">Pendaftaran Peserta Eksternal</h1>
-						<p class="text-sm text-base-content/70 mt-1">
-							Akun peserta eksternal memerlukan persetujuan administrator sebelum dapat digunakan untuk masuk ke sistem.
-						</p>
+			<section class="inp-surface overflow-hidden">
+				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]">
+					<div class="flex items-start gap-3">
+						<img src="/static/img/logo-mark-dark.svg" alt="" width="32" height="28" class="w-8 h-7 object-contain shrink-0 mt-0.5"/>
+						<div>
+							<p class="text-xs font-semibold uppercase tracking-wider text-[#84CFFF]">
+								{ web.BrandingFromContext(ctx).OrgName }
+							</p>
+							<h1 class="text-xl font-bold mt-1">Pendaftaran Peserta Eksternal</h1>
+							<p class="text-xs sm:text-sm text-[#DFF1FE] mt-1">
+								Akun peserta eksternal memerlukan persetujuan administrator sebelum dapat digunakan untuk masuk ke sistem.
+							</p>
+						</div>
 					</div>
+				</div>
 
+				<div class="p-6 flex flex-col gap-5">
 					if submitted {
-						<div class="alert alert-success text-sm flex-col items-start gap-2">
+						<div class="rounded-md border border-[#BBF7D0] bg-[#ECFDF3] p-4 text-sm text-[#14532D] flex flex-col items-start gap-2" role="status">
 							<span class="font-semibold">Permohonan Pendaftaran Terkirim</span>
 							<span>Terima kasih. Akun Anda telah dibuat dengan status menunggu persetujuan administrator INPARTNER. Silakan hubungi koordinator pelatihan jika memerlukan percepatan aktivasi.</span>
-							<a href="/login" class="btn btn-sm btn-outline mt-2">Ke Halaman Masuk</a>
+							<a href="/login" class="btn btn-primary btn-sm min-h-[44px] mt-2">Ke Halaman Masuk</a>
 						</div>
 					} else {
 						if errMsg != "" {
-							<div class="alert alert-error text-sm">
+							<div class="alert alert-error text-sm" role="alert">
 								<span>{ errMsg }</span>
 							</div>
 						}
 
 						<form method="post" action="/register" class="flex flex-col gap-4">
 							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-							<label class="form-control w-full">
-								<div class="label"><span class="label-text font-medium">Nama Lengkap *</span></div>
-								<input type="text" name="full_name" value={ in.FullName } required class="input input-bordered w-full"/>
-							</label>
+							<div class="form-control w-full">
+								<label for="reg-fullname" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Nama Lengkap *</span></label>
+								<input id="reg-fullname" type="text" name="full_name" value={ in.FullName } required class="input input-bordered w-full min-h-[44px]"/>
+							</div>
 
-							<label class="form-control w-full">
-								<div class="label"><span class="label-text font-medium">Email *</span></div>
-								<input type="email" name="email" value={ in.Email } required autocomplete="email" class="input input-bordered w-full"/>
-							</label>
-
-							<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-								<label class="form-control w-full">
-									<div class="label"><span class="label-text font-medium">Instansi / Perusahaan</span></div>
-									<input type="text" name="organization_name" value={ in.OrganizationName } class="input input-bordered w-full"/>
-								</label>
-
-								<label class="form-control w-full">
-									<div class="label"><span class="label-text font-medium">Nomor Telepon / WhatsApp</span></div>
-									<input type="text" name="phone" value={ in.Phone } class="input input-bordered w-full"/>
-								</label>
+							<div class="form-control w-full">
+								<label for="reg-email" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Email *</span></label>
+								<input id="reg-email" type="email" name="email" value={ in.Email } required autocomplete="email" class="input input-bordered w-full min-h-[44px]"/>
 							</div>
 
 							<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-								<label class="form-control w-full">
-									<div class="label"><span class="label-text font-medium">Kata Sandi (min. 8 karakter) *</span></div>
-									<input type="password" name="password" required minlength="8" autocomplete="new-password" class="input input-bordered w-full"/>
-								</label>
+								<div class="form-control w-full">
+									<label for="reg-org" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Instansi / Perusahaan</span></label>
+									<input id="reg-org" type="text" name="organization_name" value={ in.OrganizationName } class="input input-bordered w-full min-h-[44px]"/>
+								</div>
 
-								<label class="form-control w-full">
-									<div class="label"><span class="label-text font-medium">Konfirmasi Kata Sandi *</span></div>
-									<input type="password" name="password_confirm" required minlength="8" autocomplete="new-password" class="input input-bordered w-full"/>
-								</label>
+								<div class="form-control w-full">
+									<label for="reg-phone" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Nomor Telepon / WhatsApp</span></label>
+									<input id="reg-phone" type="text" name="phone" value={ in.Phone } class="input input-bordered w-full min-h-[44px]"/>
+								</div>
 							</div>
 
-							<label class="form-control w-full">
-								<div class="label"><span class="label-text font-medium">Catatan Pendaftar (opsional)</span></div>
-								<textarea name="applicant_notes" rows="2" class="textarea textarea-bordered w-full" placeholder="Program pelatihan yang ingin diikuti atau keterangan tambahan">{ in.ApplicantNotes }</textarea>
-							</label>
+							<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+								<div class="form-control w-full">
+									<label for="reg-pass" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Kata Sandi (min. 8 karakter) *</span></label>
+									<input id="reg-pass" type="password" name="password" required minlength="8" autocomplete="new-password" class="input input-bordered w-full min-h-[44px]"/>
+								</div>
 
-							<button type="submit" class="btn btn-primary w-full mt-2">Kirim Permohonan Pendaftaran</button>
+								<div class="form-control w-full">
+									<label for="reg-pass-confirm" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Konfirmasi Kata Sandi *</span></label>
+									<input id="reg-pass-confirm" type="password" name="password_confirm" required minlength="8" autocomplete="new-password" class="input input-bordered w-full min-h-[44px]"/>
+								</div>
+							</div>
+
+							<div class="form-control w-full">
+								<label for="reg-notes" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Catatan Pendaftar (opsional)</span></label>
+								<textarea id="reg-notes" name="applicant_notes" rows="2" class="textarea textarea-bordered w-full" placeholder="Program pelatihan yang ingin diikuti atau keterangan tambahan">{ in.ApplicantNotes }</textarea>
+							</div>
+
+							<button type="submit" class="btn btn-primary w-full min-h-[44px] mt-1 font-semibold">Kirim Permohonan Pendaftaran</button>
 						</form>
 
-						<p class="text-sm text-center text-base-content/75">
+						<div class="border-t border-[#D5DFEC] pt-4 text-sm text-center text-[#334760]">
 							Sudah memiliki akun aktif?
-							<a href="/login" class="link link-primary font-medium">Masuk di sini</a>
-						</p>
+							<a href="/login" class="link link-primary font-semibold ml-1">Masuk di sini</a>
+						</div>
 					}
 				</div>
-			</div>
+			</section>
 		</div>
 	}
 }
@@ -124,23 +132,25 @@ templ AdminRegistrationsPage(vm AdminListVM) {
 				hx-target="#registrations-table"
 				hx-swap="innerHTML"
 				hx-push-url="true"
-				class="card bg-base-100 border border-base-300 shadow-xs"
+				hx-indicator="#reg-loading"
+				class="inp-surface"
 			>
-				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
+				<div class="p-4 flex flex-wrap items-end gap-3">
 					<label class="form-control flex-1 min-w-56">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Nama / Email / Instansi</span></div>
-						<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full"/>
+						<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full min-h-[40px]"/>
 					</label>
 					<label class="form-control w-48">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Status Permohonan</span></div>
-						<select name="status" class="select select-bordered select-sm w-full">
+						<select name="status" class="select select-bordered select-sm w-full min-h-[40px]">
 							<option value="pending" selected?={ vm.StatusFilter == "pending" }>Menunggu Persetujuan</option>
 							<option value="approved" selected?={ vm.StatusFilter == "approved" }>Disetujui</option>
 							<option value="rejected" selected?={ vm.StatusFilter == "rejected" }>Ditolak</option>
 							<option value="all" selected?={ vm.StatusFilter == "all" }>Semua Status</option>
 						</select>
 					</label>
-					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+					<button type="submit" class="btn btn-primary btn-sm min-h-[40px]">Terapkan</button>
+					<span id="reg-loading" class="htmx-indicator text-xs text-[#52657D]">Memuat daftar registrasi...</span>
 				</div>
 			</form>
 
@@ -175,7 +185,7 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 					<tbody>
 						if len(vm.Items) == 0 {
 							<tr>
-								<td colspan="5" class="text-center py-8 text-base-content/60">
+								<td colspan="5" class="text-center py-8 text-[#52657D]">
 									Tidak ada permohonan registrasi untuk filter ini.
 								</td>
 							</tr>
@@ -185,13 +195,13 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 									<td>
 										<div class="font-semibold">{ item.FullName }</div>
 										<div class="text-xs text-base-content/70">{ item.Email }</div>
-										<div class="text-xs text-base-content/50 mt-0.5">{ item.CreatedAt.Format("02 Jan 2006 15:04") }</div>
+										<div class="text-xs text-[#52657D] mt-0.5">{ item.CreatedAt.Format("02 Jan 2006 15:04") }</div>
 									</td>
 									<td>
 										if item.OrganizationName != "" {
 											<div>{ item.OrganizationName }</div>
 										} else {
-											<div class="text-base-content/40">—</div>
+											<div class="text-[#52657D]">-</div>
 										}
 										if item.Phone != "" {
 											<div class="text-xs text-base-content/70">{ item.Phone }</div>
@@ -201,7 +211,7 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 										if item.ApplicantNotes != "" {
 											<p class="text-xs text-base-content/80 whitespace-pre-wrap">{ item.ApplicantNotes }</p>
 										} else {
-											<span class="text-xs text-base-content/40">Tidak ada catatan</span>
+											<span class="text-xs text-[#52657D]">Tidak ada catatan</span>
 										}
 									</td>
 									<td>

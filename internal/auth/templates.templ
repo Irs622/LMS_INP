@@ -4,71 +4,80 @@ import "inpartner-lms/internal/web"
 
 templ LoginPage(email, errMsg, notice string) {
 	@web.BaseLayout("Masuk") {
-		<div class="max-w-md mx-auto mt-6">
-			<div class="card bg-base-100 border border-base-300 shadow-sm">
-				<div class="card-body gap-5">
-					<div>
-						<h1 class="text-2xl font-bold">Masuk ke INPARTNER LMS</h1>
-						<p class="text-sm text-base-content/70 mt-1">
-							Gunakan email dan kata sandi akun Anda.
-						</p>
+		<div class="max-w-md mx-auto mt-4 sm:mt-8">
+			<section class="inp-surface overflow-hidden">
+				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]">
+					<div class="flex items-start gap-3">
+						<img src="/static/img/logo-mark-dark.svg" alt="" width="32" height="28" class="w-8 h-7 object-contain shrink-0 mt-0.5"/>
+						<div>
+							<p class="text-xs font-semibold uppercase tracking-wider text-[#84CFFF]">
+								{ web.BrandingFromContext(ctx).OrgName }
+							</p>
+							<h1 class="text-xl font-bold mt-1">Masuk ke { web.BrandingFromContext(ctx).AppName }</h1>
+							<p class="text-xs sm:text-sm text-[#DFF1FE] mt-1">
+								Gunakan email dan kata sandi akun Anda.
+							</p>
+						</div>
 					</div>
+				</div>
 
+				<div class="p-6 flex flex-col gap-5">
 					if notice != "" {
-						<div class="alert alert-info text-sm">
+						<div class="alert alert-info text-sm" role="status">
 							<span>{ notice }</span>
 						</div>
 					}
 
 					if errMsg != "" {
-						<div class="alert alert-error text-sm">
+						<div class="alert alert-error text-sm" role="alert">
 							<span>{ errMsg }</span>
 						</div>
 					}
 
 					<form method="post" action="/login" class="flex flex-col gap-4">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						<label class="form-control w-full">
-							<div class="label">
-								<span class="label-text font-medium">Email</span>
-							</div>
+						<div class="form-control w-full">
+							<label for="login-email" class="label pt-0">
+								<span class="label-text font-semibold text-[#0F1E33]">Email</span>
+							</label>
 							<input
+								id="login-email"
 								type="email"
 								name="email"
 								value={ email }
 								required
 								autocomplete="email"
 								placeholder="nama@perusahaan.co.id"
-								class="input input-bordered w-full"
+								class="input input-bordered w-full min-h-[44px]"
 							/>
-						</label>
+						</div>
 
-						<label class="form-control w-full">
-							<div class="label">
-								<span class="label-text font-medium">Kata Sandi</span>
-							</div>
+						<div class="form-control w-full">
+							<label for="login-password" class="label pt-0">
+								<span class="label-text font-semibold text-[#0F1E33]">Kata Sandi</span>
+							</label>
 							<input
+								id="login-password"
 								type="password"
 								name="password"
 								required
 								autocomplete="current-password"
 								placeholder="Masukkan kata sandi"
-								class="input input-bordered w-full"
+								class="input input-bordered w-full min-h-[44px]"
 							/>
-						</label>
+						</div>
 
-						<button type="submit" class="btn btn-primary w-full mt-2">
-							Masuk
+						<button type="submit" class="btn btn-primary w-full min-h-[44px] mt-1 font-semibold">
+							Masuk ke Portal
 						</button>
 					</form>
 
-					<div class="divider text-xs text-base-content/50 my-0">Peserta Eksternal</div>
-					<p class="text-sm text-center text-base-content/75">
-						Belum memiliki akun?
-						<a href="/register" class="link link-primary font-medium">Daftar di sini</a>
-					</p>
+					<div class="border-t border-[#D5DFEC] pt-4 text-sm text-center text-[#334760]">
+						Peserta eksternal belum memiliki akun?
+						<a href="/register" class="link link-primary font-semibold ml-1">Daftar di sini</a>
+					</div>
 				</div>
-			</div>
+			</section>
 		</div>
 	}
 }
@@ -76,85 +85,88 @@ templ LoginPage(email, errMsg, notice string) {
 templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 	@web.BaseLayout("Ganti Kata Sandi") {
 		<div class="max-w-lg mx-auto mt-4">
-			<div class="card bg-base-100 border border-base-300 shadow-sm">
-				<div class="card-body gap-5">
-					<div>
-						<h1 class="text-2xl font-bold">Ganti Kata Sandi</h1>
-						<p class="text-sm text-base-content/70 mt-1">
-							Perbarui kata sandi akun Anda untuk menjaga keamanan akses.
-						</p>
-					</div>
+			<section class="inp-surface overflow-hidden">
+				<div class="bg-[#102E57] text-white px-6 py-5 border-b-2 border-[#C29938]">
+					<h1 class="text-xl font-bold">Ganti Kata Sandi</h1>
+					<p class="text-xs sm:text-sm text-white/80 mt-1">
+						Perbarui kata sandi akun Anda untuk menjaga keamanan akses.
+					</p>
+				</div>
 
+				<div class="p-6 flex flex-col gap-5">
 					if forced {
-						<div class="alert alert-warning text-sm">
-							<span>Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.</span>
+						<div class="rounded-md border border-[#E5B94E] bg-[#FDF6E3] px-4 py-3 text-sm text-[#7A5205]" role="status">
+							Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.
 						</div>
 					}
 
 					if errMsg != "" {
-						<div class="alert alert-error text-sm">
+						<div class="alert alert-error text-sm" role="alert">
 							<span>{ errMsg }</span>
 						</div>
 					}
 
 					if successMsg != "" {
-						<div class="alert alert-success text-sm">
+						<div class="alert alert-success text-sm" role="status">
 							<span>{ successMsg }</span>
 						</div>
 					}
 
 					<form method="post" action="/profile/change-password" class="flex flex-col gap-4">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						<label class="form-control w-full">
-							<div class="label">
-								<span class="label-text font-medium">Kata Sandi Saat Ini</span>
-							</div>
+						<div class="form-control w-full">
+							<label for="cp-current" class="label pt-0">
+								<span class="label-text font-semibold text-[#0F1E33]">Kata Sandi Saat Ini</span>
+							</label>
 							<input
+								id="cp-current"
 								type="password"
 								name="current_password"
 								required
 								autocomplete="current-password"
-								class="input input-bordered w-full"
+								class="input input-bordered w-full min-h-[44px]"
 							/>
-						</label>
+						</div>
 
-						<label class="form-control w-full">
-							<div class="label">
-								<span class="label-text font-medium">Kata Sandi Baru (minimal 8 karakter)</span>
-							</div>
+						<div class="form-control w-full">
+							<label for="cp-new" class="label pt-0">
+								<span class="label-text font-semibold text-[#0F1E33]">Kata Sandi Baru (minimal 8 karakter)</span>
+							</label>
 							<input
+								id="cp-new"
 								type="password"
 								name="new_password"
 								required
 								minlength="8"
 								autocomplete="new-password"
-								class="input input-bordered w-full"
+								class="input input-bordered w-full min-h-[44px]"
 							/>
-						</label>
+						</div>
 
-						<label class="form-control w-full">
-							<div class="label">
-								<span class="label-text font-medium">Konfirmasi Kata Sandi Baru</span>
-							</div>
+						<div class="form-control w-full">
+							<label for="cp-confirm" class="label pt-0">
+								<span class="label-text font-semibold text-[#0F1E33]">Konfirmasi Kata Sandi Baru</span>
+							</label>
 							<input
+								id="cp-confirm"
 								type="password"
 								name="confirm_password"
 								required
 								minlength="8"
 								autocomplete="new-password"
-								class="input input-bordered w-full"
+								class="input input-bordered w-full min-h-[44px]"
 							/>
-						</label>
+						</div>
 
 						<div class="flex items-center justify-end gap-3 pt-2">
 							if !forced {
-								<a href="/profile" class="btn btn-ghost btn-sm">Batal</a>
+								<a href="/profile" class="btn btn-ghost min-h-[44px]">Batal</a>
 							}
-							<button type="submit" class="btn btn-primary">Simpan Kata Sandi</button>
+							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Kata Sandi</button>
 						</div>
 					</form>
 				</div>
-			</div>
+			</section>
 		</div>
 	}
 }

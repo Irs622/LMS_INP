@@ -72,7 +72,7 @@ func (h *Handler) verifyToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		slog.Error("verify certificate failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memverifikasi sertifikat.", "/verify"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memverifikasi sertifikat.", "/verify"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, VerifyResultPage(&cert, token))
@@ -83,7 +83,7 @@ func (h *Handler) myCertificates(w http.ResponseWriter, r *http.Request) {
 	items, err := h.svc.ListLearnerCertificates(r.Context(), p.UserID)
 	if err != nil {
 		slog.Error("list learner certificates failed", "user_id", p.UserID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar sertifikat Anda.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar sertifikat Anda.", "/dashboard"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, MyCertificatesPage(items))
@@ -93,7 +93,7 @@ func (h *Handler) courseCertificates(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -104,14 +104,14 @@ func (h *Handler) courseCertificates(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk melihat sertifikat kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk melihat sertifikat kursus ini.", "/dashboard"))
 		return
 	}
 
 	items, err := h.svc.ListByCourse(r.Context(), courseID)
 	if err != nil {
 		slog.Error("list course certificates failed", "course_id", courseID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat sertifikat kursus.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat sertifikat kursus.", "/dashboard"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, CourseCertificatesPage(c, items))
@@ -121,7 +121,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || certID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID sertifikat tidak valid.", "/my-certificates"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID sertifikat tidak valid.", "/my-certificates"))
 		return
 	}
 
@@ -136,12 +136,12 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		allowed, _ = h.courseSvc.IsInstructorAssigned(r.Context(), cert.CourseID, p.UserID)
 	}
 	if !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak memiliki izin untuk mengunduh sertifikat ini.", "/my-certificates"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak memiliki izin untuk mengunduh sertifikat ini.", "/my-certificates"))
 		return
 	}
 	if cert.Status == "revoked" && !p.IsAdmin() {
 		web.Render(w, r, http.StatusForbidden, web.ErrorPage(
-			"403 — Sertifikat Dicabut",
+			"403: Sertifikat Dicabut",
 			"Sertifikat ini telah dicabut dan tidak dapat diunduh.",
 			"/my-certificates",
 		))
@@ -168,7 +168,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	rc, err := h.svc.OpenPDF(cert.PDFStorageKey)
 	if err != nil {
 		slog.Error("open certificate pdf failed", "certificate_id", certID, "error", err)
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404 — Berkas PDF Tidak Ditemukan", "Berkas PDF sertifikat tidak ditemukan di penyimpanan.", "/my-certificates"))
+		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Berkas PDF Tidak Ditemukan", "Berkas PDF sertifikat tidak ditemukan di penyimpanan.", "/my-certificates"))
 		return
 	}
 	defer rc.Close()
@@ -200,7 +200,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListAdmin(r.Context(), statusFilter, pdfStatusFilter, search, page, pageSize)
 	if err != nil {
 		slog.Error("list admin certificates failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar sertifikat.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar sertifikat.", "/dashboard"))
 		return
 	}
 
@@ -240,7 +240,7 @@ func (h *Handler) issueManual(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	enrollmentID, err := strconv.ParseInt(r.FormValue("enrollment_id"), 10, 64)
 	if err != nil || enrollmentID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Enrollment Tidak Valid", "Pilih enrollment selesai yang valid.", "/admin/certificates"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Enrollment Tidak Valid", "Pilih enrollment selesai yang valid.", "/admin/certificates"))
 		return
 	}
 	if _, err := h.svc.IssueManual(r.Context(), p.UserID, enrollmentID, web.ClientIP(r)); err != nil {
@@ -254,7 +254,7 @@ func (h *Handler) retryPDF(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || certID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID sertifikat tidak valid.", "/admin/certificates"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID sertifikat tidak valid.", "/admin/certificates"))
 		return
 	}
 	if err := h.svc.RetryPDF(r.Context(), p.UserID, certID, web.ClientIP(r)); err != nil {
@@ -268,7 +268,7 @@ func (h *Handler) revoke(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || certID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID sertifikat tidak valid.", "/admin/certificates"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID sertifikat tidak valid.", "/admin/certificates"))
 		return
 	}
 	_ = r.ParseForm()

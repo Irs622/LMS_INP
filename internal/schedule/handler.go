@@ -60,7 +60,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListAdmin(r.Context(), courseID, statusFilter, search, page, pageSize)
 	if err != nil {
 		slog.Error("list schedules failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat jadwal pelatihan.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat jadwal pelatihan.", "/dashboard"))
 		return
 	}
 	courses, _ := h.courseSvc.ListAllMinimal(r.Context())
@@ -118,7 +118,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 	scheduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || scheduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID jadwal tidak valid.", "/admin/schedules"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID jadwal tidak valid.", "/admin/schedules"))
 		return
 	}
 
@@ -137,7 +137,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	scheduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || scheduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID jadwal tidak valid.", "/admin/schedules"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID jadwal tidak valid.", "/admin/schedules"))
 		return
 	}
 	sc, err := h.svc.GetByID(r.Context(), scheduleID)
@@ -161,7 +161,7 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	scheduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || scheduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID jadwal tidak valid.", "/admin/schedules"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID jadwal tidak valid.", "/admin/schedules"))
 		return
 	}
 	_ = r.ParseForm()
@@ -176,7 +176,7 @@ func (h *Handler) showAttendance(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	scheduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || scheduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID jadwal tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID jadwal tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -188,7 +188,7 @@ func (h *Handler) showAttendance(w http.ResponseWriter, r *http.Request) {
 
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, sc.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan pada kursus jadwal ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan pada kursus jadwal ini.", "/dashboard"))
 		return
 	}
 
@@ -203,7 +203,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	scheduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || scheduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID jadwal tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID jadwal tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -214,14 +214,14 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, sc.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mencatat kehadiran kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mencatat kehadiran kursus ini.", "/dashboard"))
 		return
 	}
 
 	_ = r.ParseForm()
 	enrollmentID, err := strconv.ParseInt(r.FormValue("enrollment_id"), 10, 64)
 	if err != nil || enrollmentID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Enrollment Tidak Valid", "Enrollment peserta tidak valid.", fmt.Sprintf("/manage/schedules/%d/attendance", scheduleID)))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Enrollment Tidak Valid", "Enrollment peserta tidak valid.", fmt.Sprintf("/manage/schedules/%d/attendance", scheduleID)))
 		return
 	}
 

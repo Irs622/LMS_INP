@@ -192,7 +192,7 @@ func CurriculumPage(c course.Course, curriculum []CurriculumModule, flash string
 				return templ_7745c5c3_Err
 			}
 			if len(curriculum) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"card bg-base-100 border border-base-300\"><div class=\"card-body items-center text-center py-10 text-base-content/60\">Belum ada modul pada kursus ini. Tambahkan modul pertama di atas.</div></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<div class=\"card bg-base-100 border border-base-300\"><div class=\"card-body items-center text-center py-10 text-[#52657D]\">Belum ada modul pada kursus ini. Tambahkan modul pertama di atas.</div></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -283,7 +283,7 @@ func CurriculumPage(c course.Course, curriculum []CurriculumModule, flash string
 						return templ_7745c5c3_Err
 					}
 					if len(cm.Lessons) == 0 {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<p class=\"text-xs text-base-content/60\">Belum ada pelajaran dalam modul ini.</p>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<p class=\"text-xs text-[#52657D]\">Belum ada pelajaran dalam modul ini.</p>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -293,14 +293,14 @@ func CurriculumPage(c course.Course, curriculum []CurriculumModule, flash string
 							return templ_7745c5c3_Err
 						}
 						for _, l := range cm.Lessons {
-							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<div class=\"flex flex-wrap items-center justify-between gap-3 border border-base-300 rounded-lg px-4 py-3\"><div><div class=\"flex flex-wrap items-center gap-2\"><span class=\"text-xs font-mono text-base-content/60\">#")
+							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "<div class=\"flex flex-wrap items-center justify-between gap-3 border border-base-300 rounded-lg px-4 py-3\"><div><div class=\"flex flex-wrap items-center gap-2\"><span class=\"text-xs font-mono text-[#52657D]\">#")
 							if templ_7745c5c3_Err != nil {
 								return templ_7745c5c3_Err
 							}
 							var templ_7745c5c3_Var16 string
 							templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", l.SortOrder))
 							if templ_7745c5c3_Err != nil {
-								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/lesson/templates.templ`, Line: 112, Col: 99}
+								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/lesson/templates.templ`, Line: 112, Col: 93}
 							}
 							_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 							if templ_7745c5c3_Err != nil {
@@ -782,14 +782,14 @@ func LessonFormPage(c course.Course, m module.Module, existing *Lesson, in SaveL
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</div><div class=\"text-xs text-base-content/60\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</div><div class=\"text-xs text-[#52657D]\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var39 string
 						templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(mat.OriginalFilename)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/lesson/templates.templ`, Line: 249, Col: 75}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/lesson/templates.templ`, Line: 249, Col: 69}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 						if templ_7745c5c3_Err != nil {
@@ -802,7 +802,7 @@ func LessonFormPage(c course.Course, m module.Module, existing *Lesson, in SaveL
 						var templ_7745c5c3_Var40 string
 						templ_7745c5c3_Var40, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/lesson/templates.templ`, Line: 249, Col: 140}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/lesson/templates.templ`, Line: 249, Col: 134}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var40))
 						if templ_7745c5c3_Err != nil {
@@ -857,7 +857,7 @@ func LessonFormPage(c course.Course, m module.Module, existing *Lesson, in SaveL
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<p class=\"text-xs text-base-content/60\">Belum ada file lampiran pada pelajaran ini.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<p class=\"text-xs text-[#52657D]\">Belum ada file lampiran pada pelajaran ini.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

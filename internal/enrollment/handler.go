@@ -86,7 +86,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListAdmin(r.Context(), courseID, statusFilter, search, page, 20)
 	if err != nil {
 		slog.Error("list admin enrollments failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat data enrollment.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat data enrollment.", "/dashboard"))
 		return
 	}
 
@@ -152,7 +152,7 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	enrollID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || enrollID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID enrollment tidak valid.", "/admin/enrollments"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID enrollment tidak valid.", "/admin/enrollments"))
 		return
 	}
 	_ = r.ParseForm()
@@ -167,7 +167,7 @@ func (h *Handler) selfEnroll(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/courses"))
 		return
 	}
 	_ = r.ParseForm()
@@ -203,7 +203,7 @@ func (h *Handler) instructorCourses(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		slog.Error("list instructor courses failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat kursus instruktur.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat kursus instruktur.", "/dashboard"))
 		return
 	}
 	web.Render(w, r, http.StatusOK, InstructorCoursesPage(courses))
@@ -213,13 +213,13 @@ func (h *Handler) instructorParticipants(w http.ResponseWriter, r *http.Request)
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/instructor/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/instructor/courses"))
 		return
 	}
 
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk melihat peserta kursus ini.", "/instructor/courses"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk melihat peserta kursus ini.", "/instructor/courses"))
 		return
 	}
 
@@ -230,7 +230,7 @@ func (h *Handler) instructorParticipants(w http.ResponseWriter, r *http.Request)
 	}
 	participants, err := h.svc.ListByCourse(r.Context(), courseID)
 	if err != nil {
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat peserta.", "/instructor/courses"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat peserta.", "/instructor/courses"))
 		return
 	}
 	schedules, _ := h.scheduleSvc.ListByCourse(r.Context(), courseID)
@@ -254,7 +254,7 @@ func (h *Handler) myCourses(w http.ResponseWriter, r *http.Request) {
 	cards, err := h.svc.ListLearnerCourses(r.Context(), p.UserID)
 	if err != nil {
 		slog.Error("list learner courses failed", "user_id", p.UserID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar kursus Anda.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar kursus Anda.", "/dashboard"))
 		return
 	}
 	progressMap := make(map[int64]CourseProgressSnapshot)
@@ -279,7 +279,7 @@ func (h *Handler) learnCourse(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) learnLesson(w http.ResponseWriter, r *http.Request) {
 	lessonID, err := strconv.ParseInt(chi.URLParam(r, "lessonID"), 10, 64)
 	if err != nil || lessonID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID pelajaran tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pelajaran tidak valid.", "/my-courses"))
 		return
 	}
 	h.renderPlayer(w, r, lessonID)
@@ -289,13 +289,13 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/my-courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/my-courses"))
 		return
 	}
 
 	enrollRow, err := h.svc.GetActiveEnrollment(r.Context(), p.UserID, courseID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("403 — Akses Kursus Ditolak", "Anda tidak memiliki enrollment aktif pada kursus ini.", "/courses"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("403: Akses Kursus Ditolak", "Anda tidak memiliki enrollment aktif pada kursus ini.", "/courses"))
 		return
 	}
 
@@ -307,7 +307,7 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 
 	curriculum, err := h.lessonSvc.ListCurriculum(r.Context(), courseID, true)
 	if err != nil {
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat materi pembelajaran.", "/my-courses"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat materi pembelajaran.", "/my-courses"))
 		return
 	}
 
@@ -329,7 +329,7 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 		}
 	}
 	if selectedLessonID > 0 && activeLesson == nil {
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404 — Pelajaran Tidak Ditemukan", "Pelajaran tidak ditemukan atau belum dipublikasikan pada kursus ini.", fmt.Sprintf("/learn/courses/%d", courseID)))
+		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Pelajaran Tidak Ditemukan", "Pelajaran tidak ditemukan atau belum dipublikasikan pada kursus ini.", fmt.Sprintf("/learn/courses/%d", courseID)))
 		return
 	}
 

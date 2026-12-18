@@ -89,11 +89,11 @@ func boolLabel(b bool) string {
 templ CatalogPage(vm CatalogVM) {
 	@web.BaseLayout("Katalog Kursus") {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-end justify-between gap-4">
+			<section class="inp-surface p-5 sm:p-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Katalog Kursus &amp; Pelatihan</h1>
-					<p class="text-sm text-base-content/70 mt-1">
-						Program pelatihan PT Inpartner Optima Integra yang tersedia sesuai akses akun Anda.
+					<h1 class="inp-h1 text-[#102E57]">Katalog Kursus dan Pelatihan</h1>
+					<p class="text-sm text-[#334760] mt-1">
+						Program pelatihan { web.BrandingFromContext(ctx).OrgName } yang tersedia sesuai akses akun Anda.
 					</p>
 				</div>
 				<form
@@ -103,14 +103,17 @@ templ CatalogPage(vm CatalogVM) {
 					hx-target="#courses-grid"
 					hx-swap="innerHTML"
 					hx-push-url="true"
-					class="flex gap-2"
+					hx-indicator="#catalog-loading"
+					class="flex flex-wrap items-center gap-2 w-full md:w-auto"
 				>
-					<input type="search" name="q" value={ vm.Search } placeholder="Cari kursus..." class="input input-bordered input-sm w-60"/>
-					<button type="submit" class="btn btn-primary btn-sm">Cari</button>
+					<label for="catalog-search" class="sr-only">Cari kursus</label>
+					<input id="catalog-search" type="search" name="q" value={ vm.Search } placeholder="Cari judul atau kode kursus..." class="input input-bordered flex-1 sm:w-64 min-h-[44px]"/>
+					<button type="submit" class="btn btn-primary min-h-[44px]">Cari</button>
+					<span id="catalog-loading" class="htmx-indicator text-xs text-[#52657D]">Memuat katalog...</span>
 				</form>
-			</div>
+			</section>
 
-			<div id="courses-grid">
+			<div id="courses-grid" aria-live="polite">
 				@CatalogGridPartial(vm)
 			</div>
 		</div>
@@ -120,40 +123,50 @@ templ CatalogPage(vm CatalogVM) {
 templ CatalogGridPartial(vm CatalogVM) {
 	<div class="flex flex-col gap-6">
 		if len(vm.Items) == 0 {
-			<div class="card bg-base-100 border border-base-300">
-				<div class="card-body items-center text-center py-12 text-base-content/60">
-					<p>Belum ada kursus yang sesuai dengan pencarian Anda.</p>
-				</div>
+			<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
+				if vm.Search != "" {
+					<h2 class="text-base font-bold text-[#102E57]">Kursus tidak ditemukan</h2>
+					<p class="text-sm text-[#334760] max-w-md">
+						Tidak ada kursus yang cocok dengan kata kunci "{ vm.Search }".
+					</p>
+					<a href="/courses" class="btn btn-outline btn-sm min-h-[44px] mt-1">Tampilkan Semua Kursus</a>
+				} else {
+					<h2 class="text-base font-bold text-[#102E57]">Belum ada kursus yang dipublikasikan</h2>
+					<p class="text-sm text-[#334760] max-w-md">
+						Katalog program pelatihan akan tampil di sini setelah dipublikasikan oleh administrator pembelajaran.
+					</p>
+				}
 			</div>
 		} else {
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
 				for _, c := range vm.Items {
-					<article class="card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors overflow-hidden">
+					<article class="inp-surface overflow-hidden flex flex-col hover:border-[#174B94] transition-colors">
 						if c.ThumbnailStorageKey != "" {
-							<figure class="h-44 bg-base-200 overflow-hidden">
-								<img src={ fmt.Sprintf("/courses/%d/thumbnail", c.ID) } alt={ c.Title } class="w-full h-full object-cover"/>
+							<figure class="aspect-[16/9] bg-[#EBF0F7] overflow-hidden">
+								<img src={ fmt.Sprintf("/courses/%d/thumbnail", c.ID) } alt={ c.Title } width="640" height="360" class="w-full h-full object-cover"/>
 							</figure>
 						} else {
-							<div class="h-32 bg-primary/10 flex items-center justify-center text-primary font-bold tracking-widest text-sm">
-								{ c.Code }
+							<div class="h-32 bg-[#102E57] border-b-2 border-[#C29938] px-5 flex items-center justify-between text-white">
+								<span class="font-mono text-sm font-bold tracking-wider text-[#E5B94E]">{ c.Code }</span>
+								<span class="text-xs text-white/75">{ audienceLabel(c.Audience) }</span>
 							</div>
 						}
-						<div class="card-body gap-3">
+						<div class="p-5 flex-1 flex flex-col gap-3">
 							<div class="flex flex-wrap gap-1.5">
-								<span class="badge badge-outline badge-xs">{ c.Code }</span>
+								<span class="badge badge-outline badge-xs font-mono">{ c.Code }</span>
 								if c.Audience == "internal_only" {
 									<span class="badge badge-warning badge-xs">Internal</span>
 								}
 								if c.EnrollmentMode == "self_enroll" {
-									<span class="badge badge-info badge-xs">Daftar Mandiri</span>
+									<span class="badge bg-[#E8F0FB] text-[#123C78] border border-[#C8DAF5] badge-xs">Daftar Mandiri</span>
 								}
 							</div>
-							<h2 class="card-title text-base">{ c.Title }</h2>
+							<h2 class="text-base font-bold text-[#102E57] leading-snug">{ c.Title }</h2>
 							if c.Summary != "" {
-								<p class="text-sm text-base-content/75 line-clamp-3">{ c.Summary }</p>
+								<p class="text-sm text-[#334760] line-clamp-3 leading-relaxed">{ c.Summary }</p>
 							}
-							<div class="card-actions justify-end mt-auto pt-2">
-								<a href={ templ.SafeURL("/courses/" + c.Slug) } class="btn btn-primary btn-sm">Lihat Detail</a>
+							<div class="mt-auto pt-3 border-t border-[#D5DFEC] flex justify-end">
+								<a href={ templ.SafeURL("/courses/" + c.Slug) } class="btn btn-primary btn-sm min-h-[40px]">Lihat Detail</a>
 							</div>
 						</div>
 					</article>
@@ -174,8 +187,8 @@ templ CatalogDetailPage(vm DetailVM) {
 				<div class="lg:col-span-2 flex flex-col gap-6">
 					<section class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
 						if vm.Course.ThumbnailStorageKey != "" {
-							<figure class="max-h-72 bg-base-200 overflow-hidden">
-								<img src={ fmt.Sprintf("/courses/%d/thumbnail", vm.Course.ID) } alt={ vm.Course.Title } class="w-full h-full object-cover"/>
+							<figure class="aspect-[16/9] max-h-72 bg-[#EBF0F7] overflow-hidden">
+								<img src={ fmt.Sprintf("/courses/%d/thumbnail", vm.Course.ID) } alt={ vm.Course.Title } width="640" height="360" class="w-full h-full object-cover"/>
 							</figure>
 						}
 						<div class="card-body gap-4">
@@ -200,7 +213,7 @@ templ CatalogDetailPage(vm DetailVM) {
 						<div class="card-body gap-4">
 							<h2 class="card-title text-lg">Silabus Pembelajaran</h2>
 							if len(vm.Syllabus) == 0 {
-								<p class="text-sm text-base-content/60">Silabus modul belum tersedia.</p>
+								<p class="text-sm text-[#52657D]">Silabus modul belum tersedia.</p>
 							} else {
 								<div class="flex flex-col gap-3">
 									for _, m := range vm.Syllabus {
@@ -366,7 +379,7 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="4" class="text-center py-8 text-base-content/60">Belum ada kursus.</td></tr>
+							<tr><td colspan="4" class="text-center py-8 text-[#52657D]">Belum ada kursus.</td></tr>
 						} else {
 							for _, c := range vm.Items {
 								<tr>
@@ -490,14 +503,14 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 					<div class="card-body gap-4">
 						<h2 class="card-title text-base">Instruktur Kursus</h2>
 						if len(instructors) == 0 {
-							<p class="text-xs text-base-content/60">Belum ada instruktur yang ditugaskan.</p>
+							<p class="text-xs text-[#52657D]">Belum ada instruktur yang ditugaskan.</p>
 						} else {
 							<ul class="flex flex-col gap-2">
 								for _, inst := range instructors {
 									<li class="flex items-center justify-between gap-2 border border-base-300 rounded-lg px-3 py-2 text-sm">
 										<div>
 											<div class="font-medium">{ inst.FullName }</div>
-											<div class="text-xs text-base-content/60">{ inst.Email }</div>
+											<div class="text-xs text-[#52657D]">{ inst.Email }</div>
 										</div>
 										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors/%d/remove", c.ID, inst.UserID)) } hx-boost="true" hx-confirm="Hapus penugasan instruktur ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>

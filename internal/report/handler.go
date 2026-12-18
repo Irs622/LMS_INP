@@ -59,21 +59,21 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 	overview, err := h.svc.GetAdminOverview(r.Context())
 	if err != nil {
 		slog.Error("load admin overview failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat ringkasan laporan.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat ringkasan laporan.", "/dashboard"))
 		return
 	}
 
 	courseRows, err := h.svc.ListCourseSummaries(r.Context(), f)
 	if err != nil {
 		slog.Error("list course report summaries failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat ringkasan per kursus.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat ringkasan per kursus.", "/dashboard"))
 		return
 	}
 
 	enrollRows, total, err := h.svc.ListEnrollmentReport(r.Context(), f, page, pageSize)
 	if err != nil {
 		slog.Error("list enrollment report failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat laporan enrollment.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat laporan enrollment.", "/dashboard"))
 		return
 	}
 
@@ -101,7 +101,7 @@ func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	rows, _, err := h.svc.ListEnrollmentReport(r.Context(), f, 1, 5000)
 	if err != nil {
 		slog.Error("export enrollments csv failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal mengekspor laporan CSV.", "/admin/reports"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal mengekspor laporan CSV.", "/admin/reports"))
 		return
 	}
 
@@ -119,7 +119,7 @@ func (h *Handler) instructorCourseReport(w http.ResponseWriter, r *http.Request)
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/instructor/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/instructor/courses"))
 		return
 	}
 
@@ -130,14 +130,14 @@ func (h *Handler) instructorCourseReport(w http.ResponseWriter, r *http.Request)
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk melihat laporan kursus ini.", "/instructor/courses"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk melihat laporan kursus ini.", "/instructor/courses"))
 		return
 	}
 
 	rep, err := h.svc.GetInstructorCourseReport(r.Context(), courseID)
 	if err != nil {
 		slog.Error("load instructor course report failed", "course_id", courseID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat laporan kursus.", "/instructor/courses"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat laporan kursus.", "/instructor/courses"))
 		return
 	}
 
@@ -157,7 +157,7 @@ func (h *Handler) auditLogs(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListAuditLogs(r.Context(), action, entity, search, page, pageSize)
 	if err != nil {
 		slog.Error("list audit logs failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat catatan audit.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat catatan audit.", "/dashboard"))
 		return
 	}
 
@@ -181,7 +181,7 @@ func (h *Handler) showSettings(w http.ResponseWriter, r *http.Request) {
 	items, err := h.svc.ListSettings(r.Context())
 	if err != nil {
 		slog.Error("list system settings failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat pengaturan sistem.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat pengaturan sistem.", "/dashboard"))
 		return
 	}
 

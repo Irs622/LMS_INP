@@ -70,7 +70,7 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListCatalog(r.Context(), viewerCategory, search, page, pageSize)
 	if err != nil {
 		slog.Error("list catalog courses failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat katalog kursus.", "/"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat katalog kursus.", "/"))
 		return
 	}
 
@@ -99,15 +99,15 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	c, err := h.svc.GetPublishedBySlug(r.Context(), slug, viewerCategory)
 	if err != nil {
 		status := http.StatusInternalServerError
-		heading := "500 — Kesalahan Sistem"
+		heading := "500: Kesalahan Sistem"
 		msg := "Gagal memuat detail kursus."
 		if errors.Is(err, ErrNotFound) {
 			status = http.StatusNotFound
-			heading = "404 — Kursus Tidak Ditemukan"
+			heading = "404: Kursus Tidak Ditemukan"
 			msg = "Kursus tidak tersedia atau belum dipublikasikan."
 		} else if errors.Is(err, ErrForbidden) {
 			status = http.StatusForbidden
-			heading = "403 — Khusus Pengguna Internal"
+			heading = "403: Khusus Pengguna Internal"
 			msg = "Kursus ini hanya tersedia untuk pengguna internal PT Inpartner Optima Integra."
 		}
 		web.Render(w, r, status, web.ErrorPage(heading, msg, "/courses"))
@@ -206,7 +206,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListAdmin(r.Context(), f)
 	if err != nil {
 		slog.Error("list admin courses failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar kursus.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar kursus.", "/dashboard"))
 		return
 	}
 
@@ -257,7 +257,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
 		return
 	}
 
@@ -287,7 +287,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
 		return
 	}
 
@@ -301,7 +301,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if err := r.ParseForm(); err != nil {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/courses"))
 		return
 	}
 
@@ -346,7 +346,7 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
 		return
 	}
 	_ = r.ParseForm()
@@ -361,13 +361,13 @@ func (h *Handler) assignInstructor(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
 		return
 	}
 	_ = r.ParseForm()
 	userID, err := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
 	if err != nil || userID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Instruktur Tidak Valid", "Pilih instruktur yang valid.", fmt.Sprintf("/admin/courses/%d/edit", courseID)))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Instruktur Tidak Valid", "Pilih instruktur yang valid.", fmt.Sprintf("/admin/courses/%d/edit", courseID)))
 		return
 	}
 
@@ -383,7 +383,7 @@ func (h *Handler) removeInstructor(w http.ResponseWriter, r *http.Request) {
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	userID, err2 := strconv.ParseInt(chi.URLParam(r, "userID"), 10, 64)
 	if err != nil || err2 != nil || courseID <= 0 || userID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — Parameter Tidak Valid", "Parameter tidak valid.", "/admin/courses"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Parameter Tidak Valid", "Parameter tidak valid.", "/admin/courses"))
 		return
 	}
 	if err := h.svc.RemoveInstructor(r.Context(), p.UserID, courseID, userID, web.ClientIP(r)); err != nil {

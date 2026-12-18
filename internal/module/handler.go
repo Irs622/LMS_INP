@@ -38,18 +38,18 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "courseID"), 10, 64)
 	if err != nil || courseID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/dashboard"))
 		return
 	}
 
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
 	if err != nil {
 		slog.Error("check course access failed", "course_id", courseID, "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memeriksa akses kursus.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memeriksa akses kursus.", "/dashboard"))
 		return
 	}
 	if !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola kursus ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola kursus ini.", "/dashboard"))
 		return
 	}
 
@@ -72,7 +72,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	moduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || moduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -84,7 +84,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, m.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
 		return
 	}
 
@@ -104,7 +104,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	moduleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || moduleID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400 — ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID modul tidak valid.", "/dashboard"))
 		return
 	}
 
@@ -116,7 +116,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, m.CourseID)
 	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403 — Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
 		return
 	}
 

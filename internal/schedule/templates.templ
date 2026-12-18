@@ -140,7 +140,7 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="5" class="text-center py-8 text-base-content/60">Belum ada jadwal pelatihan.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-[#52657D]">Belum ada jadwal pelatihan.</td></tr>
 						} else {
 							for _, sc := range vm.Items {
 								<tr>
@@ -248,7 +248,7 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 								<select name="course_id" required class="select select-bordered w-full">
 									<option value="">Pilih kursus...</option>
 									for _, c := range courses {
-										<option value={ fmt.Sprintf("%d", c.ID) } selected?={ in.CourseID == c.ID }>{ c.Code } — { c.Title }</option>
+										<option value={ fmt.Sprintf("%d", c.ID) } selected?={ in.CourseID == c.ID }>{ c.Code } - { c.Title }</option>
 									}
 								</select>
 							</label>
@@ -353,7 +353,7 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 						</thead>
 						<tbody>
 							if len(rows) == 0 {
-								<tr><td colspan="3" class="text-center py-8 text-base-content/60">Belum ada peserta terdaftar pada kursus ini.</td></tr>
+								<tr><td colspan="3" class="text-center py-8 text-[#52657D]">Belum ada peserta terdaftar pada kursus ini.</td></tr>
 							} else {
 								for _, row := range rows {
 									<tr>

@@ -28,7 +28,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 
 			if !isSafe {
 				if err := crossOrigin.Check(r); err != nil {
-					Render(w, r, http.StatusForbidden, ErrorPage("403 — Permintaan Ditolak", "Permintaan lintas situs (cross-origin) tidak diizinkan.", "/"))
+					Render(w, r, http.StatusForbidden, ErrorPage("403: Permintaan Ditolak", "Permintaan lintas situs (cross-origin) tidak diizinkan.", "/"))
 					return
 				}
 			}
@@ -68,7 +68,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 						if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
 							var maxErr *http.MaxBytesError
 							if errors.As(err, &maxErr) {
-								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413 — Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
+								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413: Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
 								return
 							}
 						} else {
@@ -79,7 +79,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 						if err := r.ParseForm(); err != nil {
 							var maxErr *http.MaxBytesError
 							if errors.As(err, &maxErr) {
-								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413 — Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
+								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413: Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
 								return
 							}
 						} else {
@@ -88,7 +88,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 					}
 				}
 				if !tokensEqual(expectedToken, submitted) {
-					Render(w, r, http.StatusForbidden, ErrorPage("403 — Token Keamanan Tidak Valid", "Sesi formulir Anda telah kedaluwarsa atau token CSRF tidak valid. Muat ulang halaman lalu coba kembali.", r.URL.Path))
+					Render(w, r, http.StatusForbidden, ErrorPage("403: Token Keamanan Tidak Valid", "Sesi formulir Anda telah kedaluwarsa atau token CSRF tidak valid. Muat ulang halaman lalu coba kembali.", r.URL.Path))
 					return
 				}
 			}
