@@ -53,3 +53,9 @@ make migrate-down          # rollback satu langkah migrasi
 - **Phase 5 — Assessment & Progress:** Selesai (kuis/asesmen pilihan ganda & benar/salah, timer server-side, penilaian otomatis tanpa bocor kunci jawaban, pelacakan `lesson_progress`, halaman `/my-progress`, evaluasi completion policy).
 - **Phase 6 — Certificate & Reporting:** Selesai (penerbitan sertifikat otomatis & manual idempoten, penomoran `certificate_sequences`, PDF vektor + QR code pure-Go, retry PDF gagal, verifikasi publik `/verify/{token}`, pencabutan sertifikat, dashboard KPI, laporan & ekspor CSV aman, Audit Log viewer, dan Pengaturan Sistem Super Admin).
 - **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Selesai (konfigurasi Nginx + TLS & rate limiting, unit systemd hardened + backup timer harian, skrip backup terenkripsi offsite, restore, restore-drill, atomic release deploy, rollback, dan runbook [docs/deployment.md](docs/deployment.md); eksekusi `restore-drill.sh` pada VPS target wajib dijalankan sebelum Go-Live sesuai ADR-002).
+
+## Continuous Integration (GitHub Actions)
+
+Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan otomatis pada `push` dan `pull_request` ke `main` untuk memverifikasi:
+- Sintaks seluruh skrip operasional (`make verify-scripts`), `go vet ./...`, dan cross-compile binary statis Linux (`make build-linux`).
+- Migrasi Goose, seeding idempoten, seluruh unit test & integration test (`go test -race -count=1 -p 1 ./...`) terhadap service **PostgreSQL 16**, serta simulasi penuh `deploy/scripts/restore-drill.sh`.

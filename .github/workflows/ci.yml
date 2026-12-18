@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-build:
+    name: Vet, Scripts & Linux Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Validate deployment shell scripts
+        run: make verify-scripts
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Install frontend build dependencies
+        run: npm ci
+
+      - name: Build Linux amd64 static binaries
+        run: |
+          make build-linux
+          test -x bin/linux-amd64/server
+          test -x bin/linux-amd64/migrate
+          test -x bin/linux-amd64/seed
+
+  test-and-restore-drill:
+    name: Unit, Integration (PostgreSQL 16) & Restore Drill
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: inpartner_lms_ci
+          POSTGRES_USER: inpartner
+          POSTGRES_PASSWORD: inpartner_ci_ephemeral
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inpartner -d inpartner_lms_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgres://inpartner:inpartner_ci_ephemeral@127.0.0.1:5432/inpartner_lms_ci?sslmode=disable
+      SEED_ADMIN_EMAIL: ci-admin@inpartner.co.id
+      SEED_ADMIN_NAME: CI Super Admin
+      SEED_ADMIN_PASSWORD: CiSeedValue2026!
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install PostgreSQL 16 client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+
+      - name: Apply Goose migrations
+        run: |
+          go run ./cmd/migrate up
+          go run ./cmd/migrate status
+
+      - name: Verify idempotent Super Admin seed
+        run: |
+          go run ./cmd/seed
+          go run ./cmd/seed
+
+      - name: Run full unit and integration test suite with race detector
+        run: go test -race -count=1 -p 1 ./...
+
+      - name: Run end-to-end encrypted backup & restore drill
+        run: |
+          storage_tmp="$(mktemp -d)"
+          trap 'rm -rf "$storage_tmp"' EXIT
+          mkdir -p "$storage_tmp/materials" "$storage_tmp/certificates" "$storage_tmp/thumbnails"
+          printf '%%PDF-1.4\n%%EOF\n' > "$storage_tmp/materials/sample.pdf"
+          STORAGE_DIR="$storage_tmp" ./deploy/scripts/restore-drill.sh
