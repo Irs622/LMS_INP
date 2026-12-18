@@ -64,14 +64,25 @@ type AttendanceRow struct {
 	MarkedAt     *time.Time
 }
 
+// CompletionEvaluator re-evaluates course completion policies inside an open transaction.
+type CompletionEvaluator interface {
+	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
+}
+
 // Service manages training schedules and manual attendance records.
 type Service struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	completionEval CompletionEvaluator
 }
 
 // NewService constructs a schedule Service.
 func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool}
+}
+
+// SetCompletionEvaluator attaches an optional CompletionEvaluator triggered when attendance is marked present.
+func (s *Service) SetCompletionEvaluator(eval CompletionEvaluator) {
+	s.completionEval = eval
 }
 
 // ListAdmin returns filtered, searched, and paginated training schedules for admin management.
@@ -383,14 +394,23 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			return fmt.Errorf("upsert schedule attendance: %w", err)
 		}
 
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.attendance_marked",
 			EntityType:  "schedule_attendance",
 			EntityID:    &enrollmentID,
 			Metadata:    map[string]any{"schedule_id": scheduleID, "status": status},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+
+		if status == "present" && s.completionEval != nil {
+			if err := s.completionEval.EvaluateCompletionTx(ctx, tx, enrollmentID, ip); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

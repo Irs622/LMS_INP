@@ -70,6 +70,54 @@ type ActiveUserOption struct {
 	Category string
 }
 
+// CourseProgressSnapshot summarizes an enrollment's completion progress and policy readiness.
+type CourseProgressSnapshot struct {
+	EnrollmentID              int64
+	CompletedMandatoryLessons int
+	TotalMandatoryLessons     int
+	LessonPercent             int
+	PassedRequiredAssessments int
+	TotalRequiredAssessments  int
+	AvgBestScore              *float64
+	RequireMandatoryLessons   bool
+	RequireAssessments        bool
+	MinAssessmentScore        *float64
+	RequireAttendance         bool
+	AttendancePresent         bool
+	LessonsMet                bool
+	AssessmentsMet            bool
+	AttendanceMet             bool
+	IsCompleted               bool
+}
+
+// CourseAssessmentItem summarizes a published assessment for an enrolled learner.
+type CourseAssessmentItem struct {
+	ID               int64
+	Title            string
+	IsRequired       bool
+	TimeLimitMinutes int
+	MaxAttempts      int
+	PassingScore     float64
+	AttemptsUsed     int
+	BestPercentage   *float64
+	HasPassed        bool
+	HasInProgress    bool
+	InProgressID     int64
+}
+
+// ProgressReader lets enrollment views track lesson visits and render progress snapshots without importing progress.
+type ProgressReader interface {
+	RecordLessonVisit(ctx context.Context, enrollmentID, courseID, lessonID int64) error
+	GetLessonProgressMap(ctx context.Context, enrollmentID int64) (map[int64]string, error)
+	GetCourseProgressSnapshot(ctx context.Context, enrollmentID int64) (CourseProgressSnapshot, error)
+	GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs []int64) (map[int64]CourseProgressSnapshot, error)
+}
+
+// AssessmentReader lets enrollment views list published assessments for a course without importing assessment.
+type AssessmentReader interface {
+	ListLearnerAssessments(ctx context.Context, enrollmentID, courseID int64) ([]CourseAssessmentItem, error)
+}
+
 // Service handles transactional course enrollments and access verification.
 type Service struct {
 	pool *pgxpool.Pool

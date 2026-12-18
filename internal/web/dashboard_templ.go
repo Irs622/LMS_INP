@@ -105,7 +105,7 @@ func DashboardPage(p *Principal) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if p.HasRole(RoleLearner) {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<a href=\"/my-courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Kursus Saya</h2><p class=\"text-sm text-base-content/70\">Akses modul belajar, materi unduhan, video pembelajaran, dan jadwal pelatihan Anda.</p></div></a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<a href=\"/my-courses\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Kursus Saya</h2><p class=\"text-sm text-base-content/70\">Akses modul belajar, materi unduhan, video pembelajaran, dan jadwal pelatihan Anda.</p></div></a> <a href=\"/my-progress\" class=\"card bg-base-100 border border-base-300 shadow-xs hover:border-primary transition-colors\"><div class=\"card-body\"><h2 class=\"card-title text-base\">Progres Belajar</h2><p class=\"text-sm text-base-content/70\">Pantau penyelesaian materi wajib, nilai asesmen, dan status kelulusan kursus.</p></div></a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

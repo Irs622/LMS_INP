@@ -29,6 +29,7 @@ templ BaseLayout(title string) {
 						<a href="/courses" class="btn btn-ghost btn-sm">Katalog</a>
 						if p.HasRole(RoleLearner) {
 							<a href="/my-courses" class="btn btn-ghost btn-sm">Kursus Saya</a>
+							<a href="/my-progress" class="btn btn-ghost btn-sm">Progres</a>
 						}
 						if p.HasRole(RoleInstructor) {
 							<a href="/instructor/courses" class="btn btn-ghost btn-sm">Mengajar</a>

@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"inpartner-lms/internal/assessment"
 	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/course"
@@ -17,6 +18,7 @@ import (
 	"inpartner-lms/internal/enrollment"
 	"inpartner-lms/internal/lesson"
 	"inpartner-lms/internal/module"
+	"inpartner-lms/internal/progress"
 	"inpartner-lms/internal/registration"
 	"inpartner-lms/internal/role"
 	"inpartner-lms/internal/schedule"
@@ -62,6 +64,10 @@ func main() {
 	lessonSvc := lesson.NewService(pool, store)
 	scheduleSvc := schedule.NewService(pool)
 	enrollmentSvc := enrollment.NewService(pool)
+	progressSvc := progress.NewService(pool)
+	assessmentSvc := assessment.NewService(pool, progressSvc)
+
+	scheduleSvc.SetCompletionEvaluator(progressSvc)
 
 	rateLimiter := web.NewLoginRateLimiter(5, 5*time.Minute)
 
@@ -74,6 +80,10 @@ func main() {
 	lessonHandler := lesson.NewHandler(lessonSvc, courseSvc, moduleSvc, enrollmentSvc)
 	scheduleHandler := schedule.NewHandler(scheduleSvc, courseSvc)
 	enrollmentHandler := enrollment.NewHandler(enrollmentSvc, courseSvc, lessonSvc, scheduleSvc)
+	enrollmentHandler.SetProgressReader(progressSvc)
+	enrollmentHandler.SetAssessmentReader(assessmentSvc)
+	progressHandler := progress.NewHandler(progressSvc)
+	assessmentHandler := assessment.NewHandler(assessmentSvc, courseSvc, moduleSvc)
 
 	go runSessionCleanupLoop(ctx, authSvc, logger)
 	go runRateLimiterCleanupLoop(ctx, rateLimiter)
@@ -95,6 +105,8 @@ func main() {
 			lessonHandler.RegisterRoutes(r)
 			scheduleHandler.RegisterRoutes(r)
 			enrollmentHandler.RegisterRoutes(r)
+			progressHandler.RegisterRoutes(r)
+			assessmentHandler.RegisterRoutes(r)
 		},
 	})
 

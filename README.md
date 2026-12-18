@@ -46,6 +46,6 @@ make migrate-down          # rollback satu langkah migrasi
 - **Phase 2 — Project Foundation:** Selesai (konfigurasi env, `pgxpool`, storage lokal non-publik, logger `slog`, Argon2id, `/healthz`, `cmd/migrate`, `cmd/seed`).
 - **Phase 3 — Authentication, User Management & RBAC:** Selesai (login/logout, session DB, CSRF, rate limiter, registrasi eksternal + approval/daftar ulang, manajemen user internal, `must_change_password`, matriks RBAC 4 role).
 - **Phase 4 — Learning Management:** Selesai (katalog kursus publik/internal, penugasan instruktur, modul, pelajaran, upload/unduh materi aman, jadwal pelatihan & absensi manual, enrollment transaksional, halaman belajar peserta).
-- **Phase 5 — Assessment & Progress:** Berikutnya.
-- **Phase 6 — Certificate & Reporting:** Direncanakan.
+- **Phase 5 — Assessment & Progress:** Selesai (kuis/asesmen pilihan ganda & benar/salah, timer server-side, penilaian otomatis tanpa bocor kunci jawaban, pelacakan `lesson_progress`, halaman `/my-progress`, evaluasi completion policy).
+- **Phase 6 — Certificate & Reporting:** Berikutnya.
 - **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Direncanakan.

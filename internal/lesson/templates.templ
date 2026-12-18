@@ -34,6 +34,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 					<p class="text-sm text-base-content/70 mt-1 font-mono">{ c.Code }</p>
 				</div>
 				<div class="flex gap-2">
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm">Kelola Asesmen</a>
 					if p := web.PrincipalFromContext(ctx); p != nil && p.IsAdmin() {
 						<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-outline btn-sm">Pengaturan Kursus</a>
 					}

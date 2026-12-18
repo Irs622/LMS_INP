@@ -391,6 +391,7 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 										<div class="flex flex-wrap gap-2">
 											<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
 											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-xs">Modul &amp; Materi</a>
+											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-xs">Asesmen</a>
 											if c.Status != "published" {
 												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) }>
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
@@ -452,6 +453,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 				</div>
 				<div class="flex gap-2">
 					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm">Kelola Modul &amp; Materi</a>
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm">Kelola Asesmen</a>
 					<a href="/admin/courses" class="btn btn-ghost btn-sm">Kembali</a>
 				</div>
 			</div>

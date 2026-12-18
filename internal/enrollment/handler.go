@@ -19,10 +19,12 @@ import (
 
 // Handler serves admin enrollment management, instructor workspace, self-enrollment, and learner course player.
 type Handler struct {
-	svc         *Service
-	courseSvc   *course.Service
-	lessonSvc   *lesson.Service
-	scheduleSvc *schedule.Service
+	svc            *Service
+	courseSvc      *course.Service
+	lessonSvc      *lesson.Service
+	scheduleSvc    *schedule.Service
+	progressReader ProgressReader
+	assessReader   AssessmentReader
 }
 
 // NewHandler constructs an enrollment Handler.
@@ -33,6 +35,16 @@ func NewHandler(svc *Service, courseSvc *course.Service, lessonSvc *lesson.Servi
 		lessonSvc:   lessonSvc,
 		scheduleSvc: scheduleSvc,
 	}
+}
+
+// SetProgressReader attaches an optional ProgressReader for learner and instructor progress displays.
+func (h *Handler) SetProgressReader(pr ProgressReader) {
+	h.progressReader = pr
+}
+
+// SetAssessmentReader attaches an optional AssessmentReader for listing course assessments in the player.
+func (h *Handler) SetAssessmentReader(ar AssessmentReader) {
+	h.assessReader = ar
 }
 
 // RegisterRoutes mounts enrollment, instructor, and learning player routes onto r.
@@ -222,7 +234,19 @@ func (h *Handler) instructorParticipants(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	schedules, _ := h.scheduleSvc.ListByCourse(r.Context(), courseID)
-	web.Render(w, r, http.StatusOK, InstructorParticipantsPage(c, participants, schedules))
+	progressMap := make(map[int64]CourseProgressSnapshot)
+	if h.progressReader != nil && len(participants) > 0 {
+		ids := make([]int64, len(participants))
+		for i, pt := range participants {
+			ids[i] = pt.ID
+		}
+		if loaded, pErr := h.progressReader.GetCourseProgressSnapshots(r.Context(), ids); pErr == nil {
+			progressMap = loaded
+		} else {
+			slog.Warn("load participant progress snapshots failed", "course_id", courseID, "error", pErr)
+		}
+	}
+	web.Render(w, r, http.StatusOK, InstructorParticipantsPage(c, participants, schedules, progressMap))
 }
 
 func (h *Handler) myCourses(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +257,19 @@ func (h *Handler) myCourses(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500 — Kesalahan Sistem", "Gagal memuat daftar kursus Anda.", "/dashboard"))
 		return
 	}
-	web.Render(w, r, http.StatusOK, MyCoursesPage(cards))
+	progressMap := make(map[int64]CourseProgressSnapshot)
+	if h.progressReader != nil && len(cards) > 0 {
+		ids := make([]int64, len(cards))
+		for i, card := range cards {
+			ids[i] = card.EnrollmentID
+		}
+		if loaded, pErr := h.progressReader.GetCourseProgressSnapshots(r.Context(), ids); pErr == nil {
+			progressMap = loaded
+		} else {
+			slog.Warn("load learner progress snapshots failed", "user_id", p.UserID, "error", pErr)
+		}
+	}
+	web.Render(w, r, http.StatusOK, MyCoursesPage(cards, progressMap))
 }
 
 func (h *Handler) learnCourse(w http.ResponseWriter, r *http.Request) {
@@ -303,13 +339,54 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 		embedURL = lesson.SafeVideoEmbedURL(activeLesson.VideoURL)
 	}
 
+	lessonProgress := make(map[int64]string)
+	var progressSnap CourseProgressSnapshot
+	if h.progressReader != nil {
+		if activeLesson != nil {
+			if visitErr := h.progressReader.RecordLessonVisit(r.Context(), enrollRow.ID, courseID, activeLesson.ID); visitErr != nil {
+				slog.Warn("record lesson visit failed", "enrollment_id", enrollRow.ID, "lesson_id", activeLesson.ID, "error", visitErr)
+			}
+		}
+		if lp, lpErr := h.progressReader.GetLessonProgressMap(r.Context(), enrollRow.ID); lpErr == nil {
+			lessonProgress = lp
+		} else {
+			slog.Warn("load lesson progress map failed", "enrollment_id", enrollRow.ID, "error", lpErr)
+		}
+		if snap, snapErr := h.progressReader.GetCourseProgressSnapshot(r.Context(), enrollRow.ID); snapErr == nil {
+			progressSnap = snap
+		} else {
+			slog.Warn("load course progress snapshot failed", "enrollment_id", enrollRow.ID, "error", snapErr)
+		}
+	}
+
+	var assessments []CourseAssessmentItem
+	if h.assessReader != nil {
+		if list, aErr := h.assessReader.ListLearnerAssessments(r.Context(), enrollRow.ID, courseID); aErr == nil {
+			assessments = list
+		} else {
+			slog.Warn("load learner course assessments failed", "enrollment_id", enrollRow.ID, "course_id", courseID, "error", aErr)
+		}
+	}
+
+	flash := ""
+	switch r.URL.Query().Get("flash") {
+	case "completed":
+		flash = "Pelajaran ditandai selesai."
+	case "course_completed":
+		flash = "Selamat! Seluruh syarat kelulusan kursus telah terpenuhi dan kursus ditandai selesai."
+	}
+
 	web.Render(w, r, http.StatusOK, LearningPlayerPage(PlayerVM{
-		Course:       c,
-		Enrollment:   enrollRow,
-		Curriculum:   curriculum,
-		ActiveLesson: activeLesson,
-		EmbedURL:     embedURL,
-		Schedules:    schedules,
+		Course:         c,
+		Enrollment:     enrollRow,
+		Curriculum:     curriculum,
+		ActiveLesson:   activeLesson,
+		EmbedURL:       embedURL,
+		Schedules:      schedules,
+		LessonProgress: lessonProgress,
+		Progress:       progressSnap,
+		Assessments:    assessments,
+		Flash:          flash,
 	}))
 }
 
