@@ -405,7 +405,7 @@ templ workspaceShell(title string, p *Principal) {
 
 		<div class="flex-1 min-w-0 flex flex-col">
 			<header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#D8E7F4] h-16 min-h-16">
-				<div class="w-full px-4 sm:px-6 h-full flex items-center justify-between gap-4">
+				<div class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
 					<div class="flex items-center gap-2 min-w-0">
 						<button
 							type="button"
@@ -471,7 +471,7 @@ templ workspaceShell(title string, p *Principal) {
 				</div>
 			</header>
 
-			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 min-w-0">
+			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 min-w-0">
 				@globalHTMXErrorBanner()
 				{ children... }
 			</main>

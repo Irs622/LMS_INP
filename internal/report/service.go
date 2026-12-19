@@ -241,6 +241,20 @@ func (s *Service) GetSiteBranding(ctx context.Context) web.SiteBranding {
 }
 
 // GetDashboardStats implements web.DashboardStatsProvider for /dashboard KPI summary cards.
+func formatDashboardDateID(t time.Time, withTime bool) string {
+	months := [...]string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+	local := t.Local()
+	m := int(local.Month())
+	mon := ""
+	if m >= 1 && m <= 12 {
+		mon = months[m]
+	}
+	if withTime {
+		return fmt.Sprintf("%02d %s %02d:%02d", local.Day(), mon, local.Hour(), local.Minute())
+	}
+	return fmt.Sprintf("%02d %s %d", local.Day(), mon, local.Year())
+}
+
 func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.DashboardStats, error) {
 	var stats web.DashboardStats
 	if p == nil {
@@ -296,7 +310,7 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 			if err := regRows.Scan(&item.ID, &item.ApplicantName, &item.ApplicantEmail, &item.Organization, &createdAt); err != nil {
 				return stats, fmt.Errorf("scan dashboard pending registration: %w", err)
 			}
-			item.SubmittedAt = createdAt.Local().Format("02 Jan 2006")
+			item.SubmittedAt = formatDashboardDateID(createdAt, false)
 			stats.RecentPendingRegs = append(stats.RecentPendingRegs, item)
 		}
 		if err := regRows.Err(); err != nil {
@@ -322,7 +336,7 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 				if err := auditRows.Scan(&item.ActorName, &item.Action, &item.EntityType, &createdAt); err != nil {
 					return stats, fmt.Errorf("scan dashboard audit log: %w", err)
 				}
-				item.CreatedAt = createdAt.Local().Format("02 Jan 15:04")
+				item.CreatedAt = formatDashboardDateID(createdAt, true)
 				stats.RecentAuditLogs = append(stats.RecentAuditLogs, item)
 			}
 			if err := auditRows.Err(); err != nil {
