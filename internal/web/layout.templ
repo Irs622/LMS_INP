@@ -275,7 +275,7 @@ templ siteFooter(showPreviewNote bool) {
 	<footer class="inp-dark-band border-t border-white/15 text-white">
 		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16">
 			<div class="py-12 lg:py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
-				<div class="md:col-span-6 flex flex-col items-start">
+				<div class="md:col-span-4 flex flex-col items-start">
 					<a href="/" class="inline-flex items-center gap-3 min-h-[44px]">
 						@brandLogoMark(true)
 						<span class="text-base font-extrabold tracking-tight leading-6">
@@ -287,26 +287,107 @@ templ siteFooter(showPreviewNote bool) {
 							}
 						</span>
 					</a>
-					<p class="mt-4 max-w-sm text-base text-[#DFF1FE] leading-7">
+					<p class="mt-4 max-w-sm text-sm text-[#DFF1FE] leading-6">
 						Ruang belajar bagi karyawan dan mitra { BrandingFromContext(ctx).OrgName }.
 					</p>
-					<div class="mt-5 inline-flex items-center gap-2 text-sm text-[#CAD5E2]">
-						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 shrink-0" aria-hidden="true">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M10 17.5s5.5-4.35 5.5-9a5.5 5.5 0 10-11 0c0 4.65 5.5 9 5.5 9z"></path>
-							<circle cx="10" cy="8.5" r="2"></circle>
-						</svg>
-						<span>Jakarta, Indonesia</span>
+					<div class="mt-6">
+						<h2 class="text-xs font-bold uppercase tracking-wider text-[#84CFFF]">Ikuti Kami</h2>
+						<div class="mt-3 flex flex-wrap items-center gap-2.5">
+							<a
+								href="https://www.instagram.com/inpartnerconsulting"
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label="Instagram INPARTNER"
+								class="w-11 h-11 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 hover:border-[#84CFFF] text-[#EFF9FF] hover:text-[#84CFFF] inline-flex items-center justify-center transition-colors"
+							>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+									<rect x="3" y="3" width="18" height="18" rx="5"></rect>
+									<circle cx="12" cy="12" r="4"></circle>
+									<circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+								</svg>
+							</a>
+							<a
+								href="https://www.tiktok.com/@inpartnerconsulting"
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label="TikTok INPARTNER"
+								class="w-11 h-11 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 hover:border-[#84CFFF] text-[#EFF9FF] hover:text-[#84CFFF] inline-flex items-center justify-center transition-colors"
+							>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+									<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
+								</svg>
+							</a>
+							<a
+								href="https://www.linkedin.com/company/inpartner/"
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label="LinkedIn INPARTNER"
+								class="w-11 h-11 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 hover:border-[#84CFFF] text-[#EFF9FF] hover:text-[#84CFFF] inline-flex items-center justify-center transition-colors"
+							>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+									<rect x="3" y="3" width="18" height="18" rx="3"></rect>
+									<path d="M8 11v5M8 8v.01M12 16v-5M12 13a2.5 2.5 0 0 1 5 0v3"></path>
+								</svg>
+							</a>
+							<a
+								href="https://www.facebook.com/profile.php?id=100092037564577"
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label="Facebook INPARTNER"
+								class="w-11 h-11 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 hover:border-[#84CFFF] text-[#EFF9FF] hover:text-[#84CFFF] inline-flex items-center justify-center transition-colors"
+							>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+									<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+								</svg>
+							</a>
+						</div>
 					</div>
 				</div>
 
-				<nav aria-label="Pembelajaran" class="md:col-span-3 flex flex-col items-start">
+				<div class="md:col-span-4 flex flex-col items-start">
+					<h2 class="text-base font-bold text-[#84CFFF] min-h-[44px] flex items-center">Kontak</h2>
+					<ul class="mt-1 flex flex-col gap-3 text-sm text-[#EFF9FF]">
+						<li class="flex items-start gap-3">
+							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#84CFFF] shrink-0" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 4.5A1.5 1.5 0 015 3h2.15a1 1 0 01.95.68l.85 2.55a1 1 0 01-.29 1.06L7.3 8.65a10.5 10.5 0 004.05 4.05l1.36-1.36a1 1 0 011.06-.29l2.55.85a1 1 0 01.68.95V15a1.5 1.5 0 01-1.5 1.5h-1C8.32 16.5 3.5 11.68 3.5 5.5v-1z"></path>
+							</svg>
+							<a href="tel:+6285934548202" class="hover:text-[#84CFFF] transition-colors inp-tabular">+62 859-3454-8202</a>
+						</li>
+						<li class="flex items-start gap-3">
+							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#84CFFF] shrink-0" aria-hidden="true">
+								<rect x="2.5" y="4.5" width="15" height="11" rx="1.5"></rect>
+								<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 6l6.5 5 6.5-5"></path>
+							</svg>
+							<a href="mailto:corporatesecretary@inpartner.id" class="hover:text-[#84CFFF] transition-colors break-all">corporatesecretary@inpartner.id</a>
+						</li>
+						<li class="flex items-start gap-3">
+							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#84CFFF] shrink-0" aria-hidden="true">
+								<circle cx="10" cy="10" r="7.25"></circle>
+								<path stroke-linecap="round" stroke-linejoin="round" d="M2.75 10h14.5M10 2.75a11.5 11.5 0 010 14.5M10 2.75a11.5 11.5 0 000 14.5"></path>
+							</svg>
+							<a href="https://inpartner.id" target="_blank" rel="noopener noreferrer" class="hover:text-[#84CFFF] transition-colors">inpartner.id</a>
+						</li>
+						<li class="flex items-start gap-3">
+							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#84CFFF] shrink-0" aria-hidden="true">
+								<path stroke-linecap="round" stroke-linejoin="round" d="M10 17.5s5.5-4.35 5.5-9a5.5 5.5 0 10-11 0c0 4.65 5.5 9 5.5 9z"></path>
+								<circle cx="10" cy="8.5" r="2"></circle>
+							</svg>
+							<div class="flex flex-col gap-1.5 text-sm text-[#DFF1FE] leading-6">
+								<p>Pakuwon Tower 10th Floor, Jl. Raya Casablanca Kav.88, Menteng Dalam, Tebet, Jakarta Selatan.</p>
+								<p>Jemur Sari Street V No.10, Surabaya</p>
+							</div>
+						</li>
+					</ul>
+				</div>
+
+				<nav aria-label="Pembelajaran" class="md:col-span-2 flex flex-col items-start">
 					<h2 class="text-base font-bold text-[#84CFFF] min-h-[44px] flex items-center">Pembelajaran</h2>
 					<a href="/courses" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Katalog kursus</a>
 					<a href="/#latihan" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Latihan</a>
 					<a href="/#cara-belajar" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Cara belajar</a>
 				</nav>
 
-				<nav aria-label="Akses" class="md:col-span-3 flex flex-col items-start">
+				<nav aria-label="Akses" class="md:col-span-2 flex flex-col items-start">
 					<h2 class="text-base font-bold text-[#84CFFF] min-h-[44px] flex items-center">Akses</h2>
 					if PrincipalFromContext(ctx) != nil {
 						<a href="/dashboard" class="min-h-[44px] inline-flex items-center text-sm text-[#EFF9FF] hover:text-[#84CFFF] transition-colors">Dashboard</a>
@@ -322,7 +403,7 @@ templ siteFooter(showPreviewNote bool) {
 
 			<div class="py-5 border-t border-white/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#CAD5E2]">
-					<span>&copy; 2026 { BrandingFromContext(ctx).OrgName }</span>
+					<span>Copyright &copy; 2026 INPARTNER. All rights reserved.</span>
 					if showPreviewNote {
 						<span>Pratinjau interaktif &middot; Data simulasi</span>
 					}
