@@ -5,8 +5,8 @@ import "fmt"
 templ HomePage(appEnv string, showcase LandingShowcase) {
 	@LandingLayout("Beranda") {
 		<!-- Section 1: Hero -->
-		<section id="beranda" class="relative overflow-hidden bg-gradient-to-r from-[#DFF1FE] via-[#EFF9FF] to-white border-b border-[#D8E7F4] lg:min-h-[640px] lg:flex lg:items-center">
-			<div class="hidden lg:block absolute inset-y-0 right-0 w-[68%] pointer-events-none" aria-hidden="true">
+		<section id="beranda" class="relative overflow-hidden bg-gradient-to-r from-[#DFF1FE] via-[#EFF9FF] to-[#DFF1FE] border-b border-[#D8E7F4] lg:min-h-[calc(100svh-5rem)] lg:max-h-[900px] lg:flex lg:items-center">
+			<div class="hidden lg:block absolute inset-0 pointer-events-none" aria-hidden="true">
 				<img
 					src={ AssetURL("/static/img/hero-workshop.jpg") }
 					alt=""
@@ -16,7 +16,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 					decoding="async"
 					class="h-full w-full object-cover object-right"
 				/>
-				<div class="absolute inset-0 bg-gradient-to-r from-[#DFF1FE] via-[#DFF1FE]/90 via-35% to-transparent"></div>
+				<div class="absolute inset-0 bg-gradient-to-r from-[#DFF1FE]/95 via-[#DFF1FE]/45 via-45% to-transparent"></div>
 			</div>
 
 			<div class="relative w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24">
@@ -58,7 +58,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 						height="864"
 						loading="eager"
 						decoding="async"
-						class="w-full aspect-video object-cover rounded-xl border border-[#D8E7F4]"
+						class="w-full aspect-video object-cover object-right rounded-xl border border-[#D8E7F4]"
 					/>
 				</div>
 			</div>
