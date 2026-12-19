@@ -272,7 +272,7 @@ func HomePage(appEnv string, showcase LandingShowcase) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" alt=\"Peserta belajar bersama melalui ruang belajar digital INPARTNER LMS\" width=\"1200\" height=\"800\" loading=\"lazy\" decoding=\"async\" class=\"w-full rounded-xl object-cover aspect-[3/2] border border-[#CAD5E2]\"></div></div><div class=\"lg:col-span-6 flex flex-col\" data-steps-accordion>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" alt=\"Peserta belajar bersama melalui ruang belajar digital INPARTNER LMS\" width=\"1200\" height=\"800\" loading=\"lazy\" decoding=\"async\" class=\"w-full rounded-xl object-cover aspect-[3/2]\"></div></div><div class=\"lg:col-span-6 flex flex-col\" data-steps-accordion>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
