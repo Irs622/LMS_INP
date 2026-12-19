@@ -219,4 +219,36 @@
       });
     });
   }
+
+  // Global HTMX request error banner (fallback outside catalog view)
+  var globalHtmxError = document.getElementById("global-htmx-error");
+  if (globalHtmxError) {
+    function isCatalogScopedEvent(evt) {
+      if (!document.getElementById("catalog-error")) return false;
+      var target = evt.detail && evt.detail.elt;
+      if (!target || typeof target.closest !== "function") return false;
+      return Boolean(target.closest("#catalog-filter-form") || target.closest("#catalog-results"));
+    }
+
+    document.body.addEventListener("htmx:beforeRequest", function () {
+      globalHtmxError.classList.add("hidden");
+    });
+    document.body.addEventListener("htmx:afterSwap", function () {
+      globalHtmxError.classList.add("hidden");
+    });
+    document.body.addEventListener("htmx:responseError", function (evt) {
+      if (isCatalogScopedEvent(evt)) return;
+      globalHtmxError.classList.remove("hidden");
+    });
+    document.body.addEventListener("htmx:sendError", function (evt) {
+      if (isCatalogScopedEvent(evt)) return;
+      globalHtmxError.classList.remove("hidden");
+    });
+
+    globalHtmxError.querySelectorAll("[data-htmx-error-dismiss]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        globalHtmxError.classList.add("hidden");
+      });
+    });
+  }
 })();

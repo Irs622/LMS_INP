@@ -3,82 +3,124 @@ package auth
 import "inpartner-lms/internal/web"
 
 templ LoginPage(email, errMsg, notice string) {
-	@web.BaseLayout("Masuk") {
-		<div class="max-w-md mx-auto mt-4 sm:mt-8">
-			<section class="inp-surface overflow-hidden">
-				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]">
-					<div class="flex items-start gap-3">
-						<img src={ web.AssetURL("/static/img/logo-mark-dark.svg") } alt="" width="32" height="28" class="w-8 h-7 object-contain shrink-0 mt-0.5"/>
-						<div>
-							<p class="text-xs font-semibold uppercase tracking-wider text-[#84CFFF]">
-								{ web.BrandingFromContext(ctx).OrgName }
-							</p>
-							<h1 class="text-xl font-bold mt-1">Masuk ke { web.BrandingFromContext(ctx).AppName }</h1>
-							<p class="text-xs sm:text-sm text-[#DFF1FE] mt-1">
-								Gunakan email dan kata sandi akun Anda.
-							</p>
+	@web.CatalogLayout("Masuk") {
+		<section class="bg-white border-b border-[#D8E7F4] flex-1">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
+				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+					<div class="lg:col-span-6 min-w-0">
+						<p class="text-xs font-semibold uppercase tracking-wider text-[#064F95]">
+							Portal Pembelajaran
+						</p>
+						<h1 class="mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight">
+							Masuk ke <span class="inp-serif font-medium text-[#095CC3]">{ web.BrandingFromContext(ctx).AppName }</span>
+						</h1>
+						<p class="mt-4 max-w-lg text-base text-[#305473] leading-7">
+							Akses kursus aktif, pantau progres belajar, dan unduh sertifikat resmi { web.BrandingFromContext(ctx).OrgName } dalam satu portal.
+						</p>
+
+						<div class="mt-8 bg-[#DFF1FE] rounded-2xl p-6 sm:p-8">
+							<div class="bg-white rounded-xl border border-[#D8E7F4] p-5 sm:p-6 shadow-[0_9px_24px_rgba(12,41,73,0.06)]">
+								<ul class="divide-y divide-[#D8E7F4]">
+									<li class="pb-4 flex items-start gap-4">
+										<span class="inp-mono text-xs font-bold text-[#095CC3] pt-0.5 shrink-0">01</span>
+										<div>
+											<p class="text-sm font-bold text-[#0C2949]">Kursus &amp; Materi Terstruktur</p>
+											<p class="mt-0.5 text-xs text-[#506981] leading-5">Lanjutkan modul belajar, kuis, dan tugas sesuai kurikulum yang diikuti.</p>
+										</div>
+									</li>
+									<li class="py-4 flex items-start gap-4">
+										<span class="inp-mono text-xs font-bold text-[#095CC3] pt-0.5 shrink-0">02</span>
+										<div>
+											<p class="text-sm font-bold text-[#0C2949]">Progres Tersimpan Otomatis</p>
+											<p class="mt-0.5 text-xs text-[#506981] leading-5">Rekam jejak penyelesaian tiap modul tercatat rapi di dashboard akun Anda.</p>
+										</div>
+									</li>
+									<li class="pt-4 flex items-start gap-4">
+										<span class="inp-mono text-xs font-bold text-[#095CC3] pt-0.5 shrink-0">03</span>
+										<div>
+											<p class="text-sm font-bold text-[#0C2949]">Sertifikat Resmi Terverifikasi</p>
+											<p class="mt-0.5 text-xs text-[#506981] leading-5">Unduh sertifikat PDF dengan nomor resmi dan kode QR setelah lulus kursus.</p>
+										</div>
+									</li>
+								</ul>
+							</div>
+						</div>
+
+						<div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+							<a href="/courses" class="inline-flex items-center min-h-[44px] font-semibold text-[#095CC3] hover:text-[#064F95] hover:underline underline-offset-4">Lihat katalog kursus</a>
+							<a href="/verify" class="inline-flex items-center min-h-[44px] font-semibold text-[#305473] hover:text-[#095CC3] hover:underline underline-offset-4">Verifikasi sertifikat</a>
 						</div>
 					</div>
-				</div>
 
-				<div class="p-6 flex flex-col gap-5">
-					if notice != "" {
-						<div class="alert alert-info text-sm" role="status">
-							<span>{ notice }</span>
-						</div>
-					}
+					<div class="lg:col-span-6 lg:max-w-lg lg:ml-auto w-full">
+						<section class="bg-white rounded-2xl border border-[#D8E7F4] p-6 sm:p-8 shadow-[0_9px_24px_rgba(12,41,73,0.06)]">
+							<div class="flex items-start gap-3">
+								<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" width="28" height="24" class="w-7 h-6 object-contain shrink-0 mt-0.5"/>
+								<div>
+									<h2 class="text-xl font-bold text-[#0C2949]">Masuk ke Akun</h2>
+									<p class="mt-0.5 text-sm text-[#506981]">Gunakan email dan kata sandi yang terdaftar.</p>
+								</div>
+							</div>
 
-					if errMsg != "" {
-						<div class="alert alert-error text-sm" role="alert">
-							<span>{ errMsg }</span>
-						</div>
-					}
+							if notice != "" {
+								<div class="mt-5 rounded-xl border border-[#BFDBFE] bg-[#EFF9FF] px-4 py-3 text-sm text-[#064F95]" role="status">
+									{ notice }
+								</div>
+							}
 
-					<form method="post" action="/login" class="flex flex-col gap-4">
-						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						<div class="form-control w-full">
-							<label for="login-email" class="label pt-0">
-								<span class="label-text font-semibold text-[#0C2949]">Email</span>
-							</label>
-							<input
-								id="login-email"
-								type="email"
-								name="email"
-								value={ email }
-								required
-								autocomplete="email"
-								placeholder="nama@perusahaan.co.id"
-								class="input input-bordered w-full min-h-[44px]"
-							/>
-						</div>
+							if errMsg != "" {
+								<div class="mt-5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]" role="alert">
+									{ errMsg }
+								</div>
+							}
 
-						<div class="form-control w-full">
-							<label for="login-password" class="label pt-0">
-								<span class="label-text font-semibold text-[#0C2949]">Kata Sandi</span>
-							</label>
-							<input
-								id="login-password"
-								type="password"
-								name="password"
-								required
-								autocomplete="current-password"
-								placeholder="Masukkan kata sandi"
-								class="input input-bordered w-full min-h-[44px]"
-							/>
-						</div>
+							<form method="post" action="/login" class="mt-6 flex flex-col gap-4">
+								<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+								<div>
+									<label for="login-email" class="block text-sm font-semibold text-[#0C2949] leading-5">
+										Email
+									</label>
+									<input
+										id="login-email"
+										type="email"
+										name="email"
+										value={ email }
+										required
+										autocomplete="email"
+										placeholder="nama@perusahaan.co.id"
+										class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+									/>
+								</div>
 
-						<button type="submit" class="btn btn-primary w-full min-h-[44px] mt-1 font-semibold">
-							Masuk ke Portal
-						</button>
-					</form>
+								<div>
+									<label for="login-password" class="block text-sm font-semibold text-[#0C2949] leading-5">
+										Kata Sandi
+									</label>
+									<input
+										id="login-password"
+										type="password"
+										name="password"
+										required
+										autocomplete="current-password"
+										placeholder="Masukkan kata sandi"
+										class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+									/>
+								</div>
 
-					<div class="border-t border-[#D8E7F4] pt-4 text-sm text-center text-[#305473]">
-						Peserta eksternal belum memiliki akun?
-						<a href="/register" class="link link-primary font-semibold ml-1">Daftar di sini</a>
+								<button type="submit" class="w-full min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors mt-1">
+									Masuk ke Portal
+								</button>
+							</form>
+
+							<div class="mt-6 pt-5 border-t border-[#D8E7F4] text-sm text-center text-[#305473]">
+								Peserta eksternal belum memiliki akun?
+								<a href="/register" class="inline-flex items-center min-h-[44px] font-semibold text-[#095CC3] hover:text-[#064F95] hover:underline underline-offset-4 ml-1">Daftar di sini</a>
+							</div>
+						</section>
 					</div>
 				</div>
-			</section>
-		</div>
+			</div>
+		</section>
 	}
 }
 

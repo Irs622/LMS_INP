@@ -97,25 +97,25 @@ templ AdminReportsPage(vm AdminReportVM) {
 			</section>
 
 			<div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Pengguna Aktif / Total</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%d / %d", vm.Overview.ActiveUsers, vm.Overview.TotalUsers) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d registrasi pending", vm.Overview.PendingRegistrations) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1">
+					<div class="text-xs font-semibold text-[#506981]">Pengguna Aktif / Total</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%d / %d", vm.Overview.ActiveUsers, vm.Overview.TotalUsers) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d registrasi pending", vm.Overview.PendingRegistrations) }</div>
 				</div>
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Penyelesaian Enrollment</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%.1f%%", vm.Overview.CompletionRatePct) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d dari %d selesai", vm.Overview.CompletedEnrollments, vm.Overview.TotalEnrollments) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1">
+					<div class="text-xs font-semibold text-[#506981]">Penyelesaian Enrollment</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%.1f%%", vm.Overview.CompletionRatePct) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d dari %d selesai", vm.Overview.CompletedEnrollments, vm.Overview.TotalEnrollments) }</div>
 				</div>
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Kelulusan Asesmen</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%.1f%%", vm.Overview.AssessmentPassPct) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d / %d attempt lulus", vm.Overview.PassedAttempts, vm.Overview.SubmittedAttempts) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1">
+					<div class="text-xs font-semibold text-[#506981]">Kelulusan Asesmen</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%.1f%%", vm.Overview.AssessmentPassPct) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d / %d attempt lulus", vm.Overview.PassedAttempts, vm.Overview.SubmittedAttempts) }</div>
 				</div>
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Sertifikat Aktif</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%d", vm.Overview.ActiveCertificates) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d dicabut • %d PDF gagal", vm.Overview.RevokedCertificates, vm.Overview.FailedCertificatePDF) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1 border-t-2 border-t-[#C49A55]">
+					<div class="text-xs font-semibold text-[#506981]">Sertifikat Aktif</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%d", vm.Overview.ActiveCertificates) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d dicabut • %d PDF gagal", vm.Overview.RevokedCertificates, vm.Overview.FailedCertificatePDF) }</div>
 				</div>
 			</div>
 
@@ -126,37 +126,37 @@ templ AdminReportsPage(vm AdminReportVM) {
 				hx-target="#report-body"
 				hx-swap="innerHTML"
 				hx-push-url="true"
-				class="card bg-base-100 border border-base-300 shadow-xs"
+				hx-indicator="#report-loading"
+				class="inp-surface p-4 flex flex-wrap items-end gap-3"
 			>
-				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
-					<label class="form-control flex-1 min-w-48">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Kursus</span></div>
-						<select name="course_id" class="select select-bordered select-sm w-full">
-							<option value="0">Semua Kursus</option>
-							for _, c := range vm.Courses {
-								<option value={ fmt.Sprintf("%d", c.ID) } selected?={ vm.Filter.CourseID == c.ID }>{ c.Title }</option>
-							}
-						</select>
-					</label>
-					<label class="form-control w-36">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-						<select name="status" class="select select-bordered select-sm w-full">
-							<option value="all" selected?={ vm.Filter.Status == "all" }>Semua</option>
-							<option value="active" selected?={ vm.Filter.Status == "active" }>Aktif</option>
-							<option value="completed" selected?={ vm.Filter.Status == "completed" }>Selesai</option>
-							<option value="dropped" selected?={ vm.Filter.Status == "dropped" }>Dibatalkan</option>
-						</select>
-					</label>
-					<label class="form-control w-40">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Dari Tanggal</span></div>
-						<input type="date" name="from" value={ vm.Filter.FromDate } class="input input-bordered input-sm w-full"/>
-					</label>
-					<label class="form-control w-40">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Sampai Tanggal</span></div>
-						<input type="date" name="to" value={ vm.Filter.ToDate } class="input input-bordered input-sm w-full"/>
-					</label>
-					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-				</div>
+				<label class="form-control flex-1 min-w-48">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Kursus</span></div>
+					<select name="course_id" class="select select-bordered select-sm w-full">
+						<option value="0">Semua Kursus</option>
+						for _, c := range vm.Courses {
+							<option value={ fmt.Sprintf("%d", c.ID) } selected?={ vm.Filter.CourseID == c.ID }>{ c.Title }</option>
+						}
+					</select>
+				</label>
+				<label class="form-control w-36">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
+					<select name="status" class="select select-bordered select-sm w-full">
+						<option value="all" selected?={ vm.Filter.Status == "all" }>Semua</option>
+						<option value="active" selected?={ vm.Filter.Status == "active" }>Aktif</option>
+						<option value="completed" selected?={ vm.Filter.Status == "completed" }>Selesai</option>
+						<option value="dropped" selected?={ vm.Filter.Status == "dropped" }>Dibatalkan</option>
+					</select>
+				</label>
+				<label class="form-control w-40">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Dari Tanggal</span></div>
+					<input type="date" name="from" value={ vm.Filter.FromDate } class="input input-bordered input-sm w-full"/>
+				</label>
+				<label class="form-control w-40">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Sampai Tanggal</span></div>
+					<input type="date" name="to" value={ vm.Filter.ToDate } class="input input-bordered input-sm w-full"/>
+				</label>
+				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+				<span id="report-loading" class="htmx-indicator text-xs font-semibold text-[#506981]">Memuat laporan...</span>
 			</form>
 
 			<div id="report-body">
@@ -172,9 +172,9 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 			<a href={ templ.SafeURL(vm.ExportURL()) } class="btn btn-outline btn-success btn-xs">Unduh CSV Sesuai Filter</a>
 		</div>
 
-		<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-			<div class="card-body p-4 pb-2">
-				<h2 class="font-bold text-base">Ringkasan per Kursus</h2>
+		<div class="inp-surface overflow-hidden">
+			<div class="px-5 py-4 border-b border-[#D8E7F4]">
+				<h2 class="font-bold text-base text-[#0C2949]">Ringkasan per Kursus</h2>
 			</div>
 			<div class="overflow-x-auto">
 				<table class="table table-zebra text-sm">
@@ -209,9 +209,9 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 			</div>
 		</div>
 
-		<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
-			<div class="card-body p-4 pb-2">
-				<h2 class="font-bold text-base">Detail Enrollment &amp; Sertifikat ({ fmt.Sprintf("%d data", vm.Total) })</h2>
+		<div class="inp-surface overflow-hidden">
+			<div class="px-5 py-4 border-b border-[#D8E7F4]">
+				<h2 class="font-bold text-base text-[#0C2949]">Detail Enrollment &amp; Sertifikat ({ fmt.Sprintf("%d data", vm.Total) })</h2>
 			</div>
 			<div class="overflow-x-auto">
 				<table class="table table-zebra text-sm">
@@ -262,7 +262,7 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 		</div>
 
 		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-base-content/70">
+			<div class="flex items-center justify-between text-xs text-[#506981]">
 				<span>Halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
 				<div class="join">
 					if vm.Page > 1 {
@@ -306,25 +306,25 @@ templ InstructorReportPage(c course.Course, rep InstructorCourseReport) {
 			</section>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Total Peserta</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%d", rep.TotalEnrollments) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d aktif • %d selesai", rep.ActiveEnrollments, rep.CompletedCount) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1">
+					<div class="text-xs font-semibold text-[#506981]">Total Peserta</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%d", rep.TotalEnrollments) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d aktif • %d selesai", rep.ActiveEnrollments, rep.CompletedCount) }</div>
 				</div>
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Tingkat Penyelesaian</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%.1f%%", rep.CompletionRatePct) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d peserta lulus kursus", rep.CompletedCount) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1">
+					<div class="text-xs font-semibold text-[#506981]">Tingkat Penyelesaian</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%.1f%%", rep.CompletionRatePct) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d peserta lulus kursus", rep.CompletedCount) }</div>
 				</div>
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Kelulusan Asesmen</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%.1f%%", rep.AssessmentPassPct) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d dari %d attempt lulus", rep.PassedAttempts, rep.SubmittedAttempts) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1">
+					<div class="text-xs font-semibold text-[#506981]">Kelulusan Asesmen</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%.1f%%", rep.AssessmentPassPct) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d dari %d attempt lulus", rep.PassedAttempts, rep.SubmittedAttempts) }</div>
 				</div>
-				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
-					<div class="stat-title text-xs">Sertifikat &amp; Kehadiran</div>
-					<div class="stat-value text-xl">{ fmt.Sprintf("%d", rep.ActiveCertificates) }</div>
-					<div class="stat-desc text-xs">{ fmt.Sprintf("%d catatan hadir", rep.PresentAttendances) }</div>
+				<div class="inp-surface p-4 flex flex-col gap-1 border-t-2 border-t-[#C49A55]">
+					<div class="text-xs font-semibold text-[#506981]">Sertifikat &amp; Kehadiran</div>
+					<div class="text-xl font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%d", rep.ActiveCertificates) }</div>
+					<div class="text-xs text-[#305473] inp-tabular">{ fmt.Sprintf("%d catatan hadir", rep.PresentAttendances) }</div>
 				</div>
 			</div>
 		</div>
@@ -346,23 +346,23 @@ templ AuditLogsPage(vm AuditLogsVM) {
 				hx-target="#audit-logs-table"
 				hx-swap="innerHTML"
 				hx-push-url="true"
-				class="card bg-base-100 border border-base-300 shadow-xs"
+				hx-indicator="#audit-loading"
+				class="inp-surface p-4 flex flex-wrap items-end gap-3"
 			>
-				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
-					<label class="form-control flex-1 min-w-48">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Aksi / Email / IP</span></div>
-						<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full"/>
-					</label>
-					<label class="form-control w-48">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Aksi Persis</span></div>
-						<input type="text" name="action" value={ vm.ActionFilter } placeholder="mis. certificate.issued" class="input input-bordered input-sm w-full"/>
-					</label>
-					<label class="form-control w-44">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Entitas</span></div>
-						<input type="text" name="entity" value={ vm.EntityFilter } placeholder="mis. certificate" class="input input-bordered input-sm w-full"/>
-					</label>
-					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-				</div>
+				<label class="form-control flex-1 min-w-48">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Aksi / Email / IP</span></div>
+					<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full"/>
+				</label>
+				<label class="form-control w-48">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Aksi Persis</span></div>
+					<input type="text" name="action" value={ vm.ActionFilter } placeholder="mis. certificate.issued" class="input input-bordered input-sm w-full"/>
+				</label>
+				<label class="form-control w-44">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Entitas</span></div>
+					<input type="text" name="entity" value={ vm.EntityFilter } placeholder="mis. certificate" class="input input-bordered input-sm w-full"/>
+				</label>
+				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
+				<span id="audit-loading" class="htmx-indicator text-xs font-semibold text-[#506981]">Memuat audit log...</span>
 			</form>
 
 			<div id="audit-logs-table">
@@ -374,7 +374,7 @@ templ AuditLogsPage(vm AuditLogsVM) {
 
 templ AuditLogsTablePartial(vm AuditLogsVM) {
 	<div class="flex flex-col gap-4">
-		<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+		<div class="inp-surface overflow-hidden">
 			<div class="overflow-x-auto">
 				<table class="table table-zebra text-xs">
 					<thead>
@@ -418,7 +418,7 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 		</div>
 
 		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-base-content/70">
+			<div class="flex items-center justify-between text-xs text-[#506981]">
 				<span>Halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
 				<div class="join">
 					if vm.Page > 1 {
@@ -462,27 +462,25 @@ templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
 			}
 
-			<div class="card bg-base-100 border border-base-300 shadow-sm">
-				<div class="card-body">
-					<form method="post" action="/admin/settings" class="flex flex-col gap-4">
-						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						for _, st := range items {
-							<label class="form-control w-full">
-								<div class="label pb-1">
-									<span class="label-text font-semibold text-sm">{ settingLabel(st.Key) }</span>
-									<span class="label-text-alt font-mono text-xs text-base-content/55">{ st.Key }</span>
-								</div>
-								<input type="text" name={ st.Key } value={ st.Value } required class="input input-bordered w-full"/>
-								if st.Description != "" {
-									<div class="label pt-1"><span class="label-text-alt text-xs text-base-content/65">{ st.Description }</span></div>
-								}
-							</label>
-						}
-						<div class="flex justify-end pt-2">
-							<button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
-						</div>
-					</form>
-				</div>
+			<div class="inp-surface p-5 sm:p-6">
+				<form method="post" action="/admin/settings" class="flex flex-col gap-4">
+					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+					for _, st := range items {
+						<label class="form-control w-full">
+							<div class="label pb-1">
+								<span class="label-text font-semibold text-sm text-[#0C2949]">{ settingLabel(st.Key) }</span>
+								<span class="label-text-alt font-mono text-xs text-[#506981]">{ st.Key }</span>
+							</div>
+							<input type="text" name={ st.Key } value={ st.Value } required class="input input-bordered w-full"/>
+							if st.Description != "" {
+								<div class="label pt-1"><span class="label-text-alt text-xs text-[#506981]">{ st.Description }</span></div>
+							}
+						</label>
+					}
+					<div class="flex justify-end pt-2">
+						<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Pengaturan</button>
+					</div>
+				</form>
 			</div>
 		</div>
 	}

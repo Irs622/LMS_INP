@@ -19,6 +19,7 @@ templ BaseLayout(title string) {
 				@siteHeader()
 				@mobileNavDrawer()
 				<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
+					@globalHTMXErrorBanner()
 					{ children... }
 				</main>
 				@siteFooter(false)
@@ -469,9 +470,27 @@ templ workspaceShell(title string, p *Principal) {
 			</header>
 
 			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1420px] px-4 sm:px-8 lg:px-10 py-6 lg:py-8 min-w-0">
+				@globalHTMXErrorBanner()
 				{ children... }
 			</main>
 		</div>
+	</div>
+}
+
+templ globalHTMXErrorBanner() {
+	<div
+		id="global-htmx-error"
+		role="alert"
+		class="hidden mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B] flex flex-wrap items-center justify-between gap-3"
+	>
+		<span>Permintaan gagal dimuat. Periksa koneksi Anda lalu coba kembali.</span>
+		<button
+			type="button"
+			data-htmx-error-dismiss
+			class="inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg border border-[#991B1B] bg-white hover:bg-[#FEF2F2] text-xs font-bold text-[#991B1B] transition-colors shrink-0"
+		>
+			Tutup
+		</button>
 	</div>
 }
 

@@ -53,14 +53,12 @@ templ ManageAssessmentsPage(c course.Course, items []Assessment, flash string) {
 			}
 
 			if len(items) == 0 {
-				<div class="card bg-base-100 border border-base-300">
-					<div class="card-body items-center text-center py-10 gap-3">
-						<p class="text-base-content/65">Belum ada asesmen pada kursus ini.</p>
-						<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments/new", c.ID)) } class="btn btn-primary btn-sm">+ Buat Asesmen Pertama</a>
-					</div>
+				<div class="inp-surface p-10 flex flex-col items-center text-center gap-3">
+					<p class="text-[#506981]">Belum ada asesmen pada kursus ini.</p>
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments/new", c.ID)) } class="btn btn-primary btn-sm">+ Buat Asesmen Pertama</a>
 				</div>
 			} else {
-				<div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden">
+				<div class="inp-surface overflow-hidden">
 					<div class="overflow-x-auto">
 						<table class="table table-zebra text-sm">
 							<thead>
@@ -78,7 +76,7 @@ templ ManageAssessmentsPage(c course.Course, items []Assessment, flash string) {
 										<td>
 											<div class="font-semibold">{ a.Title }</div>
 											if a.ModuleTitle != "" {
-												<div class="text-xs text-base-content/65">Modul: { a.ModuleTitle }</div>
+												<div class="text-xs text-[#506981]">Modul: { a.ModuleTitle }</div>
 											}
 										</td>
 										<td class="text-xs">
@@ -145,9 +143,8 @@ templ AssessmentFormPage(c course.Course, existing *Assessment, in SaveAssessmen
 				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
 			}
 
-			<div class="card bg-base-100 border border-base-300 shadow-sm">
-				<div class="card-body">
-					<h2 class="card-title text-base">Pengaturan Asesmen</h2>
+			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-4">
+				<h2 class="text-base font-bold text-[#0C2949]">Pengaturan Asesmen</h2>
 					<form
 						method="post"
 						if existing == nil {
@@ -208,24 +205,22 @@ templ AssessmentFormPage(c course.Course, existing *Assessment, in SaveAssessmen
 						</div>
 
 						<div class="flex justify-end pt-2">
-							<button type="submit" class="btn btn-primary">Simpan Asesmen</button>
+							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Asesmen</button>
 						</div>
 					</form>
-				</div>
 			</div>
 
 			if existing != nil {
-				<div class="card bg-base-100 border border-base-300 shadow-sm">
-					<div class="card-body gap-5">
-						<h2 class="card-title text-base">Bank Soal ({ fmt.Sprintf("%d soal", len(questions)) })</h2>
+				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-5">
+					<h2 class="text-base font-bold text-[#0C2949]">Bank Soal ({ fmt.Sprintf("%d soal", len(questions)) })</h2>
 
-						if len(questions) > 0 {
-							<div class="flex flex-col gap-3">
-								for _, q := range questions {
-									<div class="border border-base-300 rounded-xl p-4 flex flex-col gap-2">
-										<div class="flex flex-wrap items-start justify-between gap-2">
-											<div>
-												<div class="flex items-center gap-2 text-xs text-base-content/65">
+					if len(questions) > 0 {
+						<div class="flex flex-col gap-3">
+							for _, q := range questions {
+								<div class="border border-[#D8E7F4] rounded-xl p-4 flex flex-col gap-2">
+									<div class="flex flex-wrap items-start justify-between gap-2">
+										<div>
+											<div class="flex items-center gap-2 text-xs text-[#506981]">
 													<span class="font-mono">#{ fmt.Sprintf("%d", q.SortOrder) }</span>
 													<span class="badge badge-outline badge-xs">{ questionTypeLabel(q.QuestionType) }</span>
 													<span>{ fmt.Sprintf("%.2f poin", q.Points) }</span>
@@ -307,7 +302,6 @@ templ AssessmentFormPage(c course.Course, existing *Assessment, in SaveAssessmen
 								<button type="submit" class="btn btn-outline btn-sm">+ Tambah Soal</button>
 							</div>
 						</form>
-					</div>
 				</div>
 			}
 		</div>

@@ -394,10 +394,18 @@
     background-color: var(--inp-blue-700);
   }
 
-  @media (max-width: 639px) {
+  @media (max-width: 1023px), (pointer: coarse) {
+    main .btn-xs,
+    main .btn-sm,
+    main .input-xs,
+    main .input-sm,
+    main .select-xs,
+    main .select-sm {
+      min-height: 2.75rem;
+    }
+
     main .btn-xs,
     main .btn-sm {
-      min-height: 2.5rem;
       padding-inline: 0.75rem;
     }
   }
