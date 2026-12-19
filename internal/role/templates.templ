@@ -8,10 +8,10 @@ import (
 templ RolesPage(roles []Role) {
 	@web.BaseLayout("Manajemen Role & RBAC") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-surface p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#102E57]">Manajemen Role dan Matriks RBAC</h1>
-					<p class="text-sm text-[#334760] mt-1">
+					<h1 class="inp-h1 text-[#0C2949]">Manajemen Role dan <span class="inp-serif font-medium text-[#095CC3]">Matriks RBAC</span></h1>
+					<p class="text-sm text-[#305473] mt-1">
 						Empat role tetap sistem dan rincian kewenangan yang ditegakkan oleh backend. Penugasan role dilakukan melalui menu Manajemen Pengguna.
 					</p>
 				</div>
@@ -22,18 +22,18 @@ templ RolesPage(roles []Role) {
 				for _, r := range roles {
 					<div class="inp-surface p-5 flex flex-col gap-2">
 						<div class="flex items-center justify-between gap-2">
-							<h2 class="text-base font-bold text-[#102E57]">{ r.Name }</h2>
-							<span class="badge bg-[#E8F0FB] text-[#123C78] border border-[#C8DAF5] font-semibold inp-tabular">{ fmt.Sprintf("%d pengguna", r.UserCount) }</span>
+							<h2 class="text-base font-bold text-[#0C2949]">{ r.Name }</h2>
+							<span class="badge bg-[#DFF1FE] text-[#064F95] border border-[#D8E7F4] font-semibold inp-tabular">{ fmt.Sprintf("%d pengguna", r.UserCount) }</span>
 						</div>
-						<p class="text-xs font-mono text-[#52657D]">{ r.Code }</p>
-						<p class="text-sm text-[#334760] leading-relaxed">{ r.Description }</p>
+						<p class="text-xs font-mono text-[#506981]">{ r.Code }</p>
+						<p class="text-sm text-[#305473] leading-relaxed">{ r.Description }</p>
 					</div>
 				}
 			</div>
 
 			<div class="inp-surface overflow-hidden">
-				<div class="px-6 py-4 border-b border-[#D5DFEC]">
-					<h2 class="font-bold text-base text-[#102E57]">Matriks Kewenangan Sistem</h2>
+				<div class="px-6 py-4 border-b border-[#D8E7F4]">
+					<h2 class="font-bold text-base text-[#0C2949]">Matriks Kewenangan Sistem</h2>
 				</div>
 				<div class="overflow-x-auto">
 					<table class="table table-zebra text-sm">

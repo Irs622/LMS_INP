@@ -104,6 +104,119 @@
     if (e.key === "Escape") {
       closeAllDropdowns(true);
       closeMobileDrawer(true);
+      closeWorkspaceMobileSidebar(true);
     }
   });
+
+  // Workspace sidebar toggle (desktop collapse + mobile drawer)
+  var sidebarToggleBtn = document.querySelector("[data-sidebar-toggle]");
+  var desktopSidebar = document.getElementById("workspace-sidebar");
+  var workspaceMobileSidebar = document.getElementById("workspace-mobile-sidebar");
+  var workspaceMobileCloseBtns = document.querySelectorAll("[data-sidebar-mobile-close]");
+  var sidebarStorageKey = "inpartner_sidebar_collapsed";
+  var lastFocusedBeforeSidebar = null;
+
+  function isDesktopViewport() {
+    return window.innerWidth >= 1024;
+  }
+
+  function isDesktopSidebarCollapsed() {
+    return desktopSidebar ? desktopSidebar.classList.contains("lg:hidden") : false;
+  }
+
+  function isWorkspaceMobileOpen() {
+    return workspaceMobileSidebar ? !workspaceMobileSidebar.classList.contains("hidden") : false;
+  }
+
+  function syncSidebarAria() {
+    if (!sidebarToggleBtn) return;
+    if (isDesktopViewport()) {
+      sidebarToggleBtn.setAttribute("aria-controls", "workspace-sidebar");
+      sidebarToggleBtn.setAttribute("aria-expanded", isDesktopSidebarCollapsed() ? "false" : "true");
+    } else {
+      sidebarToggleBtn.setAttribute("aria-controls", "workspace-mobile-sidebar");
+      sidebarToggleBtn.setAttribute("aria-expanded", isWorkspaceMobileOpen() ? "true" : "false");
+    }
+  }
+
+  function applyDesktopSidebarState(collapsed) {
+    if (!desktopSidebar) return;
+    desktopSidebar.classList.toggle("lg:flex", !collapsed);
+    desktopSidebar.classList.toggle("lg:hidden", collapsed);
+    syncSidebarAria();
+  }
+
+  function openWorkspaceMobileSidebar() {
+    if (!workspaceMobileSidebar) return;
+    lastFocusedBeforeSidebar = document.activeElement;
+    workspaceMobileSidebar.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    syncSidebarAria();
+    var closeBtn = workspaceMobileSidebar.querySelector("[data-sidebar-mobile-close]");
+    if (closeBtn && typeof closeBtn.focus === "function") {
+      closeBtn.focus();
+    }
+  }
+
+  function closeWorkspaceMobileSidebar(restoreFocus) {
+    if (!workspaceMobileSidebar || workspaceMobileSidebar.classList.contains("hidden")) return;
+    workspaceMobileSidebar.classList.add("hidden");
+    document.body.style.overflow = "";
+    syncSidebarAria();
+    if (restoreFocus) {
+      if (sidebarToggleBtn && !isDesktopViewport()) {
+        sidebarToggleBtn.focus();
+      } else if (lastFocusedBeforeSidebar && typeof lastFocusedBeforeSidebar.focus === "function") {
+        lastFocusedBeforeSidebar.focus();
+      }
+    }
+  }
+
+  if (desktopSidebar && sidebarToggleBtn) {
+    var initialCollapsed = false;
+    try {
+      initialCollapsed = window.localStorage.getItem(sidebarStorageKey) === "1";
+    } catch (_) {
+      initialCollapsed = false;
+    }
+    applyDesktopSidebarState(initialCollapsed);
+
+    sidebarToggleBtn.addEventListener("click", function () {
+      if (isDesktopViewport()) {
+        var nextCollapsed = !isDesktopSidebarCollapsed();
+        applyDesktopSidebarState(nextCollapsed);
+        try {
+          window.localStorage.setItem(sidebarStorageKey, nextCollapsed ? "1" : "0");
+        } catch (_) {}
+      } else {
+        if (isWorkspaceMobileOpen()) {
+          closeWorkspaceMobileSidebar(true);
+        } else {
+          openWorkspaceMobileSidebar();
+        }
+      }
+    });
+
+    window.addEventListener("resize", function () {
+      if (isDesktopViewport() && isWorkspaceMobileOpen()) {
+        workspaceMobileSidebar.classList.add("hidden");
+        document.body.style.overflow = "";
+      }
+      syncSidebarAria();
+    });
+  }
+
+  workspaceMobileCloseBtns.forEach(function (el) {
+    el.addEventListener("click", function () {
+      closeWorkspaceMobileSidebar(true);
+    });
+  });
+
+  if (workspaceMobileSidebar) {
+    workspaceMobileSidebar.querySelectorAll("a[href]").forEach(function (link) {
+      link.addEventListener("click", function () {
+        closeWorkspaceMobileSidebar(false);
+      });
+    });
+  }
 })();

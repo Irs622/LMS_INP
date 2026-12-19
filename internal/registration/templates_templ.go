@@ -133,7 +133,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"><div class=\"form-control w-full\"><label for=\"reg-fullname\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Nama Lengkap *</span></label> <input id=\"reg-fullname\" type=\"text\" name=\"full_name\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\"><div class=\"form-control w-full\"><label for=\"reg-fullname\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Nama Lengkap *</span></label> <input id=\"reg-fullname\" type=\"text\" name=\"full_name\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -146,7 +146,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" required class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"reg-email\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Email *</span></label> <input id=\"reg-email\" type=\"email\" name=\"email\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" required class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"reg-email\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Email *</span></label> <input id=\"reg-email\" type=\"email\" name=\"email\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -159,7 +159,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" required autocomplete=\"email\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"form-control w-full\"><label for=\"reg-org\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Instansi / Perusahaan</span></label> <input id=\"reg-org\" type=\"text\" name=\"organization_name\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" required autocomplete=\"email\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"form-control w-full\"><label for=\"reg-org\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Instansi / Perusahaan</span></label> <input id=\"reg-org\" type=\"text\" name=\"organization_name\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -172,7 +172,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"reg-phone\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Nomor Telepon / WhatsApp</span></label> <input id=\"reg-phone\" type=\"text\" name=\"phone\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"reg-phone\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Nomor Telepon / WhatsApp</span></label> <input id=\"reg-phone\" type=\"text\" name=\"phone\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -185,7 +185,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"input input-bordered w-full min-h-[44px]\"></div></div><div class=\"grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"form-control w-full\"><label for=\"reg-pass\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Kata Sandi (min. 8 karakter) *</span></label> <input id=\"reg-pass\" type=\"password\" name=\"password\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"reg-pass-confirm\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Konfirmasi Kata Sandi *</span></label> <input id=\"reg-pass-confirm\" type=\"password\" name=\"password_confirm\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div></div><div class=\"form-control w-full\"><label for=\"reg-notes\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Catatan Pendaftar (opsional)</span></label> <textarea id=\"reg-notes\" name=\"applicant_notes\" rows=\"2\" class=\"textarea textarea-bordered w-full\" placeholder=\"Program pelatihan yang ingin diikuti atau keterangan tambahan\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"input input-bordered w-full min-h-[44px]\"></div></div><div class=\"grid grid-cols-1 md:grid-cols-2 gap-4\"><div class=\"form-control w-full\"><label for=\"reg-pass\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Kata Sandi (min. 8 karakter) *</span></label> <input id=\"reg-pass\" type=\"password\" name=\"password\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"reg-pass-confirm\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Konfirmasi Kata Sandi *</span></label> <input id=\"reg-pass-confirm\" type=\"password\" name=\"password_confirm\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div></div><div class=\"form-control w-full\"><label for=\"reg-notes\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Catatan Pendaftar (opsional)</span></label> <textarea id=\"reg-notes\" name=\"applicant_notes\" rows=\"2\" class=\"textarea textarea-bordered w-full\" placeholder=\"Program pelatihan yang ingin diikuti atau keterangan tambahan\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -198,7 +198,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea></div><button type=\"submit\" class=\"btn btn-primary w-full min-h-[44px] mt-1 font-semibold\">Kirim Permohonan Pendaftaran</button></form><div class=\"border-t border-[#D5DFEC] pt-4 text-sm text-center text-[#334760]\">Sudah memiliki akun aktif? <a href=\"/login\" class=\"link link-primary font-semibold ml-1\">Masuk di sini</a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</textarea></div><button type=\"submit\" class=\"btn btn-primary w-full min-h-[44px] mt-1 font-semibold\">Kirim Permohonan Pendaftaran</button></form><div class=\"border-t border-[#D8E7F4] pt-4 text-sm text-center text-[#305473]\">Sudah memiliki akun aktif? <a href=\"/login\" class=\"link link-primary font-semibold ml-1\">Masuk di sini</a></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -246,7 +246,7 @@ func AdminRegistrationsPage(vm AdminListVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"flex flex-col gap-6\"><div><h1 class=\"text-2xl font-bold\">Persetujuan Registrasi Eksternal</h1><p class=\"text-sm text-base-content/70 mt-1\">Tinjau permohonan akun eksternal. Persetujuan akan mengaktifkan akun dan memberikan role Peserta tanpa mendaftarkan ke kursus secara otomatis.</p></div><form method=\"get\" action=\"/admin/registrations\" hx-get=\"/admin/registrations\" hx-target=\"#registrations-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#reg-loading\" class=\"inp-surface\"><div class=\"p-4 flex flex-wrap items-end gap-3\"><label class=\"form-control flex-1 min-w-56\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Cari Nama / Email / Instansi</span></div><input type=\"search\" name=\"q\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6\"><h1 class=\"inp-h1 text-[#0C2949]\">Persetujuan Registrasi <span class=\"inp-serif font-medium text-[#095CC3]\">Eksternal</span></h1><p class=\"text-sm text-[#305473] mt-1.5 max-w-3xl\">Tinjau permohonan akun eksternal. Persetujuan akan mengaktifkan akun dan memberikan role Peserta tanpa mendaftarkan ke kursus secara otomatis.</p></section><form method=\"get\" action=\"/admin/registrations\" hx-get=\"/admin/registrations\" hx-target=\"#registrations-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#reg-loading\" class=\"inp-surface\"><div class=\"p-4 flex flex-wrap items-end gap-3\"><label class=\"form-control flex-1 min-w-56\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Cari Nama / Email / Instansi</span></div><input type=\"search\" name=\"q\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -299,7 +299,7 @@ func AdminRegistrationsPage(vm AdminListVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, ">Semua Status</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm min-h-[40px]\">Terapkan</button> <span id=\"reg-loading\" class=\"htmx-indicator text-xs text-[#52657D]\">Memuat daftar registrasi...</span></div></form><div id=\"registrations-table\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, ">Semua Status</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm min-h-[44px]\">Terapkan</button> <span id=\"reg-loading\" class=\"htmx-indicator text-xs text-[#506981]\">Memuat daftar registrasi...</span></div></form><div id=\"registrations-table\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -380,12 +380,12 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div class=\"card bg-base-100 border border-base-300 shadow-sm overflow-hidden\"><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th>Pendaftar</th><th>Instansi &amp; Kontak</th><th>Catatan</th><th>Status</th><th>Tinjauan / Aksi</th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div class=\"inp-surface overflow-hidden\"><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th>Pendaftar</th><th>Instansi &amp; Kontak</th><th>Catatan</th><th>Status</th><th>Tinjauan / Aksi</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(vm.Items) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<tr><td colspan=\"5\" class=\"text-center py-8 text-[#52657D]\">Tidak ada permohonan registrasi untuk filter ini.</td></tr>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "<tr><td colspan=\"5\" class=\"text-center py-8 text-[#506981]\">Tidak ada permohonan registrasi untuk filter ini.</td></tr>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -404,20 +404,20 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</div><div class=\"text-xs text-base-content/70\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</div><div class=\"text-xs text-[#305473]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var19 string
 				templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(item.Email)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/registration/templates.templ`, Line: 197, Col: 64}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/registration/templates.templ`, Line: 197, Col: 58}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div><div class=\"text-xs text-[#52657D] mt-0.5\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div><div class=\"text-xs text-[#506981] mt-0.5\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -453,20 +453,20 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<div class=\"text-[#52657D]\">-</div>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<div class=\"text-[#506981]\">-</div>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
 				if item.Phone != "" {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<div class=\"text-xs text-base-content/70\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<div class=\"text-xs text-[#305473]\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var22 string
 					templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(item.Phone)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/registration/templates.templ`, Line: 207, Col: 65}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/registration/templates.templ`, Line: 207, Col: 59}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 					if templ_7745c5c3_Err != nil {
@@ -482,14 +482,14 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if item.ApplicantNotes != "" {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<p class=\"text-xs text-base-content/80 whitespace-pre-wrap\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "<p class=\"text-xs text-[#305473] whitespace-pre-wrap\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var23 string
 					templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(item.ApplicantNotes)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/registration/templates.templ`, Line: 212, Col: 92}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/registration/templates.templ`, Line: 212, Col: 86}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 					if templ_7745c5c3_Err != nil {
@@ -500,7 +500,7 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<span class=\"text-xs text-[#52657D]\">Tidak ada catatan</span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<span class=\"text-xs text-[#506981]\">Tidak ada catatan</span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

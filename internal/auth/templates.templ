@@ -38,7 +38,7 @@ templ LoginPage(email, errMsg, notice string) {
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<div class="form-control w-full">
 							<label for="login-email" class="label pt-0">
-								<span class="label-text font-semibold text-[#0F1E33]">Email</span>
+								<span class="label-text font-semibold text-[#0C2949]">Email</span>
 							</label>
 							<input
 								id="login-email"
@@ -54,7 +54,7 @@ templ LoginPage(email, errMsg, notice string) {
 
 						<div class="form-control w-full">
 							<label for="login-password" class="label pt-0">
-								<span class="label-text font-semibold text-[#0F1E33]">Kata Sandi</span>
+								<span class="label-text font-semibold text-[#0C2949]">Kata Sandi</span>
 							</label>
 							<input
 								id="login-password"
@@ -72,7 +72,7 @@ templ LoginPage(email, errMsg, notice string) {
 						</button>
 					</form>
 
-					<div class="border-t border-[#D5DFEC] pt-4 text-sm text-center text-[#334760]">
+					<div class="border-t border-[#D8E7F4] pt-4 text-sm text-center text-[#305473]">
 						Peserta eksternal belum memiliki akun?
 						<a href="/register" class="link link-primary font-semibold ml-1">Daftar di sini</a>
 					</div>
@@ -86,16 +86,16 @@ templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 	@web.BaseLayout("Ganti Kata Sandi") {
 		<div class="max-w-lg mx-auto mt-4">
 			<section class="inp-surface overflow-hidden">
-				<div class="bg-[#102E57] text-white px-6 py-5 border-b-2 border-[#C29938]">
+				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]">
 					<h1 class="text-xl font-bold">Ganti Kata Sandi</h1>
-					<p class="text-xs sm:text-sm text-white/80 mt-1">
+					<p class="text-xs sm:text-sm text-[#DFF1FE] mt-1">
 						Perbarui kata sandi akun Anda untuk menjaga keamanan akses.
 					</p>
 				</div>
 
 				<div class="p-6 flex flex-col gap-5">
 					if forced {
-						<div class="rounded-md border border-[#E5B94E] bg-[#FDF6E3] px-4 py-3 text-sm text-[#7A5205]" role="status">
+						<div class="rounded-md border border-[#C49A55] bg-[#FDF6E3] px-4 py-3 text-sm text-[#7A5205]" role="status">
 							Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.
 						</div>
 					}
@@ -116,7 +116,7 @@ templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<div class="form-control w-full">
 							<label for="cp-current" class="label pt-0">
-								<span class="label-text font-semibold text-[#0F1E33]">Kata Sandi Saat Ini</span>
+								<span class="label-text font-semibold text-[#0C2949]">Kata Sandi Saat Ini</span>
 							</label>
 							<input
 								id="cp-current"
@@ -130,7 +130,7 @@ templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 
 						<div class="form-control w-full">
 							<label for="cp-new" class="label pt-0">
-								<span class="label-text font-semibold text-[#0F1E33]">Kata Sandi Baru (minimal 8 karakter)</span>
+								<span class="label-text font-semibold text-[#0C2949]">Kata Sandi Baru (minimal 8 karakter)</span>
 							</label>
 							<input
 								id="cp-new"
@@ -145,7 +145,7 @@ templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 
 						<div class="form-control w-full">
 							<label for="cp-confirm" class="label pt-0">
-								<span class="label-text font-semibold text-[#0F1E33]">Konfirmasi Kata Sandi Baru</span>
+								<span class="label-text font-semibold text-[#0C2949]">Konfirmasi Kata Sandi Baru</span>
 							</label>
 							<input
 								id="cp-confirm"

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -60,6 +61,67 @@ func (p *Principal) HasAnyRole(codes ...string) bool {
 // IsAdmin reports whether the principal holds super_admin or learning_admin.
 func (p *Principal) IsAdmin() bool {
 	return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin)
+}
+
+// IsLearnerWorkspace reports whether the principal is a learner without admin or instructor roles.
+func (p *Principal) IsLearnerWorkspace() bool {
+	return p != nil && p.HasRole(RoleLearner) && !p.IsAdmin() && !p.HasRole(RoleInstructor)
+}
+
+// PrimaryRoleLabel returns the highest-privilege Indonesian display label for the principal.
+func (p *Principal) PrimaryRoleLabel() string {
+	switch {
+	case p.HasRole(RoleSuperAdmin):
+		return "Super Admin"
+	case p.HasRole(RoleLearningAdmin):
+		return "Admin Pembelajaran"
+	case p.HasRole(RoleInstructor):
+		return "Instruktur"
+	default:
+		return "Peserta"
+	}
+}
+
+// FirstName returns the first whitespace-delimited token of the user's full name.
+func (p *Principal) FirstName() string {
+	if p == nil {
+		return "Pengguna"
+	}
+	words := strings.Fields(strings.TrimSpace(p.FullName))
+	if len(words) == 0 {
+		return "Pengguna"
+	}
+	return words[0]
+}
+
+// UserInitials returns 1-2 uppercase ASCII initials derived from fullName for avatar badges.
+func UserInitials(fullName string) string {
+	words := strings.Fields(strings.TrimSpace(fullName))
+	if len(words) == 0 {
+		return "U"
+	}
+	var b strings.Builder
+	for _, w := range words {
+		for _, r := range w {
+			if r <= unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+				b.WriteRune(unicode.ToUpper(r))
+				break
+			}
+		}
+		if b.Len() == 2 {
+			break
+		}
+	}
+	if b.Len() == 1 && len(words) == 1 {
+		runes := []rune(words[0])
+		if len(runes) > 1 && runes[1] <= unicode.MaxASCII && (unicode.IsLetter(runes[1]) || unicode.IsDigit(runes[1])) {
+			b.WriteRune(unicode.ToUpper(runes[1]))
+		}
+	}
+	if b.Len() == 0 {
+		return "U"
+	}
+	return b.String()
 }
 
 // SessionResolver resolves an opaque raw session token into an active Principal.

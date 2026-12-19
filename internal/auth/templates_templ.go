@@ -134,7 +134,7 @@ func LoginPage(email, errMsg, notice string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\"><div class=\"form-control w-full\"><label for=\"login-email\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Email</span></label> <input id=\"login-email\" type=\"email\" name=\"email\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\"><div class=\"form-control w-full\"><label for=\"login-email\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Email</span></label> <input id=\"login-email\" type=\"email\" name=\"email\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -147,7 +147,7 @@ func LoginPage(email, errMsg, notice string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" required autocomplete=\"email\" placeholder=\"nama@perusahaan.co.id\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"login-password\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Kata Sandi</span></label> <input id=\"login-password\" type=\"password\" name=\"password\" required autocomplete=\"current-password\" placeholder=\"Masukkan kata sandi\" class=\"input input-bordered w-full min-h-[44px]\"></div><button type=\"submit\" class=\"btn btn-primary w-full min-h-[44px] mt-1 font-semibold\">Masuk ke Portal</button></form><div class=\"border-t border-[#D5DFEC] pt-4 text-sm text-center text-[#334760]\">Peserta eksternal belum memiliki akun? <a href=\"/register\" class=\"link link-primary font-semibold ml-1\">Daftar di sini</a></div></div></section></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\" required autocomplete=\"email\" placeholder=\"nama@perusahaan.co.id\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"login-password\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Kata Sandi</span></label> <input id=\"login-password\" type=\"password\" name=\"password\" required autocomplete=\"current-password\" placeholder=\"Masukkan kata sandi\" class=\"input input-bordered w-full min-h-[44px]\"></div><button type=\"submit\" class=\"btn btn-primary w-full min-h-[44px] mt-1 font-semibold\">Masuk ke Portal</button></form><div class=\"border-t border-[#D8E7F4] pt-4 text-sm text-center text-[#305473]\">Peserta eksternal belum memiliki akun? <a href=\"/register\" class=\"link link-primary font-semibold ml-1\">Daftar di sini</a></div></div></section></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -190,12 +190,12 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<div class=\"max-w-lg mx-auto mt-4\"><section class=\"inp-surface overflow-hidden\"><div class=\"bg-[#102E57] text-white px-6 py-5 border-b-2 border-[#C29938]\"><h1 class=\"text-xl font-bold\">Ganti Kata Sandi</h1><p class=\"text-xs sm:text-sm text-white/80 mt-1\">Perbarui kata sandi akun Anda untuk menjaga keamanan akses.</p></div><div class=\"p-6 flex flex-col gap-5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<div class=\"max-w-lg mx-auto mt-4\"><section class=\"inp-surface overflow-hidden\"><div class=\"bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]\"><h1 class=\"text-xl font-bold\">Ganti Kata Sandi</h1><p class=\"text-xs sm:text-sm text-[#DFF1FE] mt-1\">Perbarui kata sandi akun Anda untuk menjaga keamanan akses.</p></div><div class=\"p-6 flex flex-col gap-5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if forced {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"rounded-md border border-[#E5B94E] bg-[#FDF6E3] px-4 py-3 text-sm text-[#7A5205]\" role=\"status\">Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.</div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"rounded-md border border-[#C49A55] bg-[#FDF6E3] px-4 py-3 text-sm text-[#7A5205]\" role=\"status\">Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.</div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -251,7 +251,7 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\"><div class=\"form-control w-full\"><label for=\"cp-current\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Kata Sandi Saat Ini</span></label> <input id=\"cp-current\" type=\"password\" name=\"current_password\" required autocomplete=\"current-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"cp-new\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Kata Sandi Baru (minimal 8 karakter)</span></label> <input id=\"cp-new\" type=\"password\" name=\"new_password\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"cp-confirm\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0F1E33]\">Konfirmasi Kata Sandi Baru</span></label> <input id=\"cp-confirm\" type=\"password\" name=\"confirm_password\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"flex items-center justify-end gap-3 pt-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\"><div class=\"form-control w-full\"><label for=\"cp-current\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Kata Sandi Saat Ini</span></label> <input id=\"cp-current\" type=\"password\" name=\"current_password\" required autocomplete=\"current-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"cp-new\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Kata Sandi Baru (minimal 8 karakter)</span></label> <input id=\"cp-new\" type=\"password\" name=\"new_password\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"form-control w-full\"><label for=\"cp-confirm\" class=\"label pt-0\"><span class=\"label-text font-semibold text-[#0C2949]\">Konfirmasi Kata Sandi Baru</span></label> <input id=\"cp-confirm\" type=\"password\" name=\"confirm_password\" required minlength=\"8\" autocomplete=\"new-password\" class=\"input input-bordered w-full min-h-[44px]\"></div><div class=\"flex items-center justify-end gap-3 pt-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

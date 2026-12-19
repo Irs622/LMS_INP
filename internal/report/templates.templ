@@ -88,13 +88,13 @@ func settingLabel(key string) string {
 templ AdminReportsPage(vm AdminReportVM) {
 	@web.BaseLayout("Laporan Pembelajaran") {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Laporan &amp; Analitik Pembelajaran</h1>
-					<p class="text-sm text-base-content/70 mt-1">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p>
+					<h1 class="inp-h1 text-[#0C2949]">Laporan &amp; Analitik Pembelajaran</h1>
+					<p class="text-sm text-[#305473] mt-1">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p>
 				</div>
-				<a href={ templ.SafeURL(vm.ExportURL()) } class="btn btn-success btn-sm">Ekspor CSV</a>
-			</div>
+				<a href={ templ.SafeURL(vm.ExportURL()) } class="btn btn-success min-h-[44px]">Ekspor CSV</a>
+			</section>
 
 			<div class="grid grid-cols-2 md:grid-cols-4 gap-4">
 				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
@@ -189,13 +189,13 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 					</thead>
 					<tbody>
 						if len(vm.CourseRows) == 0 {
-							<tr><td colspan="5" class="text-center py-6 text-[#52657D]">Tidak ada data kursus.</td></tr>
+							<tr><td colspan="5" class="text-center py-6 text-[#506981]">Tidak ada data kursus.</td></tr>
 						} else {
 							for _, cr := range vm.CourseRows {
 								<tr>
 									<td>
 										<div class="font-medium">{ cr.CourseTitle }</div>
-										<div class="text-xs font-mono text-[#52657D]">{ cr.CourseCode }</div>
+										<div class="text-xs font-mono text-[#506981]">{ cr.CourseCode }</div>
 									</td>
 									<td>{ fmt.Sprintf("%d", cr.TotalEnrollments) }</td>
 									<td>{ fmt.Sprintf("%d (%.1f%%)", cr.CompletedCount, cr.CompletionRatePct) }</td>
@@ -226,17 +226,17 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 					</thead>
 					<tbody>
 						if len(vm.EnrollmentRows) == 0 {
-							<tr><td colspan="5" class="text-center py-8 text-[#52657D]">Tidak ada data enrollment sesuai filter.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-[#506981]">Tidak ada data enrollment sesuai filter.</td></tr>
 						} else {
 							for _, er := range vm.EnrollmentRows {
 								<tr>
 									<td>
 										<div class="font-medium">{ er.UserName }</div>
-										<div class="text-xs text-base-content/65">{ er.UserEmail }</div>
+										<div class="text-xs text-[#506981]">{ er.UserEmail }</div>
 									</td>
 									<td>
 										<div class="font-medium">{ er.CourseTitle }</div>
-										<div class="text-xs font-mono text-[#52657D]">{ er.CourseCode }</div>
+										<div class="text-xs font-mono text-[#506981]">{ er.CourseCode }</div>
 									</td>
 									<td><span class="badge badge-outline badge-xs">{ er.Status }</span></td>
 									<td class="text-xs">
@@ -250,7 +250,7 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 											<div class="font-mono">{ er.CertificateNumber }</div>
 											<span class="badge badge-ghost badge-xs">{ er.CertificateStatus }</span>
 										} else {
-											<span class="text-[#52657D]">-</span>
+											<span class="text-[#506981]">-</span>
 										}
 									</td>
 								</tr>
@@ -294,16 +294,16 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 templ InstructorReportPage(c course.Course, rep InstructorCourseReport) {
 	@web.BaseLayout("Laporan Kursus: " + c.Title) {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Laporan Kursus: { c.Title }</h1>
-					<p class="text-sm text-base-content/70 mt-1 font-mono">{ c.Code }</p>
+					<h1 class="inp-h1 text-[#0C2949]">Laporan Kursus: { c.Title }</h1>
+					<p class="text-sm text-[#506981] mt-1 font-mono">{ c.Code }</p>
 				</div>
-				<div class="flex gap-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-sm">Sertifikat Kursus</a>
-					<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-ghost btn-sm">Kembali ke Peserta</a>
+				<div class="flex flex-wrap gap-2">
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Sertifikat Kursus</a>
+					<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-ghost btn-sm min-h-[44px]">Kembali ke Peserta</a>
 				</div>
-			</div>
+			</section>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 				<div class="stat bg-base-100 border border-base-300 rounded-xl p-4">
@@ -334,10 +334,10 @@ templ InstructorReportPage(c course.Course, rep InstructorCourseReport) {
 templ AuditLogsPage(vm AuditLogsVM) {
 	@web.BaseLayout("Audit Log") {
 		<div class="flex flex-col gap-6">
-			<div>
-				<h1 class="text-2xl font-bold">Audit Log Sistem</h1>
-				<p class="text-sm text-base-content/70 mt-1">Catatan aktivitas sensitif dan administratif (append-only, hanya-baca).</p>
-			</div>
+			<section class="inp-page-header p-5 sm:p-6">
+				<h1 class="inp-h1 text-[#0C2949]">Audit Log Sistem</h1>
+				<p class="text-sm text-[#305473] mt-1">Catatan aktivitas sensitif dan administratif (append-only, hanya-baca).</p>
+			</section>
 
 			<form
 				method="get"
@@ -389,7 +389,7 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="6" class="text-center py-8 text-[#52657D]">Belum ada catatan audit.</td></tr>
+							<tr><td colspan="6" class="text-center py-8 text-[#506981]">Belum ada catatan audit.</td></tr>
 						} else {
 							for _, item := range vm.Items {
 								<tr>
@@ -397,7 +397,7 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 									<td>
 										<div class="font-medium">{ item.ActorName }</div>
 										if item.ActorEmail != "" {
-											<div class="text-[#52657D]">{ item.ActorEmail }</div>
+											<div class="text-[#506981]">{ item.ActorEmail }</div>
 										}
 									</td>
 									<td class="font-mono">{ item.Action }</td>
@@ -450,10 +450,10 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 	@web.BaseLayout("Pengaturan Sistem") {
 		<div class="max-w-3xl mx-auto flex flex-col gap-6">
-			<div>
-				<h1 class="text-2xl font-bold">Pengaturan Sistem</h1>
-				<p class="text-sm text-base-content/70 mt-1">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p>
-			</div>
+			<section class="inp-page-header p-5 sm:p-6">
+				<h1 class="inp-h1 text-[#0C2949]">Pengaturan <span class="inp-serif font-medium text-[#095CC3]">Sistem</span></h1>
+				<p class="text-sm text-[#305473] mt-1">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p>
+			</section>
 
 			if flash != "" {
 				<div class="alert alert-success text-sm"><span>{ flash }</span></div>

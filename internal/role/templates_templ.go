@@ -43,12 +43,12 @@ func RolesPage(roles []Role) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-surface p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#102E57]\">Manajemen Role dan Matriks RBAC</h1><p class=\"text-sm text-[#334760] mt-1\">Empat role tetap sistem dan rincian kewenangan yang ditegakkan oleh backend. Penugasan role dilakukan melalui menu Manajemen Pengguna.</p></div><a href=\"/admin/users\" class=\"btn btn-primary min-h-[44px]\">Kelola Role Pengguna</a></section><div class=\"grid grid-cols-1 md:grid-cols-2 gap-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Manajemen Role dan <span class=\"inp-serif font-medium text-[#095CC3]\">Matriks RBAC</span></h1><p class=\"text-sm text-[#305473] mt-1\">Empat role tetap sistem dan rincian kewenangan yang ditegakkan oleh backend. Penugasan role dilakukan melalui menu Manajemen Pengguna.</p></div><a href=\"/admin/users\" class=\"btn btn-primary min-h-[44px]\">Kelola Role Pengguna</a></section><div class=\"grid grid-cols-1 md:grid-cols-2 gap-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, r := range roles {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"inp-surface p-5 flex flex-col gap-2\"><div class=\"flex items-center justify-between gap-2\"><h2 class=\"text-base font-bold text-[#102E57]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"inp-surface p-5 flex flex-col gap-2\"><div class=\"flex items-center justify-between gap-2\"><h2 class=\"text-base font-bold text-[#0C2949]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -61,7 +61,7 @@ func RolesPage(roles []Role) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</h2><span class=\"badge bg-[#E8F0FB] text-[#123C78] border border-[#C8DAF5] font-semibold inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</h2><span class=\"badge bg-[#DFF1FE] text-[#064F95] border border-[#D8E7F4] font-semibold inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -74,7 +74,7 @@ func RolesPage(roles []Role) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span></div><p class=\"text-xs font-mono text-[#52657D]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</span></div><p class=\"text-xs font-mono text-[#506981]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -87,7 +87,7 @@ func RolesPage(roles []Role) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</p><p class=\"text-sm text-[#334760] leading-relaxed\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</p><p class=\"text-sm text-[#305473] leading-relaxed\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -105,7 +105,7 @@ func RolesPage(roles []Role) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div class=\"inp-surface overflow-hidden\"><div class=\"px-6 py-4 border-b border-[#D5DFEC]\"><h2 class=\"font-bold text-base text-[#102E57]\">Matriks Kewenangan Sistem</h2></div><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th>Kemampuan / Resource</th><th>Super Admin</th><th>Admin Pembelajaran</th><th>Instruktur</th><th>Peserta</th></tr></thead> <tbody><tr><td>Manajemen Role dan Pengaturan Sistem</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td></tr><tr><td>Manajemen User Non-Super Admin dan Approval Registrasi</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-info badge-sm\">Kelola</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td><td><span class=\"badge badge-ghost badge-sm\">Profil Sendiri</span></td></tr><tr><td>Kursus, Modul, Materi, Jadwal, dan Enrollment</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-info badge-sm\">Kelola</span></td><td><span class=\"badge badge-warning badge-sm\">Kursus Ditugaskan</span></td><td><span class=\"badge badge-ghost badge-sm\">Kursus Diikuti</span></td></tr><tr><td>Asesmen, Progres, Sertifikat, dan Laporan</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-info badge-sm\">Kelola</span></td><td><span class=\"badge badge-warning badge-sm\">Kursus Ditugaskan</span></td><td><span class=\"badge badge-ghost badge-sm\">Milik Sendiri</span></td></tr></tbody></table></div></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><div class=\"inp-surface overflow-hidden\"><div class=\"px-6 py-4 border-b border-[#D8E7F4]\"><h2 class=\"font-bold text-base text-[#0C2949]\">Matriks Kewenangan Sistem</h2></div><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th>Kemampuan / Resource</th><th>Super Admin</th><th>Admin Pembelajaran</th><th>Instruktur</th><th>Peserta</th></tr></thead> <tbody><tr><td>Manajemen Role dan Pengaturan Sistem</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td></tr><tr><td>Manajemen User Non-Super Admin dan Approval Registrasi</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-info badge-sm\">Kelola</span></td><td><span class=\"badge badge-ghost badge-sm\">Tidak</span></td><td><span class=\"badge badge-ghost badge-sm\">Profil Sendiri</span></td></tr><tr><td>Kursus, Modul, Materi, Jadwal, dan Enrollment</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-info badge-sm\">Kelola</span></td><td><span class=\"badge badge-warning badge-sm\">Kursus Ditugaskan</span></td><td><span class=\"badge badge-ghost badge-sm\">Kursus Diikuti</span></td></tr><tr><td>Asesmen, Progres, Sertifikat, dan Laporan</td><td><span class=\"badge badge-success badge-sm\">Penuh</span></td><td><span class=\"badge badge-info badge-sm\">Kelola</span></td><td><span class=\"badge badge-warning badge-sm\">Kursus Ditugaskan</span></td><td><span class=\"badge badge-ghost badge-sm\">Milik Sendiri</span></td></tr></tbody></table></div></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -28,19 +28,19 @@ func contentTypeLabel(t string) string {
 templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash string) {
 	@web.BaseLayout("Kurikulum: " + c.Title) {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Modul &amp; Materi: { c.Title }</h1>
-					<p class="text-sm text-base-content/70 mt-1 font-mono">{ c.Code }</p>
+					<h1 class="inp-h1 text-[#0C2949]">Modul &amp; Materi: { c.Title }</h1>
+					<p class="text-sm text-[#506981] mt-1 font-mono">{ c.Code }</p>
 				</div>
-				<div class="flex gap-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm">Kelola Asesmen</a>
+				<div class="flex flex-wrap gap-2">
+					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Asesmen</a>
 					if p := web.PrincipalFromContext(ctx); p != nil && p.IsAdmin() {
-						<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-outline btn-sm">Pengaturan Kursus</a>
+						<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Pengaturan Kursus</a>
 					}
-					<a href="/dashboard" class="btn btn-ghost btn-sm">Dashboard</a>
+					<a href="/dashboard" class="btn btn-ghost btn-sm min-h-[44px]">Dashboard</a>
 				</div>
-			</div>
+			</section>
 
 			if flash != "" {
 				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
@@ -71,10 +71,8 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 			</div>
 
 			if len(curriculum) == 0 {
-				<div class="card bg-base-100 border border-base-300">
-					<div class="card-body items-center text-center py-10 text-[#52657D]">
-						Belum ada modul pada kursus ini. Tambahkan modul pertama di atas.
-					</div>
+				<div class="inp-surface p-10 text-center text-[#506981]">
+					Belum ada modul pada kursus ini. Tambahkan modul pertama di atas.
 				</div>
 			} else {
 				for _, cm := range curriculum {
@@ -102,14 +100,14 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 							</div>
 
 							if len(cm.Lessons) == 0 {
-								<p class="text-xs text-[#52657D]">Belum ada pelajaran dalam modul ini.</p>
+								<p class="text-xs text-[#506981]">Belum ada pelajaran dalam modul ini.</p>
 							} else {
 								<div class="flex flex-col gap-2">
 									for _, l := range cm.Lessons {
-										<div class="flex flex-wrap items-center justify-between gap-3 border border-base-300 rounded-lg px-4 py-3">
+										<div class="flex flex-wrap items-center justify-between gap-3 border border-[#D8E7F4] rounded-lg px-4 py-3">
 											<div>
 												<div class="flex flex-wrap items-center gap-2">
-													<span class="text-xs font-mono text-[#52657D]">#{ fmt.Sprintf("%d", l.SortOrder) }</span>
+													<span class="text-xs font-mono text-[#506981]">#{ fmt.Sprintf("%d", l.SortOrder) }</span>
 													<span class="font-medium text-sm">{ l.Title }</span>
 													<span class="badge badge-outline badge-xs">{ contentTypeLabel(l.ContentType) }</span>
 													if l.IsMandatory {
@@ -147,19 +145,19 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in SaveLessonInput, errMsg, flash string) {
 	@web.BaseLayout("Kelola Pelajaran") {
 		<div class="max-w-3xl mx-auto flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">
+					<h1 class="inp-h1 text-[#0C2949]">
 						if existing == nil {
 							Tambah Pelajaran Baru
 						} else {
 							Ubah Pelajaran
 						}
 					</h1>
-					<p class="text-sm text-base-content/70 mt-1">{ c.Title } &rarr; { m.Title }</p>
+					<p class="text-sm text-[#305473] mt-1">{ c.Title } &rarr; { m.Title }</p>
 				</div>
-				<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-ghost btn-sm">Kembali ke Kurikulum</a>
-			</div>
+				<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline min-h-[44px]">Kembali ke Kurikulum</a>
+			</section>
 
 			if flash != "" {
 				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
@@ -246,7 +244,7 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 									<li class="flex flex-wrap items-center justify-between gap-3 border border-base-300 rounded-lg px-4 py-2 text-sm">
 										<div>
 											<div class="font-medium">{ mat.Title }</div>
-											<div class="text-xs text-[#52657D]">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
+											<div class="text-xs text-[#506981]">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
 										</div>
 										<div class="flex items-center gap-2">
 											<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="btn btn-outline btn-xs">Unduh</a>
@@ -259,7 +257,7 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 								}
 							</ul>
 						} else {
-							<p class="text-xs text-[#52657D]">Belum ada file lampiran pada pelajaran ini.</p>
+							<p class="text-xs text-[#506981]">Belum ada file lampiran pada pelajaran ini.</p>
 						}
 
 						<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/materials", existing.ID)) } enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end pt-3 border-t border-base-200">

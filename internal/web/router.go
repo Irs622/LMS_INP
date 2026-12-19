@@ -20,19 +20,87 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// DashboardStats holds optional role-scoped KPI summary counts rendered on /dashboard.
+// DashboardPendingReg represents an external registration awaiting admin review on /dashboard.
+type DashboardPendingReg struct {
+	ID             int64
+	ApplicantName  string
+	ApplicantEmail string
+	Organization   string
+	SubmittedAt    string
+}
+
+// DashboardAuditItem represents a recent audit log entry shown to super_admin on /dashboard.
+type DashboardAuditItem struct {
+	ActorName  string
+	Action     string
+	EntityType string
+	CreatedAt  string
+}
+
+// DashboardInstructorCourse summarizes an assigned course for instructors on /dashboard.
+type DashboardInstructorCourse struct {
+	CourseID          int64
+	Code              string
+	Title             string
+	Status            string
+	ActiveLearners    int
+	CompletedLearners int
+}
+
+// DashboardUpcomingSchedule summarizes an upcoming training session for instructors on /dashboard.
+type DashboardUpcomingSchedule struct {
+	ScheduleID    int64
+	CourseID      int64
+	CourseTitle   string
+	Title         string
+	DeliveryMode  string
+	StartsAt      string
+	EnrolledCount int
+}
+
+// DashboardLearnerCourse summarizes an enrolled course and mandatory lesson progress for learners on /dashboard.
+type DashboardLearnerCourse struct {
+	EnrollmentID     int64
+	CourseID         int64
+	CourseCode       string
+	CourseSlug       string
+	CourseTitle      string
+	Status           string
+	CompletedLessons int
+	TotalLessons     int
+	ProgressPct      int
+	ScheduleTitle    string
+}
+
+// DashboardStats holds optional role-scoped KPI summary counts and actionable rows rendered on /dashboard.
 type DashboardStats struct {
-	HasAdmin           bool
-	TotalUsers         int
-	PendingRegs        int
-	PublishedCourses   int
-	ActiveEnrollments  int
-	CompletedEnrolls   int
-	ActiveCertificates int
-	HasLearner         bool
-	LearnerCourses     int
-	LearnerCompleted   int
-	LearnerCerts       int
+	LoadError                   bool
+	HasAdmin                    bool
+	TotalUsers                  int
+	ActiveUsers                 int
+	PendingRegs                 int
+	PublishedCourses            int
+	DraftCourses                int
+	ActiveEnrollments           int
+	CompletedEnrolls            int
+	ActiveCertificates          int
+	FailedCertPDFs              int
+	UpcomingSchedules           int
+	RecentPendingRegs           []DashboardPendingReg
+	RecentAuditLogs             []DashboardAuditItem
+	HasInstructor               bool
+	InstructorCourseCount       int
+	InstructorActiveLearners    int
+	InstructorCompletedLearners int
+	InstructorUpcomingCount     int
+	InstructorCourses           []DashboardInstructorCourse
+	InstructorSchedules         []DashboardUpcomingSchedule
+	HasLearner                  bool
+	LearnerCourses              int
+	LearnerActive               int
+	LearnerCompleted            int
+	LearnerCerts                int
+	LearnerEnrolls              []DashboardLearnerCourse
 }
 
 // DashboardStatsProvider loads role-appropriate dashboard metrics without importing report from web.
@@ -114,6 +182,7 @@ func NewRouter(deps Dependencies) http.Handler {
 					stats = loaded
 				} else {
 					slog.Warn("load dashboard stats failed", "user_id", p.UserID, "error", err)
+					stats.LoadError = true
 				}
 			}
 			Render(w, r, http.StatusOK, DashboardPage(p, stats))

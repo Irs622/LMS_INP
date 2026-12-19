@@ -1,20 +1,28 @@
 package web
 
+import "strings"
+
 templ BaseLayout(title string) {
 	<!DOCTYPE html>
 	<html lang="id" data-theme="inpartner">
 		@siteHead(title, false)
 		<body
-			class="min-h-screen flex flex-col bg-base-200 text-base-content overflow-x-hidden"
+			class="min-h-screen flex flex-col bg-[#EFF9FF] text-[#0C2949] overflow-x-hidden"
 			hx-headers={ CSRFHeaderJSON(ctx) }
 		>
 			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
-			@siteHeader()
-			@mobileNavDrawer()
-			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
-				{ children... }
-			</main>
-			@siteFooter(false)
+			if p := PrincipalFromContext(ctx); p != nil {
+				@workspaceShell(title, p) {
+					{ children... }
+				}
+			} else {
+				@siteHeader()
+				@mobileNavDrawer()
+				<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
+					{ children... }
+				</main>
+				@siteFooter(false)
+			}
 		</body>
 	</html>
 }
@@ -47,12 +55,18 @@ templ CatalogLayout(title string) {
 			hx-headers={ CSRFHeaderJSON(ctx) }
 		>
 			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
-			@siteHeader()
-			@mobileNavDrawer()
-			<main id="main-content" tabindex="-1" class="flex-1 w-full bg-[#EFF9FF] min-w-0">
-				{ children... }
-			</main>
-			@siteFooter(false)
+			if p := PrincipalFromContext(ctx); p != nil {
+				@workspaceShell(title, p) {
+					{ children... }
+				}
+			} else {
+				@siteHeader()
+				@mobileNavDrawer()
+				<main id="main-content" tabindex="-1" class="flex-1 w-full bg-[#EFF9FF] min-w-0">
+					{ children... }
+				</main>
+				@siteFooter(false)
+			}
 		</body>
 	</html>
 }
@@ -363,4 +377,388 @@ templ drawerNavLink(href, label string) {
 	} else {
 		<a href={ templ.SafeURL(href) } class="inp-drawer-link">{ label }</a>
 	}
+}
+
+templ workspaceShell(title string, p *Principal) {
+	<div class="flex-1 flex min-w-0 bg-[#EFF9FF] text-[#0C2949]">
+		<aside
+			id="workspace-sidebar"
+			aria-label="Navigasi ruang kerja"
+			class="hidden lg:flex w-64 shrink-0 bg-white border-r border-[#D8E7F4] flex-col sticky top-0 h-screen"
+		>
+			@workspaceSidebarContent(p, false)
+		</aside>
+
+		<div
+			id="workspace-mobile-sidebar"
+			class="hidden fixed inset-0 z-50 lg:hidden"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Navigasi ruang kerja"
+		>
+			<div class="fixed inset-0 bg-[#0C2949]/60" data-sidebar-mobile-close></div>
+			<div class="relative flex h-full w-72 max-w-[85vw] flex-col bg-white text-[#0C2949] shadow-xl border-r border-[#D8E7F4]">
+				@workspaceSidebarContent(p, true)
+			</div>
+		</div>
+
+		<div class="flex-1 min-w-0 flex flex-col">
+			<header class="sticky top-0 z-30 bg-white border-b border-[#D8E7F4] h-16 min-h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+				<div class="flex items-center gap-2 min-w-0">
+					<button
+						type="button"
+						data-sidebar-toggle
+						aria-expanded="true"
+						aria-controls="workspace-sidebar"
+						aria-label="Buka atau tutup navigasi samping"
+						class="w-11 h-11 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0"
+					>
+						@wsIconSidebarToggle()
+					</button>
+					<nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sm min-w-0">
+						<a href="/dashboard" class="inline-flex items-center min-h-[44px] text-[#506981] hover:text-[#095CC3] font-semibold leading-5 shrink-0 transition-colors">
+							Ruang kerja
+						</a>
+						@wsIconBreadcrumbChevron()
+						<span class="text-[#0C2949] font-bold leading-5 truncate">{ title }</span>
+					</nav>
+				</div>
+
+				<div class="flex items-center gap-3 shrink-0">
+					<div class="relative" data-dropdown-root>
+						<button
+							type="button"
+							data-dropdown-toggle
+							aria-expanded="false"
+							aria-controls="workspace-user-menu"
+							class="min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2 hover:bg-[#EFF9FF] transition-colors"
+						>
+							<span class="w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
+								{ UserInitials(p.FullName) }
+							</span>
+							<span class="hidden sm:inline text-sm font-bold text-[#0C2949] leading-5 max-w-[160px] truncate">
+								{ p.FullName }
+							</span>
+							@wsIconUserChevron()
+						</button>
+						<div
+							id="workspace-user-menu"
+							data-dropdown-menu
+							class="hidden absolute right-0 top-[3.25rem] w-64 rounded-xl bg-white text-[#0C2949] border border-[#7A8FA8] shadow-lg p-2 z-50"
+						>
+							<div class="px-2.5 py-2 border-b border-[#D8E7F4] mb-1">
+								<p class="text-sm font-bold text-[#0C2949] truncate">{ p.FullName }</p>
+								<p class="text-xs text-[#506981] truncate">{ p.Email }</p>
+								<span class="inline-block mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#DFF1FE] text-[#064F95]">
+									{ p.PrimaryRoleLabel() } &middot; { CategoryLabel(p.Category) }
+								</span>
+							</div>
+							@dropdownNavLink("/profile", "Profil & Keamanan")
+							@dropdownNavLink("/profile/change-password", "Ganti Kata Sandi")
+							@dropdownNavLink("/", "Beranda Publik")
+							<div class="border-t border-[#D8E7F4] my-1.5"></div>
+							<form method="post" action="/logout">
+								<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
+								<button type="submit" class="w-full min-h-[44px] px-2.5 py-2 rounded-md text-left text-sm font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors">
+									Keluar
+								</button>
+							</form>
+						</div>
+					</div>
+				</div>
+			</header>
+
+			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1420px] px-4 sm:px-8 lg:px-10 py-6 lg:py-8 min-w-0">
+				{ children... }
+			</main>
+		</div>
+	</div>
+}
+
+templ workspaceSidebarContent(p *Principal, isMobile bool) {
+	<div class="h-16 min-h-16 px-4 border-b border-[#D8E7F4] flex items-center justify-between gap-2 shrink-0">
+		<a href="/dashboard" class="flex items-center gap-3 min-h-[44px] min-w-0">
+			@brandLogoMark(false)
+			<span class="text-base font-extrabold tracking-tight leading-6 truncate">
+				if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
+					<span class="text-[#0C2949]">{ lead } </span>
+					<span class="text-[#095CC3]">{ accent }</span>
+				} else {
+					<span class="text-[#0C2949]">{ lead }</span>
+				}
+			</span>
+		</a>
+		if isMobile {
+			<button
+				type="button"
+				data-sidebar-mobile-close
+				class="inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg bg-white hover:bg-[#DFF1FE] border border-[#7A8FA8] text-[#0C2949] text-xs font-bold shrink-0"
+			>
+				Tutup
+			</button>
+		}
+	</div>
+
+	<nav aria-label="Menu ruang kerja" class="flex-1 overflow-y-auto px-3 pt-6 pb-4 flex flex-col gap-5">
+		<div class="flex flex-col gap-1">
+			<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Utama</div>
+			@sidebarNavLink("/dashboard", "Dashboard", isSidebarLinkActive(CurrentPathFromContext(ctx), "/dashboard"), "dashboard")
+			@sidebarNavLink("/courses", "Katalog Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/courses"), "catalog")
+		</div>
+
+		if p.HasRole(RoleLearner) {
+			<div class="flex flex-col gap-1">
+				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Pembelajaran Saya</div>
+				@sidebarNavLink("/my-courses", "Kursus Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-courses"), "my-courses")
+				@sidebarNavLink("/my-progress", "Progres Belajar", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-progress"), "progress")
+				@sidebarNavLink("/my-certificates", "Sertifikat Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-certificates"), "certificate")
+			</div>
+		}
+
+		if p.HasRole(RoleInstructor) {
+			<div class="flex flex-col gap-1">
+				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Pengajaran</div>
+				@sidebarNavLink("/instructor/courses", "Kursus Diampu", isSidebarLinkActive(CurrentPathFromContext(ctx), "/instructor"), "teaching")
+			</div>
+		}
+
+		if p.IsAdmin() {
+			<div class="flex flex-col gap-1">
+				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Operasional Pelatihan</div>
+				@sidebarNavLink("/admin/courses", "Manajemen Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/courses"), "courses-manage")
+				@sidebarNavLink("/admin/schedules", "Jadwal & Absensi", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/schedules"), "schedule")
+				@sidebarNavLink("/admin/enrollments", "Enrollment", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/enrollments"), "enrollment")
+				@sidebarNavLink("/admin/certificates", "Sertifikat", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/certificates"), "certificate")
+			</div>
+
+			<div class="flex flex-col gap-1">
+				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Pengguna &amp; Pengawasan</div>
+				@sidebarNavLink("/admin/users", "Pengguna", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/users"), "users")
+				@sidebarNavLink("/admin/registrations", "Persetujuan Registrasi", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/registrations"), "registration")
+				@sidebarNavLink("/admin/reports", "Laporan & CSV", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/reports"), "report")
+				@sidebarNavLink("/admin/audit-logs", "Audit Log", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/audit-logs"), "audit")
+			</div>
+		}
+
+		if p.HasRole(RoleSuperAdmin) {
+			<div class="flex flex-col gap-1">
+				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Administrasi Sistem</div>
+				@sidebarNavLink("/admin/roles", "Role & RBAC", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/roles"), "roles")
+				@sidebarNavLink("/admin/settings", "Pengaturan Sistem", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/settings"), "settings")
+			</div>
+		}
+	</nav>
+
+	<div class="mt-auto px-5 pt-4 pb-5 shrink-0">
+		<a
+			href="/verify"
+			class="min-h-[44px] pt-2 border-t border-[#D8E7F4] flex items-center gap-2 text-sm font-semibold text-[#305473] hover:text-[#095CC3] leading-5 transition-colors"
+		>
+			@wsIconVerify()
+			<span>Verifikasi sertifikat</span>
+		</a>
+		<p class="pt-2 text-xs text-[#506981] leading-4">
+			{ BrandingFromContext(ctx).AppName } &middot; { p.PrimaryRoleLabel() }
+		</p>
+	</div>
+}
+
+func isSidebarLinkActive(currentPath, target string) bool {
+	if IsActivePath(currentPath, target) {
+		return true
+	}
+	if target == "/my-courses" && strings.HasPrefix(currentPath, "/learn/") {
+		return true
+	}
+	return false
+}
+
+func sidebarLinkAttrs(active bool) templ.Attributes {
+	if active {
+		return templ.Attributes{"aria-current": "page"}
+	}
+	return nil
+}
+
+templ sidebarNavLink(href, label string, active bool, icon string) {
+	<a
+		href={ templ.SafeURL(href) }
+		{ sidebarLinkAttrs(active)... }
+		class={
+			"min-h-[44px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors border-l-[3px]",
+			templ.KV("bg-[#DFF1FE] text-[#064F95] font-bold border-[#095CC3]", active),
+			templ.KV("text-[#305473] font-semibold hover:bg-[#EFF9FF] hover:text-[#0C2949] border-transparent", !active),
+		}
+	>
+		switch icon {
+		case "dashboard":
+			@wsIconDashboard()
+		case "catalog":
+			@wsIconCatalog()
+		case "my-courses":
+			@wsIconMyCourses()
+		case "progress":
+			@wsIconProgress()
+		case "certificate":
+			@wsIconCertificate()
+		case "teaching":
+			@wsIconTeaching()
+		case "courses-manage":
+			@wsIconCoursesManage()
+		case "schedule":
+			@wsIconSchedule()
+		case "enrollment":
+			@wsIconEnrollment()
+		case "users":
+			@wsIconUsers()
+		case "registration":
+			@wsIconRegistration()
+		case "report":
+			@wsIconReport()
+		case "audit":
+			@wsIconAudit()
+		case "roles":
+			@wsIconRoles()
+		case "settings":
+			@wsIconSettings()
+		}
+		<span class="truncate">{ label }</span>
+	</a>
+}
+
+templ wsIconDashboard() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<rect x="2" y="2" width="5" height="5" rx="1"></rect>
+		<rect x="9" y="2" width="5" height="5" rx="1"></rect>
+		<rect x="2" y="9" width="5" height="5" rx="1"></rect>
+		<rect x="9" y="9" width="5" height="5" rx="1"></rect>
+	</svg>
+}
+
+templ wsIconCatalog() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2.5 3.5A1.5 1.5 0 014 2h8a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0112 14H4a1.5 1.5 0 01-1.5-1.5v-9z"></path>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M5.5 2v12M8 5.5h3M8 8.5h3"></path>
+	</svg>
+}
+
+templ wsIconMyCourses() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2 3.5h4.5a2 2 0 011.5.75 2 2 0 011.5-.75H14v9H9.5a2 2 0 00-1.5.75 2 2 0 00-1.5-.75H2v-9z"></path>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M8 4.25v8.75"></path>
+	</svg>
+}
+
+templ wsIconProgress() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2.5 13.5h11M4.5 11V7.5M8 11V4.5M11.5 11V6"></path>
+	</svg>
+}
+
+templ wsIconCertificate() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<circle cx="8" cy="6" r="3.5"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l-1 5 3-1.5L11 14l-1-5"></path>
+	</svg>
+}
+
+templ wsIconTeaching() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<rect x="2" y="2.75" width="12" height="8" rx="1.25"></rect>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M5 13.25h6M8 10.75v2.5M4.75 6h4M4.75 8.25h6.5"></path>
+	</svg>
+}
+
+templ wsIconCoursesManage() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2 4.5a1.5 1.5 0 011.5-1.5h3l1.25 1.5H12.5A1.5 1.5 0 0114 6v5.5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-7z"></path>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M5.5 8.75h5"></path>
+	</svg>
+}
+
+templ wsIconSchedule() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.5"></rect>
+		<path stroke-linecap="round" d="M5.25 2v2.5M10.75 2v2.5M2.25 6.5h11.5"></path>
+	</svg>
+}
+
+templ wsIconEnrollment() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<rect x="3" y="2.5" width="10" height="11.25" rx="1.25"></rect>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path>
+	</svg>
+}
+
+templ wsIconUsers() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<circle cx="6.25" cy="5.5" r="2.25"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13a4 4 0 018 0"></path>
+		<circle cx="11.5" cy="6.25" r="1.5"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M11 9.5a2.75 2.75 0 012.75 2.75"></path>
+	</svg>
+}
+
+templ wsIconRegistration() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<circle cx="6.5" cy="5.5" r="2.5"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.25a4.25 4.25 0 018.5 0"></path>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M11.25 8l1.25 1.25 2.25-2.5"></path>
+	</svg>
+}
+
+templ wsIconReport() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2.5 13.25h11M4 10l2.75-3 2.5 2L12.5 5"></path>
+		<circle cx="12.5" cy="5" r="0.75" fill="currentColor"></circle>
+	</svg>
+}
+
+templ wsIconAudit() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<circle cx="8" cy="8" r="5.5"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M8 5v3.25l2.25 1.5"></path>
+	</svg>
+}
+
+templ wsIconRoles() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<circle cx="5.75" cy="8" r="2.75"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M8.5 8h5.25M11.5 8v2M13.25 8v1.5"></path>
+	</svg>
+}
+
+templ wsIconSettings() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"></path>
+		<circle cx="5.5" cy="4.5" r="1.25" fill="white"></circle>
+		<circle cx="10.25" cy="8" r="1.25" fill="white"></circle>
+		<circle cx="6.75" cy="11.5" r="1.25" fill="white"></circle>
+	</svg>
+}
+
+templ wsIconVerify() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M8 1.75L13 3.75v4c0 3.25-2.1 5.45-5 6.5-2.9-1.05-5-3.25-5-6.5v-4L8 1.75z"></path>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M5.75 8l1.5 1.5 3-3"></path>
+	</svg>
+}
+
+templ wsIconSidebarToggle() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.4" class="w-5 h-5" aria-hidden="true">
+		<rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect>
+		<path stroke-linecap="round" d="M7.5 3.5v13"></path>
+	</svg>
+}
+
+templ wsIconBreadcrumbChevron() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.3" class="w-3.5 h-3.5 text-[#506981] shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 3.5L8.75 7l-3.5 3.5"></path>
+	</svg>
+}
+
+templ wsIconUserChevron() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.3" class="w-3.5 h-3.5 text-[#0C2949] shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 5.25L7 8.75l3.5-3.5"></path>
+	</svg>
 }

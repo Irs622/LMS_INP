@@ -202,8 +202,8 @@
     background-color: var(--inp-navy-900);
     color: #ffffff;
     border: 1px solid var(--inp-navy-950);
-    border-top: 3px solid var(--inp-gold-500);
-    border-radius: 0.75rem;
+    border-top: 3px solid var(--inp-blue-700);
+    border-radius: 1rem;
   }
 
   .inp-hero-band :focus-visible {
@@ -211,10 +211,20 @@
     outline-offset: 2px;
   }
 
+  .inp-page-header {
+    background: linear-gradient(to right, var(--inp-sky-100), var(--inp-sky-50), #ffffff);
+    border: 1px solid var(--inp-border);
+    border-radius: 1rem;
+  }
+
   .inp-surface {
     background-color: var(--inp-bg-surface);
     border: 1px solid var(--inp-border);
-    border-radius: 0.75rem;
+    border-radius: 1rem;
+  }
+
+  .btn-outline {
+    border-color: var(--inp-border-ui);
   }
 
   .inp-tabular {
@@ -305,7 +315,7 @@
 
   .card {
     border-color: var(--inp-border);
-    border-radius: 0.75rem;
+    border-radius: 1rem;
     box-shadow: none;
   }
 

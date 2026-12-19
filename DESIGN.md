@@ -94,6 +94,12 @@ Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
 | `#84CFFF` di atas `#0C2949` (aksen biru langit di blok gelap) | `8.64:1` | `4.5:1` | Lulus AAA |
 | `#DFF1FE` di atas `#0C2949` (deskripsi di blok gelap/footer) | `12.70:1` | `4.5:1` | Lulus AAA |
 | `#CAD5E2` di atas `#0C2949` (teks kaki halaman di blok gelap) | `9.89:1` | `4.5:1` | Lulus AAA |
+| `#7A5205` di atas `#FDF6E3` (banner tindakan prioritas admin) | `6.41:1` | `4.5:1` | Lulus AA |
+| `#14532D` di atas `#ECFDF3` (badge status selesai) | `8.64:1` | `4.5:1` | Lulus AAA |
+| `#991B1B` di atas `#FEF2F2` (peringatan error & tombol keluar) | `7.60:1` | `4.5:1` | Lulus AAA |
+| `#7A8FA8` batas kontrol di atas `#EFF9FF` (non-teks) | `3.11:1` | `3.0:1` | Lulus UI 1.4.11 |
+| `#7A8FA8` batas kontrol di atas `#FFFFFF` (non-teks) | `3.32:1` | `3.0:1` | Lulus UI 1.4.11 |
+| `#095CC3` garis aktif & progress bar di atas `#DFF1FE` (non-teks) | `5.45:1` | `3.0:1` | Lulus UI 1.4.11 |
 
 ---
 
@@ -136,7 +142,49 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 
 ---
 
-## 6. Aturan Kebersihan UI & Copywriting (R-02, R-32, R-38)
+## 6. Workspace Shell & Dashboard Seluruh Role (`/dashboard`)
+
+Seluruh pengguna yang telah masuk (`super_admin`, `learning_admin`, `instructor`, `learner`) menggunakan `workspaceShell` terpadu agar navigasi, tipografi, dan palet warna konsisten dengan halaman beranda dan katalog. Pengunjung anonim tetap menggunakan `siteHeader` + `siteFooter` publik.
+
+### Struktur Shell
+- **Sidebar Kiri Desktop (`#workspace-sidebar`, `w-64`, `bg-white`, `border-r border-[#D8E7F4]`):** Terkunci pada `sticky top-0 h-screen` dengan tombol sembunyikan/tampilkan di topbar (`localStorage`) dan state tersinkronisasi untuk keyboard/screen reader. Menu dikelompokkan sesuai role aktif: *Utama*, *Pembelajaran Saya* (learner), *Pengajaran* (instructor), *Operasional Pelatihan* dan *Pengguna & Pengawasan* (admin), serta *Administrasi Sistem* (super admin).
+- **Drawer Mobile (`#workspace-mobile-sidebar`, `< 1024px`):** Terbuka melalui tombol `[data-sidebar-toggle]`, dapat ditutup lewat backdrop, tombol `Tutup`, klik tautan, maupun tombol `Escape` dengan pengembalian fokus ke pemicu.
+- **Topbar (`h-16`, `bg-white`, `border-b border-[#D8E7F4]`):** Tombol toggle sidebar (`44x44px`), breadcrumb `Ruang kerja > {title}`, serta dropdown akun (`#workspace-user-menu`, border `#7A8FA8`) berisi inisial `#095CC3`, nama, email, label role utama, tautan profil/ganti sandi/beranda publik, dan tombol keluar (`POST /logout` + CSRF).
+- **Kanvas Utama:** Latar `#EFF9FF`, lebar maksimum `max-w-[1420px]`, padding responsif `px-4 sm:px-8 lg:px-10 py-6 lg:py-8`.
+- **Header Halaman Interior (`.inp-page-header`) & Kartu (`.inp-surface`):** Seluruh halaman autentikasi, peserta, instruktur, dan admin memakai token warna `DESIGN.md` secara penuh (tanpa hex lama), radius `1rem` (`rounded-2xl`), batas tombol outline `#7A8FA8` (`>= 3.11:1` non-teks), serta header gradien terang `#DFF1FE` ke `#EFF9FF` ke `#FFFFFF` dengan penekanan `Source Serif 4` biru `#095CC3` yang seragam dengan beranda. Blok fokus gelap `.inp-hero-band` (halaman pengerjaan asesmen) memakai garis atas biru `#095CC3`, sedangkan aksen emas `#C49A55` hanya dipakai pada sertifikasi dan peringatan prioritas.
+- **Penanda Menu Aktif:** Bentuk `border-l-[3px] border-[#095CC3]`, latar `#DFF1FE`, teks `#064F95` tebal, dan `aria-current="page"`. Pemisah tautan footer sidebar (`Verifikasi sertifikat`) diseragamkan menggunakan `border-t border-[#D8E7F4]`.
+
+### Alasan Keputusan Desain Dashboard (R-31 & R-14)
+- **Band sambutan terang gradien (`#DFF1FE` ke `#EFF9FF` ke `#FFFFFF`):** Menjaga kesinambungan identitas visual langsung dengan hero landing page tanpa eyebrow pill berlebih di atas H1.
+- **Tipografi dua-nada (`Plus Jakarta Sans` + `Source Serif 4` biru):** Mengulang motif editorial beranda pada kalimat sambutan dan judul blok fokus setiap role.
+- **Satu blok fokus biru navy gelap (`#0C2949`) per dashboard:** Memberikan satu titik pusat perhatian utama (pembelajaran platform untuk admin, pengajaran untuk instruktur murni, atau progres belajar untuk peserta murni) tanpa membanjiri layar dengan kartu gelap.
+- **Aksen emas (`#C49A55` / `#FDF6E3` / `#7A5205`) terbatas:** Hanya digunakan pada garis atas kartu sertifikasi dan banner tindakan prioritas administrator (registrasi menunggu atau PDF sertifikat gagal).
+- **Komposisi asimetris 12 kolom dan daftar bergaris halus (`divide-y`):** Menghindari susunan kartu seragam dan kotak bertumpuk (*nested boxes*), sekaligus mendukung variasi ritme (`RHYTHM 2`) sesuai prioritas kerja tiap role.
+- **Data asli & state lengkap (R-17, R-27, R-38):** Seluruh metrik, antrean registrasi, audit log, daftar kursus, jadwal, dan progres materi wajib berasal dari query PostgreSQL nyata dengan tampilan kosong informatif dan banner error inline jika pemuatan gagal.
+
+### Relevansi Fungsional Ikon Workspace (R-04)
+- *Dashboard* (`wsIconDashboard`): empat kotak mewakili ringkasan lintas modul.
+- *Katalog Kursus* (`wsIconCatalog`): sampul katalog untuk direktori kursus.
+- *Kursus Saya* (`wsIconMyCourses`): buku terbuka untuk materi yang sedang dipelajari.
+- *Progres Belajar* (`wsIconProgress`): batang bertingkat untuk capaian materi wajib dan kuis.
+- *Sertifikat* (`wsIconCertificate`): medali berpita untuk dokumen kelulusan resmi.
+- *Kursus Diampu* (`wsIconTeaching`): papan presentasi untuk pengelolaan kelas instruktur.
+- *Manajemen Kursus* (`wsIconCoursesManage`): map kursus untuk pengaturan kurikulum dan publikasi.
+- *Jadwal & Absensi* (`wsIconSchedule`): kalender untuk sesi pelatihan dan presensi.
+- *Enrollment* (`wsIconEnrollment`): lembar daftar untuk kepesertaan kursus.
+- *Pengguna* (`wsIconUsers`): siluet akun majemuk untuk pengelolaan user.
+- *Persetujuan Registrasi* (`wsIconRegistration`): siluet akun bertanda centang untuk verifikasi pendaftar eksternal.
+- *Laporan & CSV* (`wsIconReport`): garis tren untuk analitik kelulusan dan ekspor data.
+- *Audit Log* (`wsIconAudit`): jam riwayat untuk jejak aktivitas sistem.
+- *Role & RBAC* (`wsIconRoles`): kunci untuk pengaturan hak akses empat role.
+- *Pengaturan Sistem* (`wsIconSettings`): bilah pengatur untuk konfigurasi aplikasi.
+- *Verifikasi sertifikat* (`wsIconVerify`): perisai centang untuk pemeriksaan keaslian dokumen.
+- *Toggle Sidebar* (`wsIconSidebarToggle`): bidang bersekat untuk membuka/menutup navigasi samping.
+- *Chevron Breadcrumb & Akun* (`wsIconBreadcrumbChevron`, `wsIconUserChevron`): penanda hierarki lokasi dan pemicu menu profil.
+
+---
+
+## 7. Aturan Kebersihan UI & Copywriting (R-02, R-32, R-38)
 
 - **Dilarang** memakai karakter em dash (`—`) di `.templ`, `.js`, maupun `.go` UI handler.
 - **Dilarang** menaruh `<script>` inline atau `onclick=` karena CSP menuntut `script-src 'self'`.

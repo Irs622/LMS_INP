@@ -31,11 +31,11 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 	@web.BaseLayout("Profil Saya") {
 		<div class="max-w-2xl mx-auto flex flex-col gap-6">
 			<section class="inp-surface overflow-hidden">
-				<div class="bg-[#102E57] text-white px-6 py-5 border-b-2 border-[#C29938] flex flex-wrap items-center justify-between gap-4">
+				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3] flex flex-wrap items-center justify-between gap-4">
 					<div>
-						<p class="text-xs font-semibold uppercase tracking-wider text-[#E5B94E]">Profil Pengguna</p>
+						<p class="text-xs font-semibold uppercase tracking-wider text-[#84CFFF]">Profil Pengguna</p>
 						<h1 class="text-xl font-bold text-white mt-1">Profil dan Keamanan Akun</h1>
-						<p class="text-xs sm:text-sm text-white/80 mt-0.5">{ u.Email }</p>
+						<p class="text-xs sm:text-sm text-[#DFF1FE] mt-0.5">{ u.Email }</p>
 					</div>
 					<a href="/profile/change-password" class="btn btn-sm min-h-[44px] bg-white/10 hover:bg-white/20 text-white border border-white/30">Ganti Kata Sandi</a>
 				</div>
@@ -52,25 +52,25 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 						<span class="badge badge-outline">Kategori: { web.CategoryLabel(u.Category) }</span>
 						<span class="badge badge-success badge-outline">Status: { web.StatusLabel(u.Status) }</span>
 						for _, code := range u.Roles {
-							<span class="badge bg-[#E8F0FB] text-[#123C78] border border-[#C8DAF5] font-semibold">{ web.RoleLabel(code) }</span>
+							<span class="badge bg-[#DFF1FE] text-[#064F95] border border-[#D8E7F4] font-semibold">{ web.RoleLabel(code) }</span>
 						}
 					</div>
 
-					<form method="post" action="/profile" class="flex flex-col gap-4 border-t border-[#D5DFEC] pt-4">
+					<form method="post" action="/profile" class="flex flex-col gap-4 border-t border-[#D8E7F4] pt-4">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<div class="form-control w-full">
-							<label for="prof-fullname" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Nama Lengkap *</span></label>
+							<label for="prof-fullname" class="label pt-0"><span class="label-text font-semibold text-[#0C2949]">Nama Lengkap *</span></label>
 							<input id="prof-fullname" type="text" name="full_name" value={ u.FullName } required class="input input-bordered w-full min-h-[44px]"/>
 						</div>
 
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div class="form-control w-full">
-								<label for="prof-org" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Instansi / Perusahaan</span></label>
+								<label for="prof-org" class="label pt-0"><span class="label-text font-semibold text-[#0C2949]">Instansi / Perusahaan</span></label>
 								<input id="prof-org" type="text" name="organization_name" value={ u.OrganizationName } class="input input-bordered w-full min-h-[44px]"/>
 							</div>
 
 							<div class="form-control w-full">
-								<label for="prof-phone" class="label pt-0"><span class="label-text font-semibold text-[#0F1E33]">Nomor Telepon</span></label>
+								<label for="prof-phone" class="label pt-0"><span class="label-text font-semibold text-[#0C2949]">Nomor Telepon</span></label>
 								<input id="prof-phone" type="text" name="phone" value={ u.Phone } class="input input-bordered w-full min-h-[44px]"/>
 							</div>
 						</div>
@@ -88,15 +88,15 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 templ AdminUsersPage(vm AdminListVM) {
 	@web.BaseLayout("Manajemen Pengguna") {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Manajemen Pengguna</h1>
-					<p class="text-sm text-base-content/70 mt-1">
+					<h1 class="inp-h1 text-[#0C2949]">Manajemen <span class="inp-serif font-medium text-[#095CC3]">Pengguna</span></h1>
+					<p class="text-sm text-[#305473] mt-1">
 						Kelola pengguna internal dan eksternal, tetapkan role, serta kontrol status aktivasi dan penangguhan.
 					</p>
 				</div>
-				<a href="/admin/users/new" class="btn btn-primary btn-sm">+ Tambah Pengguna Internal</a>
-			</div>
+				<a href="/admin/users/new" class="btn btn-primary min-h-[44px]">+ Tambah Pengguna Internal</a>
+			</section>
 
 			<form
 				method="get"
@@ -130,8 +130,8 @@ templ AdminUsersPage(vm AdminListVM) {
 							<option value="suspended" selected?={ vm.Filter.Status == "suspended" }>Ditangguhkan</option>
 						</select>
 					</label>
-					<button type="submit" class="btn btn-primary btn-sm min-h-[40px]">Terapkan</button>
-					<span id="users-loading" class="htmx-indicator text-xs text-[#52657D]">Memuat pengguna...</span>
+					<button type="submit" class="btn btn-primary btn-sm min-h-[44px]">Terapkan</button>
+					<span id="users-loading" class="htmx-indicator text-xs text-[#506981]">Memuat pengguna...</span>
 				</div>
 			</form>
 
@@ -166,7 +166,7 @@ templ UsersTablePartial(vm AdminListVM) {
 					<tbody>
 						if len(vm.Items) == 0 {
 							<tr>
-								<td colspan="5" class="text-center py-8 text-[#52657D]">
+								<td colspan="5" class="text-center py-8 text-[#506981]">
 									Tidak ada pengguna yang cocok dengan filter.
 								</td>
 							</tr>
@@ -280,10 +280,10 @@ templ UsersTablePartial(vm AdminListVM) {
 templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg string) {
 	@web.BaseLayout("Tambah Pengguna Internal") {
 		<div class="max-w-xl mx-auto flex flex-col gap-6">
-			<div class="flex items-center justify-between">
-				<h1 class="text-2xl font-bold">Tambah Pengguna Internal</h1>
-				<a href="/admin/users" class="btn btn-ghost btn-sm">Kembali</a>
-			</div>
+			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
+				<h1 class="inp-h1 text-[#0C2949]">Tambah <span class="inp-serif font-medium text-[#095CC3]">Pengguna Internal</span></h1>
+				<a href="/admin/users" class="btn btn-outline min-h-[44px]">Kembali</a>
+			</section>
 
 			if errMsg != "" {
 				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
@@ -317,18 +317,18 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Kata Sandi Sementara (min. 8 karakter) *</span></div>
 							<input type="password" name="temp_password" required minlength="8" class="input input-bordered w-full"/>
-							<div class="label"><span class="label-text-alt text-[#52657D]">Pengguna akan diminta mengganti kata sandi ini saat login pertama.</span></div>
+							<div class="label"><span class="label-text-alt text-[#506981]">Pengguna akan diminta mengganti kata sandi ini saat login pertama.</span></div>
 						</label>
 
 						<div class="form-control">
 							<div class="label"><span class="label-text font-medium">Tetapkan Role *</span></div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								for _, r := range roles {
-									<label class="label cursor-pointer justify-start gap-3 border border-base-300 rounded-lg px-3 py-2">
+									<label class="label cursor-pointer justify-start gap-3 border border-[#D8E7F4] rounded-lg px-3 py-2">
 										<input type="checkbox" name="roles" value={ r.Code } checked?={ slices.Contains(in.Roles, r.Code) } class="checkbox checkbox-primary checkbox-sm"/>
 										<div>
 											<div class="text-sm font-medium">{ r.Name }</div>
-											<div class="text-xs text-[#52657D]">{ r.Code }</div>
+											<div class="text-xs text-[#506981]">{ r.Code }</div>
 										</div>
 									</label>
 								}
@@ -349,13 +349,13 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 	@web.BaseLayout("Ubah Pengguna") {
 		<div class="max-w-xl mx-auto flex flex-col gap-6">
-			<div class="flex items-center justify-between">
+			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Ubah Data Pengguna</h1>
-					<p class="text-sm text-base-content/70 mt-1">{ u.Email } ({ web.CategoryLabel(u.Category) })</p>
+					<h1 class="inp-h1 text-[#0C2949]">Ubah <span class="inp-serif font-medium text-[#095CC3]">Data Pengguna</span></h1>
+					<p class="text-sm text-[#305473] mt-1">{ u.Email } ({ web.CategoryLabel(u.Category) })</p>
 				</div>
-				<a href="/admin/users" class="btn btn-ghost btn-sm">Kembali</a>
-			</div>
+				<a href="/admin/users" class="btn btn-outline min-h-[44px]">Kembali</a>
+			</section>
 
 			if flash != "" {
 				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
@@ -388,11 +388,11 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 							<div class="label"><span class="label-text font-medium">Role Pengguna *</span></div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								for _, r := range roles {
-									<label class="label cursor-pointer justify-start gap-3 border border-base-300 rounded-lg px-3 py-2">
+									<label class="label cursor-pointer justify-start gap-3 border border-[#D8E7F4] rounded-lg px-3 py-2">
 										<input type="checkbox" name="roles" value={ r.Code } checked?={ slices.Contains(u.Roles, r.Code) } class="checkbox checkbox-primary checkbox-sm"/>
 										<div>
 											<div class="text-sm font-medium">{ r.Name }</div>
-											<div class="text-xs text-[#52657D]">{ r.Code }</div>
+											<div class="text-xs text-[#506981]">{ r.Code }</div>
 										</div>
 									</label>
 								}

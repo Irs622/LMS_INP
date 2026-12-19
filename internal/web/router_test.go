@@ -354,3 +354,335 @@ type stubSessionResolver struct {
 func (s stubSessionResolver) ResolveSession(context.Context, string) (*Principal, error) {
 	return s.principal, nil
 }
+
+type stubDashboardStatsProvider struct {
+	stats DashboardStats
+	err   error
+}
+
+func (s stubDashboardStatsProvider) GetDashboardStats(context.Context, *Principal) (DashboardStats, error) {
+	if s.err != nil {
+		return DashboardStats{}, s.err
+	}
+	return s.stats, nil
+}
+
+func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
+	if got := UserInitials("Peserta Internal"); got != "PI" {
+		t.Fatalf("UserInitials('Peserta Internal') = %q, want PI", got)
+	}
+	if got := UserInitials("irsal"); got != "IR" {
+		t.Fatalf("UserInitials('irsal') = %q, want IR", got)
+	}
+	if got := UserInitials(""); got != "U" {
+		t.Fatalf("UserInitials('') = %q, want U", got)
+	}
+
+	makeRouter := func(p *Principal, statsProvider DashboardStatsProvider) http.Handler {
+		if p != nil && p.CSRFToken == "" {
+			p.CSRFToken = strings.Repeat("x", 64)
+		}
+		return NewRouter(Dependencies{
+			Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+			AppEnv:            "test",
+			SessionCookieName: "inpartner_session",
+			DB:                stubPinger{},
+			SessionResolver:   stubSessionResolver{principal: p},
+			DashboardStats:    statsProvider,
+		})
+	}
+	getDashboard := func(t *testing.T, h http.Handler) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/dashboard", nil)
+		req.AddCookie(&http.Cookie{Name: "inpartner_session", Value: "tok"})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /dashboard: expected 200, got %d", rec.Code)
+		}
+		return rec.Body.String()
+	}
+
+	t.Run("pure learner with active course", func(t *testing.T) {
+		learner := &Principal{
+			UserID:    11,
+			Email:     "learner@inpartner.co.id",
+			FullName:  "Irsal Shydiq",
+			Category:  "internal",
+			Status:    "active",
+			Roles:    []string{RoleLearner},
+		}
+		if !learner.IsLearnerWorkspace() {
+			t.Fatal("expected IsLearnerWorkspace() == true for pure learner")
+		}
+		if learner.PrimaryRoleLabel() != "Peserta" || learner.FirstName() != "Irsal" {
+			t.Fatalf("unexpected learner helpers: role=%q first=%q", learner.PrimaryRoleLabel(), learner.FirstName())
+		}
+
+		body := getDashboard(t, makeRouter(learner, stubDashboardStatsProvider{
+			stats: DashboardStats{
+				HasLearner:       true,
+				LearnerCourses:   2,
+				LearnerActive:    1,
+				LearnerCompleted: 1,
+				LearnerCerts:     1,
+				LearnerEnrolls: []DashboardLearnerCourse{
+					{
+						EnrollmentID:     1,
+						CourseID:         42,
+						CourseCode:       "AI-101",
+						CourseTitle:      "AI untuk Operasional",
+						Status:           "active",
+						CompletedLessons: 3,
+						TotalLessons:     5,
+						ProgressPct:      60,
+						ScheduleTitle:    "Batch Januari",
+					},
+				},
+			},
+		}))
+		for _, want := range []string{
+			`id="workspace-sidebar"`,
+			`id="workspace-mobile-sidebar"`,
+			`id="workspace-user-menu"`,
+			"Halo, Irsal.",
+			"Lanjutkan belajar hari ini.",
+			"Pembelajaran Saya",
+			"Verifikasi sertifikat",
+			"AI untuk Operasional",
+			"/learn/courses/42",
+			"3/5 materi (60%)",
+			"IS",
+			`name="csrf_token"`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("learner dashboard missing %q", want)
+			}
+		}
+		for _, forbid := range []string{"Operasional Pelatihan", "Administrasi Sistem", "Kursus Diampu"} {
+			if strings.Contains(body, forbid) {
+				t.Fatalf("learner dashboard must not contain %q", forbid)
+			}
+		}
+	})
+
+	t.Run("pure learner empty state", func(t *testing.T) {
+		learner := &Principal{
+			UserID:    14,
+			Email:     "ext@mitra.co.id",
+			FullName:  "Nadia Kusuma",
+			Category:  "external",
+			Status:    "active",
+			Roles:    []string{RoleLearner},
+		}
+		body := getDashboard(t, makeRouter(learner, stubDashboardStatsProvider{
+			stats: DashboardStats{HasLearner: true},
+		}))
+		for _, want := range []string{
+			"Anda belum terdaftar pada kursus mana pun saat ini.",
+			"Jelajahi katalog kursus",
+			"Peserta &middot; Eksternal",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("learner empty dashboard missing %q", want)
+			}
+		}
+	})
+
+	t.Run("pure instructor", func(t *testing.T) {
+		instructor := &Principal{
+			UserID:    13,
+			Email:     "inst@inpartner.co.id",
+			FullName:  "Budi Santoso",
+			Category:  "internal",
+			Status:    "active",
+			Roles:    []string{RoleInstructor},
+		}
+		if instructor.IsLearnerWorkspace() {
+			t.Fatal("expected IsLearnerWorkspace() == false for instructor")
+		}
+		body := getDashboard(t, makeRouter(instructor, stubDashboardStatsProvider{
+			stats: DashboardStats{
+				HasInstructor:               true,
+				InstructorCourseCount:       1,
+				InstructorActiveLearners:    8,
+				InstructorCompletedLearners: 3,
+				InstructorUpcomingCount:     1,
+				InstructorCourses: []DashboardInstructorCourse{
+					{
+						CourseID:          7,
+						Code:              "FIN-201",
+						Title:             "Literasi Keuangan Tim",
+						Status:            "published",
+						ActiveLearners:    8,
+						CompletedLearners: 3,
+					},
+				},
+				InstructorSchedules: []DashboardUpcomingSchedule{
+					{
+						ScheduleID:    19,
+						CourseID:      7,
+						CourseTitle:   "Literasi Keuangan Tim",
+						Title:         "Sesi Pembuka",
+						DeliveryMode:  "online",
+						StartsAt:      "20 Jan 2027, 09:00",
+						EnrolledCount: 8,
+					},
+				},
+			},
+		}))
+		for _, want := range []string{
+			`id="workspace-sidebar"`,
+			"Kelas dan sesi mengajar Anda.",
+			"Pengajaran",
+			"/instructor/courses",
+			"Literasi Keuangan Tim",
+			"/manage/courses/7/curriculum",
+			"/manage/courses/7/assessments",
+			"/instructor/courses/7/participants",
+			"/manage/schedules/19/attendance",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("instructor dashboard missing %q", want)
+			}
+		}
+		for _, forbid := range []string{"Operasional Pelatihan", "Administrasi Sistem", "Pengguna &amp; Pengawasan"} {
+			if strings.Contains(body, forbid) {
+				t.Fatalf("instructor dashboard must not contain %q", forbid)
+			}
+		}
+	})
+
+	t.Run("learning_admin", func(t *testing.T) {
+		admin := &Principal{
+			UserID:    12,
+			Email:     "admin@inpartner.co.id",
+			FullName:  "Admin Pembelajaran",
+			Category:  "internal",
+			Status:    "active",
+			Roles:    []string{RoleLearningAdmin, RoleLearner},
+		}
+		if admin.IsLearnerWorkspace() {
+			t.Fatal("expected IsLearnerWorkspace() == false for learning_admin")
+		}
+		body := getDashboard(t, makeRouter(admin, stubDashboardStatsProvider{
+			stats: DashboardStats{
+				HasAdmin:           true,
+				TotalUsers:         25,
+				ActiveUsers:        22,
+				PendingRegs:        2,
+				PublishedCourses:   6,
+				DraftCourses:       1,
+				ActiveEnrollments:  14,
+				CompletedEnrolls:   9,
+				ActiveCertificates: 7,
+				UpcomingSchedules:  3,
+				RecentPendingRegs: []DashboardPendingReg{
+					{
+						ID:             101,
+						ApplicantName:  "Siti Rahma",
+						ApplicantEmail: "siti@mitra.co.id",
+						Organization:   "PT Mitra Sejahtera",
+						SubmittedAt:    "18 Des 2026",
+					},
+				},
+			},
+		}))
+		for _, want := range []string{
+			`id="workspace-sidebar"`,
+			"Operasional pelatihan hari ini.",
+			"Operasional Pelatihan",
+			"Pengguna &amp; Pengawasan",
+			"Tindakan Prioritas",
+			"Siti Rahma",
+			"/admin/registrations?status=pending",
+			"/admin/courses",
+			"/admin/schedules",
+			"/admin/reports",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("learning_admin dashboard missing %q", want)
+			}
+		}
+		for _, forbid := range []string{"Administrasi Sistem", "Tata Kelola Super Admin", "Aktivitas Audit Terbaru", "/admin/settings", "/admin/roles"} {
+			if strings.Contains(body, forbid) {
+				t.Fatalf("learning_admin dashboard must not contain %q", forbid)
+			}
+		}
+	})
+
+	t.Run("super_admin", func(t *testing.T) {
+		super := &Principal{
+			UserID:    1,
+			Email:     "super@inpartner.co.id",
+			FullName:  "Raka Pratama",
+			Category:  "internal",
+			Status:    "active",
+			Roles:    []string{RoleSuperAdmin},
+		}
+		body := getDashboard(t, makeRouter(super, stubDashboardStatsProvider{
+			stats: DashboardStats{
+				HasAdmin:       true,
+				FailedCertPDFs: 1,
+				RecentAuditLogs: []DashboardAuditItem{
+					{
+						ActorName:  "Raka Pratama",
+						Action:     "settings.update",
+						EntityType: "system_settings",
+						CreatedAt:  "19 Des 10:15",
+					},
+				},
+			},
+		}))
+		for _, want := range []string{
+			`id="workspace-sidebar"`,
+			"Kendali sistem dan tata kelola.",
+			"Administrasi Sistem",
+			"Role &amp; RBAC",
+			"Pengaturan Sistem",
+			"Aktivitas Audit Terbaru",
+			"settings.update",
+			"Tata Kelola Super Admin",
+			"1 berkas PDF sertifikat gagal dibuat",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("super_admin dashboard missing %q", want)
+			}
+		}
+	})
+
+	t.Run("stats load error banner", func(t *testing.T) {
+		learner := &Principal{
+			UserID:    15,
+			Email:     "err@inpartner.co.id",
+			FullName:  "Peserta Uji",
+			Category:  "internal",
+			Status:    "active",
+			Roles:    []string{RoleLearner},
+		}
+		body := getDashboard(t, makeRouter(learner, stubDashboardStatsProvider{
+			err: errors.New("db timeout"),
+		}))
+		for _, want := range []string{
+			`role="alert"`,
+			"Sebagian metrik dashboard tidak dapat dimuat saat ini.",
+			"Muat ulang",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("error dashboard missing %q", want)
+			}
+		}
+	})
+
+	t.Run("anonymous landing page has no workspace sidebar", func(t *testing.T) {
+		h := newTestRouter(stubPinger{}, false)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /: expected 200, got %d", rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), `id="workspace-sidebar"`) {
+			t.Fatal("anonymous landing page must not render workspace-sidebar")
+		}
+	})
+}

@@ -68,13 +68,13 @@ func scheduleStatusLabel(s string) string {
 templ AdminSchedulesPage(vm AdminSchedulesVM) {
 	@web.BaseLayout("Jadwal Pelatihan") {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Manajemen Jadwal Pelatihan</h1>
-					<p class="text-sm text-base-content/70 mt-1">Atur jadwal pelaksanaan, instruktur, kuota peserta, dan pencatatan kehadiran.</p>
+					<h1 class="inp-h1 text-[#0C2949]">Manajemen <span class="inp-serif font-medium text-[#095CC3]">Jadwal Pelatihan</span></h1>
+					<p class="text-sm text-[#305473] mt-1">Atur jadwal pelaksanaan, instruktur, kuota peserta, dan pencatatan kehadiran.</p>
 				</div>
-				<a href="/admin/schedules/new" class="btn btn-primary btn-sm">+ Buat Jadwal</a>
-			</div>
+				<a href="/admin/schedules/new" class="btn btn-primary min-h-[44px]">+ Buat Jadwal</a>
+			</section>
 
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
@@ -140,7 +140,7 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="5" class="text-center py-8 text-[#52657D]">Belum ada jadwal pelatihan.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-[#506981]">Belum ada jadwal pelatihan.</td></tr>
 						} else {
 							for _, sc := range vm.Items {
 								<tr>
@@ -214,16 +214,16 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course, instructors []course.InstructorInfo, errMsg string) {
 	@web.BaseLayout("Form Jadwal Pelatihan") {
 		<div class="max-w-2xl mx-auto flex flex-col gap-6">
-			<div class="flex items-center justify-between">
-				<h1 class="text-2xl font-bold">
+			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
+				<h1 class="inp-h1 text-[#0C2949]">
 					if existing == nil {
 						Buat Jadwal Pelatihan
 					} else {
 						Ubah Jadwal Pelatihan
 					}
 				</h1>
-				<a href="/admin/schedules" class="btn btn-ghost btn-sm">Kembali</a>
-			</div>
+				<a href="/admin/schedules" class="btn btn-outline min-h-[44px]">Kembali</a>
+			</section>
 
 			if errMsg != "" {
 				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
@@ -329,13 +329,13 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 	@web.BaseLayout("Absensi Pelatihan") {
 		<div class="flex flex-col gap-6">
-			<div class="flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="text-2xl font-bold">Absensi: { sc.Title }</h1>
-					<p class="text-sm text-base-content/70 mt-1">{ sc.CourseTitle } &bull; { sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</p>
+					<h1 class="inp-h1 text-[#0C2949]">Absensi: { sc.Title }</h1>
+					<p class="text-sm text-[#305473] mt-1">{ sc.CourseTitle } &bull; { sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</p>
 				</div>
-				<a href="/dashboard" class="btn btn-ghost btn-sm">Kembali</a>
-			</div>
+				<a href="/dashboard" class="btn btn-outline min-h-[44px]">Kembali</a>
+			</section>
 
 			if flash != "" {
 				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
@@ -353,7 +353,7 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 						</thead>
 						<tbody>
 							if len(rows) == 0 {
-								<tr><td colspan="3" class="text-center py-8 text-[#52657D]">Belum ada peserta terdaftar pada kursus ini.</td></tr>
+								<tr><td colspan="3" class="text-center py-8 text-[#506981]">Belum ada peserta terdaftar pada kursus ini.</td></tr>
 							} else {
 								for _, row := range rows {
 									<tr>
