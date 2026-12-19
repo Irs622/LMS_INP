@@ -1367,7 +1367,7 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</div></div><div class=\"flex-1 min-w-0 flex flex-col\"><header class=\"sticky top-0 z-30 bg-white border-b border-[#D8E7F4] h-16 min-h-16 px-4 sm:px-6 flex items-center justify-between gap-4\"><div class=\"flex items-center gap-2 min-w-0\"><button type=\"button\" data-sidebar-toggle aria-expanded=\"true\" aria-controls=\"workspace-sidebar\" aria-label=\"Buka atau tutup navigasi samping\" class=\"w-11 h-11 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</div></div><div class=\"flex-1 min-w-0 flex flex-col\"><header class=\"sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#D8E7F4] h-16 min-h-16\"><div class=\"w-full px-4 sm:px-6 h-full flex items-center justify-between gap-4\"><div class=\"flex items-center gap-2 min-w-0\"><button type=\"button\" data-sidebar-toggle aria-expanded=\"true\" aria-controls=\"workspace-sidebar\" aria-label=\"Buka atau tutup navigasi samping\" class=\"w-10 h-10 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1390,33 +1390,33 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		var templ_7745c5c3_Var52 string
 		templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 424, Col: 71}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 425, Col: 72}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "</span></nav></div><div class=\"flex items-center gap-3 shrink-0\"><div class=\"relative\" data-dropdown-root><button type=\"button\" data-dropdown-toggle aria-expanded=\"false\" aria-controls=\"workspace-user-menu\" class=\"min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2 hover:bg-[#EFF9FF] transition-colors\"><span class=\"w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "</span></nav></div><div class=\"flex items-center gap-3 shrink-0\"><div class=\"relative\" data-dropdown-root><button type=\"button\" data-dropdown-toggle aria-expanded=\"false\" aria-controls=\"workspace-user-menu\" class=\"min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2.5 hover:bg-[#EFF9FF] transition-colors\"><span class=\"w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var53 string
 		templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(UserInitials(p.FullName))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 438, Col: 34}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 439, Col: 35}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "</span> <span class=\"hidden sm:inline text-sm font-bold text-[#0C2949] leading-5 max-w-[160px] truncate\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "</span> <span class=\"hidden sm:inline text-sm font-bold text-[#0C2949] leading-5 max-w-[220px] truncate\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var54 string
 		templ_7745c5c3_Var54, templ_7745c5c3_Err = templ.JoinStringErrs(p.FullName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 441, Col: 20}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 442, Col: 21}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var54))
 		if templ_7745c5c3_Err != nil {
@@ -1437,7 +1437,7 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		var templ_7745c5c3_Var55 string
 		templ_7745c5c3_Var55, templ_7745c5c3_Err = templ.JoinStringErrs(p.FullName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 451, Col: 73}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 452, Col: 74}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var55))
 		if templ_7745c5c3_Err != nil {
@@ -1450,7 +1450,7 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		var templ_7745c5c3_Var56 string
 		templ_7745c5c3_Var56, templ_7745c5c3_Err = templ.JoinStringErrs(p.Email)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 452, Col: 60}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 453, Col: 61}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var56))
 		if templ_7745c5c3_Err != nil {
@@ -1463,7 +1463,7 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		var templ_7745c5c3_Var57 string
 		templ_7745c5c3_Var57, templ_7745c5c3_Err = templ.JoinStringErrs(p.PrimaryRoleLabel())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 454, Col: 31}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 455, Col: 32}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var57))
 		if templ_7745c5c3_Err != nil {
@@ -1476,7 +1476,7 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		var templ_7745c5c3_Var58 string
 		templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinStringErrs(CategoryLabel(p.Category))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 454, Col: 70}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 455, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
 		if templ_7745c5c3_Err != nil {
@@ -1505,13 +1505,13 @@ func workspaceShell(title string, p *Principal) templ.Component {
 		var templ_7745c5c3_Var59 string
 		templ_7745c5c3_Var59, templ_7745c5c3_Err = templruntime.NewAttributeExpression(CSRFTokenFromContext(ctx)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 462, Col: 80}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 463, Col: 81}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var59)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "\"> <button type=\"submit\" class=\"w-full min-h-[44px] px-2.5 py-2 rounded-md text-left text-sm font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors\">Keluar</button></form></div></div></div></header><main id=\"main-content\" tabindex=\"-1\" class=\"flex-1 w-full max-w-[1420px] px-4 sm:px-8 lg:px-10 py-6 lg:py-8 min-w-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "\"> <button type=\"submit\" class=\"w-full min-h-[44px] px-2.5 py-2 rounded-md text-left text-sm font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors\">Keluar</button></form></div></div></div></div></header><main id=\"main-content\" tabindex=\"-1\" class=\"flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 min-w-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1593,7 +1593,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			var templ_7745c5c3_Var62 string
 			templ_7745c5c3_Var62, templ_7745c5c3_Err = templ.JoinStringErrs(lead)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 503, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 505, Col: 40}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var62))
 			if templ_7745c5c3_Err != nil {
@@ -1606,7 +1606,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			var templ_7745c5c3_Var63 string
 			templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.JoinStringErrs(accent)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 504, Col: 42}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 506, Col: 42}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var63))
 			if templ_7745c5c3_Err != nil {
@@ -1624,7 +1624,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			var templ_7745c5c3_Var64 string
 			templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinStringErrs(lead)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 506, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 508, Col: 40}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
 			if templ_7745c5c3_Err != nil {
@@ -1645,7 +1645,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "</div><nav aria-label=\"Menu ruang kerja\" class=\"flex-1 overflow-y-auto px-3 pt-6 pb-4 flex flex-col gap-5\"><div class=\"flex flex-col gap-1\"><div class=\"px-3 pb-1 text-xs font-bold text-[#506981] leading-4\">Utama</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "</div><nav aria-label=\"Menu ruang kerja\" class=\"flex-1 overflow-y-auto px-3 pt-4 pb-3 flex flex-col gap-4\"><div class=\"flex flex-col gap-0.5\"><div class=\"px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4\">Utama</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1662,7 +1662,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if p.HasRole(RoleLearner) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "<div class=\"flex flex-col gap-1\"><div class=\"px-3 pb-1 text-xs font-bold text-[#506981] leading-4\">Pembelajaran Saya</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "<div class=\"flex flex-col gap-0.5\"><div class=\"px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4\">Pembelajaran Saya</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1684,7 +1684,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			}
 		}
 		if p.HasRole(RoleInstructor) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "<div class=\"flex flex-col gap-1\"><div class=\"px-3 pb-1 text-xs font-bold text-[#506981] leading-4\">Pengajaran</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "<div class=\"flex flex-col gap-0.5\"><div class=\"px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4\">Pengajaran</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1698,7 +1698,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			}
 		}
 		if p.IsAdmin() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "<div class=\"flex flex-col gap-1\"><div class=\"px-3 pb-1 text-xs font-bold text-[#506981] leading-4\">Operasional Pelatihan</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "<div class=\"flex flex-col gap-0.5\"><div class=\"px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4\">Operasional Pelatihan</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1718,7 +1718,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "</div><div class=\"flex flex-col gap-1\"><div class=\"px-3 pb-1 text-xs font-bold text-[#506981] leading-4\">Pengguna &amp; Pengawasan</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "</div><div class=\"flex flex-col gap-0.5\"><div class=\"px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4\">Pengguna &amp; Pengawasan</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1744,7 +1744,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 			}
 		}
 		if p.HasRole(RoleSuperAdmin) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 139, "<div class=\"flex flex-col gap-1\"><div class=\"px-3 pb-1 text-xs font-bold text-[#506981] leading-4\">Administrasi Sistem</div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 139, "<div class=\"flex flex-col gap-0.5\"><div class=\"px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4\">Administrasi Sistem</div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1761,7 +1761,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "</nav><div class=\"mt-auto px-5 pt-4 pb-5 shrink-0\"><a href=\"/verify\" class=\"min-h-[44px] pt-2 border-t border-[#D8E7F4] flex items-center gap-2 text-sm font-semibold text-[#305473] hover:text-[#095CC3] leading-5 transition-colors\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "</nav><div class=\"mt-auto px-3 pt-3 pb-4 border-t border-[#D8E7F4] shrink-0\"><a href=\"/verify\" class=\"px-3 min-h-[44px] rounded-lg hover:bg-[#EFF9FF] flex items-center gap-2.5 text-sm font-semibold text-[#305473] hover:text-[#095CC3] leading-5 transition-colors\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1769,14 +1769,14 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<span>Verifikasi sertifikat</span></a><p class=\"pt-2 text-xs text-[#506981] leading-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<span>Verifikasi sertifikat</span></a><p class=\"px-3 pt-2 text-xs text-[#506981] leading-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var65 string
 		templ_7745c5c3_Var65, templ_7745c5c3_Err = templ.JoinStringErrs(BrandingFromContext(ctx).AppName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 580, Col: 37}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 582, Col: 37}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var65))
 		if templ_7745c5c3_Err != nil {
@@ -1789,7 +1789,7 @@ func workspaceSidebarContent(p *Principal, isMobile bool) templ.Component {
 		var templ_7745c5c3_Var66 string
 		templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(p.PrimaryRoleLabel())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 580, Col: 71}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 582, Col: 71}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var66))
 		if templ_7745c5c3_Err != nil {
@@ -1848,7 +1848,7 @@ func sidebarNavLink(href, label string, active bool, icon string) templ.Componen
 			var templ_7745c5c3_Var68 string
 			templ_7745c5c3_Var68, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(href)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 604, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 606, Col: 28}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var68)
 			if templ_7745c5c3_Err != nil {
@@ -1866,9 +1866,9 @@ func sidebarNavLink(href, label string, active bool, icon string) templ.Componen
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var69 = []any{"min-h-[44px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors border-l-[3px]",
-				templ.KV("bg-[#DFF1FE] text-[#064F95] font-bold border-[#095CC3]", active),
-				templ.KV("text-[#305473] font-semibold hover:bg-[#EFF9FF] hover:text-[#0C2949] border-transparent", !active),
+			var templ_7745c5c3_Var69 = []any{"min-h-[44px] lg:min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors",
+				templ.KV("bg-[#DFF1FE] text-[#064F95] font-bold", active),
+				templ.KV("text-[#305473] font-medium hover:bg-[#EFF9FF] hover:text-[#0C2949]", !active),
 			}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var69...)
 			if templ_7745c5c3_Err != nil {
@@ -1985,7 +1985,7 @@ func sidebarNavLink(href, label string, active bool, icon string) templ.Componen
 		var templ_7745c5c3_Var71 string
 		templ_7745c5c3_Var71, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 644, Col: 32}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/layout.templ`, Line: 646, Col: 32}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var71))
 		if templ_7745c5c3_Err != nil {

@@ -404,72 +404,74 @@ templ workspaceShell(title string, p *Principal) {
 		</div>
 
 		<div class="flex-1 min-w-0 flex flex-col">
-			<header class="sticky top-0 z-30 bg-white border-b border-[#D8E7F4] h-16 min-h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-				<div class="flex items-center gap-2 min-w-0">
-					<button
-						type="button"
-						data-sidebar-toggle
-						aria-expanded="true"
-						aria-controls="workspace-sidebar"
-						aria-label="Buka atau tutup navigasi samping"
-						class="w-11 h-11 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0"
-					>
-						@wsIconSidebarToggle()
-					</button>
-					<nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sm min-w-0">
-						<a href="/dashboard" class="inline-flex items-center min-h-[44px] text-[#506981] hover:text-[#095CC3] font-semibold leading-5 shrink-0 transition-colors">
-							Ruang kerja
-						</a>
-						@wsIconBreadcrumbChevron()
-						<span class="text-[#0C2949] font-bold leading-5 truncate">{ title }</span>
-					</nav>
-				</div>
-
-				<div class="flex items-center gap-3 shrink-0">
-					<div class="relative" data-dropdown-root>
+			<header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#D8E7F4] h-16 min-h-16">
+				<div class="w-full px-4 sm:px-6 h-full flex items-center justify-between gap-4">
+					<div class="flex items-center gap-2 min-w-0">
 						<button
 							type="button"
-							data-dropdown-toggle
-							aria-expanded="false"
-							aria-controls="workspace-user-menu"
-							class="min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2 hover:bg-[#EFF9FF] transition-colors"
+							data-sidebar-toggle
+							aria-expanded="true"
+							aria-controls="workspace-sidebar"
+							aria-label="Buka atau tutup navigasi samping"
+							class="w-10 h-10 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0"
 						>
-							<span class="w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
-								{ UserInitials(p.FullName) }
-							</span>
-							<span class="hidden sm:inline text-sm font-bold text-[#0C2949] leading-5 max-w-[160px] truncate">
-								{ p.FullName }
-							</span>
-							@wsIconUserChevron()
+							@wsIconSidebarToggle()
 						</button>
-						<div
-							id="workspace-user-menu"
-							data-dropdown-menu
-							class="hidden absolute right-0 top-[3.25rem] w-64 rounded-xl bg-white text-[#0C2949] border border-[#7A8FA8] shadow-lg p-2 z-50"
-						>
-							<div class="px-2.5 py-2 border-b border-[#D8E7F4] mb-1">
-								<p class="text-sm font-bold text-[#0C2949] truncate">{ p.FullName }</p>
-								<p class="text-xs text-[#506981] truncate">{ p.Email }</p>
-								<span class="inline-block mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#DFF1FE] text-[#064F95]">
-									{ p.PrimaryRoleLabel() } &middot; { CategoryLabel(p.Category) }
+						<nav aria-label="Breadcrumb" class="flex items-center gap-2 text-sm min-w-0">
+							<a href="/dashboard" class="inline-flex items-center min-h-[44px] text-[#506981] hover:text-[#095CC3] font-semibold leading-5 shrink-0 transition-colors">
+								Ruang kerja
+							</a>
+							@wsIconBreadcrumbChevron()
+							<span class="text-[#0C2949] font-bold leading-5 truncate">{ title }</span>
+						</nav>
+					</div>
+
+					<div class="flex items-center gap-3 shrink-0">
+						<div class="relative" data-dropdown-root>
+							<button
+								type="button"
+								data-dropdown-toggle
+								aria-expanded="false"
+								aria-controls="workspace-user-menu"
+								class="min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2.5 hover:bg-[#EFF9FF] transition-colors"
+							>
+								<span class="w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
+									{ UserInitials(p.FullName) }
 								</span>
+								<span class="hidden sm:inline text-sm font-bold text-[#0C2949] leading-5 max-w-[220px] truncate">
+									{ p.FullName }
+								</span>
+								@wsIconUserChevron()
+							</button>
+							<div
+								id="workspace-user-menu"
+								data-dropdown-menu
+								class="hidden absolute right-0 top-[3.25rem] w-64 rounded-xl bg-white text-[#0C2949] border border-[#7A8FA8] shadow-lg p-2 z-50"
+							>
+								<div class="px-2.5 py-2 border-b border-[#D8E7F4] mb-1">
+									<p class="text-sm font-bold text-[#0C2949] truncate">{ p.FullName }</p>
+									<p class="text-xs text-[#506981] truncate">{ p.Email }</p>
+									<span class="inline-block mt-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#DFF1FE] text-[#064F95]">
+										{ p.PrimaryRoleLabel() } &middot; { CategoryLabel(p.Category) }
+									</span>
+								</div>
+								@dropdownNavLink("/profile", "Profil & Keamanan")
+								@dropdownNavLink("/profile/change-password", "Ganti Kata Sandi")
+								@dropdownNavLink("/", "Beranda Publik")
+								<div class="border-t border-[#D8E7F4] my-1.5"></div>
+								<form method="post" action="/logout">
+									<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
+									<button type="submit" class="w-full min-h-[44px] px-2.5 py-2 rounded-md text-left text-sm font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors">
+										Keluar
+									</button>
+								</form>
 							</div>
-							@dropdownNavLink("/profile", "Profil & Keamanan")
-							@dropdownNavLink("/profile/change-password", "Ganti Kata Sandi")
-							@dropdownNavLink("/", "Beranda Publik")
-							<div class="border-t border-[#D8E7F4] my-1.5"></div>
-							<form method="post" action="/logout">
-								<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
-								<button type="submit" class="w-full min-h-[44px] px-2.5 py-2 rounded-md text-left text-sm font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition-colors">
-									Keluar
-								</button>
-							</form>
 						</div>
 					</div>
 				</div>
 			</header>
 
-			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1420px] px-4 sm:px-8 lg:px-10 py-6 lg:py-8 min-w-0">
+			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 min-w-0">
 				@globalHTMXErrorBanner()
 				{ children... }
 			</main>
@@ -518,16 +520,16 @@ templ workspaceSidebarContent(p *Principal, isMobile bool) {
 		}
 	</div>
 
-	<nav aria-label="Menu ruang kerja" class="flex-1 overflow-y-auto px-3 pt-6 pb-4 flex flex-col gap-5">
-		<div class="flex flex-col gap-1">
-			<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Utama</div>
+	<nav aria-label="Menu ruang kerja" class="flex-1 overflow-y-auto px-3 pt-4 pb-3 flex flex-col gap-4">
+		<div class="flex flex-col gap-0.5">
+			<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4">Utama</div>
 			@sidebarNavLink("/dashboard", "Dashboard", isSidebarLinkActive(CurrentPathFromContext(ctx), "/dashboard"), "dashboard")
 			@sidebarNavLink("/courses", "Katalog Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/courses"), "catalog")
 		</div>
 
 		if p.HasRole(RoleLearner) {
-			<div class="flex flex-col gap-1">
-				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Pembelajaran Saya</div>
+			<div class="flex flex-col gap-0.5">
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4">Pembelajaran Saya</div>
 				@sidebarNavLink("/my-courses", "Kursus Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-courses"), "my-courses")
 				@sidebarNavLink("/my-progress", "Progres Belajar", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-progress"), "progress")
 				@sidebarNavLink("/my-certificates", "Sertifikat Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-certificates"), "certificate")
@@ -535,23 +537,23 @@ templ workspaceSidebarContent(p *Principal, isMobile bool) {
 		}
 
 		if p.HasRole(RoleInstructor) {
-			<div class="flex flex-col gap-1">
-				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Pengajaran</div>
+			<div class="flex flex-col gap-0.5">
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4">Pengajaran</div>
 				@sidebarNavLink("/instructor/courses", "Kursus Diampu", isSidebarLinkActive(CurrentPathFromContext(ctx), "/instructor"), "teaching")
 			</div>
 		}
 
 		if p.IsAdmin() {
-			<div class="flex flex-col gap-1">
-				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Operasional Pelatihan</div>
+			<div class="flex flex-col gap-0.5">
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4">Operasional Pelatihan</div>
 				@sidebarNavLink("/admin/courses", "Manajemen Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/courses"), "courses-manage")
 				@sidebarNavLink("/admin/schedules", "Jadwal & Absensi", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/schedules"), "schedule")
 				@sidebarNavLink("/admin/enrollments", "Enrollment", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/enrollments"), "enrollment")
 				@sidebarNavLink("/admin/certificates", "Sertifikat", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/certificates"), "certificate")
 			</div>
 
-			<div class="flex flex-col gap-1">
-				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Pengguna &amp; Pengawasan</div>
+			<div class="flex flex-col gap-0.5">
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4">Pengguna &amp; Pengawasan</div>
 				@sidebarNavLink("/admin/users", "Pengguna", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/users"), "users")
 				@sidebarNavLink("/admin/registrations", "Persetujuan Registrasi", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/registrations"), "registration")
 				@sidebarNavLink("/admin/reports", "Laporan & CSV", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/reports"), "report")
@@ -560,23 +562,23 @@ templ workspaceSidebarContent(p *Principal, isMobile bool) {
 		}
 
 		if p.HasRole(RoleSuperAdmin) {
-			<div class="flex flex-col gap-1">
-				<div class="px-3 pb-1 text-xs font-bold text-[#506981] leading-4">Administrasi Sistem</div>
+			<div class="flex flex-col gap-0.5">
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#506981] leading-4">Administrasi Sistem</div>
 				@sidebarNavLink("/admin/roles", "Role & RBAC", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/roles"), "roles")
 				@sidebarNavLink("/admin/settings", "Pengaturan Sistem", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/settings"), "settings")
 			</div>
 		}
 	</nav>
 
-	<div class="mt-auto px-5 pt-4 pb-5 shrink-0">
+	<div class="mt-auto px-3 pt-3 pb-4 border-t border-[#D8E7F4] shrink-0">
 		<a
 			href="/verify"
-			class="min-h-[44px] pt-2 border-t border-[#D8E7F4] flex items-center gap-2 text-sm font-semibold text-[#305473] hover:text-[#095CC3] leading-5 transition-colors"
+			class="px-3 min-h-[44px] rounded-lg hover:bg-[#EFF9FF] flex items-center gap-2.5 text-sm font-semibold text-[#305473] hover:text-[#095CC3] leading-5 transition-colors"
 		>
 			@wsIconVerify()
 			<span>Verifikasi sertifikat</span>
 		</a>
-		<p class="pt-2 text-xs text-[#506981] leading-4">
+		<p class="px-3 pt-2 text-xs text-[#506981] leading-4">
 			{ BrandingFromContext(ctx).AppName } &middot; { p.PrimaryRoleLabel() }
 		</p>
 	</div>
@@ -604,9 +606,9 @@ templ sidebarNavLink(href, label string, active bool, icon string) {
 		href={ templ.SafeURL(href) }
 		{ sidebarLinkAttrs(active)... }
 		class={
-			"min-h-[44px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors border-l-[3px]",
-			templ.KV("bg-[#DFF1FE] text-[#064F95] font-bold border-[#095CC3]", active),
-			templ.KV("text-[#305473] font-semibold hover:bg-[#EFF9FF] hover:text-[#0C2949] border-transparent", !active),
+			"min-h-[44px] lg:min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors",
+			templ.KV("bg-[#DFF1FE] text-[#064F95] font-bold", active),
+			templ.KV("text-[#305473] font-medium hover:bg-[#EFF9FF] hover:text-[#0C2949]", !active),
 		}
 	>
 		switch icon {
