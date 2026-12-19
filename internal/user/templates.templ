@@ -3,10 +3,22 @@ package user
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"inpartner-lms/internal/role"
 	"inpartner-lms/internal/web"
 )
+
+func formatDateID(t time.Time) string {
+	months := [...]string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+	local := t.Local()
+	m := int(local.Month())
+	mon := ""
+	if m >= 1 && m <= 12 {
+		mon = months[m]
+	}
+	return fmt.Sprintf("%02d %s %d", local.Day(), mon, local.Year())
+}
 
 type AdminListVM struct {
 	Items    []UserItem
@@ -29,57 +41,200 @@ func (v AdminListVM) TotalPages() int {
 
 templ ProfilePage(u UserItem, errMsg, flash string) {
 	@web.BaseLayout("Profil Saya") {
-		<div class="max-w-2xl mx-auto flex flex-col gap-6">
-			<section class="inp-surface overflow-hidden">
-				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3] flex flex-wrap items-center justify-between gap-4">
-					<div>
-						<p class="text-xs font-semibold uppercase tracking-wider text-[#84CFFF]">Profil Pengguna</p>
-						<h1 class="text-xl font-bold text-white mt-1">Profil dan Keamanan Akun</h1>
-						<p class="text-xs sm:text-sm text-[#DFF1FE] mt-0.5">{ u.Email }</p>
-					</div>
-					<a href="/profile/change-password" class="btn btn-sm min-h-[44px] bg-white/10 hover:bg-white/20 text-white border border-white/30">Ganti Kata Sandi</a>
+		<div class="flex flex-col gap-5">
+			<section class="bg-white rounded-xl border border-[#D8E7F4] px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#0C2949] leading-snug">
+						Profil &amp; <span class="inp-serif font-medium text-[#095CC3]">Keamanan Akun</span>
+					</h1>
+					<p class="mt-1.5 text-xs sm:text-sm text-[#506981]">
+						Kelola informasi identitas akun, instansi, dan kontak Anda di portal pembelajaran.
+					</p>
 				</div>
+				<a
+					href="/dashboard"
+					class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors shrink-0"
+				>
+					Kembali ke Dashboard
+				</a>
+			</section>
 
-				<div class="p-6 flex flex-col gap-5">
-					if flash != "" {
-						<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
-					}
-					if errMsg != "" {
-						<div class="alert alert-error text-sm" role="alert"><span>{ errMsg }</span></div>
-					}
+			if flash != "" {
+				<div class="rounded-xl border border-[#BBF7D0] bg-[#ECFDF3] px-5 py-3.5 text-sm font-medium text-[#14532D]" role="status">
+					{ flash }
+				</div>
+			}
+			if errMsg != "" {
+				<div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-5 py-3.5 text-sm font-medium text-[#991B1B]" role="alert">
+					{ errMsg }
+				</div>
+			}
 
-					<div class="flex flex-wrap gap-2">
-						<span class="badge badge-outline">Kategori: { web.CategoryLabel(u.Category) }</span>
-						<span class="badge badge-success badge-outline">Status: { web.StatusLabel(u.Status) }</span>
-						for _, code := range u.Roles {
-							<span class="badge bg-[#DFF1FE] text-[#064F95] border border-[#D8E7F4] font-semibold">{ web.RoleLabel(code) }</span>
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+				<section class="lg:col-span-4 min-w-0 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col">
+					<div class="p-5 flex items-center gap-4 border-b border-[#D8E7F4]">
+						<span class="w-14 h-14 rounded-full bg-[#095CC3] text-white text-lg font-extrabold flex items-center justify-center shrink-0" aria-hidden="true">
+							{ web.UserInitials(u.FullName) }
+						</span>
+						<div class="min-w-0 flex-1">
+							<p class="text-base font-bold text-[#0C2949] truncate">{ u.FullName }</p>
+							<p class="text-xs text-[#506981] truncate mt-0.5">{ u.Email }</p>
+							<div class="mt-2 flex flex-wrap gap-1.5">
+								for _, code := range u.Roles {
+									<span class="inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 text-[11px] font-semibold text-[#064F95]">
+										{ web.RoleLabel(code) }
+									</span>
+								}
+							</div>
+						</div>
+					</div>
+					<dl class="divide-y divide-[#D8E7F4] text-sm flex-1">
+						<div class="px-5 py-3.5 flex items-center justify-between gap-3">
+							<dt class="text-[#506981]">Status Akun</dt>
+							<dd>
+								if u.Status == "active" {
+									<span class="inline-flex items-center rounded-md bg-[#ECFDF3] border border-[#BBF7D0] px-2 py-0.5 text-xs font-semibold text-[#14532D]">
+										{ web.StatusLabel(u.Status) }
+									</span>
+								} else {
+									<span class="inline-flex items-center rounded-md bg-[#FEF2F2] border border-[#FECACA] px-2 py-0.5 text-xs font-semibold text-[#991B1B]">
+										{ web.StatusLabel(u.Status) }
+									</span>
+								}
+							</dd>
+						</div>
+						<div class="px-5 py-3.5 flex items-center justify-between gap-3">
+							<dt class="text-[#506981]">Kategori</dt>
+							<dd class="font-semibold text-[#0C2949]">{ web.CategoryLabel(u.Category) }</dd>
+						</div>
+						<div class="px-5 py-3.5 flex items-center justify-between gap-3">
+							<dt class="text-[#506981] shrink-0">Instansi</dt>
+							<dd class="font-medium text-right truncate">
+								if u.OrganizationName != "" {
+									<span class="text-[#0C2949]">{ u.OrganizationName }</span>
+								} else {
+									<span class="text-[#506981]">Belum diisi</span>
+								}
+							</dd>
+						</div>
+						if !u.CreatedAt.IsZero() {
+							<div class="px-5 py-3.5 flex items-center justify-between gap-3">
+								<dt class="text-[#506981]">Terdaftar sejak</dt>
+								<dd class="font-medium text-[#305473] inp-tabular">{ formatDateID(u.CreatedAt) }</dd>
+							</div>
 						}
+					</dl>
+				</section>
+
+				<section class="lg:col-span-8 min-w-0 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col">
+					<div class="px-5 py-3.5 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-3">
+						<h2 class="text-[15px] font-bold text-[#0C2949]">Informasi Pribadi</h2>
+						<span class="text-xs text-[#506981]">Kolom bertanda * wajib diisi</span>
 					</div>
 
-					<form method="post" action="/profile" class="flex flex-col gap-4 border-t border-[#D8E7F4] pt-4">
+					<form method="post" action="/profile" class="p-5 sm:p-6 flex-1 flex flex-col gap-5">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						<div class="form-control w-full">
-							<label for="prof-fullname" class="label pt-0"><span class="label-text font-semibold text-[#0C2949]">Nama Lengkap *</span></label>
-							<input id="prof-fullname" type="text" name="full_name" value={ u.FullName } required class="input input-bordered w-full min-h-[44px]"/>
-						</div>
-
-						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-							<div class="form-control w-full">
-								<label for="prof-org" class="label pt-0"><span class="label-text font-semibold text-[#0C2949]">Instansi / Perusahaan</span></label>
-								<input id="prof-org" type="text" name="organization_name" value={ u.OrganizationName } class="input input-bordered w-full min-h-[44px]"/>
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+							<div>
+								<label for="prof-fullname" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Nama Lengkap *
+								</label>
+								<input
+									id="prof-fullname"
+									type="text"
+									name="full_name"
+									value={ u.FullName }
+									required
+									autocomplete="name"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+								<p class="mt-1 text-xs text-[#506981]">Nama ini tampil pada ruang kerja dan sertifikat.</p>
 							</div>
 
-							<div class="form-control w-full">
-								<label for="prof-phone" class="label pt-0"><span class="label-text font-semibold text-[#0C2949]">Nomor Telepon</span></label>
-								<input id="prof-phone" type="text" name="phone" value={ u.Phone } class="input input-bordered w-full min-h-[44px]"/>
+							<div>
+								<label for="prof-email" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Alamat Email
+								</label>
+								<input
+									id="prof-email"
+									type="email"
+									value={ u.Email }
+									disabled
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-[#F8FBFE] border border-[#D8E7F4] rounded-lg text-sm text-[#506981]"
+								/>
+								<p class="mt-1 text-xs text-[#506981]">Email akun dikelola oleh administrator.</p>
 							</div>
 						</div>
 
-						<div class="flex justify-end pt-2">
-							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Perubahan</button>
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+							<div>
+								<label for="prof-org" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Instansi / Perusahaan
+								</label>
+								<input
+									id="prof-org"
+									type="text"
+									name="organization_name"
+									value={ u.OrganizationName }
+									autocomplete="organization"
+									placeholder="Nama instansi atau perusahaan"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+							</div>
+
+							<div>
+								<label for="prof-phone" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Nomor Telepon / WhatsApp
+								</label>
+								<input
+									id="prof-phone"
+									type="text"
+									name="phone"
+									value={ u.Phone }
+									autocomplete="tel"
+									placeholder="08xxxxxxxxxx"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+							</div>
+						</div>
+
+						<div class="mt-auto pt-4 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-3">
+							<p class="text-xs text-[#506981]">Perubahan nama lengkap akan langsung tampil pada ruang kerja dan profil Anda.</p>
+							<button
+								type="submit"
+								class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors shrink-0"
+							>
+								Simpan Perubahan
+							</button>
 						</div>
 					</form>
+				</section>
+			</div>
+
+			<section class="bg-white rounded-xl border border-[#D8E7F4] px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+				<div class="flex items-start sm:items-center gap-3.5 min-w-0">
+					<span class="w-10 h-10 rounded-lg bg-[#EFF9FF] border border-[#D8E7F4] text-[#095CC3] flex items-center justify-center shrink-0" aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4">
+							<rect x="3" y="7" width="10" height="7" rx="1.5"></rect>
+							<path stroke-linecap="round" d="M5.5 7V5a2.5 2.5 0 015 0v2"></path>
+						</svg>
+					</span>
+					<div class="min-w-0">
+						<h2 class="text-sm font-bold text-[#0C2949]">Keamanan Akun &amp; Kata Sandi</h2>
+						<p class="text-xs text-[#506981] mt-0.5 leading-5">
+							Perbarui kata sandi secara berkala. Setiap perubahan kata sandi otomatis mencabut sesi login pada perangkat lain.
+						</p>
+					</div>
 				</div>
+				<a
+					href="/profile/change-password"
+					class="min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-sm font-semibold text-[#0C2949] inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
+				>
+					<span>Ganti Kata Sandi</span>
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
+					</svg>
+				</a>
 			</section>
 		</div>
 	}

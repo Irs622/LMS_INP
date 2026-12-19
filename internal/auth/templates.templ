@@ -126,89 +126,146 @@ templ LoginPage(email, errMsg, notice string) {
 
 templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 	@web.BaseLayout("Ganti Kata Sandi") {
-		<div class="max-w-lg mx-auto mt-4">
-			<section class="inp-surface overflow-hidden">
-				<div class="bg-[#0C2949] text-white px-6 py-5 border-b-2 border-[#095CC3]">
-					<h1 class="text-xl font-bold">Ganti Kata Sandi</h1>
-					<p class="text-xs sm:text-sm text-[#DFF1FE] mt-1">
-						Perbarui kata sandi akun Anda untuk menjaga keamanan akses.
+		<div class="flex flex-col gap-5">
+			<section class="bg-white rounded-xl border border-[#D8E7F4] px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#0C2949] leading-snug">
+						Ganti <span class="inp-serif font-medium text-[#095CC3]">Kata Sandi</span>
+					</h1>
+					<p class="mt-1.5 text-xs sm:text-sm text-[#506981]">
+						Perbarui kata sandi akun Anda untuk menjaga keamanan akses di seluruh perangkat.
 					</p>
 				</div>
-
-				<div class="p-6 flex flex-col gap-5">
-					if forced {
-						<div class="rounded-md border border-[#C49A55] bg-[#FDF6E3] px-4 py-3 text-sm text-[#7A5205]" role="status">
-							Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.
-						</div>
-					}
-
-					if errMsg != "" {
-						<div class="alert alert-error text-sm" role="alert">
-							<span>{ errMsg }</span>
-						</div>
-					}
-
-					if successMsg != "" {
-						<div class="alert alert-success text-sm" role="status">
-							<span>{ successMsg }</span>
-						</div>
-					}
-
-					<form method="post" action="/profile/change-password" class="flex flex-col gap-4">
-						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						<div class="form-control w-full">
-							<label for="cp-current" class="label pt-0">
-								<span class="label-text font-semibold text-[#0C2949]">Kata Sandi Saat Ini</span>
-							</label>
-							<input
-								id="cp-current"
-								type="password"
-								name="current_password"
-								required
-								autocomplete="current-password"
-								class="input input-bordered w-full min-h-[44px]"
-							/>
-						</div>
-
-						<div class="form-control w-full">
-							<label for="cp-new" class="label pt-0">
-								<span class="label-text font-semibold text-[#0C2949]">Kata Sandi Baru (minimal 8 karakter)</span>
-							</label>
-							<input
-								id="cp-new"
-								type="password"
-								name="new_password"
-								required
-								minlength="8"
-								autocomplete="new-password"
-								class="input input-bordered w-full min-h-[44px]"
-							/>
-						</div>
-
-						<div class="form-control w-full">
-							<label for="cp-confirm" class="label pt-0">
-								<span class="label-text font-semibold text-[#0C2949]">Konfirmasi Kata Sandi Baru</span>
-							</label>
-							<input
-								id="cp-confirm"
-								type="password"
-								name="confirm_password"
-								required
-								minlength="8"
-								autocomplete="new-password"
-								class="input input-bordered w-full min-h-[44px]"
-							/>
-						</div>
-
-						<div class="flex items-center justify-end gap-3 pt-2">
-							if !forced {
-								<a href="/profile" class="btn btn-ghost min-h-[44px]">Batal</a>
-							}
-							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Kata Sandi</button>
-						</div>
-					</form>
-				</div>
+				if !forced {
+					<a
+						href="/profile"
+						class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors shrink-0"
+					>
+						Kembali ke Profil
+					</a>
+				}
 			</section>
+
+			if forced {
+				<div class="rounded-xl border border-[#C49A55] bg-[#FDF6E3] px-5 py-4 text-sm text-[#7A5205]" role="status">
+					Anda menggunakan kata sandi sementara. Demi keamanan, Anda wajib mengganti kata sandi sebelum mengakses fitur LMS lainnya.
+				</div>
+			}
+
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+				<section class="lg:col-span-7 min-w-0 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col">
+					<div class="px-5 py-3.5 border-b border-[#D8E7F4]">
+						<h2 class="text-[15px] font-bold text-[#0C2949]">Perbarui Kata Sandi</h2>
+					</div>
+
+					<div class="p-5 sm:p-6 flex-1 flex flex-col gap-4">
+						if errMsg != "" {
+							<div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#991B1B]" role="alert">
+								{ errMsg }
+							</div>
+						}
+
+						if successMsg != "" {
+							<div class="rounded-xl border border-[#BBF7D0] bg-[#ECFDF3] px-4 py-3 text-sm font-medium text-[#14532D]" role="status">
+								{ successMsg }
+							</div>
+						}
+
+						<form method="post" action="/profile/change-password" class="flex-1 flex flex-col gap-4">
+							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+							<div>
+								<label for="cp-current" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Kata Sandi Saat Ini
+								</label>
+								<input
+									id="cp-current"
+									type="password"
+									name="current_password"
+									required
+									autocomplete="current-password"
+									placeholder="Masukkan kata sandi saat ini"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+							</div>
+
+							<div>
+								<label for="cp-new" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Kata Sandi Baru (minimal 8 karakter)
+								</label>
+								<input
+									id="cp-new"
+									type="password"
+									name="new_password"
+									required
+									minlength="8"
+									autocomplete="new-password"
+									placeholder="Minimal 8 karakter"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+							</div>
+
+							<div>
+								<label for="cp-confirm" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Konfirmasi Kata Sandi Baru
+								</label>
+								<input
+									id="cp-confirm"
+									type="password"
+									name="confirm_password"
+									required
+									minlength="8"
+									autocomplete="new-password"
+									placeholder="Ulangi kata sandi baru"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+							</div>
+
+							<div class="mt-auto pt-4 border-t border-[#D8E7F4] flex items-center justify-end gap-3">
+								if !forced {
+									<a href="/profile" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors">
+										Batal
+									</a>
+								}
+								<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors">
+									Simpan Kata Sandi
+								</button>
+							</div>
+						</form>
+					</div>
+				</section>
+
+				<section class="lg:col-span-5 min-w-0 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col">
+					<div class="px-5 py-3.5 border-b border-[#D8E7F4]">
+						<h2 class="text-[15px] font-bold text-[#0C2949]">Panduan Kata Sandi</h2>
+					</div>
+					<ol class="divide-y divide-[#D8E7F4] flex-1">
+						<li class="px-5 py-4 flex items-start gap-3.5">
+							<span class="inp-mono text-xs font-bold text-[#095CC3] pt-0.5 shrink-0">01</span>
+							<div>
+								<p class="text-sm font-semibold text-[#0C2949]">Minimal 8 karakter</p>
+								<p class="mt-0.5 text-xs text-[#506981] leading-5">Gunakan kombinasi huruf besar, huruf kecil, angka, atau simbol agar lebih kuat.</p>
+							</div>
+						</li>
+						<li class="px-5 py-4 flex items-start gap-3.5">
+							<span class="inp-mono text-xs font-bold text-[#095CC3] pt-0.5 shrink-0">02</span>
+							<div>
+								<p class="text-sm font-semibold text-[#0C2949]">Berbeda dari kata sandi lama</p>
+								<p class="mt-0.5 text-xs text-[#506981] leading-5">Sistem akan menolak kata sandi baru yang sama dengan kata sandi saat ini.</p>
+							</div>
+						</li>
+						<li class="px-5 py-4 flex items-start gap-3.5">
+							<span class="inp-mono text-xs font-bold text-[#095CC3] pt-0.5 shrink-0">03</span>
+							<div>
+								<p class="text-sm font-semibold text-[#0C2949]">Sesi perangkat lain dicabut</p>
+								<p class="mt-0.5 text-xs text-[#506981] leading-5">Setelah disimpan, seluruh sesi login aktif di perangkat lain otomatis berakhir demi keamanan.</p>
+							</div>
+						</li>
+					</ol>
+					<div class="mt-auto px-5 py-3.5 bg-[#FAFDFF] border-t border-[#D8E7F4] text-xs text-[#506981]">
+						Jika mengalami kendala akses akun, hubungi administrator pembelajaran.
+					</div>
+				</section>
+			</div>
 		</div>
 	}
 }
