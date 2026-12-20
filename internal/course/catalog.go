@@ -265,7 +265,11 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 	keysetClause := "TRUE"
 	snapshotClause := "TRUE"
 	offset := (f.Page - 1) * f.PageSize
-	snap := time.Now()
+	// Snapshot time comes from the database clock (set below once we
+	// know a continuation cursor is needed): course timestamps are DB
+	// times, and app/DB clock skew must not exclude courses the first
+	// page already showed.
+	var snap time.Time
 	if hasCursor {
 		keysetClause = catalogKeysetClause(sortBy)
 		// Snapshot continuation: only courses as they stood when the
@@ -437,6 +441,11 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 	for _, rc := range raw {
 		res.Items = append(res.Items, rc.card)
 	}
+	if res.HasMore && len(raw) > 0 && snap.IsZero() {
+		if err := s.pool.QueryRow(ctx, `SELECT NOW()`).Scan(&snap); err != nil {
+			snap = time.Now()
+		}
+	}
 	if res.HasMore && len(raw) > 0 {
 		last := raw[len(raw)-1]
 		seen := append([]int64{}, cursor.Seen...)
@@ -540,7 +549,7 @@ func formatCourseShowcaseMeta(id int64, code, summary, thumbnailKey string, less
 
 	imageURL, imageSrcSet = fallbackImageSrcSet(fallbackCourseImages[int(id)%len(fallbackCourseImages)])
 	if thumbnailKey != "" {
-		imageURL = ThumbnailURL(id, thumbnailKey, 800)
+		imageURL = ThumbnailDisplayURL(id, thumbnailKey)
 		imageSrcSet = ThumbnailSrcSet(id, thumbnailKey)
 	}
 	return

@@ -57,7 +57,10 @@ func lazyTestVM(page, total int) CatalogVM {
 		})
 	}
 	return CatalogVM{
-		Result:   CatalogResult{Items: items, TotalFiltered: total, TotalAll: total, TotalPublic: total},
+		// HasMore mirrors the server-side +1-row proof ListCatalogCards
+		// sets; the sentinel must not be derived from totals.
+		Result: CatalogResult{Items: items, TotalFiltered: total, TotalAll: total, TotalPublic: total,
+			HasMore: page*catalogPageSize < total, NextCursor: "cursor-uji"},
 		Filter:   CatalogFilter{Search: "AI & Data", Sort: "recommended", Page: page, PageSize: catalogPageSize},
 		Page:     page,
 		PageSize: catalogPageSize,
@@ -158,7 +161,7 @@ func TestCatalogCursorRoundTripAndGuards(t *testing.T) {
 }
 
 func TestCatalogCursorSnapshotAndSeen(t *testing.T) {
-	snap := time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC)
+	snap := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
 	raw := encodeCatalogCursor(catalogCursor{
 		Sort: "recommended", ID: 9, Snap: snap, Seen: []int64{3, 5, 9},
 	})
@@ -166,19 +169,30 @@ func TestCatalogCursorSnapshotAndSeen(t *testing.T) {
 	if !ok || !got.Snap.Equal(snap) || len(got.Seen) != 3 || got.Seen[2] != 9 {
 		t.Fatalf("snapshot cursor roundtrip = %+v ok=%v", got, ok)
 	}
-	over := make([]int64, maxCursorSeen+1)
-	for i := range over {
-		over[i] = int64(i + 1)
+	// Seen ids survive delta packing, including large gaps.
+	got2, ok := decodeCatalogCursor(encodeCatalogCursor(catalogCursor{
+		Sort: "recommended", ID: 100000, Seen: []int64{3, 5000, 99999, 100000},
+	}), "recommended")
+	if !ok || len(got2.Seen) != 4 || got2.Seen[2] != 99999 {
+		t.Fatalf("packed seen roundtrip = %+v ok=%v", got2, ok)
 	}
-	if _, ok := decodeCatalogCursor(encodeCatalogCursor(catalogCursor{
-		Sort: "recommended", ID: 9, Seen: over,
-	}), "recommended"); ok {
-		t.Fatal("cursor with seen list over cap must be ignored")
+	// Tampered or unsigned cursors are ignored: clients cannot edit
+	// the snapshot/seen list.
+	signed := encodeCatalogCursor(catalogCursor{Sort: "recommended", ID: 9, Snap: snap})
+	tampered := signed[:len(signed)-2] + "aa"
+	if _, ok := decodeCatalogCursor(tampered, "recommended"); ok {
+		t.Fatal("tampered cursor accepted")
 	}
-	if _, ok := decodeCatalogCursor(encodeCatalogCursor(catalogCursor{
-		Sort: "recommended", ID: 9, Seen: []int64{0},
-	}), "recommended"); ok {
-		t.Fatal("cursor with non-positive seen id must be ignored")
+	if _, ok := decodeCatalogCursor("eyJzIjoicmVjb21tZW5kZWQiLCJpZCI6OX0", "recommended"); ok {
+		t.Fatal("unsigned legacy cursor accepted")
+	}
+	// Implausible snapshot times are ignored even when signed.
+	for _, badSnap := range []time.Time{time.Now().Add(time.Hour), time.Now().Add(-90 * 24 * time.Hour)} {
+		if _, ok := decodeCatalogCursor(encodeCatalogCursor(catalogCursor{
+			Sort: "recommended", ID: 9, Snap: badSnap,
+		}), "recommended"); ok {
+			t.Fatalf("cursor with snap %v accepted", badSnap)
+		}
 	}
 }
 
@@ -196,6 +210,14 @@ func TestCatalogNextCardsURLCarriesCursor(t *testing.T) {
 	}
 	if !vm.HasNextPage() {
 		t.Error("HasMore must drive HasNextPage")
+	}
+	// A tampered client-carried total must not resurrect the sentinel
+	// when the server proved there is no next page.
+	vmTamper := lazyTestVM(3, 1000000)
+	vmTamper.Result.HasMore = false
+	vmTamper.Result.NextCursor = ""
+	if vmTamper.HasNextPage() {
+		t.Error("HasNextPage must ignore client-carried totals")
 	}
 	// Cursor-mode last page (totals carried, page > 1) shows end marker.
 	vm2 := lazyTestVM(3, 30)
