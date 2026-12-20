@@ -28,26 +28,22 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Safe env parser shared with the other ops scripts: never sources the
+# env file as shell code and only exports allowlisted variables.
+# shellcheck source=deploy/scripts/env-lib.sh
+source "${SCRIPT_DIR}/env-lib.sh"
+
 if [[ -n "${ENV_FILE}" ]]; then
   if [[ ! -r "${ENV_FILE}" ]]; then
     echo "ERROR: env file not readable: ${ENV_FILE}" >&2
     exit 1
   fi
-  set -a
-  # shellcheck disable=SC1090
-  source "${ENV_FILE}"
-  set +a
+  load_env_file "${ENV_FILE}" DATABASE_URL STORAGE_DIR BACKUP_ENCRYPTION_PASSPHRASE_FILE APP_ENV APP_TIMEZONE
 elif [[ -z "${DATABASE_URL:-}" ]]; then
   if [[ -r "/etc/inpartner-lms/backup.env" ]]; then
-    set -a
-    # shellcheck disable=SC1091
-    source "/etc/inpartner-lms/backup.env"
-    set +a
+    load_env_file "/etc/inpartner-lms/backup.env" DATABASE_URL STORAGE_DIR BACKUP_ENCRYPTION_PASSPHRASE_FILE APP_ENV APP_TIMEZONE
   elif [[ -r "${ROOT_DIR}/.env" ]]; then
-    set -a
-    # shellcheck disable=SC1091
-    source "${ROOT_DIR}/.env"
-    set +a
+    load_env_file "${ROOT_DIR}/.env" DATABASE_URL STORAGE_DIR BACKUP_ENCRYPTION_PASSPHRASE_FILE APP_ENV APP_TIMEZONE
   fi
 fi
 
@@ -97,8 +93,12 @@ fi
 
 echo "[drill] 1/4 Creating encrypted backup into ${DRILL_DIR}/backups..."
 backup_out="$(
+  APP_ENV="drill" \
   OFFSITE_TOOL="none" \
   OFFSITE_REMOTE="" \
+  BACKUP_REQUIRE_OFFSITE="0" \
+  ALERT_WEBHOOK_URL="" \
+  BACKUP_FAILURE_MARKER="${DRILL_DIR}/backup-failure.marker" \
   BACKUP_ENCRYPTION_PASSPHRASE_FILE="${KEY_FILE}" \
   "${SCRIPT_DIR}/backup.sh" --output-dir "${DRILL_DIR}/backups"
 )"
@@ -116,7 +116,7 @@ restore_args=(
   --archive "${ARCHIVE_PATH}"
   --passphrase-file "${KEY_FILE}"
   --database-url "${SCRATCH_DB_URL}"
-  --confirm
+  --confirm-target "${SCRATCH_DB}"
 )
 if [[ -n "${STORAGE_DIR:-}" && -d "${STORAGE_DIR}" ]]; then
   restore_args+=(--storage-dir "${DRILL_DIR}/restored_storage")
