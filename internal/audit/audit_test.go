@@ -1,0 +1,121 @@
+package audit
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type fakeDBTX struct {
+	calls int
+	sql   string
+	args  []any
+	err   error
+}
+
+func (f *fakeDBTX) Exec(_ context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
+	f.calls++
+	f.sql = sql
+	f.args = arguments
+	if f.err != nil {
+		return pgconn.CommandTag{}, f.err
+	}
+	return pgconn.NewCommandTag("INSERT 0 1"), nil
+}
+
+func TestWriteInsertsEntryWithJSONMetadata(t *testing.T) {
+	actorID := int64(7)
+	entityID := int64(42)
+	q := &fakeDBTX{}
+
+	err := Write(context.Background(), q, Entry{
+		ActorUserID: &actorID,
+		Action:      "module.created",
+		EntityType:  "course_module",
+		EntityID:    &entityID,
+		Metadata:    map[string]any{"course_id": int64(3), "title": "Modul 1"},
+		IPAddress:   "127.0.0.1",
+	})
+	if err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if q.calls != 1 {
+		t.Fatalf("Exec calls = %d, want 1", q.calls)
+	}
+	if !strings.Contains(q.sql, "INSERT INTO audit_logs") {
+		t.Errorf("sql = %q, want INSERT INTO audit_logs", q.sql)
+	}
+	if len(q.args) != 6 {
+		t.Fatalf("args = %d, want 6", len(q.args))
+	}
+	if got := q.args[0].(*int64); got == nil || *got != actorID {
+		t.Errorf("actor arg = %v, want %d", q.args[0], actorID)
+	}
+	if q.args[1] != "module.created" || q.args[2] != "course_module" {
+		t.Errorf("action/entity args = %v/%v", q.args[1], q.args[2])
+	}
+	if got := q.args[3].(*int64); got == nil || *got != entityID {
+		t.Errorf("entity id arg = %v, want %d", q.args[3], entityID)
+	}
+	var meta map[string]any
+	if err := json.Unmarshal(q.args[4].([]byte), &meta); err != nil {
+		t.Fatalf("metadata arg is not JSON: %v", err)
+	}
+	if meta["course_id"] != float64(3) || meta["title"] != "Modul 1" {
+		t.Errorf("metadata = %v", meta)
+	}
+	if q.args[5] != "127.0.0.1" {
+		t.Errorf("ip arg = %v", q.args[5])
+	}
+}
+
+// A nil metadata map must become an empty JSON object, not SQL NULL or the
+// JSON literal null: audit_logs.metadata is NOT NULL and readers expect an
+// object. Nil actor/entity (system events) pass through as NULL.
+func TestWriteNilMetadataBecomesEmptyObject(t *testing.T) {
+	q := &fakeDBTX{}
+	err := Write(context.Background(), q, Entry{
+		Action:     "registration.submitted",
+		EntityType: "registration_request",
+	})
+	if err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if got := string(q.args[4].([]byte)); got != "{}" {
+		t.Errorf("metadata arg = %s, want {}", got)
+	}
+	if q.args[0].(*int64) != nil || q.args[3].(*int64) != nil {
+		t.Errorf("nil actor/entity should stay nil, got %v/%v", q.args[0], q.args[3])
+	}
+}
+
+func TestWriteUnmarshalableMetadataFailsBeforeExec(t *testing.T) {
+	q := &fakeDBTX{}
+	err := Write(context.Background(), q, Entry{
+		Action:     "x.y",
+		EntityType: "thing",
+		Metadata:   map[string]any{"channel": make(chan int)},
+	})
+	if err == nil || !strings.Contains(err.Error(), "marshal audit metadata") {
+		t.Fatalf("err = %v, want marshal audit metadata error", err)
+	}
+	if q.calls != 0 {
+		t.Errorf("Exec calls = %d, want 0 when metadata cannot be marshaled", q.calls)
+	}
+}
+
+func TestWriteExecErrorIsWrapped(t *testing.T) {
+	sentinel := errors.New("connection reset")
+	q := &fakeDBTX{err: sentinel}
+	err := Write(context.Background(), q, Entry{Action: "x.y", EntityType: "thing"})
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("err = %v, want wrapped sentinel", err)
+	}
+	if !strings.Contains(err.Error(), "insert audit log") {
+		t.Errorf("err = %v, want insert audit log context", err)
+	}
+}
