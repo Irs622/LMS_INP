@@ -389,7 +389,7 @@ func TestPhase4_InstructorAssignmentAndMaterialSecurity(t *testing.T) {
 	}
 	schedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
 		CourseID: courseID, InstructorID: &instAssignedID, Title: "Sesi Live 1",
-		DeliveryMode: "online", StartsAtStr: "2027-01-10T09:00", EndsAtStr: "2027-01-10T11:00", Status: "scheduled",
+		DeliveryMode: "online", StartsAtStr: time.Now().Add(-2 * time.Hour).Format("2006-01-02T15:04"), EndsAtStr: time.Now().Add(2 * time.Hour).Format("2006-01-02T15:04"), Status: "ongoing",
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create schedule: %v", err)

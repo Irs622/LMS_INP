@@ -475,9 +475,9 @@ func TestPhase5_AttemptLifecycleGradingAndExpiry(t *testing.T) {
 	}
 	csrfTake, _, _ := getWithCSRF(t, lrn2Client, fmt.Sprintf("%s/learn/attempts/%d", env.server.URL, attLrn2))
 	subResp, err := lrn2Client.PostForm(fmt.Sprintf("%s/learn/attempts/%d/submit", env.server.URL, attLrn2), url.Values{
-		"csrf_token":               {csrfTake},
-		fmt.Sprintf("q_%d", q1ID):  {fmt.Sprintf("%d", q1Right)},
-		fmt.Sprintf("q_%d", q2ID):  {fmt.Sprintf("%d", q2Right)},
+		"csrf_token":              {csrfTake},
+		fmt.Sprintf("q_%d", q1ID): {fmt.Sprintf("%d", q1Right)},
+		fmt.Sprintf("q_%d", q2ID): {fmt.Sprintf("%d", q2Right)},
 	})
 	if err != nil || subResp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("HTTP submit failed: err=%v resp=%v", err, subResp)
@@ -533,7 +533,7 @@ func TestPhase5_ProgressAndCompletionPolicyEvaluation(t *testing.T) {
 
 	schedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
 		CourseID: courseID, InstructorID: &instID, Title: "Sesi Live", DeliveryMode: "online",
-		StartsAtStr: "2027-04-01T09:00", EndsAtStr: "2027-04-01T12:00", Status: "scheduled",
+		StartsAtStr: time.Now().Add(-2 * time.Hour).Format("2006-01-02T15:04"), EndsAtStr: time.Now().Add(2 * time.Hour).Format("2006-01-02T15:04"), Status: "ongoing",
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create schedule: %v", err)
