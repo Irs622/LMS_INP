@@ -75,9 +75,11 @@ func IsUniqueViolation(err error) bool {
 	return hasSQLState(err, "23505")
 }
 
-// IsForeignKeyViolation reports whether err is a PostgreSQL foreign_key_violation (23503).
+// IsForeignKeyViolation reports whether err is a PostgreSQL
+// foreign_key_violation (23503) or restrict_violation (23001, raised by
+// ON DELETE RESTRICT).
 func IsForeignKeyViolation(err error) bool {
-	return hasSQLState(err, "23503")
+	return hasSQLState(err, "23503") || hasSQLState(err, "23001")
 }
 
 func hasSQLState(err error, code string) bool {

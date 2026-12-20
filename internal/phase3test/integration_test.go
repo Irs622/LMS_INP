@@ -403,7 +403,8 @@ func TestPhase3_RegistrationWorkflowAndReapplication(t *testing.T) {
 		t.Fatalf("expected 201 registration success, got %d", regCode)
 	}
 
-	// 2. Duplicate pending email rejected
+	// 2. Duplicate pending email gets the generic success response
+	// (no enumeration of registered/pending emails)
 	csrf2, _, _ := fetchCSRFToken(t, anonClient, env.server.URL+"/register")
 	dupCode, _, _ := postForm(t, anonClient, env.server.URL+"/register", url.Values{
 		"csrf_token":       {csrf2},
@@ -412,8 +413,8 @@ func TestPhase3_RegistrationWorkflowAndReapplication(t *testing.T) {
 		"password":         {"BudiPass123!"},
 		"password_confirm": {"BudiPass123!"},
 	})
-	if dupCode != http.StatusConflict {
-		t.Fatalf("expected 409 for duplicate pending email, got %d", dupCode)
+	if dupCode != http.StatusCreated {
+		t.Fatalf("expected generic 201 for duplicate pending email, got %d", dupCode)
 	}
 
 	// 3. Pending applicant cannot login

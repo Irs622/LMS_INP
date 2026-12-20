@@ -440,7 +440,8 @@ func TestPhase5_AttemptLifecycleGradingAndExpiry(t *testing.T) {
 		t.Fatalf("expected ErrAttemptClosed on duplicate submit, got %v", err)
 	}
 
-	// Force-expire attempt 2 and verify SubmitAttempt commits 'expired' and returns ErrAttemptExpired
+	// Force-expire attempt 2: late submit auto-submits the (empty) draft,
+	// commits 'submitted', and returns ErrAttemptExpired
 	att2, err := env.assessSvc.StartAttempt(ctx, lrn1ID, courseID, assessID, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("start attempt 2: %v", err)
@@ -452,8 +453,8 @@ func TestPhase5_AttemptLifecycleGradingAndExpiry(t *testing.T) {
 		t.Fatalf("expected ErrAttemptExpired on overdue submit, got %v", err)
 	}
 	var att2Status string
-	if err := env.pool.QueryRow(ctx, `SELECT status FROM assessment_attempts WHERE id = $1`, att2).Scan(&att2Status); err != nil || att2Status != "expired" {
-		t.Fatalf("expected attempt 2 status='expired' committed, got %q err=%v", att2Status, err)
+	if err := env.pool.QueryRow(ctx, `SELECT status FROM assessment_attempts WHERE id = $1`, att2).Scan(&att2Status); err != nil || att2Status != "submitted" {
+		t.Fatalf("expected attempt 2 auto-submitted, got %q err=%v", att2Status, err)
 	}
 
 	// Max attempts reached (2/2) -> StartAttempt fails

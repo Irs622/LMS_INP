@@ -59,7 +59,7 @@ func TestWriteIntegration(t *testing.T) {
 	if err := json.Unmarshal(metaJSON, &meta); err != nil {
 		t.Fatalf("stored metadata is not JSON: %v", err)
 	}
-	if meta["reason"] != "uji" || meta["count"] != float64(2) {
+	if meta["reason"] != nil || meta["count"] != float64(2) { // reason stripped as PII key
 		t.Errorf("stored metadata = %v", meta)
 	}
 	if ip != "127.0.0.1" {

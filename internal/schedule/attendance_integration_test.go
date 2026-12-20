@@ -74,9 +74,9 @@ func TestMarkAttendance_ValidationAndCorrection(t *testing.T) {
 	futureID := mkSchedule("Depan", "scheduled", time.Now().Add(24*time.Hour))
 
 	var enrollmentID int64
-	mustScan(`INSERT INTO enrollments (user_id, course_id, schedule_id, status, enrolled_by)
-		VALUES ($1, $2, $3, 'active', $4) RETURNING id`,
-		[]any{learnerID, courseID, completedID, actorID}, &enrollmentID)
+	mustScan(`INSERT INTO enrollments (user_id, course_id, schedule_id, status, enrolled_by, enrolled_at)
+		VALUES ($1, $2, $3, 'active', $4, $5) RETURNING id`,
+		[]any{learnerID, courseID, completedID, actorID, past.Add(-time.Hour)}, &enrollmentID)
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM schedule_attendances WHERE enrollment_id = $1`, enrollmentID)

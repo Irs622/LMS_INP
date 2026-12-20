@@ -394,7 +394,7 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 	courseID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "C2", Slug: slugBase + "c2", Title: "Kursus Operasional",
 		Status: "published", Audience: "all", EnrollmentMode: "self_enroll",
-		RequireMandatoryLessons: false, RequireAssessments: false,
+		RequireAttendance: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create course: %v", err)
@@ -518,7 +518,7 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 	slugBase := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
 	courseID, err := env.courseSvc.Create(ctx, lAdminID, course.SaveInput{
 		Code: codeBase + "R1", Slug: slugBase + "r1", Title: "Kursus Analitik",
-		Status: "published", Audience: "all", EnrollmentMode: "self_enroll",
+		Status: "published", Audience: "all", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create course: %v", err)
@@ -569,8 +569,9 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 		t.Fatalf("expected 200 for super_admin on /admin/settings, got %d", setGetStatus)
 	}
 	setPostResp, err := superClient.PostForm(env.server.URL+"/admin/settings", url.Values{
-		"csrf_token": {csrfSup},
-		"org_name":   {"PT Inpartner Optima Integra Test"},
+		"csrf_token":     {csrfSup},
+		"actor_password": {"Pass12345!"},
+		"org_name":       {"PT Inpartner Optima Integra Test"},
 	})
 	if err != nil || setPostResp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("super_admin update settings failed: err=%v resp=%v", err, setPostResp)

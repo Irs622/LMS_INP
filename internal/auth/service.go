@@ -345,7 +345,11 @@ func (s *Service) changePassword(ctx context.Context, userID, currentSessionID i
 				WHERE user_id = $1 AND revoked_at IS NULL
 			`
 		}
-		if _, err := tx.Exec(ctx, revokeQ, userID, currentSessionID); err != nil {
+		revokeArgs := []any{userID, currentSessionID}
+		if rotate {
+			revokeArgs = []any{userID}
+		}
+		if _, err := tx.Exec(ctx, revokeQ, revokeArgs...); err != nil {
 			return fmt.Errorf("revoke other sessions: %w", err)
 		}
 

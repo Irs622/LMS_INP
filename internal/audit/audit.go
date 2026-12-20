@@ -64,7 +64,7 @@ func Write(ctx context.Context, q DBTX, entry Entry) error {
 			FROM lock
 		)
 		INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata, ip_address, prev_hash, entry_hash)
-		SELECT $1, $2, $3, $4, $5::jsonb, $6, prev.h,
+		SELECT $1::bigint, $2, $3, $4::bigint, $5::jsonb, $6, prev.h,
 		       encode(sha256(convert_to(
 		           prev.h || '|' || COALESCE($1::text, '') || '|' || $2 || '|' || $3 || '|' ||
 		           COALESCE($4::text, '') || '|' || $5::jsonb::text || '|' || $6,

@@ -286,21 +286,21 @@ func TestPhase4_CatalogVisibilityAndThumbnail(t *testing.T) {
 
 	_, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "DRAFT", Slug: draftSlug, Title: "Draft Course",
-		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll",
+		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create draft: %v", err)
 	}
 	pubAllID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "PUBALL", Slug: pubAllSlug, Title: "Public Course",
-		Status: "published", Audience: "all", EnrollmentMode: "self_enroll",
+		Status: "published", Audience: "all", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create pubAll: %v", err)
 	}
 	_, err = env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "PUBINT", Slug: pubIntSlug, Title: "Internal Only Course",
-		Status: "published", Audience: "internal_only", EnrollmentMode: "self_enroll",
+		Status: "published", Audience: "internal_only", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create pubInt: %v", err)
@@ -311,7 +311,7 @@ func TestPhase4_CatalogVisibilityAndThumbnail(t *testing.T) {
 	adminCSRF, _, _ := getWithCSRF(t, adminClient, fmt.Sprintf("%s/admin/courses/%d/edit", env.server.URL, pubAllID))
 	badThumbStatus, _, _ := postMultipart(t, adminClient, fmt.Sprintf("%s/admin/courses/%d", env.server.URL, pubAllID), adminCSRF, map[string]string{
 		"code": codeBase + "PUBALL", "slug": pubAllSlug, "title": "Public Course",
-		"status": "published", "audience": "all", "enrollment_mode": "self_enroll",
+		"status": "published", "audience": "all", "enrollment_mode": "self_enroll", "require_mandatory_lessons": "on",
 	}, "thumbnail", "bad.png", []byte("not-a-png"))
 	if badThumbStatus != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 for fake PNG thumbnail, got %d", badThumbStatus)
@@ -319,7 +319,7 @@ func TestPhase4_CatalogVisibilityAndThumbnail(t *testing.T) {
 
 	okThumbStatus, _, _ := postMultipart(t, adminClient, fmt.Sprintf("%s/admin/courses/%d", env.server.URL, pubAllID), adminCSRF, map[string]string{
 		"code": codeBase + "PUBALL", "slug": pubAllSlug, "title": "Public Course",
-		"status": "published", "audience": "all", "enrollment_mode": "self_enroll",
+		"status": "published", "audience": "all", "enrollment_mode": "self_enroll", "require_mandatory_lessons": "on",
 	}, "thumbnail", "cover.png", validPNG)
 	if okThumbStatus != http.StatusSeeOther {
 		t.Fatalf("expected 303 for valid PNG thumbnail, got %d", okThumbStatus)
@@ -376,7 +376,7 @@ func TestPhase4_InstructorAssignmentAndMaterialSecurity(t *testing.T) {
 	slugBase := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
 	courseID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "INST", Slug: slugBase + "inst", Title: "Instructor Course",
-		Status: "published", Audience: "all", EnrollmentMode: "admin_only",
+		Status: "published", Audience: "all", EnrollmentMode: "admin_only", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create course: %v", err)
@@ -539,28 +539,28 @@ func TestPhase4_EnrollmentBusinessRulesAndPlayerAccess(t *testing.T) {
 	slugBase := strings.ReplaceAll(strings.ToLower(env.prefix), "_", "-")
 	draftID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "EDRAFT", Slug: slugBase + "edraft", Title: "Draft Enroll",
-		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll",
+		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create draft: %v", err)
 	}
 	intOnlyID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "EINT", Slug: slugBase + "eint", Title: "Internal Enroll",
-		Status: "published", Audience: "internal_only", EnrollmentMode: "self_enroll",
+		Status: "published", Audience: "internal_only", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create intOnly: %v", err)
 	}
 	adminOnlyID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "EADM", Slug: slugBase + "eadm", Title: "Admin Only Enroll",
-		Status: "published", Audience: "all", EnrollmentMode: "admin_only",
+		Status: "published", Audience: "all", EnrollmentMode: "admin_only", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create adminOnly: %v", err)
 	}
 	selfEnrollID, err := env.courseSvc.Create(ctx, adminID, course.SaveInput{
 		Code: codeBase + "ESELF", Slug: slugBase + "eself", Title: "Self Enroll Cap 1",
-		Status: "published", Audience: "all", EnrollmentMode: "self_enroll",
+		Status: "published", Audience: "all", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create selfEnroll: %v", err)
@@ -716,7 +716,7 @@ func TestLandingPage_LiveCoursesAndAudienceIsolation(t *testing.T) {
 		Summary:        "Kursus publik terstruktur untuk uji landing page.",
 		Status:         "published",
 		Audience:       "all",
-		EnrollmentMode: "self_enroll",
+		EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create public course: %v", err)
@@ -753,7 +753,7 @@ func TestLandingPage_LiveCoursesAndAudienceIsolation(t *testing.T) {
 		Summary:        "Kursus internal yang tidak boleh tampil ke publik.",
 		Status:         "published",
 		Audience:       "internal_only",
-		EnrollmentMode: "admin_only",
+		EnrollmentMode: "admin_only", RequireMandatoryLessons: true,
 	}, "127.0.0.1"); err != nil {
 		t.Fatalf("create internal course: %v", err)
 	}
@@ -818,7 +818,7 @@ func TestCatalogPage_FiltersTabsSortAndAudienceIsolation(t *testing.T) {
 		Summary:        "Ringkasan kursus publik untuk uji katalog.",
 		Status:         "published",
 		Audience:       "all",
-		EnrollmentMode: "self_enroll",
+		EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create public course: %v", err)
@@ -857,7 +857,7 @@ func TestCatalogPage_FiltersTabsSortAndAudienceIsolation(t *testing.T) {
 		Summary:        "Kursus internal untuk uji tab dan isolasi.",
 		Status:         "published",
 		Audience:       "internal_only",
-		EnrollmentMode: "admin_only",
+		EnrollmentMode: "admin_only", RequireMandatoryLessons: true,
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create internal course: %v", err)
