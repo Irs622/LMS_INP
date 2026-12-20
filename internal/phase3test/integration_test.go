@@ -9,7 +9,6 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -19,12 +18,12 @@ import (
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/registration"
 	"inpartner-lms/internal/role"
+	"inpartner-lms/internal/testdb"
 	"inpartner-lms/internal/user"
 	"inpartner-lms/internal/web"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/joho/godotenv"
 )
 
 type testEnv struct {
@@ -42,11 +41,10 @@ var csrfInputRe = regexp.MustCompile(`name="csrf_token"\s+value="([^"]+)"`)
 func setupTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 
-	_ = godotenv.Load("../../.env")
-	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
-	if dbURL == "" {
-		t.Fatalf("DATABASE_URL must be set to run Phase 3 integration tests")
-	}
+	// Integration tests only run against an explicit TEST_DATABASE_URL
+	// whose database name ends in _test; testdb.URL skips otherwise and
+	// never falls back to DATABASE_URL or .env.
+	dbURL := testdb.URL(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()

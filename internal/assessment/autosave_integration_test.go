@@ -4,27 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/testdb"
 )
 
 // Regression tests: autosaved draft answers are restored on reload, are
 // owner/audience/deadline gated, reject foreign questions/options, and are
 // cleared on submit. Only runs against a TEST_DATABASE_URL ending in _test.
 func TestAutosaveDraftAnswers(t *testing.T) {
-	dbURL := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
-	if dbURL == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping autosave integration test")
-	}
-	parsed, err := url.Parse(dbURL)
-	if err != nil || !strings.HasSuffix(strings.TrimPrefix(parsed.Path, "/"), "_test") {
-		t.Skip("TEST_DATABASE_URL database name must end in _test; skipping")
-	}
+	dbURL := testdb.URL(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	pool, err := database.Connect(ctx, dbURL)

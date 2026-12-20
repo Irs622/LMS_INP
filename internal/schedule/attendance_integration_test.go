@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/testdb"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -34,14 +32,7 @@ func (r *recordingEvaluator) EvaluateCompletionTx(ctx context.Context, tx pgx.Tx
 func (r *recordingEvaluator) AfterCompletionCommit(ctx context.Context) {}
 
 func TestMarkAttendance_ValidationAndCorrection(t *testing.T) {
-	dbURL := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
-	if dbURL == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping attendance integration test")
-	}
-	parsed, err := url.Parse(dbURL)
-	if err != nil || !strings.HasSuffix(strings.TrimPrefix(parsed.Path, "/"), "_test") {
-		t.Skip("TEST_DATABASE_URL database name must end in _test; skipping")
-	}
+	dbURL := testdb.URL(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	pool, err := database.Connect(ctx, dbURL)

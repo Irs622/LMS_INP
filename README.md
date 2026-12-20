@@ -28,11 +28,28 @@ cp .env.example .env       # sesuaikan kredensial lokal bila perlu
 make db-up                 # jalankan PostgreSQL 16 via Docker Compose
 make migrate-up            # terapkan migrasi skema & seed role/settings default
 make seed                  # buat akun super_admin awal (idempoten)
-make test                  # jalankan seluruh unit test & integration test
+make test                  # unit test saja (tanpa database; integration test otomatis dilewati)
 make dev                   # generate Templ, kompilasi aset, dan jalankan server
 ```
 
 Aplikasi berjalan pada alamat default `http://127.0.0.1:8080` (health check tersedia di `GET /healthz`).
+
+### Pengujian
+
+Ada dua lapis test:
+
+- **Unit test** (`make test`, yaitu `go test ./...`) — tidak butuh database dan harus lulus di mesin mana pun. Integration test di dalamnya **otomatis dilewati** (*skip*) bila `TEST_DATABASE_URL` tidak diset atau tidak aman.
+- **Integration test** (`make test-integration`) — menjalankan seluruh suite secara serial (`go test -count=1 -p 1 ./...`) terhadap PostgreSQL sungguhan. Target ini **mewajibkan** `TEST_DATABASE_URL` dan gagal dengan pesan jelas bila variabel itu kosong atau nama databasenya tidak berakhiran `_test`.
+
+Integration test hanya membaca `TEST_DATABASE_URL` — tidak pernah memakai `DATABASE_URL` dan tidak memuat `.env` — dan guard di `internal/testdb` menolak (melewati test, bukan menulis) URL yang nama databasenya tidak berakhiran `_test`, termasuk yang mencoba menimpa nama database lewat parameter query `dbname`/`database`. Siapkan database khusus test yang sudah dimigrasi, misalnya:
+
+```bash
+createdb inpartner_lms_test   # atau: CREATE DATABASE inpartner_lms_test;
+DATABASE_URL=postgres://postgres@127.0.0.1:5432/inpartner_lms_test?sslmode=disable make migrate-up
+TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/inpartner_lms_test?sslmode=disable make test-integration
+```
+
+> **Peringatan:** jangan pernah mengarahkan `TEST_DATABASE_URL` ke database yang berisi data nyata (development bersama, staging, apalagi production). Integration test **menulis dan menghapus baris**; akhiran `_test` adalah pengaman terakhir, bukan izin untuk memakai database berisi data.
 
 ### Perintah Penting Lainnya
 
@@ -41,6 +58,7 @@ make build                 # kompilasi binary server, migrate, dan seed ke bin/
 make build-linux           # cross-compile binary statis linux/amd64 ke bin/linux-amd64/
 make verify-scripts        # validasi sintaks skrip operasional deploy/scripts/*.sh
 make restore-drill         # uji backup terenkripsi + restore terisolasi (memerlukan DB aktif)
+make test-integration      # seluruh unit + integration test (wajib TEST_DATABASE_URL berakhiran _test)
 make migrate-status        # cek status migrasi Goose
 make migrate-down          # rollback satu langkah migrasi
 ```
@@ -59,4 +77,4 @@ make migrate-down          # rollback satu langkah migrasi
 
 Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan otomatis pada `push` dan `pull_request` ke `main` untuk memverifikasi:
 - Sintaks seluruh skrip operasional (`make verify-scripts`), `go vet ./...`, dan cross-compile binary statis Linux (`make build-linux`).
-- Migrasi Goose, seeding idempoten, seluruh unit test & integration test (`go test -race -count=1 -p 1 ./...`) terhadap service **PostgreSQL 16**, serta simulasi penuh `deploy/scripts/restore-drill.sh`.
+- Migrasi Goose, seeding idempoten, seluruh unit test & integration test (`go test -race -count=1 -p 1 ./...`) terhadap service **PostgreSQL 16** dengan database ephemeral `inpartner_lms_ci_test` (`DATABASE_URL` untuk migrasi/seed dan `TEST_DATABASE_URL` untuk integration test menunjuk database yang sama, sehingga suite integrasi benar-benar berjalan di CI), serta simulasi penuh `deploy/scripts/restore-drill.sh`.

@@ -4,15 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/role"
+	"inpartner-lms/internal/testdb"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -27,14 +25,7 @@ import (
 // ends in "_test" (TEST_DATABASE_URL); otherwise they skip.
 func superAdminGuardTestPool(t *testing.T) (*pgxpool.Pool, context.Context) {
 	t.Helper()
-	dbURL := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
-	if dbURL == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping super admin guard integration test")
-	}
-	parsed, err := url.Parse(dbURL)
-	if err != nil || !strings.HasSuffix(strings.TrimPrefix(parsed.Path, "/"), "_test") {
-		t.Skip("TEST_DATABASE_URL database name must end in _test; skipping")
-	}
+	dbURL := testdb.URL(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	t.Cleanup(cancel)
 	pool, err := database.Connect(ctx, dbURL)

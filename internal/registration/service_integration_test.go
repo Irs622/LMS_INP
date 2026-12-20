@@ -3,14 +3,12 @@ package registration
 import (
 	"context"
 	"fmt"
-	"net/url"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
 	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/testdb"
 )
 
 // TestRegisterExternal_ReapplicationDoesNotOverwriteAccount is a regression test
@@ -21,14 +19,7 @@ import (
 // in "_test" (TEST_DATABASE_URL); otherwise it skips. It must never run against
 // a development or production database.
 func TestRegisterExternal_ReapplicationDoesNotOverwriteAccount(t *testing.T) {
-	dbURL := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
-	if dbURL == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping registration integration test")
-	}
-	parsed, err := url.Parse(dbURL)
-	if err != nil || !strings.HasSuffix(strings.TrimPrefix(parsed.Path, "/"), "_test") {
-		t.Skip("TEST_DATABASE_URL database name must end in _test; skipping")
-	}
+	dbURL := testdb.URL(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

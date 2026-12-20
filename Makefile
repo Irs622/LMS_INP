@@ -1,4 +1,4 @@
-.PHONY: db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test
+.PHONY: db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration
 
 db-up:
 	docker compose up -d
@@ -47,5 +47,41 @@ verify-scripts:
 restore-drill:
 	./deploy/scripts/restore-drill.sh
 
+# Unit tests only: no database needed. Integration tests skip themselves
+# automatically when TEST_DATABASE_URL is unset or unsafe (internal/testdb),
+# so this passes on any machine. Use test-integration to actually run them.
 test:
-	go test -v ./...
+	go test ./...
+
+# Full suite including database integration tests, run serially (-p 1)
+# because they share one test database. TEST_DATABASE_URL is mandatory and
+# its database name must end in _test; the internal/testdb guard re-checks
+# this in Go and skips (never writes) if the URL is unsafe. Never point
+# TEST_DATABASE_URL at a database that holds real data: integration tests
+# insert and delete rows.
+export TEST_DATABASE_URL
+test-integration:
+	@if [ -z "$$TEST_DATABASE_URL" ]; then \
+		echo "test-integration: TEST_DATABASE_URL belum diset." >&2; \
+		echo "Contoh: TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/inpartner_lms_test?sslmode=disable make test-integration" >&2; \
+		echo "Nama database wajib berakhiran _test dan khusus untuk test (integration test menulis dan menghapus baris)." >&2; \
+		exit 1; \
+	fi
+	@url="$$TEST_DATABASE_URL"; \
+	case "$$url" in \
+		postgres://*|postgresql://*) ;; \
+		*) echo "test-integration: TEST_DATABASE_URL harus berupa URL postgres:// atau postgresql://." >&2; exit 1 ;; \
+	esac; \
+	case "$$url" in \
+		*'?'*dbname=*|*'?'*database=*|*'&'*dbname=*|*'&'*database=*) \
+			echo "test-integration: TEST_DATABASE_URL tidak boleh mengandung parameter query dbname/database yang menimpa nama database." >&2; exit 1 ;; \
+	esac; \
+	path="$${url%%[?#]*}"; path="$${path%/}"; db="$${path##*/}"; \
+	case "$$db" in \
+		*_test) ;; \
+		*) echo "test-integration: nama database '$$db' pada TEST_DATABASE_URL tidak berakhiran _test; ditolak demi keamanan." >&2; exit 1 ;; \
+	esac; \
+	if [ "$$db" = "_test" ]; then \
+		echo "test-integration: nama database pada TEST_DATABASE_URL tidak boleh hanya '_test'." >&2; exit 1; \
+	fi
+	go test -count=1 -p 1 ./...
