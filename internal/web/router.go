@@ -115,11 +115,15 @@ type Dependencies struct {
 	SessionCookieName string
 	TrustedProxies    []netip.Prefix
 	DB                Pinger
-	SessionResolver   SessionResolver
-	DashboardStats    DashboardStatsProvider
-	Branding          BrandingProvider
-	LandingCourses    LandingCourseProvider
-	RegisterRoutes    func(r chi.Router)
+	// Version is the deployed release identity reported by /healthz so
+	// deploy/rollback health checks can prove the NEW binary is serving,
+	// not merely that something answers on the port.
+	Version         string
+	SessionResolver SessionResolver
+	DashboardStats  DashboardStatsProvider
+	Branding        BrandingProvider
+	LandingCourses  LandingCourseProvider
+	RegisterRoutes  func(r chi.Router)
 	// RegisterAPIRoutes mounts the JSON API in its own group with only
 	// session loading: no CSRF, no web password-change redirect, no
 	// branding — the API answers every failure as JSON itself.
@@ -144,8 +148,8 @@ func NewRouter(deps Dependencies) http.Handler {
 		panic("embed static subfs: " + err.Error())
 	}
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
-	r.Get("/healthz", handleHealthz(deps.DB))
-	r.Head("/healthz", handleHealthz(deps.DB))
+	r.Get("/healthz", handleHealthz(deps.DB, deps.Version))
+	r.Head("/healthz", handleHealthz(deps.DB, deps.Version))
 
 	if deps.RegisterAPIRoutes != nil {
 		r.Group(func(apiRouter chi.Router) {
@@ -203,7 +207,10 @@ func NewRouter(deps Dependencies) http.Handler {
 	return r
 }
 
-func handleHealthz(db Pinger) http.HandlerFunc {
+func handleHealthz(db Pinger, version string) http.HandlerFunc {
+	if version == "" {
+		version = "dev"
+	}
 	writeHealthJSON := func(w http.ResponseWriter, r *http.Request, status int, dbState, appState string) {
 		w.WriteHeader(status)
 		if r.Method == http.MethodHead {
@@ -212,6 +219,7 @@ func handleHealthz(db Pinger) http.HandlerFunc {
 		_ = json.NewEncoder(w).Encode(map[string]string{
 			"status":   appState,
 			"database": dbState,
+			"version":  version,
 		})
 	}
 

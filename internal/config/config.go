@@ -12,6 +12,7 @@ import (
 	_ "time/tzdata" // embed zoneinfo so APP_TIMEZONE works on minimal VPS images
 	"unicode"
 
+	"inpartner-lms/internal/buildinfo"
 	"inpartner-lms/internal/validate"
 
 	"github.com/joho/godotenv"
@@ -42,18 +43,20 @@ type SeedAccount struct {
 
 // Config holds typed runtime settings loaded from environment variables.
 type Config struct {
-	AppEnv                      string
-	AppTimezone                 string
-	Location                    *time.Location
-	AppAddr                     string
-	BaseURL                     string
-	DatabaseURL                 string
-	StorageDir                  string
-	SessionCookieName           string
-	SessionTTL                  time.Duration
-	SessionIdleTimeout          time.Duration
-	LogLevel                    string
-	APIDocsEnabled              bool
+	AppEnv             string
+	AppTimezone        string
+	Location           *time.Location
+	AppAddr            string
+	BaseURL            string
+	DatabaseURL        string
+	StorageDir         string
+	SessionCookieName  string
+	SessionTTL         time.Duration
+	SessionIdleTimeout time.Duration
+	LogLevel           string
+	APIDocsEnabled     bool
+	// AppVersion identifies the deployed release (healthz identity).
+	AppVersion                  string
 	TrustedProxies              []netip.Prefix
 	SeedAdminEmail              string
 	SeedAdminName               string
@@ -141,6 +144,27 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("invalid API_DOCS_ENABLED %q: must be true or false", raw)
 		}
 		cfg.APIDocsEnabled = parsed
+	}
+
+	// Release identity for /healthz: explicit APP_VERSION wins, then the
+	// VERSION file deploy-release.sh writes into the release directory
+	// (APP_VERSION_FILE, default alongside the binary's release dir),
+	// then the build-time stamp.
+	cfg.AppVersion = strings.TrimSpace(getenv("APP_VERSION"))
+	if cfg.AppVersion == "" {
+		versionFile := strings.TrimSpace(getenv("APP_VERSION_FILE"))
+		if versionFile == "" {
+			versionFile = "/opt/inpartner-lms/current/VERSION"
+		}
+		if raw, err := os.ReadFile(versionFile); err == nil {
+			cfg.AppVersion = strings.TrimSpace(string(raw))
+		}
+	}
+	if cfg.AppVersion == "" {
+		cfg.AppVersion = buildinfo.Version
+	}
+	if len(cfg.AppVersion) > 128 || strings.ContainsAny(cfg.AppVersion, " \t\r\n\"") {
+		return Config{}, fmt.Errorf("invalid APP_VERSION %q", cfg.AppVersion)
 	}
 
 	trustedRaw := envOrDefault(getenv, "TRUSTED_PROXIES", "127.0.0.1,::1")

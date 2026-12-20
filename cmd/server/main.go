@@ -114,6 +114,7 @@ func main() {
 		SessionCookieName: cfg.SessionCookieName,
 		TrustedProxies:    cfg.TrustedProxies,
 		DB:                pool,
+		Version:           cfg.AppVersion,
 		SessionResolver:   authSvc,
 		DashboardStats:    reportSvc,
 		Branding:          reportSvc,
