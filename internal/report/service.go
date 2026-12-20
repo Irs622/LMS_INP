@@ -782,33 +782,73 @@ func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page
 const exportChunkSize = 1000
 
 // ExportEnrollmentsCSV streams ALL filtered enrollment report rows as CSV
-// (formula-injection sanitized), paging through ListEnrollmentReport in
-// exportChunkSize chunks instead of truncating at a single page. The first
+// (formula-injection sanitized) using keyset pagination on
+// (enrolled_at, id): unlike OFFSET paging, rows inserted during the export
+// cannot shift already-exported rows into a later chunk (duplicates) or push
+// rows past the cursor (skips), and no COUNT(*) runs per chunk. The first
 // chunk is fetched before anything is written, so a validation or query error
-// on page 1 leaves w untouched and the caller can still send an error status;
-// an error on a later page is returned after partial output has been flushed.
+// on chunk 1 leaves w untouched; a later error returns after partial output.
 func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io.Writer) error {
+	fromTime, toTime, err := s.parseDateRangeValidated(f.FromDate, f.ToDate)
+	if err != nil {
+		return err
+	}
+	status := normalizeEnrollStatus(f.Status)
+	const chunkQ = `
+		SELECT e.id, u.full_name, u.email, u.category, u.organization_name,
+		       c.code, c.title, e.status, e.enrolled_at, e.completed_at,
+		       COALESCE(cert.certificate_number, ''), COALESCE(cert.status, '')
+		FROM enrollments e
+		JOIN users u ON u.id = e.user_id
+		JOIN courses c ON c.id = e.course_id
+		LEFT JOIN certificates cert ON cert.enrollment_id = e.id
+		WHERE ($1::bigint = 0 OR e.course_id = $1)
+		  AND ($2 = 'all' OR e.status = $2)
+		  AND ($3::timestamptz IS NULL OR e.enrolled_at >= $3)
+		  AND ($4::timestamptz IS NULL OR e.enrolled_at < $4)
+		  AND ($5::timestamptz IS NULL OR (e.enrolled_at, e.id) < ($5, $6))
+		ORDER BY e.enrolled_at DESC, e.id DESC
+		LIMIT $7
+	`
 	cw := newCSVReportWriter(w, s.Location())
-	written := 0
-	for page := 1; ; page++ {
-		rows, total, err := s.ListEnrollmentReport(ctx, f, page, exportChunkSize)
+	var cursorTime *time.Time
+	var cursorID int64
+	for first := true; ; first = false {
+		rows, err := s.pool.Query(ctx, chunkQ, f.CourseID, status, fromTime, toTime, cursorTime, cursorID, exportChunkSize)
 		if err != nil {
-			return err
+			return fmt.Errorf("export enrollment report chunk: %w", err)
 		}
-		if page == 1 {
+		var chunk []EnrollmentReportRow
+		for rows.Next() {
+			var r EnrollmentReportRow
+			if err := rows.Scan(
+				&r.EnrollmentID, &r.UserName, &r.UserEmail, &r.UserCategory, &r.OrganizationName,
+				&r.CourseCode, &r.CourseTitle, &r.Status, &r.EnrolledAt, &r.CompletedAt,
+				&r.CertificateNumber, &r.CertificateStatus,
+			); err != nil {
+				rows.Close()
+				return fmt.Errorf("scan enrollment export row: %w", err)
+			}
+			chunk = append(chunk, r)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("export enrollment report chunk: %w", err)
+		}
+		if first {
 			if err := cw.writeHeader(); err != nil {
 				return err
 			}
 		}
-		if err := cw.writeRows(rows); err != nil {
+		if err := cw.writeRows(chunk); err != nil {
 			return err
 		}
-		written += len(rows)
-		// Stop at the reported total; an empty page also stops the loop if
-		// rows were deleted mid-export and the total shrank under us.
-		if len(rows) == 0 || written >= total {
+		if len(chunk) < exportChunkSize {
 			break
 		}
+		last := chunk[len(chunk)-1]
+		cursorTime = &last.EnrolledAt
+		cursorID = last.EnrollmentID
 	}
 	return cw.flush()
 }
@@ -1048,12 +1088,4 @@ func (s *Service) parseDateRangeValidated(fromStr, toStr string) (*time.Time, *t
 		return nil, nil, fmt.Errorf("%w: tanggal mulai tidak boleh setelah tanggal selesai", ErrValidation)
 	}
 	return fromPtr, toPtr, nil
-}
-
-// parseDateRange is retained only for the existing timezone test, which
-// exercises the valid-range semantics; it discards validation errors, so
-// production code must use parseDateRangeValidated instead.
-func (s *Service) parseDateRange(fromStr, toStr string) (*time.Time, *time.Time) {
-	fromPtr, toPtr, _ := s.parseDateRangeValidated(fromStr, toStr)
-	return fromPtr, toPtr
 }

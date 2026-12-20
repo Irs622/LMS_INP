@@ -61,7 +61,7 @@ func RenderSafeMarkdownHTML(src string) string {
 
 		// Headings # .. ####
 		if level, headingText, ok := parseHeading(trimmed); ok {
-			fmt.Fprintf(&out, "<h%d>%s</h%d>", level, renderInlineMarkdown(headingText), level)
+			fmt.Fprintf(&out, "<h%d>%s</h%d>", level, renderInlineMarkdownDepth(headingText, 0), level)
 			i++
 			continue
 		}
@@ -98,7 +98,7 @@ func RenderSafeMarkdownHTML(src string) string {
 					break
 				}
 				out.WriteString("<li>")
-				out.WriteString(renderInlineMarkdown(it))
+				out.WriteString(renderInlineMarkdownDepth(it, 0))
 				out.WriteString("</li>")
 				i++
 			}
@@ -115,7 +115,7 @@ func RenderSafeMarkdownHTML(src string) string {
 					break
 				}
 				out.WriteString("<li>")
-				out.WriteString(renderInlineMarkdown(it))
+				out.WriteString(renderInlineMarkdownDepth(it, 0))
 				out.WriteString("</li>")
 				i++
 			}
@@ -220,12 +220,19 @@ func parseOrderedItem(trimmed string) (string, bool) {
 func renderInlineLines(lines []string) string {
 	rendered := make([]string, 0, len(lines))
 	for _, l := range lines {
-		rendered = append(rendered, renderInlineMarkdown(l))
+		rendered = append(rendered, renderInlineMarkdownDepth(l, 0))
 	}
 	return strings.Join(rendered, "<br/>")
 }
 
-func renderInlineMarkdown(s string) string {
+const maxInlineMarkdownDepth = 16
+
+func renderInlineMarkdown(s string) string { return renderInlineMarkdownDepth(s, 0) }
+
+func renderInlineMarkdownDepth(s string, depth int) string {
+	if depth > maxInlineMarkdownDepth {
+		return html.EscapeString(s)
+	}
 	var b strings.Builder
 	for i := 0; i < len(s); {
 		// Inline code `...`
@@ -247,7 +254,7 @@ func renderInlineMarkdown(s string) string {
 					b.WriteString(`<a href="`)
 					b.WriteString(html.EscapeString(safeURL))
 					b.WriteString(`" target="_blank" rel="noopener noreferrer">`)
-					b.WriteString(renderInlineMarkdown(label))
+					b.WriteString(renderInlineMarkdownDepth(label, depth+1))
 					b.WriteString("</a>")
 					i += consumed
 					continue
@@ -263,7 +270,7 @@ func renderInlineMarkdown(s string) string {
 		if strings.HasPrefix(s[i:], "**") {
 			if end := strings.Index(s[i+2:], "**"); end > 0 {
 				b.WriteString("<strong>")
-				b.WriteString(renderInlineMarkdown(s[i+2 : i+2+end]))
+				b.WriteString(renderInlineMarkdownDepth(s[i+2:i+2+end], depth+1))
 				b.WriteString("</strong>")
 				i += end + 4
 				continue
@@ -274,7 +281,7 @@ func renderInlineMarkdown(s string) string {
 		if s[i] == '*' && !strings.HasPrefix(s[i:], "**") {
 			if end := findClosingSingleAsterisk(s[i+1:]); end > 0 {
 				b.WriteString("<em>")
-				b.WriteString(renderInlineMarkdown(s[i+1 : i+1+end]))
+				b.WriteString(renderInlineMarkdownDepth(s[i+1:i+1+end], depth+1))
 				b.WriteString("</em>")
 				i += end + 2
 				continue
@@ -313,7 +320,11 @@ func parseMarkdownLink(s string) (label, rawURL string, consumed int, ok bool) {
 	if len(s) < 5 || s[0] != '[' {
 		return "", "", 0, false
 	}
-	closeBracket := strings.IndexByte(s[1:], ']')
+	labelWindow := s[1:]
+	if len(labelWindow) > 512 {
+		labelWindow = labelWindow[:512]
+	}
+	closeBracket := strings.IndexByte(labelWindow, ']')
 	if closeBracket <= 0 {
 		return "", "", 0, false
 	}
@@ -322,7 +333,11 @@ func parseMarkdownLink(s string) (label, rawURL string, consumed int, ok bool) {
 	if afterBracket >= len(s) || s[afterBracket] != '(' {
 		return "", "", 0, false
 	}
-	closeParen := strings.IndexByte(s[afterBracket+1:], ')')
+	urlWindow := s[afterBracket+1:]
+	if len(urlWindow) > 2048 {
+		urlWindow = urlWindow[:2048]
+	}
+	closeParen := strings.IndexByte(urlWindow, ')')
 	if closeParen <= 0 {
 		return "", "", 0, false
 	}

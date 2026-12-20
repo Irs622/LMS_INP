@@ -92,11 +92,10 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 					</div>
 				} else {
 				<div class="mt-6 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4">
-					<div role="tablist" aria-label="Filter kategori kursus" class="flex items-center gap-6">
+					<div role="group" aria-label="Filter kategori kursus" class="flex items-center gap-6">
 						<button
 							type="button"
-							role="tab"
-							aria-selected="true"
+							aria-pressed="true"
 							data-course-filter="all"
 							class="min-h-[48px] px-1 border-b-2 border-[#095CC3] text-sm font-bold text-[#095CC3] transition-colors"
 						>
@@ -104,8 +103,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 						</button>
 						<button
 							type="button"
-							role="tab"
-							aria-selected="false"
+							aria-pressed="false"
 							data-course-filter="public"
 							class="min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors"
 						>
@@ -114,8 +112,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 						if showcase.HasInternal {
 							<button
 								type="button"
-								role="tab"
-								aria-selected="false"
+								aria-pressed="false"
 								data-course-filter="internal"
 								class="min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors"
 							>
@@ -226,11 +223,10 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 					</div>
 				</div>
 
-				<div role="tablist" aria-label="Topik latihan studi kasus" class="mt-7 border-b border-white/25 flex flex-wrap gap-6 sm:gap-9">
+				<div role="group" aria-label="Topik latihan studi kasus" class="mt-7 border-b border-white/25 flex flex-wrap gap-6 sm:gap-9">
 					<button
 						type="button"
-						role="tab"
-						aria-selected="true"
+						aria-pressed="true"
 						data-case-tab="0"
 						class="min-h-[56px] border-b-[3px] border-[#84CFFF] flex items-center gap-2 text-base font-semibold text-[#84CFFF] transition-colors"
 					>
@@ -239,8 +235,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 					</button>
 					<button
 						type="button"
-						role="tab"
-						aria-selected="false"
+						aria-pressed="false"
 						data-case-tab="1"
 						class="min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-[#DFF1FE] hover:text-white transition-colors"
 					>
@@ -249,8 +244,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 					</button>
 					<button
 						type="button"
-						role="tab"
-						aria-selected="false"
+						aria-pressed="false"
 						data-case-tab="2"
 						class="min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-[#DFF1FE] hover:text-white transition-colors"
 					>

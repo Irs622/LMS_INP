@@ -112,7 +112,7 @@
         activeFilter = tab.getAttribute("data-course-filter") || "all";
         filterTabs.forEach(function (t) {
           var active = t === tab;
-          t.setAttribute("aria-selected", active ? "true" : "false");
+          t.setAttribute("aria-pressed", active ? "true" : "false");
           t.classList.toggle("border-[#095CC3]", active);
           t.classList.toggle("text-[#095CC3]", active);
           t.classList.toggle("border-transparent", !active);
@@ -241,7 +241,7 @@
       var item = cases[idx];
       caseTabs.forEach(function (tab, i) {
         var active = i === idx;
-        tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.setAttribute("aria-pressed", active ? "true" : "false");
         tab.classList.toggle("border-[#84CFFF]", active);
         tab.classList.toggle("text-[#84CFFF]", active);
         tab.classList.toggle("border-transparent", !active);

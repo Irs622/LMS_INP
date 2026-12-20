@@ -32,7 +32,10 @@ func TestReportTimezone_JakartaVsUTC(t *testing.T) {
 	}
 
 	svc := &Service{loc: jakarta}
-	from, to := svc.parseDateRange("2026-12-20", "2026-12-20")
+	from, to, err := svc.parseDateRangeValidated("2026-12-20", "2026-12-20")
+	if err != nil {
+		t.Fatalf("parseDateRangeValidated: %v", err)
+	}
 	if from == nil || to == nil {
 		t.Fatal("expected parsed date range")
 	}

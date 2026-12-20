@@ -90,6 +90,28 @@
     });
   }
 
+
+  function trapDrawerFocus(e, drawer) {
+    if (e.key !== "Tab" || !drawer || drawer.classList.contains("hidden")) return false;
+    var focusable = drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    var visible = Array.prototype.filter.call(focusable, function (el) { return el.offsetParent !== null || el === document.activeElement; });
+    if (!visible.length) { e.preventDefault(); return true; }
+    var first = visible[0], last = visible[visible.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return true; }
+    if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return true; }
+    if (!drawer.contains(document.activeElement)) { e.preventDefault(); first.focus(); return true; }
+    return false;
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (trapDrawerFocus(e, mobileDrawer)) return;
+    trapDrawerFocus(e, workspaceMobileSidebar);
+  });
+
+  window.addEventListener("resize", function () {
+    if (window.innerWidth >= 1024) closeMobileDrawer(false);
+  });
+
   document.querySelectorAll("[data-scroll-top]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

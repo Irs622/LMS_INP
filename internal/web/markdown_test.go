@@ -74,3 +74,16 @@ func TestRenderSafeMarkdownHTML_BlocksXSS(t *testing.T) {
 		t.Fatalf("expected empty output for whitespace-only input, got %q", got)
 	}
 }
+
+func TestRenderSafeMarkdownPathologicalInput(t *testing.T) {
+	for _, src := range []string{strings.Repeat("[", 100000), strings.Repeat("[a", 50000)} {
+		out := RenderSafeMarkdownHTML(src)
+		if strings.Contains(out, "<a ") {
+			t.Fatalf("pathological input rendered a link")
+		}
+	}
+	deep := strings.Repeat("**", 200) + "x" + strings.Repeat("**", 200)
+	if out := RenderSafeMarkdownHTML(deep); !strings.Contains(out, "x") {
+		t.Fatalf("deep nesting lost content: %q", out)
+	}
+}
