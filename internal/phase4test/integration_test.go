@@ -85,7 +85,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	courseSvc := course.NewService(pool, store)
 	modSvc := module.NewService(pool, store)
 	lesSvc := lesson.NewService(pool, store)
-	schedSvc := schedule.NewService(pool, jakartaLocation(t))
+	schedSvc := schedule.NewService(pool, jakartaLocation(t), nil)
 	enrollSvc := enrollment.NewService(pool)
 
 	rateLimiter := web.NewLoginRateLimiter(20, 5*time.Minute)
@@ -94,7 +94,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	moduleHandler := module.NewHandler(modSvc, courseSvc)
 	lessonHandler := lesson.NewHandler(lesSvc, courseSvc, modSvc, enrollSvc)
 	scheduleHandler := schedule.NewHandler(schedSvc, courseSvc)
-	enrollHandler := enrollment.NewHandler(enrollSvc, courseSvc, lesSvc, schedSvc)
+	enrollHandler := enrollment.NewHandler(enrollSvc, courseSvc, lesSvc, schedSvc, nil, nil)
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),

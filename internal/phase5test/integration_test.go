@@ -71,12 +71,10 @@ func setupTestEnv(t *testing.T) *testEnv {
 	courseSvc := course.NewService(pool, store)
 	modSvc := module.NewService(pool, store)
 	lesSvc := lesson.NewService(pool, store)
-	schedSvc := schedule.NewService(pool, jakartaLocation(t))
 	enrollSvc := enrollment.NewService(pool)
-	progSvc := progress.NewService(pool)
+	progSvc := progress.NewService(pool, nil)
 	assessSvc := assessment.NewService(pool, progSvc)
-
-	schedSvc.SetCompletionEvaluator(progSvc)
+	schedSvc := schedule.NewService(pool, jakartaLocation(t), progSvc)
 
 	rateLimiter := web.NewLoginRateLimiter(20, 5*time.Minute)
 	authHandler := auth.NewHandler(authSvc, rateLimiter, "inpartner_session", 24*time.Hour, false)
@@ -84,9 +82,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	moduleHandler := module.NewHandler(modSvc, courseSvc)
 	lessonHandler := lesson.NewHandler(lesSvc, courseSvc, modSvc, enrollSvc)
 	scheduleHandler := schedule.NewHandler(schedSvc, courseSvc)
-	enrollHandler := enrollment.NewHandler(enrollSvc, courseSvc, lesSvc, schedSvc)
-	enrollHandler.SetProgressReader(progSvc)
-	enrollHandler.SetAssessmentReader(assessSvc)
+	enrollHandler := enrollment.NewHandler(enrollSvc, courseSvc, lesSvc, schedSvc, progSvc, assessSvc)
 	progHandler := progress.NewHandler(progSvc)
 	assessHandler := assessment.NewHandler(assessSvc, courseSvc, modSvc)
 

@@ -82,11 +82,13 @@ type Service struct {
 
 // NewService constructs a schedule Service. loc is the application timezone
 // used to parse schedule form datetimes; nil means Asia/Jakarta.
-func NewService(pool *pgxpool.Pool, loc *time.Location) *Service {
+// completionEval runs when attendance is marked present; pass literal nil
+// only where completion evaluation is intentionally absent (some tests).
+func NewService(pool *pgxpool.Pool, loc *time.Location, completionEval CompletionEvaluator) *Service {
 	if loc == nil {
 		loc = config.DefaultLocation()
 	}
-	return &Service{pool: pool, loc: loc}
+	return &Service{pool: pool, loc: loc, completionEval: completionEval}
 }
 
 // Location returns the application timezone used by this service.
@@ -95,11 +97,6 @@ func (s *Service) Location() *time.Location {
 		return config.DefaultLocation()
 	}
 	return s.loc
-}
-
-// SetCompletionEvaluator attaches an optional CompletionEvaluator triggered when attendance is marked present.
-func (s *Service) SetCompletionEvaluator(eval CompletionEvaluator) {
-	s.completionEval = eval
 }
 
 // ListAdmin returns filtered, searched, and paginated training schedules for admin management.

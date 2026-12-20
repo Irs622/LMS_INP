@@ -109,14 +109,12 @@ type Service struct {
 	certIssuer CertificateIssuer
 }
 
-// NewService constructs a progress Service.
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
-}
-
-// SetCertificateIssuer attaches an optional CertificateIssuer invoked inside completion transactions.
-func (s *Service) SetCertificateIssuer(issuer CertificateIssuer) {
-	s.certIssuer = issuer
+// NewService constructs a progress Service. certIssuer is invoked inside
+// completion transactions; pass literal nil only where certificate issuance
+// is intentionally absent (some tests) — a typed nil would slip past the
+// nil guards and panic.
+func NewService(pool *pgxpool.Pool, certIssuer CertificateIssuer) *Service {
+	return &Service{pool: pool, certIssuer: certIssuer}
 }
 
 // RecordLessonVisit records an in_progress marker when an active learner views a published lesson, without downgrading completed lessons.

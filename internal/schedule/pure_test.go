@@ -28,7 +28,7 @@ func TestParseAndValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load location: %v", err)
 	}
-	svc := NewService(nil, jakarta)
+	svc := NewService(nil, jakarta, nil)
 
 	title, loc, startsAt, endsAt, capacity, err := svc.parseAndValidate(validScheduleInput())
 	if err != nil {
@@ -135,7 +135,7 @@ func TestScheduleToInputUsesAppTimezone(t *testing.T) {
 
 // Status/attendance validation happens before any database access.
 func TestScheduleValidationBeforeDB(t *testing.T) {
-	svc := NewService(nil, time.UTC)
+	svc := NewService(nil, time.UTC, nil)
 	ctx := context.Background()
 	for _, status := range []string{"live", "", "SCHEDULED"} {
 		if err := svc.UpdateStatus(ctx, 1, 1, status, "127.0.0.1"); !errors.Is(err, ErrValidation) {

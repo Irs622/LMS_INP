@@ -88,8 +88,7 @@ func TestMarkAttendance_ValidationAndCorrection(t *testing.T) {
 	})
 
 	eval := &recordingEvaluator{}
-	svc := NewService(pool, nil)
-	svc.SetCompletionEvaluator(eval)
+	svc := NewService(pool, nil, eval)
 
 	if err := svc.MarkAttendance(ctx, actorID, cancelledID, enrollmentID, "present", "", "127.0.0.1"); !errors.Is(err, ErrCancelled) {
 		t.Fatalf("cancelled schedule: got %v, want ErrCancelled", err)

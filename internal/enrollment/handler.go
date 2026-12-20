@@ -29,23 +29,18 @@ type Handler struct {
 }
 
 // NewHandler constructs an enrollment Handler.
-func NewHandler(svc *Service, courseSvc *course.Service, lessonSvc *lesson.Service, scheduleSvc *schedule.Service) *Handler {
+// NewHandler constructs an enrollment Handler. progressReader and
+// assessReader may be literal nil where progress/assessment displays are
+// intentionally absent (some tests); a typed nil would slip past nil guards.
+func NewHandler(svc *Service, courseSvc *course.Service, lessonSvc *lesson.Service, scheduleSvc *schedule.Service, progressReader ProgressReader, assessReader AssessmentReader) *Handler {
 	return &Handler{
-		svc:         svc,
-		courseSvc:   courseSvc,
-		lessonSvc:   lessonSvc,
-		scheduleSvc: scheduleSvc,
+		svc:            svc,
+		courseSvc:      courseSvc,
+		lessonSvc:      lessonSvc,
+		scheduleSvc:    scheduleSvc,
+		progressReader: progressReader,
+		assessReader:   assessReader,
 	}
-}
-
-// SetProgressReader attaches an optional ProgressReader for learner and instructor progress displays.
-func (h *Handler) SetProgressReader(pr ProgressReader) {
-	h.progressReader = pr
-}
-
-// SetAssessmentReader attaches an optional AssessmentReader for listing course assessments in the player.
-func (h *Handler) SetAssessmentReader(ar AssessmentReader) {
-	h.assessReader = ar
 }
 
 // RegisterRoutes mounts enrollment, instructor, and learning player routes onto r.

@@ -96,7 +96,7 @@ func TestInternalOnlyAudienceReenforcedAfterEnrollment(t *testing.T) {
 	})
 
 	enrollSvc := enrollment.NewService(pool)
-	progressSvc := NewService(pool)
+	progressSvc := NewService(pool, nil)
 	assessmentSvc := assessment.NewService(pool, nil)
 
 	// External learner: enrolled, but the internal-only course is closed.
