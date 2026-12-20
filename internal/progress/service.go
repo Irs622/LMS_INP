@@ -153,13 +153,13 @@ func (s *Service) RecordLessonVisit(ctx context.Context, enrollmentID, courseID,
 	}
 
 	const upsertQ = `
-		INSERT INTO lesson_progress (enrollment_id, lesson_id, status, completed_at, updated_at)
-		VALUES ($1, $2, 'in_progress', NULL, NOW())
+		INSERT INTO lesson_progress (enrollment_id, lesson_id, course_id, status, completed_at, updated_at)
+		VALUES ($1, $2, $3, 'in_progress', NULL, NOW())
 		ON CONFLICT (enrollment_id, lesson_id) DO UPDATE
 		  SET status = CASE WHEN lesson_progress.status = 'completed' THEN 'completed' ELSE 'in_progress' END,
 		      updated_at = NOW()
 	`
-	if _, err := s.pool.Exec(ctx, upsertQ, enrollmentID, lessonID); err != nil {
+	if _, err := s.pool.Exec(ctx, upsertQ, enrollmentID, lessonID, courseID); err != nil {
 		return fmt.Errorf("upsert lesson visit: %w", err)
 	}
 	return nil
@@ -215,14 +215,14 @@ func (s *Service) MarkLessonCompleted(ctx context.Context, userID, courseID, les
 		}
 
 		const upsertQ = `
-			INSERT INTO lesson_progress (enrollment_id, lesson_id, status, completed_at, updated_at)
-			VALUES ($1, $2, 'completed', NOW(), NOW())
+			INSERT INTO lesson_progress (enrollment_id, lesson_id, course_id, status, completed_at, updated_at)
+			VALUES ($1, $2, $3, 'completed', NOW(), NOW())
 			ON CONFLICT (enrollment_id, lesson_id) DO UPDATE
 			  SET status = 'completed',
 			      completed_at = COALESCE(lesson_progress.completed_at, NOW()),
 			      updated_at = NOW()
 		`
-		if _, err := tx.Exec(ctx, upsertQ, enrollmentID, lessonID); err != nil {
+		if _, err := tx.Exec(ctx, upsertQ, enrollmentID, lessonID, courseID); err != nil {
 			return fmt.Errorf("mark lesson completed: %w", err)
 		}
 

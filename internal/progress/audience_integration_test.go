@@ -59,9 +59,9 @@ func TestInternalOnlyAudienceReenforcedAfterEnrollment(t *testing.T) {
 		t.Fatalf("insert module: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO lessons (module_id, title, content_type, sort_order, is_mandatory, is_published)
-		VALUES ($1, 'Pelajaran Uji', 'article', 1, TRUE, TRUE) RETURNING id
-	`, moduleID).Scan(&lessonID); err != nil {
+		INSERT INTO lessons (module_id, course_id, title, content_type, sort_order, is_mandatory, is_published)
+		VALUES ($1, $2, 'Pelajaran Uji', 'article', 1, TRUE, TRUE) RETURNING id
+	`, moduleID, courseID).Scan(&lessonID); err != nil {
 		t.Fatalf("insert lesson: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
@@ -86,7 +86,7 @@ func TestInternalOnlyAudienceReenforcedAfterEnrollment(t *testing.T) {
 
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM lesson_progress WHERE enrollment_id IN (SELECT id FROM enrollments WHERE course_id = $1)`, courseID)
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE actor_user_id IN ($1, $2, $3)`, actorID, externalID, internalID)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(ctx, `DELETE FROM assessments WHERE course_id = $1`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM enrollments WHERE course_id = $1`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM lessons WHERE module_id = $1`, moduleID)

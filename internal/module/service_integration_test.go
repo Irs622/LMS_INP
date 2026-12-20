@@ -49,10 +49,20 @@ func TestModuleCRUDIntegration(t *testing.T) {
 	`, "MOD"+suffix, "mod-"+suffix, actorID).Scan(&courseID); err != nil {
 		t.Fatalf("insert course: %v", err)
 	}
+	// Service mutations enforce CanManageCourse/admin for every actor
+	// (Batch 4): the fixture actor needs a real admin role.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO user_roles (user_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'learning_admin'
+		ON CONFLICT DO NOTHING
+	`, actorID); err != nil {
+		t.Fatalf("grant actor learning_admin: %v", err)
+	}
+
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM lesson_progress WHERE lesson_id IN (SELECT id FROM lessons WHERE module_id IN (SELECT id FROM course_modules WHERE course_id = $1))`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM enrollments WHERE course_id = $1`, courseID)
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE actor_user_id = $1`, actorID)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(ctx, `DELETE FROM courses WHERE id = $1`, courseID) // cascades modules/lessons/materials
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, actorID)
 	})
@@ -121,9 +131,9 @@ func TestModuleCRUDIntegration(t *testing.T) {
 	var lessonID, enrollmentID int64
 	storageKey := "materials/module-test-" + suffix + ".pdf"
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO lessons (module_id, title, content_type, sort_order, is_mandatory, is_published)
-		VALUES ($1, 'Pelajaran Uji', 'article', 1, TRUE, TRUE) RETURNING id
-	`, publishedID).Scan(&lessonID); err != nil {
+		INSERT INTO lessons (module_id, course_id, title, content_type, sort_order, is_mandatory, is_published)
+		VALUES ($1, $2, 'Pelajaran Uji', 'article', 1, TRUE, TRUE) RETURNING id
+	`, publishedID, courseID).Scan(&lessonID); err != nil {
 		t.Fatalf("insert lesson: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
@@ -139,9 +149,9 @@ func TestModuleCRUDIntegration(t *testing.T) {
 		t.Fatalf("insert enrollment: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO lesson_progress (enrollment_id, lesson_id, status)
-		VALUES ($1, $2, 'in_progress')
-	`, enrollmentID, lessonID); err != nil {
+		INSERT INTO lesson_progress (enrollment_id, lesson_id, course_id, status)
+		VALUES ($1, $2, $3, 'in_progress')
+	`, enrollmentID, lessonID, courseID); err != nil {
 		t.Fatalf("insert lesson progress: %v", err)
 	}
 

@@ -608,11 +608,11 @@ func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64,
 			return fmt.Errorf("clear draft answers: %w", err)
 		}
 		const insDraftQ = `
-			INSERT INTO assessment_answer_drafts (attempt_id, question_id, selected_option_id)
-			VALUES ($1, $2, $3)
+			INSERT INTO assessment_answer_drafts (attempt_id, question_id, assessment_id, selected_option_id)
+			VALUES ($1, $2, $3, $4)
 		`
 		for qID, optID := range selected {
-			if _, err := tx.Exec(ctx, insDraftQ, attemptID, qID, optID); err != nil {
+			if _, err := tx.Exec(ctx, insDraftQ, attemptID, qID, assessmentID, optID); err != nil {
 				return fmt.Errorf("insert draft answer: %w", err)
 			}
 		}
@@ -772,12 +772,12 @@ func (s *Service) gradeAndStoreTx(ctx context.Context, tx pgx.Tx, attemptID, ass
 		return false, err
 	}
 	const insAnsQ = `
-		INSERT INTO assessment_answers (attempt_id, question_id, selected_option_id, is_correct, points_awarded)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO assessment_answers (attempt_id, question_id, assessment_id, selected_option_id, is_correct, points_awarded)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (attempt_id, question_id) DO NOTHING
 	`
 	for _, ans := range outcome.Answers {
-		if _, err := tx.Exec(ctx, insAnsQ, attemptID, ans.QuestionID, ans.SelectedOptionID, ans.IsCorrect, ans.PointsAwarded); err != nil {
+		if _, err := tx.Exec(ctx, insAnsQ, attemptID, ans.QuestionID, assessmentID, ans.SelectedOptionID, ans.IsCorrect, ans.PointsAwarded); err != nil {
 			return false, fmt.Errorf("insert assessment answer: %w", err)
 		}
 	}

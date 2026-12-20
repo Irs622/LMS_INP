@@ -142,11 +142,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 		userPat := prefix + "%"
 		coursePat := strings.ToUpper(prefix) + "%"
 
-		_, _ = pool.Exec(cCtx, `
-			DELETE FROM audit_logs
-			WHERE actor_user_id IN (SELECT id FROM users WHERE email LIKE $1)
-			   OR (entity_type = 'course' AND entity_id IN (SELECT id FROM courses WHERE code LIKE $2))
-		`, userPat, coursePat)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(cCtx, `DELETE FROM certificates WHERE enrollment_id IN (SELECT id FROM enrollments WHERE course_id IN (SELECT id FROM courses WHERE code LIKE $1))`, coursePat)
 		_, _ = pool.Exec(cCtx, `DELETE FROM assessment_answers WHERE attempt_id IN (SELECT aa.id FROM assessment_attempts aa JOIN assessments a ON a.id = aa.assessment_id JOIN courses c ON c.id = a.course_id WHERE c.code LIKE $1)`, coursePat)
 		_, _ = pool.Exec(cCtx, `DELETE FROM assessment_attempts WHERE assessment_id IN (SELECT a.id FROM assessments a JOIN courses c ON c.id = a.course_id WHERE c.code LIKE $1)`, coursePat)

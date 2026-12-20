@@ -271,12 +271,12 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 			return fmt.Errorf("lock module for lesson create: %w", err)
 		}
 		const q = `
-			INSERT INTO lessons (module_id, title, content_type, body_markdown, video_url, external_url, sort_order, is_mandatory, is_published)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			INSERT INTO lessons (module_id, course_id, title, content_type, body_markdown, video_url, external_url, sort_order, is_mandatory, is_published)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			RETURNING id
 		`
 		if err := tx.QueryRow(ctx, q,
-			moduleID, clean.Title, clean.ContentType, clean.BodyMarkdown, clean.VideoURL,
+			moduleID, courseID, clean.Title, clean.ContentType, clean.BodyMarkdown, clean.VideoURL,
 			clean.ExternalURL, clean.SortOrder, clean.IsMandatory, clean.IsPublished,
 		).Scan(&lessonID); err != nil {
 			if database.IsForeignKeyViolation(err) {
@@ -536,6 +536,20 @@ func (s *Service) UploadMaterialStream(ctx context.Context, actorID, lessonID in
 
 	var matID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `
+			SELECT cm.course_id FROM lessons l
+			JOIN course_modules cm ON cm.id = l.module_id
+			WHERE l.id = $1 FOR SHARE OF l, cm
+		`, lessonID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lookup lesson course for material upload: %w", err)
+		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		const q = `
 			INSERT INTO lesson_materials (lesson_id, title, original_filename, storage_key, mime_type, size_bytes, uploaded_by)
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -886,23 +900,25 @@ func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
 
 // ensureCanManageTx re-checks course management rights inside the mutation
 // transaction (closing the handler check-then-act race with instructor
-// removal): admins always pass; instructor-role actors must still be
-// assigned to the course. Actors without a manage role are direct internal
-// callers whose authorization is the caller's responsibility.
+// removal) for EVERY actor, mirroring course.CanManageCourse: an active
+// admin, or an active instructor still assigned to the course. There is
+// no trusted-internal-caller bypass: a service mutation with an actorID
+// that could not pass the handler check fails here too.
 func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
-	var isAdmin, isInstructor, assigned bool
+	var isActive, isAdmin, isInstructor, assigned bool
 	err := tx.QueryRow(ctx, `
 		SELECT
+		  COALESCE((SELECT status = 'active' FROM users WHERE id = $1), FALSE),
 		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
 		          WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin')),
 		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
 		          WHERE ur.user_id = $1 AND r.code = 'instructor'),
 		  EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $2 AND user_id = $1)
-	`, actorID, courseID).Scan(&isAdmin, &isInstructor, &assigned)
+	`, actorID, courseID).Scan(&isActive, &isAdmin, &isInstructor, &assigned)
 	if err != nil {
 		return fmt.Errorf("recheck course management rights: %w", err)
 	}
-	if isInstructor && !isAdmin && !assigned {
+	if !isActive || (!isAdmin && !(isInstructor && assigned)) {
 		return ErrForbiddenManage
 	}
 	return nil

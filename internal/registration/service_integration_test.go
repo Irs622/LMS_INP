@@ -35,7 +35,7 @@ func TestRegisterExternal_ReapplicationDoesNotOverwriteAccount(t *testing.T) {
 	email := "reapply_" + suffix + "@example.test"
 
 	cleanup := func() {
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE entity_type = 'registration_request' AND entity_id IN (SELECT id FROM registration_requests WHERE user_id IN (SELECT id FROM users WHERE email = $1))`, email)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(ctx, `DELETE FROM registration_requests WHERE user_id IN (SELECT id FROM users WHERE email = $1)`, email)
 		_, _ = pool.Exec(ctx, `DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE email = $1)`, email)
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE email = $1`, email)

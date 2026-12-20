@@ -27,9 +27,8 @@ func TestWriteIntegration(t *testing.T) {
 
 	action := fmt.Sprintf("audit.test.%d", time.Now().UnixNano())
 	entityID := int64(12345)
-	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE action = $1`, action)
-	})
+	// audit_logs is append-only (migrations 00008/00010): the row written
+	// here intentionally stays in the _test database.
 
 	if err := Write(ctx, pool, Entry{
 		Action:     action,
@@ -84,5 +83,42 @@ func TestWriteIntegration(t *testing.T) {
 	}
 	if rows != 1 {
 		t.Errorf("audit rows after rollback = %d, want 1 (only the committed write)", rows)
+	}
+
+	// Append-only enforcement (00008 UPDATE, 00010 DELETE): neither
+	// mutation may succeed, even for the application's own DB role.
+	if _, err := pool.Exec(ctx, `UPDATE audit_logs SET ip_address = '10.0.0.1' WHERE action = $1`, action); err == nil {
+		t.Error("UPDATE audit_logs succeeded, want append-only trigger refusal")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM audit_logs WHERE action = $1`, action); err == nil {
+		t.Error("DELETE audit_logs succeeded, want append-only trigger refusal")
+	}
+
+	// The one sanctioned mutation: deleting the actor user nullifies
+	// actor_user_id via FK (allowed by the 00008 UPDATE trigger) and
+	// keeps the audit row itself.
+	var actorUserID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO users (email, password_hash, full_name, category, status)
+		VALUES ($1, 'test-hash', 'Aktor Audit Uji', 'internal', 'active') RETURNING id
+	`, fmt.Sprintf("audit_actor_%d@example.test", time.Now().UnixNano())).Scan(&actorUserID); err != nil {
+		t.Fatalf("insert audit actor: %v", err)
+	}
+	if err := Write(ctx, pool, Entry{
+		ActorUserID: &actorUserID, Action: action + ".actor", EntityType: "audit_test", EntityID: &entityID,
+	}); err != nil {
+		t.Fatalf("Write with actor: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, actorUserID); err != nil {
+		t.Fatalf("delete actor user (FK nullification must be allowed): %v", err)
+	}
+	var remainingActor *int64
+	if err := pool.QueryRow(ctx, `
+		SELECT actor_user_id FROM audit_logs WHERE action = $1
+	`, action+".actor").Scan(&remainingActor); err != nil {
+		t.Fatalf("audit row must survive actor deletion: %v", err)
+	}
+	if remainingActor != nil {
+		t.Errorf("actor_user_id after user delete = %v, want NULL", *remainingActor)
 	}
 }

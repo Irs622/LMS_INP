@@ -98,15 +98,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 		defer cCancel()
 		pattern := prefix + "%"
 		// Clean test-created rows in strict FK reverse order without touching seeded admin/roles/settings.
-		_, _ = pool.Exec(cleanupCtx, `
-			DELETE FROM audit_logs
-			WHERE actor_user_id IN (SELECT id FROM users WHERE email LIKE $1)
-			   OR (entity_type = 'user' AND entity_id IN (SELECT id FROM users WHERE email LIKE $1))
-			   OR (entity_type = 'registration_request' AND entity_id IN (
-			       SELECT rr.id FROM registration_requests rr JOIN users u ON u.id = rr.user_id WHERE u.email LIKE $1
-			   ))
-			   OR (metadata->>'email') LIKE $1
-		`, pattern)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, pattern)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM registration_requests WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, pattern)
 		_, _ = pool.Exec(cleanupCtx, `DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, pattern)
