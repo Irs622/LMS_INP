@@ -21,9 +21,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-var ErrValidation = errors.New("data pengaturan tidak valid")
+// ErrValidation marks caller-supplied report filter or settings input that
+// failed validation; handlers map it to a 400/422 response.
+var ErrValidation = errors.New("data laporan atau pengaturan tidak valid")
 
 // OverviewMetrics holds platform-wide KPI numbers for the admin reports page.
+// These KPIs are intentionally global: they are rendered above the report
+// filter form and outside the HTMX-swapped report body, so course/status/date
+// filters do not apply to them (several, e.g. total users and pending
+// registrations, have no meaningful enrollment-filter interpretation). The
+// filtered views are ListCourseSummaries, ListEnrollmentReport, and the CSV
+// export below the filter form.
+
 type OverviewMetrics struct {
 	TotalUsers           int
 	ActiveUsers          int
@@ -140,13 +149,22 @@ func WriteReportCSV(w io.Writer, rows []EnrollmentReportRow) error {
 	return WriteReportCSVIn(w, rows, time.Local)
 }
 
-// WriteReportCSVIn serializes enrollment report rows with timestamps rendered
-// in loc, regardless of the host timezone.
-func WriteReportCSVIn(w io.Writer, rows []EnrollmentReportRow, loc *time.Location) error {
+// csvReportWriter streams enrollment report rows as CSV, writing the header
+// exactly once so callers can feed it chunk by chunk (see ExportEnrollmentsCSV)
+// without duplicating the header or holding every row in memory.
+type csvReportWriter struct {
+	cw  *csv.Writer
+	loc *time.Location
+}
+
+func newCSVReportWriter(w io.Writer, loc *time.Location) *csvReportWriter {
 	if loc == nil {
 		loc = config.DefaultLocation()
 	}
-	cw := csv.NewWriter(w)
+	return &csvReportWriter{cw: csv.NewWriter(w), loc: loc}
+}
+
+func (c *csvReportWriter) writeHeader() error {
 	header := []string{
 		"ID Enrollment",
 		"Nama Peserta",
@@ -161,14 +179,16 @@ func WriteReportCSVIn(w io.Writer, rows []EnrollmentReportRow, loc *time.Locatio
 		"Nomor Sertifikat",
 		"Status Sertifikat",
 	}
-	if err := cw.Write(header); err != nil {
-		return err
-	}
+	return c.cw.Write(header)
+}
 
+// writeRows appends rows without a header and flushes, so streaming callers
+// surface write errors per chunk instead of only at the very end.
+func (c *csvReportWriter) writeRows(rows []EnrollmentReportRow) error {
 	for _, r := range rows {
 		completedStr := ""
 		if r.CompletedAt != nil {
-			completedStr = r.CompletedAt.In(loc).Format("2006-01-02 15:04")
+			completedStr = r.CompletedAt.In(c.loc).Format("2006-01-02 15:04")
 		}
 		record := []string{
 			strconv.FormatInt(r.EnrollmentID, 10),
@@ -179,17 +199,33 @@ func WriteReportCSVIn(w io.Writer, rows []EnrollmentReportRow, loc *time.Locatio
 			SanitizeCSVCell(r.CourseCode),
 			SanitizeCSVCell(r.CourseTitle),
 			SanitizeCSVCell(r.Status),
-			r.EnrolledAt.In(loc).Format("2006-01-02 15:04"),
+			r.EnrolledAt.In(c.loc).Format("2006-01-02 15:04"),
 			completedStr,
 			SanitizeCSVCell(r.CertificateNumber),
 			SanitizeCSVCell(r.CertificateStatus),
 		}
-		if err := cw.Write(record); err != nil {
+		if err := c.cw.Write(record); err != nil {
 			return err
 		}
 	}
-	cw.Flush()
-	return cw.Error()
+	c.cw.Flush()
+	return c.cw.Error()
+}
+
+// flush pushes any buffered CSV (e.g. a lone header) to the underlying writer.
+func (c *csvReportWriter) flush() error {
+	c.cw.Flush()
+	return c.cw.Error()
+}
+
+// WriteReportCSVIn serializes enrollment report rows with timestamps rendered
+// in loc, regardless of the host timezone.
+func WriteReportCSVIn(w io.Writer, rows []EnrollmentReportRow, loc *time.Location) error {
+	c := newCSVReportWriter(w, loc)
+	if err := c.writeHeader(); err != nil {
+		return err
+	}
+	return c.writeRows(rows)
 }
 
 const brandingCacheTTL = 30 * time.Second
@@ -562,7 +598,10 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 	return stats, nil
 }
 
-// GetAdminOverview computes platform-wide metrics for /admin/reports.
+// GetAdminOverview computes platform-wide metrics for /admin/reports. It
+// deliberately takes no ReportFilter: the KPI cards sit above the filter form
+// and outside the HTMX-swapped report body (see OverviewMetrics), so they
+// always describe the whole platform, not the filtered enrollment list.
 func (s *Service) GetAdminOverview(ctx context.Context) (OverviewMetrics, error) {
 	const q = `
 		SELECT
@@ -598,8 +637,13 @@ func (s *Service) GetAdminOverview(ctx context.Context) (OverviewMetrics, error)
 }
 
 // ListCourseSummaries returns per-course enrollment, completion, assessment, and certificate stats.
+// A non-empty but invalid FromDate/ToDate (or FromDate after ToDate) returns
+// ErrValidation instead of silently dropping the date filter.
 func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]CourseReportRow, error) {
-	fromTime, toTime := s.parseDateRange(f.FromDate, f.ToDate)
+	fromTime, toTime, err := s.parseDateRangeValidated(f.FromDate, f.ToDate)
+	if err != nil {
+		return nil, err
+	}
 	status := normalizeEnrollStatus(f.Status)
 
 	const q = `
@@ -669,6 +713,8 @@ func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]Co
 }
 
 // ListEnrollmentReport returns filtered, paginated enrollment report rows.
+// A non-empty but invalid FromDate/ToDate (or FromDate after ToDate) returns
+// ErrValidation instead of silently dropping the date filter.
 func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page, pageSize int) ([]EnrollmentReportRow, int, error) {
 	if page < 1 {
 		page = 1
@@ -676,7 +722,10 @@ func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page
 	if pageSize <= 0 || pageSize > 5000 {
 		pageSize = 25
 	}
-	fromTime, toTime := s.parseDateRange(f.FromDate, f.ToDate)
+	fromTime, toTime, err := s.parseDateRangeValidated(f.FromDate, f.ToDate)
+	if err != nil {
+		return nil, 0, err
+	}
 	status := normalizeEnrollStatus(f.Status)
 
 	const countQ = `
@@ -728,13 +777,40 @@ func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page
 	return list, total, rows.Err()
 }
 
-// ExportEnrollmentsCSV writes filtered enrollment report rows as CSV with formula-injection sanitization.
+// exportChunkSize bounds how many enrollment rows one export page loads into
+// memory at a time; the export itself has no total row cap.
+const exportChunkSize = 1000
+
+// ExportEnrollmentsCSV streams ALL filtered enrollment report rows as CSV
+// (formula-injection sanitized), paging through ListEnrollmentReport in
+// exportChunkSize chunks instead of truncating at a single page. The first
+// chunk is fetched before anything is written, so a validation or query error
+// on page 1 leaves w untouched and the caller can still send an error status;
+// an error on a later page is returned after partial output has been flushed.
 func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io.Writer) error {
-	rows, _, err := s.ListEnrollmentReport(ctx, f, 1, 5000)
-	if err != nil {
-		return err
+	cw := newCSVReportWriter(w, s.Location())
+	written := 0
+	for page := 1; ; page++ {
+		rows, total, err := s.ListEnrollmentReport(ctx, f, page, exportChunkSize)
+		if err != nil {
+			return err
+		}
+		if page == 1 {
+			if err := cw.writeHeader(); err != nil {
+				return err
+			}
+		}
+		if err := cw.writeRows(rows); err != nil {
+			return err
+		}
+		written += len(rows)
+		// Stop at the reported total; an empty page also stops the loop if
+		// rows were deleted mid-export and the total shrank under us.
+		if len(rows) == 0 || written >= total {
+			break
+		}
 	}
-	return WriteReportCSVIn(w, rows, s.Location())
+	return cw.flush()
 }
 
 // GetInstructorCourseReport returns course-level summary metrics for an assigned instructor.
@@ -885,8 +961,15 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 			WHERE key = $3
 		`
 		for k, v := range cleaned {
-			if _, err := tx.Exec(ctx, updQ, v, actorID, k); err != nil {
+			tag, err := tx.Exec(ctx, updQ, v, actorID, k)
+			if err != nil {
 				return fmt.Errorf("update setting %s: %w", k, err)
+			}
+			// A missing seed row must not look like a successful update:
+			// fail so the transaction (including the audit entry below)
+			// rolls back instead of recording a change that never happened.
+			if tag.RowsAffected() != 1 {
+				return fmt.Errorf("%w: pengaturan %q tidak ditemukan di basis data", ErrValidation, k)
 			}
 		}
 
@@ -935,19 +1018,42 @@ func normalizeEnrollStatus(s string) string {
 	}
 }
 
-func (s *Service) parseDateRange(fromStr, toStr string) (*time.Time, *time.Time) {
+// parseDateRangeValidated parses the optional YYYY-MM-DD report filter dates
+// in the application timezone. An empty date means "no bound"; a non-empty
+// date that does not parse, or a from-date after the to-date, is an
+// ErrValidation rather than a silently dropped filter. The returned to-bound
+// is end-exclusive (midnight after ToDate), so ToDate itself is included.
+func (s *Service) parseDateRangeValidated(fromStr, toStr string) (*time.Time, *time.Time, error) {
 	loc := s.Location()
 	var fromPtr, toPtr *time.Time
-	if s := strings.TrimSpace(fromStr); s != "" {
-		if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
-			fromPtr = &t
+	var fromDate, toDate time.Time
+	if v := strings.TrimSpace(fromStr); v != "" {
+		t, err := time.ParseInLocation("2006-01-02", v, loc)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: tanggal mulai %q tidak valid, gunakan format YYYY-MM-DD", ErrValidation, v)
 		}
+		fromDate = t
+		fromPtr = &t
 	}
-	if s := strings.TrimSpace(toStr); s != "" {
-		if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
-			endExclusive := t.AddDate(0, 0, 1)
-			toPtr = &endExclusive
+	if v := strings.TrimSpace(toStr); v != "" {
+		t, err := time.ParseInLocation("2006-01-02", v, loc)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: tanggal selesai %q tidak valid, gunakan format YYYY-MM-DD", ErrValidation, v)
 		}
+		toDate = t
+		endExclusive := t.AddDate(0, 0, 1)
+		toPtr = &endExclusive
 	}
+	if fromPtr != nil && toPtr != nil && fromDate.After(toDate) {
+		return nil, nil, fmt.Errorf("%w: tanggal mulai tidak boleh setelah tanggal selesai", ErrValidation)
+	}
+	return fromPtr, toPtr, nil
+}
+
+// parseDateRange is retained only for the existing timezone test, which
+// exercises the valid-range semantics; it discards validation errors, so
+// production code must use parseDateRangeValidated instead.
+func (s *Service) parseDateRange(fromStr, toStr string) (*time.Time, *time.Time) {
+	fromPtr, toPtr, _ := s.parseDateRangeValidated(fromStr, toStr)
 	return fromPtr, toPtr
 }

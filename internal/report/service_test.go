@@ -2,6 +2,8 @@ package report
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -73,5 +75,94 @@ func TestIsValidCertPrefix(t *testing.T) {
 		if isValidCertPrefix(v) {
 			t.Fatalf("isValidCertPrefix(%q) = true, want false", v)
 		}
+	}
+}
+
+func TestParseDateRangeValidated(t *testing.T) {
+	jakarta, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatalf("load location: %v", err)
+	}
+	svc := &Service{loc: jakarta}
+
+	// Empty dates mean no bound and stay valid.
+	from, to, err := svc.parseDateRangeValidated("", "  ")
+	if err != nil || from != nil || to != nil {
+		t.Fatalf("empty range = (%v, %v, %v), want (nil, nil, nil)", from, to, err)
+	}
+
+	// Same-day range is valid and end-exclusive in the app timezone.
+	from, to, err = svc.parseDateRangeValidated("2026-12-20", "2026-12-20")
+	if err != nil {
+		t.Fatalf("same-day range: %v", err)
+	}
+	if want := time.Date(2026, time.December, 19, 17, 0, 0, 0, time.UTC); !from.Equal(want) {
+		t.Fatalf("from = %v, want %v", from, want)
+	}
+	if want := time.Date(2026, time.December, 20, 17, 0, 0, 0, time.UTC); !to.Equal(want) {
+		t.Fatalf("to = %v, want %v (end-exclusive)", to, want)
+	}
+
+	invalid := []struct{ from, to string }{
+		{"bukan-tanggal", ""},
+		{"", "20-12-2026"},
+		{"2026-02-30", ""},           // nonexistent calendar day
+		{"2026-12-21", "2026-12-20"}, // from after to
+		{"2026-12-20", "kemarin"},    // invalid to with valid from
+		{"2026/12/20", "2026-12-20"}, // wrong separator
+	}
+	for _, tc := range invalid {
+		if _, _, err := svc.parseDateRangeValidated(tc.from, tc.to); !errors.Is(err, ErrValidation) {
+			t.Fatalf("parseDateRangeValidated(%q, %q) err = %v, want ErrValidation", tc.from, tc.to, err)
+		}
+	}
+}
+
+// Invalid filter dates must fail in the service before any query runs, so a
+// nil-pool service still returns ErrValidation (and export writes nothing).
+func TestReportFilterInvalidDateFailsBeforeQuery(t *testing.T) {
+	svc := &Service{}
+	ctx := context.Background()
+	bad := ReportFilter{FromDate: "2026-13-01"}
+
+	if _, _, err := svc.ListEnrollmentReport(ctx, bad, 1, 25); !errors.Is(err, ErrValidation) {
+		t.Fatalf("ListEnrollmentReport err = %v, want ErrValidation", err)
+	}
+	if _, err := svc.ListCourseSummaries(ctx, ReportFilter{FromDate: "2026-12-21", ToDate: "2026-12-20"}); !errors.Is(err, ErrValidation) {
+		t.Fatalf("ListCourseSummaries err = %v, want ErrValidation", err)
+	}
+	var buf bytes.Buffer
+	if err := svc.ExportEnrollmentsCSV(ctx, bad, &buf); !errors.Is(err, ErrValidation) {
+		t.Fatalf("ExportEnrollmentsCSV err = %v, want ErrValidation", err)
+	}
+	if buf.Len() != 0 {
+		t.Fatalf("export wrote %d bytes before validation error, want 0:\n%s", buf.Len(), buf.String())
+	}
+}
+
+// Chunked CSV writing must emit the header exactly once.
+func TestCSVReportWriterHeaderOnceAcrossChunks(t *testing.T) {
+	var buf bytes.Buffer
+	cw := newCSVReportWriter(&buf, time.UTC)
+	if err := cw.writeHeader(); err != nil {
+		t.Fatalf("writeHeader: %v", err)
+	}
+	row := func(id int64) EnrollmentReportRow {
+		return EnrollmentReportRow{EnrollmentID: id, UserName: "Peserta", EnrolledAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)}
+	}
+	for _, chunk := range [][]EnrollmentReportRow{{row(1), row(2)}, {row(3)}, {}} {
+		if err := cw.writeRows(chunk); err != nil {
+			t.Fatalf("writeRows: %v", err)
+		}
+	}
+	if err := cw.flush(); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	out := buf.String()
+	if n := strings.Count(out, "ID Enrollment"); n != 1 {
+		t.Fatalf("header appears %d times, want 1:\n%s", n, out)
+	}
+	if n := strings.Count(strings.TrimSpace(out), "\n"); n != 3 {
+		t.Fatalf("CSV has %d line breaks, want 3 (header + 3 rows):\n%s", n, out)
 	}
 }

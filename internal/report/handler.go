@@ -2,6 +2,7 @@ package report
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -48,8 +49,24 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	})
 }
 
+// failReport renders a service error with the right status: ErrValidation is
+// a 400 showing the validation message, anything else is logged and a 500.
+func failReport(w http.ResponseWriter, r *http.Request, err error, logMsg, userMsg, backURL string) {
+	if errors.Is(err, ErrValidation) {
+		// Back to the report page so the admin can fix the filter.
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Filter Tidak Valid", err.Error(), "/admin/reports"))
+		return
+	}
+	slog.Error(logMsg, "error", err)
+	web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", userMsg, backURL))
+}
+
 func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
-	f := readReportFilter(r)
+	f, err := readReportFilter(r)
+	if err != nil {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Filter Tidak Valid", err.Error(), "/admin/reports"))
+		return
+	}
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	if page < 1 {
 		page = 1
@@ -65,19 +82,22 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 
 	courseRows, err := h.svc.ListCourseSummaries(r.Context(), f)
 	if err != nil {
-		slog.Error("list course report summaries failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat ringkasan per kursus.", "/dashboard"))
+		failReport(w, r, err, "list course report summaries failed", "Gagal memuat ringkasan per kursus.", "/dashboard")
 		return
 	}
 
 	enrollRows, total, err := h.svc.ListEnrollmentReport(r.Context(), f, page, pageSize)
 	if err != nil {
-		slog.Error("list enrollment report failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat laporan enrollment.", "/dashboard"))
+		failReport(w, r, err, "list enrollment report failed", "Gagal memuat laporan enrollment.", "/dashboard")
 		return
 	}
 
-	courses, _ := h.courseSvc.ListAllMinimal(r.Context())
+	courses, err := h.courseSvc.ListAllMinimal(r.Context())
+	if err != nil {
+		slog.Error("list courses for report filter failed", "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar kursus.", "/dashboard"))
+		return
+	}
 
 	vm := AdminReportVM{
 		Overview:       overview,
@@ -96,12 +116,24 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 	web.Render(w, r, http.StatusOK, AdminReportsPage(vm))
 }
 
+// countingWriter tracks how many bytes reached the client so exportCSV can
+// tell whether an error happened before any CSV was sent (error page still
+// possible) or mid-stream (status already committed, log only).
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += int64(n)
+	return n, err
+}
+
 func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
-	f := readReportFilter(r)
-	rows, _, err := h.svc.ListEnrollmentReport(r.Context(), f, 1, 5000)
+	f, err := readReportFilter(r)
 	if err != nil {
-		slog.Error("export enrollments csv failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal mengekspor laporan CSV.", "/admin/reports"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Filter Tidak Valid", err.Error(), "/admin/reports"))
 		return
 	}
 
@@ -110,8 +142,18 @@ func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 
-	if err := WriteReportCSVIn(w, rows, h.svc.Location()); err != nil {
-		slog.Error("write enrollments csv failed", "error", err)
+	// Stream every filtered row; ExportEnrollmentsCSV fetches the first
+	// chunk before writing, so validation/query errors arrive with zero
+	// bytes sent and can still become a proper error response.
+	out := &countingWriter{w: w}
+	if err := h.svc.ExportEnrollmentsCSV(r.Context(), f, out); err != nil {
+		if out.n > 0 {
+			slog.Error("export enrollments csv truncated mid-stream", "bytes_written", out.n, "error", err)
+			return
+		}
+		w.Header().Del("Content-Type")
+		w.Header().Del("Content-Disposition")
+		failReport(w, r, err, "export enrollments csv failed", "Gagal mengekspor laporan CSV.", "/admin/reports")
 	}
 }
 
@@ -124,12 +166,22 @@ func (h *Handler) instructorCourseReport(w http.ResponseWriter, r *http.Request)
 	}
 
 	c, err := h.courseSvc.GetByID(r.Context(), courseID)
-	if err != nil {
+	if errors.Is(err, course.ErrNotFound) {
 		web.Render(w, r, http.StatusNotFound, web.ErrorPage("Kursus Tidak Ditemukan", "Kursus tidak ditemukan.", "/instructor/courses"))
 		return
 	}
+	if err != nil {
+		slog.Error("load course for instructor report failed", "course_id", courseID, "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat kursus.", "/instructor/courses"))
+		return
+	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
-	if err != nil || !allowed {
+	if err != nil {
+		slog.Error("check instructor course access failed", "course_id", courseID, "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memeriksa akses laporan kursus.", "/instructor/courses"))
+		return
+	}
+	if !allowed {
 		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk melihat laporan kursus ini.", "/instructor/courses"))
 		return
 	}
@@ -194,7 +246,11 @@ func (h *Handler) showSettings(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		slog.Error("parse settings form failed", "error", err)
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Formulir pengaturan tidak dapat dibaca.", "/admin/settings"))
+		return
+	}
 	values := make(map[string]string)
 	for key := range allowedSettingKeys {
 		if r.PostForm.Has(key) {
@@ -203,10 +259,17 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.UpdateSettings(r.Context(), p.UserID, values, web.ClientIP(r)); err != nil {
-		items, _ := h.svc.ListSettings(r.Context())
 		status := http.StatusInternalServerError
 		if errors.Is(err, ErrValidation) {
 			status = http.StatusUnprocessableEntity
+		} else {
+			slog.Error("update system settings failed", "error", err)
+		}
+		items, listErr := h.svc.ListSettings(r.Context())
+		if listErr != nil {
+			slog.Error("list system settings after update failure failed", "error", listErr)
+			web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat pengaturan sistem.", "/dashboard"))
+			return
 		}
 		web.Render(w, r, status, SettingsPage(items, "", err.Error()))
 		return
@@ -214,8 +277,19 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 	web.Redirect(w, r, "/admin/settings?flash=saved")
 }
 
-func readReportFilter(r *http.Request) ReportFilter {
-	courseID, _ := strconv.ParseInt(r.URL.Query().Get("course_id"), 10, 64)
+// readReportFilter parses the report filter query parameters. An empty
+// course_id means all courses; a non-empty one that is not a positive integer
+// is an error instead of silently widening the report to every course. Date
+// validity is enforced by the service (ErrValidation).
+func readReportFilter(r *http.Request) (ReportFilter, error) {
+	var courseID int64
+	if raw := strings.TrimSpace(r.URL.Query().Get("course_id")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed < 0 {
+			return ReportFilter{}, errors.New("filter kursus tidak valid")
+		}
+		courseID = parsed
+	}
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	if status == "" {
 		status = "all"
@@ -225,5 +299,5 @@ func readReportFilter(r *http.Request) ReportFilter {
 		Status:   status,
 		FromDate: strings.TrimSpace(r.URL.Query().Get("from")),
 		ToDate:   strings.TrimSpace(r.URL.Query().Get("to")),
-	}
+	}, nil
 }
