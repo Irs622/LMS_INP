@@ -1,5 +1,38 @@
 @import "tailwindcss";
 @source "../../internal/**/*.templ";
+@source "../static/js/*.js";
+
+/* Design tokens as Tailwind theme colors: templates use utilities like
+   text-inp-ink / bg-inp-sky-50 instead of arbitrary hex classes, so the
+   palette lives in exactly one place (mirrored in DESIGN.md). */
+@theme {
+  --color-inp-ink: #0c2949;
+  --color-inp-body: #305473;
+  --color-inp-muted: #506981;
+  --color-inp-blue: #095cc3;
+  --color-inp-blue-dark: #064f95;
+  --color-inp-sky: #84cfff;
+  --color-inp-sky-100: #dff1fe;
+  --color-inp-sky-50: #eff9ff;
+  --color-inp-border: #d8e7f4;
+  --color-inp-border-alt: #cad5e2;
+  --color-inp-border-ui: #7a8fa8;
+  --color-inp-danger: #991b1b;
+  --color-inp-danger-bg: #fef2f2;
+  --color-inp-danger-border: #fecaca;
+  --color-inp-success: #14532d;
+  --color-inp-success-bg: #ecfdf3;
+  --color-inp-success-border: #bbf7d0;
+  --color-inp-gold: #c49a55;
+  --color-inp-gold-soft: #e4d1b2;
+  --color-inp-gold-bg: #fdf6e3;
+  --color-inp-gold-dark: #7a5205;
+  --color-inp-gold-mid: #8a5e08;
+  --color-inp-canvas: #f0f4f9;
+  --color-inp-footer-border: #bfd9f0;
+  --color-inp-tint: #fafdff;
+  --color-inp-info-border: #bfdbfe;
+}
 @plugin "daisyui";
 
 @plugin "daisyui/theme" {
@@ -170,8 +203,10 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
       scroll-behavior: auto !important;
     }
   }
@@ -361,26 +396,6 @@
     background-color: #f8fbfe;
   }
 
-  .stat {
-    border: 1px solid var(--inp-border);
-    border-radius: 0.75rem;
-    background-color: var(--inp-bg-surface);
-  }
-
-  .stat-title {
-    color: var(--inp-ink-muted);
-    font-weight: 600;
-  }
-
-  .stat-value {
-    color: var(--inp-navy-900);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .stat-desc {
-    color: var(--inp-ink-body);
-  }
-
   .alert-success {
     background-color: var(--inp-success-bg);
     color: var(--inp-success-fg);
@@ -391,18 +406,6 @@
     background-color: var(--inp-danger-bg);
     color: var(--inp-danger-fg);
     border: 1px solid #fecaca;
-  }
-
-  .alert-info {
-    background-color: var(--inp-sky-100);
-    color: var(--inp-blue-800);
-    border: 1px solid var(--inp-border);
-  }
-
-  .alert-warning {
-    background-color: var(--inp-gold-50);
-    color: var(--inp-gold-800);
-    border: 1px solid var(--inp-gold-500);
   }
 
   .progress-primary {
@@ -417,20 +420,21 @@
     background-color: var(--inp-blue-700);
   }
 
-  @media (max-width: 1023px), (pointer: coarse) {
-    main .btn-xs,
-    main .btn-sm,
-    main .input-xs,
-    main .input-sm,
-    main .select-xs,
-    main .select-sm {
-      min-height: 2.75rem;
-    }
+  /* Touch targets are at least 44px everywhere, desktop included:
+     small daisyUI controls are bumped up inside page content. */
+  main .btn-xs,
+  main .btn-sm,
+  main .input-xs,
+  main .input-sm,
+  main .select-xs,
+  main .select-sm,
+  main .file-input-sm {
+    min-height: 2.75rem;
+  }
 
-    main .btn-xs,
-    main .btn-sm {
-      padding-inline: 0.75rem;
-    }
+  main .btn-xs,
+  main .btn-sm {
+    padding-inline: 0.75rem;
   }
 
   .md-content {
@@ -649,13 +653,16 @@
     animation: inp-fade-up var(--inp-dur-reveal) var(--inp-ease-out) both;
     animation-delay: var(--inp-delay, 0ms);
   }
+  /* Already in view when anim.js ran: show without animating, so
+     above-the-fold content never flashes hidden-then-revealed. */
+  html.inp-js [data-reveal].inp-instant {
+    opacity: 1;
+    animation: none;
+  }
 
   /* --- One-shot entrances --- */
   .inp-scale-in {
     animation: inp-scale-in var(--inp-dur-slow) var(--inp-ease-out) both;
-  }
-  .inp-fade-in {
-    animation: inp-fade-in var(--inp-dur-slow) var(--inp-ease-out) both;
   }
   .inp-pop {
     animation: inp-pop 500ms var(--inp-ease-out) both;
@@ -751,18 +758,6 @@
     transition: transform var(--inp-dur-base) var(--inp-ease-out);
   }
 
-  /* --- Cards --- */
-  .inp-lift {
-    transition:
-      transform var(--inp-dur-base) var(--inp-ease-out),
-      box-shadow var(--inp-dur-base) ease,
-      border-color var(--inp-dur-base) ease;
-  }
-  .inp-lift:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--inp-shadow-lift);
-  }
-
   /* Catalog course card: image zooms, title already recolours. */
   .inp-course-card {
     transition: transform var(--inp-dur-base) var(--inp-ease-out);
@@ -819,17 +814,6 @@
     transform: rotate(180deg);
   }
 
-  /* --- Dialogs / modals, if used --- */
-  dialog[open] {
-    animation: inp-scale-in var(--inp-dur-base) var(--inp-ease-out) both;
-  }
-  dialog[open]::backdrop {
-    animation: inp-fade-in var(--inp-dur-base) ease both;
-  }
-  .modal-box {
-    animation: inp-scale-in var(--inp-dur-base) var(--inp-ease-out) both;
-  }
-
   /* --- Alerts & banners slide in instead of popping --- */
   .alert,
   #global-htmx-error:not(.hidden) {
@@ -868,12 +852,8 @@
   progress::-moz-progress-bar {
     transition: width 700ms var(--inp-ease-out);
   }
-  .inp-progress-fill {
-    transition: width 700ms var(--inp-ease-out);
-  }
 
   /* --- Tabs & filter pills --- */
-  .tab,
   [data-course-filter],
   [data-case-tab] {
     transition:
@@ -882,7 +862,6 @@
       background-color var(--inp-dur-fast) ease,
       transform var(--inp-dur-fast) var(--inp-ease-out);
   }
-  .tab:active,
   [data-course-filter]:active,
   [data-case-tab]:active {
     transform: scale(0.97);
@@ -899,6 +878,16 @@
   }
   details > *:not(summary) {
     animation: inp-fade-in var(--inp-dur-base) ease both;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* Learning-step badge fills when its <details> is open (native
+     state, no JS class toggling). */
+  details[data-step-item][open] [data-step-badge] {
+    background-color: var(--inp-blue-700);
+    border-color: var(--inp-blue-700);
+    color: #ffffff;
   }
 
   /* --- Answer options (assessment + landing case study) --- */
@@ -956,17 +945,6 @@
     box-shadow: 0 0 0 3px rgba(9, 92, 195, 0.16);
   }
 
-  /* --- Badges & stats settle in --- */
-  .stat {
-    transition:
-      transform var(--inp-dur-base) var(--inp-ease-out),
-      box-shadow var(--inp-dur-base) ease;
-  }
-  .stat:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--inp-shadow-soft);
-  }
-
   /* --- Footer social buttons lift --- */
   footer a[aria-label] {
     transition:
@@ -1018,5 +996,26 @@
   }
   html.inp-js img.inp-lazy-img.inp-loaded {
     opacity: 1;
+  }
+
+  /* Hover transforms only where hover exists: on touch devices a tap
+     must not leave cards/buttons stuck in their hover pose. */
+  @media (hover: none), (pointer: coarse) {
+    .btn:hover,
+    .inp-course-card:hover,
+    .inp-course-card:hover img,
+    [data-course-item]:hover,
+    label:has(> input[type="radio"]):hover,
+    label:has(> input[type="checkbox"]):hover,
+    #workspace-sidebar nav a:hover,
+    #workspace-mobile-sidebar nav a:hover,
+    footer a[aria-label]:hover,
+    [data-scroll-top]:hover span:last-child {
+      transform: none;
+    }
+    .btn-primary:hover,
+    .inp-course-card:hover .inp-course-thumb {
+      box-shadow: none;
+    }
   }
 }

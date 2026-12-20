@@ -82,12 +82,12 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-5\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#0C2949] leading-snug\">Profil &amp; <span class=\"inp-serif font-medium text-[#095CC3]\">Keamanan Akun</span></h1><p class=\"mt-1.5 text-xs sm:text-sm text-[#506981]\">Kelola informasi identitas akun, instansi, dan kontak Anda di portal pembelajaran.</p></div><a href=\"/dashboard\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors shrink-0\">Kembali ke Dashboard</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-5\"><section class=\"bg-white rounded-xl border border-inp-border px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-inp-ink leading-snug\">Profil &amp; <span class=\"inp-serif font-medium text-inp-blue\">Keamanan Akun</span></h1><p class=\"mt-1.5 text-xs sm:text-sm text-inp-muted\">Kelola informasi identitas akun, instansi, dan kontak Anda di portal pembelajaran.</p></div><a href=\"/dashboard\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors shrink-0\">Kembali ke Dashboard</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if flash != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"rounded-xl border border-[#BBF7D0] bg-[#ECFDF3] px-5 py-3.5 text-sm font-medium text-[#14532D]\" role=\"status\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"rounded-xl border border-inp-success-border bg-inp-success-bg px-5 py-3.5 text-sm font-medium text-inp-success\" role=\"status\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -106,7 +106,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 				}
 			}
 			if errMsg != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-5 py-3.5 text-sm font-medium text-[#991B1B]\" role=\"alert\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"rounded-xl border border-inp-danger-border bg-inp-danger-bg px-5 py-3.5 text-sm font-medium text-inp-danger\" role=\"alert\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -124,7 +124,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-4 min-w-0 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col\"><div class=\"p-5 flex items-center gap-4 border-b border-[#D8E7F4]\"><span class=\"w-14 h-14 rounded-full bg-[#095CC3] text-white text-lg font-extrabold flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-4 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col\"><div class=\"p-5 flex items-center gap-4 border-b border-inp-border\"><span class=\"w-14 h-14 rounded-full bg-inp-blue text-white text-lg font-extrabold flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -137,20 +137,20 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span><div class=\"min-w-0 flex-1\"><p class=\"text-base font-bold text-[#0C2949] truncate\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span><div class=\"min-w-0 flex-1\"><p class=\"text-base font-bold text-inp-ink truncate\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var6 string
 			templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(u.FullName)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 85, Col: 74}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 85, Col: 72}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</p><p class=\"text-xs text-[#506981] truncate mt-0.5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</p><p class=\"text-xs text-inp-muted truncate mt-0.5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -168,7 +168,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, code := range u.Roles {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 text-[11px] font-semibold text-[#064F95]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2 py-0.5 text-[11px] font-semibold text-inp-blue-dark\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -186,12 +186,12 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div></div></div><dl class=\"divide-y divide-[#D8E7F4] text-sm flex-1\"><div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-[#506981]\">Status Akun</dt><dd>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div></div></div><dl class=\"divide-y divide-inp-border text-sm flex-1\"><div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-inp-muted\">Status Akun</dt><dd>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if u.Status == "active" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"inline-flex items-center rounded-md bg-[#ECFDF3] border border-[#BBF7D0] px-2 py-0.5 text-xs font-semibold text-[#14532D]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"inline-flex items-center rounded-md bg-inp-success-bg border border-inp-success-border px-2 py-0.5 text-xs font-semibold text-inp-success\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -209,7 +209,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"inline-flex items-center rounded-md bg-[#FEF2F2] border border-[#FECACA] px-2 py-0.5 text-xs font-semibold text-[#991B1B]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"inline-flex items-center rounded-md bg-inp-danger-bg border border-inp-danger-border px-2 py-0.5 text-xs font-semibold text-inp-danger\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -227,32 +227,32 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</dd></div><div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-[#506981]\">Kategori</dt><dd class=\"font-semibold text-[#0C2949]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</dd></div><div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-inp-muted\">Kategori</dt><dd class=\"font-semibold text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var11 string
 			templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(web.CategoryLabel(u.Category))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 113, Col: 79}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 113, Col: 77}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</dd></div><div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-[#506981] shrink-0\">Instansi</dt><dd class=\"font-medium text-right truncate\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</dd></div><div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-inp-muted shrink-0\">Instansi</dt><dd class=\"font-medium text-right truncate\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if u.OrganizationName != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"text-[#0C2949]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"text-inp-ink\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var12 string
 				templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(u.OrganizationName)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 119, Col: 58}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 119, Col: 56}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 				if templ_7745c5c3_Err != nil {
@@ -263,7 +263,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-[#506981]\">Belum diisi</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-inp-muted\">Belum diisi</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -273,14 +273,14 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if !u.CreatedAt.IsZero() {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-[#506981]\">Terdaftar sejak</dt><dd class=\"font-medium text-[#305473] inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div class=\"px-5 py-3.5 flex items-center justify-between gap-3\"><dt class=\"text-inp-muted\">Terdaftar sejak</dt><dd class=\"font-medium text-inp-body inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var13 string
 				templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(formatDateID(u.CreatedAt))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 128, Col: 86}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 128, Col: 85}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 				if templ_7745c5c3_Err != nil {
@@ -291,7 +291,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</dl></section><section class=\"lg:col-span-8 min-w-0 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col\"><div class=\"px-5 py-3.5 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-3\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Informasi Pribadi</h2><span class=\"text-xs text-[#506981]\">Kolom bertanda * wajib diisi</span></div><form method=\"post\" action=\"/profile\" class=\"p-5 sm:p-6 flex-1 flex flex-col gap-5\"><input type=\"hidden\" name=\"csrf_token\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</dl></section><section class=\"lg:col-span-8 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col\"><div class=\"px-5 py-3.5 border-b border-inp-border flex flex-wrap items-center justify-between gap-3\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Informasi Pribadi</h2><span class=\"text-xs text-inp-muted\">Kolom bertanda * wajib diisi</span></div><form method=\"post\" action=\"/profile\" class=\"p-5 sm:p-6 flex-1 flex flex-col gap-5\"><input type=\"hidden\" name=\"csrf_token\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -304,7 +304,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\"><div class=\"grid grid-cols-1 sm:grid-cols-2 gap-4\"><div><label for=\"prof-fullname\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nama Lengkap *</label> <input id=\"prof-fullname\" type=\"text\" name=\"full_name\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\"><div class=\"grid grid-cols-1 sm:grid-cols-2 gap-4\"><div><label for=\"prof-fullname\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nama Lengkap *</label> <input id=\"prof-fullname\" type=\"text\" name=\"full_name\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -317,7 +317,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" required autocomplete=\"name\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"><p class=\"mt-1 text-xs text-[#506981]\">Nama ini tampil pada ruang kerja dan sertifikat.</p></div><div><label for=\"prof-email\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Alamat Email</label> <input id=\"prof-email\" type=\"email\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" required autocomplete=\"name\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"><p class=\"mt-1 text-xs text-inp-muted\">Nama ini tampil pada ruang kerja dan sertifikat.</p></div><div><label for=\"prof-email\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Alamat Email</label> <input id=\"prof-email\" type=\"email\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -330,7 +330,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" disabled class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-[#F8FBFE] border border-[#D8E7F4] rounded-lg text-sm text-[#506981]\"><p class=\"mt-1 text-xs text-[#506981]\">Email akun dikelola oleh administrator.</p></div></div><div class=\"grid grid-cols-1 sm:grid-cols-2 gap-4\"><div><label for=\"prof-org\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Instansi / Perusahaan</label> <input id=\"prof-org\" type=\"text\" name=\"organization_name\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" disabled class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-inp-tint border border-inp-border rounded-lg text-sm text-inp-muted\"><p class=\"mt-1 text-xs text-inp-muted\">Email akun dikelola oleh administrator.</p></div></div><div class=\"grid grid-cols-1 sm:grid-cols-2 gap-4\"><div><label for=\"prof-org\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Instansi / Perusahaan</label> <input id=\"prof-org\" type=\"text\" name=\"organization_name\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -343,7 +343,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" autocomplete=\"organization\" placeholder=\"Nama instansi atau perusahaan\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"></div><div><label for=\"prof-phone\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nomor Telepon / WhatsApp</label> <input id=\"prof-phone\" type=\"text\" name=\"phone\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" autocomplete=\"organization\" placeholder=\"Nama instansi atau perusahaan\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"></div><div><label for=\"prof-phone\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nomor Telepon / WhatsApp</label> <input id=\"prof-phone\" type=\"text\" name=\"phone\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -356,7 +356,7 @@ func ProfilePage(u UserItem, errMsg, flash string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" autocomplete=\"tel\" placeholder=\"08xxxxxxxxxx\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"></div></div><div class=\"mt-auto pt-4 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-3\"><p class=\"text-xs text-[#506981]\">Perubahan nama lengkap akan langsung tampil pada ruang kerja dan profil Anda.</p><button type=\"submit\" class=\"inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors shrink-0\">Simpan Perubahan</button></div></form></section></div><section class=\"bg-white rounded-xl border border-[#D8E7F4] px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"flex items-start sm:items-center gap-3.5 min-w-0\"><span class=\"w-10 h-10 rounded-lg bg-[#EFF9FF] border border-[#D8E7F4] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\"><rect x=\"3\" y=\"7\" width=\"10\" height=\"7\" rx=\"1.5\"></rect> <path stroke-linecap=\"round\" d=\"M5.5 7V5a2.5 2.5 0 015 0v2\"></path></svg></span><div class=\"min-w-0\"><h2 class=\"text-sm font-bold text-[#0C2949]\">Keamanan Akun &amp; Kata Sandi</h2><p class=\"text-xs text-[#506981] mt-0.5 leading-5\">Perbarui kata sandi secara berkala. Setiap perubahan kata sandi otomatis mencabut sesi login pada perangkat lain.</p></div></div><a href=\"/profile/change-password\" class=\"min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-sm font-semibold text-[#0C2949] inline-flex items-center justify-center gap-2 shrink-0 transition-colors\"><span>Ganti Kata Sandi</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-4 h-4 shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></a></section></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" autocomplete=\"tel\" placeholder=\"08xxxxxxxxxx\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"></div></div><div class=\"mt-auto pt-4 border-t border-inp-border flex flex-wrap items-center justify-between gap-3\"><p class=\"text-xs text-inp-muted\">Perubahan nama lengkap akan langsung tampil pada ruang kerja dan profil Anda.</p><button type=\"submit\" class=\"inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors shrink-0\">Simpan Perubahan</button></div></form></section></div><section class=\"bg-white rounded-xl border border-inp-border px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"flex items-start sm:items-center gap-3.5 min-w-0\"><span class=\"w-10 h-10 rounded-lg bg-inp-sky-50 border border-inp-border text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\"><rect x=\"3\" y=\"7\" width=\"10\" height=\"7\" rx=\"1.5\"></rect> <path stroke-linecap=\"round\" d=\"M5.5 7V5a2.5 2.5 0 015 0v2\"></path></svg></span><div class=\"min-w-0\"><h2 class=\"text-sm font-bold text-inp-ink\">Keamanan Akun &amp; Kata Sandi</h2><p class=\"text-xs text-inp-muted mt-0.5 leading-5\">Perbarui kata sandi secara berkala. Setiap perubahan kata sandi otomatis mencabut sesi login pada perangkat lain.</p></div></div><a href=\"/profile/change-password\" class=\"min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-sm font-semibold text-inp-ink inline-flex items-center justify-center gap-2 shrink-0 transition-colors\"><span>Ganti Kata Sandi</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-4 h-4 shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></a></section></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -399,7 +399,7 @@ func AdminUsersPage(vm AdminListVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Manajemen <span class=\"inp-serif font-medium text-[#095CC3]\">Pengguna</span></h1><p class=\"text-sm text-[#305473] mt-1\">Kelola pengguna internal dan eksternal, tetapkan role, serta kontrol status aktivasi dan penangguhan.</p></div><a href=\"/admin/users/new\" class=\"btn btn-primary min-h-[44px]\">+ Tambah Pengguna Internal</a></section><form method=\"get\" action=\"/admin/users\" hx-get=\"/admin/users\" hx-target=\"#users-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#users-loading\" class=\"inp-surface\"><div class=\"card-body p-4 flex-row flex-wrap items-end gap-3\"><label class=\"form-control flex-1 min-w-52\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Cari Nama / Email / Instansi</span></div><input type=\"search\" name=\"q\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"inp-serif font-medium text-inp-blue\">Pengguna</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola pengguna internal dan eksternal, tetapkan role, serta kontrol status aktivasi dan penangguhan.</p></div><a href=\"/admin/users/new\" class=\"btn btn-primary min-h-[44px]\">+ Tambah Pengguna Internal</a></section><form method=\"get\" action=\"/admin/users\" hx-get=\"/admin/users\" hx-target=\"#users-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#users-loading\" class=\"inp-surface\"><div class=\"card-body p-4 flex-row flex-wrap items-end gap-3\"><label class=\"form-control flex-1 min-w-52\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Cari Nama / Email / Instansi</span></div><input type=\"search\" name=\"q\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -482,7 +482,7 @@ func AdminUsersPage(vm AdminListVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, ">Ditangguhkan</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm min-h-[44px]\">Terapkan</button> <span id=\"users-loading\" class=\"htmx-indicator text-xs text-[#506981]\">Memuat pengguna...</span></div></form><div id=\"users-table\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, ">Ditangguhkan</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm min-h-[44px]\">Terapkan</button> <span id=\"users-loading\" class=\"htmx-indicator text-xs text-inp-muted\">Memuat pengguna...</span></div></form><div id=\"users-table\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -568,7 +568,7 @@ func UsersTablePartial(vm AdminListVM) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(vm.Items) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<tr><td colspan=\"5\" class=\"text-center py-8 text-[#506981]\">Tidak ada pengguna yang cocok dengan filter.</td></tr>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<tr><td colspan=\"5\" class=\"text-center py-8 text-inp-muted\">Tidak ada pengguna yang cocok dengan filter.</td></tr>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -587,7 +587,7 @@ func UsersTablePartial(vm AdminListVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</div><div class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</div><div class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -605,7 +605,7 @@ func UsersTablePartial(vm AdminListVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if item.OrganizationName != "" {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<div class=\"text-xs text-[#506981]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<div class=\"text-xs text-inp-muted\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -641,7 +641,7 @@ func UsersTablePartial(vm AdminListVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if len(item.Roles) == 0 {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<span class=\"text-xs text-[#506981]\">Belum ada</span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<span class=\"text-xs text-inp-muted\">Belum ada</span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -907,7 +907,7 @@ func UsersTablePartial(vm AdminListVM) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if vm.TotalPages() > 1 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<div class=\"flex items-center justify-between text-xs text-[#506981]\"><span>Menampilkan halaman ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "<div class=\"flex items-center justify-between text-xs text-inp-muted\"><span>Menampilkan halaman ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1030,7 +1030,7 @@ func CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg st
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "<div class=\"max-w-xl mx-auto flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4\"><h1 class=\"inp-h1 text-[#0C2949]\">Tambah <span class=\"inp-serif font-medium text-[#095CC3]\">Pengguna Internal</span></h1><a href=\"/admin/users\" class=\"btn btn-outline min-h-[44px]\">Kembali</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "<div class=\"max-w-xl mx-auto flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4\"><h1 class=\"inp-h1 text-inp-ink\">Tambah <span class=\"inp-serif font-medium text-inp-blue\">Pengguna Internal</span></h1><a href=\"/admin/users\" class=\"btn btn-outline min-h-[44px]\">Kembali</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1118,12 +1118,12 @@ func CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg st
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "\" class=\"input input-bordered w-full\"></label></div><label class=\"form-control w-full\"><div class=\"label\"><span class=\"label-text font-medium\">Kata Sandi Sementara (min. 8 karakter) *</span></div><input type=\"password\" name=\"temp_password\" required minlength=\"8\" class=\"input input-bordered w-full\"><div class=\"label\"><span class=\"label-text-alt text-[#506981]\">Pengguna akan diminta mengganti kata sandi ini saat login pertama.</span></div></label><div class=\"form-control\"><div class=\"label\"><span class=\"label-text font-medium\">Tetapkan Role *</span></div><div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "\" class=\"input input-bordered w-full\"></label></div><label class=\"form-control w-full\"><div class=\"label\"><span class=\"label-text font-medium\">Kata Sandi Sementara (min. 8 karakter) *</span></div><input type=\"password\" name=\"temp_password\" required minlength=\"8\" class=\"input input-bordered w-full\"><div class=\"label\"><span class=\"label-text-alt text-inp-muted\">Pengguna akan diminta mengganti kata sandi ini saat login pertama.</span></div></label><div class=\"form-control\"><div class=\"label\"><span class=\"label-text font-medium\">Tetapkan Role *</span></div><div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, r := range roles {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "<label class=\"label cursor-pointer justify-start gap-3 border border-[#D8E7F4] rounded-lg px-3 py-2\"><input type=\"checkbox\" name=\"roles\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "<label class=\"label cursor-pointer justify-start gap-3 border border-inp-border rounded-lg px-3 py-2\"><input type=\"checkbox\" name=\"roles\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1159,7 +1159,7 @@ func CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg st
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "</div><div class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "</div><div class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1220,14 +1220,14 @@ func EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) templ.Com
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "<div class=\"max-w-xl mx-auto flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Ubah <span class=\"inp-serif font-medium text-[#095CC3]\">Data Pengguna</span></h1><p class=\"text-sm text-[#305473] mt-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "<div class=\"max-w-xl mx-auto flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Ubah <span class=\"inp-serif font-medium text-inp-blue\">Data Pengguna</span></h1><p class=\"text-sm text-inp-body mt-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var63 string
 			templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.JoinStringErrs(u.Email)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 513, Col: 53}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 513, Col: 52}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var63))
 			if templ_7745c5c3_Err != nil {
@@ -1240,7 +1240,7 @@ func EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) templ.Com
 			var templ_7745c5c3_Var64 string
 			templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinStringErrs(web.CategoryLabel(u.Category))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 513, Col: 88}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/user/templates.templ`, Line: 513, Col: 87}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
 			if templ_7745c5c3_Err != nil {
@@ -1358,7 +1358,7 @@ func EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) templ.Com
 				return templ_7745c5c3_Err
 			}
 			for _, r := range roles {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, "<label class=\"label cursor-pointer justify-start gap-3 border border-[#D8E7F4] rounded-lg px-3 py-2\"><input type=\"checkbox\" name=\"roles\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, "<label class=\"label cursor-pointer justify-start gap-3 border border-inp-border rounded-lg px-3 py-2\"><input type=\"checkbox\" name=\"roles\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1394,7 +1394,7 @@ func EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) templ.Com
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "</div><div class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "</div><div class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1412,7 +1412,7 @@ func EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) templ.Com
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "</div></div><div class=\"flex justify-end gap-2 pt-2\"><a href=\"/admin/users\" class=\"btn btn-ghost btn-sm\">Batal</a> <button type=\"submit\" class=\"btn btn-primary\">Simpan Perubahan</button></div></form></div><div class=\"inp-surface border-[#C49A55] p-5 sm:p-6 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-[#0C2949]\">Atur Ulang Kata Sandi Sementara</h2><p class=\"text-xs text-[#506981]\">Mengatur ulang kata sandi akan mencabut seluruh sesi login aktif pengguna ini dan mewajibkan penggantian kata sandi saat login berikutnya.</p><form method=\"post\" action=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "</div></div><div class=\"flex justify-end gap-2 pt-2\"><a href=\"/admin/users\" class=\"btn btn-ghost btn-sm\">Batal</a> <button type=\"submit\" class=\"btn btn-primary\">Simpan Perubahan</button></div></form></div><div class=\"inp-surface border-inp-gold p-5 sm:p-6 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-inp-ink\">Atur Ulang Kata Sandi Sementara</h2><p class=\"text-xs text-inp-muted\">Mengatur ulang kata sandi akan mencabut seluruh sesi login aktif pengguna ini dan mewajibkan penggantian kata sandi saat login berikutnya.</p><form method=\"post\" action=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

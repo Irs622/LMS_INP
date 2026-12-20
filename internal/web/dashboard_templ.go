@@ -49,7 +49,7 @@ func DashboardPage(p *Principal, stats DashboardStats) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if stats.LoadError {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<section role=\"alert\" class=\"rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-5 py-4 flex flex-wrap items-center justify-between gap-4\"><div><h2 class=\"text-sm font-bold text-[#991B1B]\">Sebagian metrik dashboard tidak dapat dimuat saat ini.</h2><p class=\"text-sm text-[#991B1B] mt-0.5\">Data ringkasan belum tersedia. Muat ulang halaman untuk mencoba mengambil data terbaru dari server.</p></div><a href=\"/dashboard\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#991B1B] bg-white hover:bg-[#FEF2F2] text-sm font-bold text-[#991B1B] transition-colors shrink-0\">Muat ulang</a></section>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<section role=\"alert\" class=\"rounded-xl border border-inp-danger-border bg-inp-danger-bg px-5 py-4 flex flex-wrap items-center justify-between gap-4\"><div><h2 class=\"text-sm font-bold text-inp-danger\">Sebagian metrik dashboard tidak dapat dimuat saat ini.</h2><p class=\"text-sm text-inp-danger mt-0.5\">Data ringkasan belum tersedia. Muat ulang halaman untuk mencoba mengambil data terbaru dari server.</p></div><a href=\"/dashboard\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-danger bg-white hover:bg-inp-danger-bg text-sm font-bold text-inp-danger transition-colors shrink-0\">Muat ulang</a></section>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -79,7 +79,7 @@ func DashboardPage(p *Principal, stats DashboardStats) templ.Component {
 				}
 			}
 			if !stats.HasAdmin && !stats.HasInstructor && !stats.HasLearner {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<section class=\"bg-white rounded-xl border border-[#D8E7F4] p-6\"><h2 class=\"text-lg font-bold text-[#0C2949]\">Katalog Program</h2><p class=\"mt-1 text-sm text-[#305473]\">Jelajahi program pelatihan yang tersedia atau perbarui profil akun Anda.</p><div class=\"mt-4 flex flex-wrap gap-3\"><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Jelajahi katalog kursus</a> <a href=\"/profile\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors\">Profil dan keamanan</a></div></section>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<section class=\"bg-white rounded-xl border border-inp-border p-6\"><h2 class=\"text-lg font-bold text-inp-ink\">Katalog Program</h2><p class=\"mt-1 text-sm text-inp-body\">Jelajahi program pelatihan yang tersedia atau perbarui profil akun Anda.</p><div class=\"mt-4 flex flex-wrap gap-3\"><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Jelajahi katalog kursus</a> <a href=\"/profile\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors\">Profil dan keamanan</a></div></section>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -154,7 +154,7 @@ func dashboardWelcomeBand(p *Principal, stats DashboardStats) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<section class=\"bg-white rounded-xl border border-[#D8E7F4] px-5 py-4 sm:px-6 sm:py-5\"><div class=\"flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-[#0C2949] leading-snug\">Halo, ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<section class=\"bg-white rounded-xl border border-inp-border px-5 py-4 sm:px-6 sm:py-5\"><div class=\"flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-inp-ink leading-snug\">Halo, ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -167,25 +167,25 @@ func dashboardWelcomeBand(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ". <span class=\"block sm:inline inp-serif font-medium text-[#095CC3]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, ". <span class=\"block sm:inline inp-serif font-medium text-inp-blue\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(dashboardHeroAccent(p))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 101, Col: 96}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 101, Col: 95}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span></h1><div class=\"mt-2 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#506981]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span></h1><div class=\"mt-2 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-inp-muted\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		for _, code := range p.Roles {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<span class=\"inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 text-xs font-semibold text-[#064F95]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<span class=\"inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2 py-0.5 text-xs font-semibold text-inp-blue-dark\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -248,7 +248,7 @@ func dashboardWelcomeBand(p *Principal, stats DashboardStats) templ.Component {
 		}
 		if p.IsAdmin() {
 			if stats.PendingRegs > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<a href=\"/admin/registrations?status=pending\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<a href=\"/admin/registrations?status=pending\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -261,18 +261,18 @@ func dashboardWelcomeBand(p *Principal, stats DashboardStats) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</a> <a href=\"/admin/courses/new\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors\">Buat kursus baru</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</a> <a href=\"/admin/courses/new\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors\">Buat kursus baru</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<a href=\"/admin/courses/new\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Buat kursus baru</a> <a href=\"/admin/reports\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors\">Buka laporan</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<a href=\"/admin/courses/new\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Buat kursus baru</a> <a href=\"/admin/reports\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors\">Buka laporan</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
 		} else if p.HasRole(RoleInstructor) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<a href=\"/instructor/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Kelola kelas diampu</a> <a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors\">Katalog kursus</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<a href=\"/instructor/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Kelola kelas diampu</a> <a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors\">Katalog kursus</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -291,12 +291,12 @@ func dashboardWelcomeBand(p *Principal, stats DashboardStats) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Lanjutkan belajar</a> <a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-[#0C2949] text-sm font-semibold transition-colors\">Katalog kursus</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Lanjutkan belajar</a> <a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors\">Katalog kursus</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Jelajahi katalog kursus</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Jelajahi katalog kursus</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -327,7 +327,7 @@ func dashboardAdminPriorityStrip(stats DashboardStats) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<section aria-label=\"Tindakan prioritas administrator\" class=\"rounded-xl border border-[#C49A55] bg-[#FDF6E3] px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"min-w-0\"><h2 class=\"text-sm font-bold text-[#7A5205]\">Tindakan Prioritas</h2><p class=\"text-sm text-[#7A5205] mt-0.5 leading-6 inp-tabular\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<section aria-label=\"Tindakan prioritas administrator\" class=\"rounded-xl border border-inp-gold bg-inp-gold-bg px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"min-w-0\"><h2 class=\"text-sm font-bold text-inp-gold-dark\">Tindakan Prioritas</h2><p class=\"text-sm text-inp-gold-dark mt-0.5 leading-6 inp-tabular\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -367,13 +367,13 @@ func dashboardAdminPriorityStrip(stats DashboardStats) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if stats.PendingRegs > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<a href=\"/admin/registrations?status=pending\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Tinjau registrasi</a> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<a href=\"/admin/registrations?status=pending\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Tinjau registrasi</a> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
 		if stats.FailedCertPDFs > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<a href=\"/admin/certificates\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-[#7A5205] bg-white hover:bg-[#FDF6E3] text-[#7A5205] text-sm font-bold transition-colors\">Periksa sertifikat</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<a href=\"/admin/certificates\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-gold-dark bg-white hover:bg-inp-gold-bg text-inp-gold-dark text-sm font-bold transition-colors\">Periksa sertifikat</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -403,7 +403,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"inp-stagger flex flex-col gap-5\"><div aria-label=\"Ringkasan pembelajaran platform\" class=\"inp-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Enrollment aktif</p><span class=\"w-8 h-8 rounded-lg bg-[#0C2949] text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"inp-stagger flex flex-col gap-5\"><div aria-label=\"Ringkasan pembelajaran platform\" class=\"inp-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Enrollment aktif</p><span class=\"w-8 h-8 rounded-lg bg-inp-ink text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -411,20 +411,20 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var17 string
 		templ_7745c5c3_Var17, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.ActiveEnrollments))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 196, Col: 119}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 196, Col: 117}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var17))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</p><p class=\"mt-1.5 text-xs text-[#506981] inp-tabular\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</p><p class=\"mt-1.5 text-xs text-inp-muted inp-tabular\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -437,7 +437,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/admin/reports\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Buka analitik &amp; CSV</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/admin/reports\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Buka analitik &amp; CSV</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -445,7 +445,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</a></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus terbit</p><span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</a></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Kursus terbit</p><span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -453,20 +453,20 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.PublishedCourses))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 215, Col: 118}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 215, Col: 116}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</p><p class=\"mt-1.5 text-xs text-[#506981] inp-tabular\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</p><p class=\"mt-1.5 text-xs text-inp-muted inp-tabular\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -479,7 +479,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/admin/courses\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Kelola kursus</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/admin/courses\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Kelola kursus</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -487,7 +487,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</a></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Pengguna &amp; Registrasi</p><span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</a></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Pengguna &amp; Registrasi</p><span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -495,20 +495,20 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var21 string
 		templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.TotalUsers))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 234, Col: 112}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 234, Col: 110}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var21))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</p><p class=\"mt-1.5 text-xs text-[#506981] inp-tabular\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</p><p class=\"mt-1.5 text-xs text-inp-muted inp-tabular\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -521,7 +521,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/admin/users\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Daftar pengguna</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/admin/users\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Daftar pengguna</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -529,7 +529,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</a></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Sertifikasi Terverifikasi</p><span class=\"w-8 h-8 rounded-lg bg-[#FDF6E3] border border-[#E4D1B2] text-[#8A5E08] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "</a></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Sertifikasi Terverifikasi</p><span class=\"w-8 h-8 rounded-lg bg-inp-gold-bg border border-inp-gold-soft text-inp-gold-mid flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -537,20 +537,20 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var23 string
 		templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.ActiveCertificates))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 253, Col: 120}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 253, Col: 118}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</p><p class=\"mt-1.5 text-xs text-[#506981] inp-tabular\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</p><p class=\"mt-1.5 text-xs text-inp-muted inp-tabular\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -570,7 +570,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/admin/certificates\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Kelola sertifikat</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/admin/certificates\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Kelola sertifikat</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -590,7 +590,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var25 = []any{"bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col", templ.KV("flex-1", !p.HasRole(RoleSuperAdmin))}
+			var templ_7745c5c3_Var25 = []any{"bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col", templ.KV("flex-1", !p.HasRole(RoleSuperAdmin))}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var25...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -618,12 +618,12 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center justify-between gap-3 shrink-0\"><div class=\"flex items-center gap-2 min-w-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949] truncate\">Antrean Registrasi Eksternal</h2>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "><div class=\"px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0\"><div class=\"flex items-center gap-2 min-w-0\"><h2 class=\"text-[15px] font-bold text-inp-ink truncate\">Antrean Registrasi Eksternal</h2>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if stats.PendingRegs > 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<span class=\"inline-flex items-center rounded-full bg-[#FDF6E3] border border-[#C49A55] px-2 py-0.5 text-xs font-bold text-[#7A5205] inp-tabular\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "<span class=\"inline-flex items-center rounded-full bg-inp-gold-bg border border-inp-gold px-2 py-0.5 text-xs font-bold text-inp-gold-dark inp-tabular\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -641,48 +641,48 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</div><a href=\"/admin/registrations\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#095CC3] hover:text-[#064F95] shrink-0\">Lihat semua</a></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</div><a href=\"/admin/registrations\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0\">Lihat semua</a></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(stats.RecentPendingRegs) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<div class=\"px-5 py-3.5 bg-[#FAFDFF] flex flex-wrap items-center justify-between gap-3 flex-1\"><div class=\"flex items-center gap-2.5 min-w-0\"><span class=\"w-5 h-5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] text-[#14532D] inline-flex items-center justify-center shrink-0\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"2\" class=\"w-3 h-3\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.5 8.5l3 3 6-6.5\"></path></svg></span><p class=\"text-sm text-[#305473]\">Tidak ada permohonan registrasi eksternal yang menunggu saat ini.</p></div><a href=\"/admin/registrations\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#095CC3] hover:text-[#064F95] hover:underline underline-offset-4 shrink-0\">Lihat riwayat registrasi</a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "<div class=\"px-5 py-3.5 bg-inp-tint flex flex-wrap items-center justify-between gap-3 flex-1\"><div class=\"flex items-center gap-2.5 min-w-0\"><span class=\"w-5 h-5 rounded-full bg-inp-success-bg border border-inp-success-border text-inp-success inline-flex items-center justify-center shrink-0\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"2\" class=\"w-3 h-3\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.5 8.5l3 3 6-6.5\"></path></svg></span><p class=\"text-sm text-inp-body\">Tidak ada permohonan registrasi eksternal yang menunggu saat ini.</p></div><a href=\"/admin/registrations\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4 shrink-0\">Lihat riwayat registrasi</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<div class=\"divide-y divide-[#D8E7F4] flex-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "<div class=\"divide-y divide-inp-border flex-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, reg := range stats.RecentPendingRegs {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<div class=\"px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F7FBFF] transition-colors\"><div class=\"min-w-0 flex-1\"><p class=\"text-sm font-semibold text-[#0C2949] truncate\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<div class=\"px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-inp-tint transition-colors\"><div class=\"min-w-0 flex-1\"><p class=\"text-sm font-semibold text-inp-ink truncate\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var28 string
 				templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(reg.ApplicantName)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 306, Col: 86}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 306, Col: 84}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</p><p class=\"text-xs text-[#305473] truncate\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</p><p class=\"text-xs text-inp-body truncate\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var29 string
 				templ_7745c5c3_Var29, templ_7745c5c3_Err = templ.JoinStringErrs(reg.ApplicantEmail)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 307, Col: 73}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 307, Col: 72}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var29))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "</p><p class=\"text-xs text-[#506981] mt-0.5 inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "</p><p class=\"text-xs text-inp-muted mt-0.5 inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -714,7 +714,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</p></div><a href=\"/admin/registrations?status=pending\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-xs font-bold text-[#0C2949] shrink-0 transition-colors\">Tinjau</a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</p></div><a href=\"/admin/registrations?status=pending\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-xs font-bold text-inp-ink shrink-0 transition-colors\">Tinjau</a></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -729,22 +729,22 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if p.HasRole(RoleSuperAdmin) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<section class=\"flex-1 bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col\"><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center justify-between gap-3 shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Aktivitas Audit Terbaru</h2><a href=\"/admin/audit-logs\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#095CC3] hover:text-[#064F95] shrink-0\">Buka log lengkap</a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<section class=\"flex-1 bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col\"><div class=\"px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Aktivitas Audit Terbaru</h2><a href=\"/admin/audit-logs\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0\">Buka log lengkap</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(stats.RecentAuditLogs) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<div class=\"px-5 py-4 bg-[#FAFDFF] flex-1\"><p class=\"text-sm text-[#305473]\">Belum ada aktivitas audit yang tercatat pada sistem.</p></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<div class=\"px-5 py-4 bg-inp-tint flex-1\"><p class=\"text-sm text-inp-body\">Belum ada aktivitas audit yang tercatat pada sistem.</p></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "<div class=\"divide-y divide-[#D8E7F4] flex-1\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "<div class=\"divide-y divide-inp-border flex-1\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				for _, entry := range stats.RecentAuditLogs {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<div class=\"px-5 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#F7FBFF] transition-colors\"><div class=\"min-w-0 flex-1\"><p class=\"text-sm font-semibold text-[#0C2949] flex flex-wrap items-center gap-1.5\"><span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<div class=\"px-5 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-inp-tint transition-colors\"><div class=\"min-w-0 flex-1\"><p class=\"text-sm font-semibold text-inp-ink flex flex-wrap items-center gap-1.5\"><span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -757,20 +757,20 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</span> <span class=\"font-normal text-[#506981]\">melakukan</span> <span class=\"inline-flex items-center rounded bg-[#EFF9FF] border border-[#D8E7F4] px-1.5 py-0.5 inp-mono text-[11px] font-semibold text-[#064F95]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</span> <span class=\"font-normal text-inp-muted\">melakukan</span> <span class=\"inline-flex items-center rounded bg-inp-sky-50 border border-inp-border px-1.5 py-0.5 inp-mono text-[11px] font-semibold text-inp-blue-dark\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var33 string
 					templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(entry.Action)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 344, Col: 174}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 344, Col: 180}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</span></p><p class=\"text-xs text-[#506981] mt-0.5\">Entitas: ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</span></p><p class=\"text-xs text-inp-muted mt-0.5\">Entitas: ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -783,7 +783,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "</p></div><span class=\"inp-mono text-xs text-[#506981] shrink-0\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "</p></div><span class=\"inp-mono text-xs text-inp-muted shrink-0\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -823,7 +823,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var36 = []any{"bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col", templ.KV("flex-1", !p.HasRole(RoleSuperAdmin))}
+			var templ_7745c5c3_Var36 = []any{"bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col", templ.KV("flex-1", !p.HasRole(RoleSuperAdmin))}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var36...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -851,7 +851,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Akses Cepat Operasional</h2></div><div class=\"divide-y divide-[#D8E7F4]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "><div class=\"px-5 h-12 border-b border-inp-border flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Akses Cepat Operasional</h2></div><div class=\"divide-y divide-inp-border\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -876,7 +876,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if p.HasRole(RoleSuperAdmin) {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<section class=\"flex-1 bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col\"><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Tata Kelola Super Admin</h2></div><div class=\"divide-y divide-[#D8E7F4]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "<section class=\"flex-1 bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col\"><div class=\"px-5 h-12 border-b border-inp-border flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Tata Kelola Super Admin</h2></div><div class=\"divide-y divide-inp-border\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -930,7 +930,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var39 = []any{"flex flex-col gap-5", templ.KV("border-t border-[#D8E7F4] pt-5", !isPrimaryFocus)}
+			var templ_7745c5c3_Var39 = []any{"flex flex-col gap-5", templ.KV("border-t border-inp-border pt-5", !isPrimaryFocus)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var39...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -963,17 +963,17 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 			return templ_7745c5c3_Err
 		}
 		if !isPrimaryFocus {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<div class=\"flex flex-wrap items-center justify-between gap-2\"><h2 class=\"text-lg font-bold text-[#0C2949]\">Ringkasan <span class=\"inp-serif font-medium text-[#095CC3]\">pengajaran</span></h2><a href=\"/instructor/courses\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#064F95] hover:text-[#0C2949]\">Lihat semua kelas</a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<div class=\"flex flex-wrap items-center justify-between gap-2\"><h2 class=\"text-lg font-bold text-inp-ink\">Ringkasan <span class=\"inp-serif font-medium text-inp-blue\">pengajaran</span></h2><a href=\"/instructor/courses\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue-dark hover:text-inp-ink\">Lihat semua kelas</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "<div aria-label=\"Ringkasan pengajaran\" class=\"inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus diampu</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "<div aria-label=\"Ringkasan pengajaran\" class=\"inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Kursus diampu</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if isPrimaryFocus {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "<span class=\"w-8 h-8 rounded-lg bg-[#0C2949] text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "<span class=\"w-8 h-8 rounded-lg bg-inp-ink text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -986,7 +986,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "<span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "<span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -999,20 +999,20 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "</div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 88, "</div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var41 string
 		templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.InstructorCourseCount))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 415, Col: 123}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 415, Col: 121}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Kelas yang ditugaskan</p></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Peserta aktif</p><span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 89, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Kelas yang ditugaskan</p></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Peserta aktif</p><span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1020,20 +1020,20 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 90, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 90, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var42 string
 		templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.InstructorActiveLearners))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 428, Col: 126}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 428, Col: 124}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Sedang belajar</p></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Peserta selesai</p><span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 91, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Sedang belajar</p></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Peserta selesai</p><span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1041,25 +1041,25 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var43 string
 		templ_7745c5c3_Var43, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.InstructorCompletedLearners))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 441, Col: 129}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 441, Col: 127}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var43))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Total kelulusan</p></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Sesi mendatang</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Total kelulusan</p></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Sesi mendatang</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if isPrimaryFocus {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 94, "<span class=\"w-8 h-8 rounded-lg bg-[#DFF1FE] text-[#064F95] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 94, "<span class=\"w-8 h-8 rounded-lg bg-inp-sky-100 text-inp-blue-dark flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1072,7 +1072,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "<span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "<span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1085,61 +1085,61 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "</div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 98, "</div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var44 string
 		templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.InstructorUpcomingCount))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 460, Col: 125}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 460, Col: 123}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Jadwal aktif terdekat</p></div></section></div><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-8 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center justify-between gap-3 shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Kursus yang Anda Ampu</h2><a href=\"/instructor/courses\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#095CC3] hover:text-[#064F95] shrink-0\">Buka portal instruktur</a></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Jadwal aktif terdekat</p></div></section></div><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-8 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Kursus yang Anda Ampu</h2><a href=\"/instructor/courses\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0\">Buka portal instruktur</a></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(stats.InstructorCourses) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<div class=\"px-5 py-5 bg-[#FAFDFF] flex flex-col gap-1 flex-1\"><p class=\"text-sm text-[#305473]\">Belum ada kursus yang ditugaskan kepada akun Anda.</p><p class=\"text-xs text-[#506981]\">Hubungi administrator pembelajaran untuk penugasan pengajaran.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<div class=\"px-5 py-5 bg-inp-tint flex flex-col gap-1 flex-1\"><p class=\"text-sm text-inp-body\">Belum ada kursus yang ditugaskan kepada akun Anda.</p><p class=\"text-xs text-inp-muted\">Hubungi administrator pembelajaran untuk penugasan pengajaran.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, "<div class=\"divide-y divide-[#D8E7F4] flex-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 101, "<div class=\"divide-y divide-inp-border flex-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, c := range stats.InstructorCourses {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 102, "<div class=\"px-5 py-4 flex flex-col gap-3 hover:bg-[#F7FBFF] transition-colors\"><div class=\"flex flex-wrap items-start justify-between gap-2\"><div class=\"min-w-0\"><p class=\"inp-mono text-xs font-semibold text-[#095CC3]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 102, "<div class=\"px-5 py-4 flex flex-col gap-3 hover:bg-inp-tint transition-colors\"><div class=\"flex flex-wrap items-start justify-between gap-2\"><div class=\"min-w-0\"><p class=\"inp-mono text-xs font-semibold text-inp-blue\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var45 string
 				templ_7745c5c3_Var45, templ_7745c5c3_Err = templ.JoinStringErrs(c.Code)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 485, Col: 75}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 485, Col: 74}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var45))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "</p><h3 class=\"text-base font-bold text-[#0C2949] leading-snug\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "</p><h3 class=\"text-base font-bold text-inp-ink leading-snug\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var46 string
 				templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(c.Title)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 486, Col: 79}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 486, Col: 77}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "</h3></div><span class=\"inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#064F95] shrink-0\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "</h3></div><span class=\"inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-blue-dark shrink-0\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1152,7 +1152,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "</span></div><p class=\"text-xs text-[#506981] inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "</span></div><p class=\"text-xs text-inp-muted inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1178,7 +1178,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-[#D8E7F4] bg-[#EFF9FF] hover:bg-[#DFF1FE] text-xs font-bold text-[#064F95] transition-colors\">Kurikulum</a> <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 107, "\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border bg-inp-sky-50 hover:bg-inp-sky-100 text-xs font-bold text-inp-blue-dark transition-colors\">Kurikulum</a> <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1191,7 +1191,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-[#D8E7F4] bg-[#EFF9FF] hover:bg-[#DFF1FE] text-xs font-bold text-[#064F95] transition-colors\">Asesmen</a> <a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border bg-inp-sky-50 hover:bg-inp-sky-100 text-xs font-bold text-inp-blue-dark transition-colors\">Asesmen</a> <a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1204,7 +1204,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-[#7A8FA8] bg-white hover:bg-[#EFF9FF] text-xs font-bold text-[#0C2949] transition-colors\">Peserta</a></div></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 109, "\" class=\"inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-xs font-bold text-inp-ink transition-colors\">Peserta</a></div></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1214,48 +1214,48 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 111, "</section><section class=\"lg:col-span-4 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Jadwal Sesi Mendatang</h2></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 111, "</section><section class=\"lg:col-span-4 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-inp-border flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Jadwal Sesi Mendatang</h2></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(stats.InstructorSchedules) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "<div class=\"px-5 py-5 bg-[#FAFDFF] flex-1\"><p class=\"text-sm text-[#305473]\">Tidak ada jadwal pelatihan mendatang yang terkait dengan kursus Anda.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "<div class=\"px-5 py-5 bg-inp-tint flex-1\"><p class=\"text-sm text-inp-body\">Tidak ada jadwal pelatihan mendatang yang terkait dengan kursus Anda.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<div class=\"divide-y divide-[#D8E7F4] flex-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<div class=\"divide-y divide-inp-border flex-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, s := range stats.InstructorSchedules {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 114, "<div class=\"px-5 py-4 flex flex-col gap-1.5 hover:bg-[#F7FBFF] transition-colors\"><p class=\"text-sm font-bold text-[#0C2949]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 114, "<div class=\"px-5 py-4 flex flex-col gap-1.5 hover:bg-inp-tint transition-colors\"><p class=\"text-sm font-bold text-inp-ink\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var52 string
 				templ_7745c5c3_Var52, templ_7745c5c3_Err = templ.JoinStringErrs(s.Title)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 524, Col: 61}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 524, Col: 59}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var52))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "</p><p class=\"text-xs text-[#305473]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "</p><p class=\"text-xs text-inp-body\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var53 string
 				templ_7745c5c3_Var53, templ_7745c5c3_Err = templ.JoinStringErrs(s.CourseTitle)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 525, Col: 57}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 525, Col: 56}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var53))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "</p><p class=\"text-xs text-[#506981] inp-tabular\"><span class=\"inp-mono\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "</p><p class=\"text-xs text-inp-muted inp-tabular\"><span class=\"inp-mono\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1307,7 +1307,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-bold text-[#095CC3] hover:text-[#064F95] underline underline-offset-4\">Catat absensi</a></div></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 120, "\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4\">Catat absensi</a></div></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1350,7 +1350,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var59 = []any{"flex flex-col gap-5", templ.KV("border-t border-[#D8E7F4] pt-5", !isPrimaryFocus)}
+			var templ_7745c5c3_Var59 = []any{"flex flex-col gap-5", templ.KV("border-t border-inp-border pt-5", !isPrimaryFocus)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var59...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1383,17 +1383,17 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 			return templ_7745c5c3_Err
 		}
 		if !isPrimaryFocus {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "<div class=\"flex flex-wrap items-center justify-between gap-2\"><h2 class=\"text-lg font-bold text-[#0C2949]\">Progres <span class=\"inp-serif font-medium text-[#095CC3]\">belajar Anda</span></h2><a href=\"/my-progress\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#064F95] hover:text-[#0C2949]\">Lihat rincian progres</a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "<div class=\"flex flex-wrap items-center justify-between gap-2\"><h2 class=\"text-lg font-bold text-inp-ink\">Progres <span class=\"inp-serif font-medium text-inp-blue\">belajar Anda</span></h2><a href=\"/my-progress\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue-dark hover:text-inp-ink\">Lihat rincian progres</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<div aria-label=\"Progres belajar saya\" class=\"inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus diikuti</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<div aria-label=\"Progres belajar saya\" class=\"inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Kursus diikuti</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if isPrimaryFocus {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, "<span class=\"w-8 h-8 rounded-lg bg-[#0C2949] text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 128, "<span class=\"w-8 h-8 rounded-lg bg-inp-ink text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1406,7 +1406,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "<span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "<span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1419,20 +1419,20 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "</div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 132, "</div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var61 string
 		templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerCourses))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 571, Col: 116}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 571, Col: 114}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var61))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Total kursus terdaftar</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/my-progress\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Lihat rincian progres</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Total kursus terdaftar</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/my-progress\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Lihat rincian progres</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1440,7 +1440,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "</a></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Sedang berjalan</p><span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 134, "</a></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Sedang berjalan</p><span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1448,20 +1448,20 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 135, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 135, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var62 string
 		templ_7745c5c3_Var62, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerActive))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 590, Col: 115}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 590, Col: 113}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var62))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Aktif dipelajari</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/my-courses\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Kursus saya</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Aktif dipelajari</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/my-courses\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Kursus saya</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1469,7 +1469,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "</a></div></section><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus selesai</p><span class=\"w-8 h-8 rounded-lg bg-[#EFF9FF] text-[#095CC3] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "</a></div></section><section class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Kursus selesai</p><span class=\"w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1477,20 +1477,20 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 138, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 138, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var63 string
 		templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerCompleted))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 609, Col: 118}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 609, Col: 116}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var63))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 139, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Telah lulus modul</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4]\"><a href=\"/my-progress\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Riwayat progres</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 139, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Telah lulus modul</p></div><div class=\"pt-2.5 border-t border-inp-border\"><a href=\"/my-progress\" class=\"inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Riwayat progres</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1498,7 +1498,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 140, "</a></div></section><section aria-label=\"Sertifikat saya\" class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Sertifikat Saya</p><span class=\"w-8 h-8 rounded-lg bg-[#FDF6E3] border border-[#E4D1B2] text-[#8A5E08] flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 140, "</a></div></section><section aria-label=\"Sertifikat saya\" class=\"bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-inp-muted\">Sertifikat Saya</p><span class=\"w-8 h-8 rounded-lg bg-inp-gold-bg border border-inp-gold-soft text-inp-gold-mid flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1506,42 +1506,42 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "</span></div><div><p class=\"text-3xl font-bold text-[#0C2949] inp-tabular leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "</span></div><div><p class=\"text-3xl font-bold text-inp-ink inp-tabular leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var64 string
 		templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", stats.LearnerCerts))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 628, Col: 114}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 628, Col: 112}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "</p><p class=\"mt-1.5 text-xs text-[#506981]\">Siap diunduh PDF</p></div><div class=\"pt-2.5 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-x-3 gap-y-1\"><a href=\"/my-certificates\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-[#095CC3] hover:text-[#064F95] transition-colors\">Buka sertifikat saya</a> <a href=\"/verify\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-medium text-[#506981] hover:text-[#095CC3] transition-colors\">Verifikasi publik</a></div></section></div><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-8 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center justify-between gap-3 shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Kursus Aktif Anda</h2><a href=\"/my-courses\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-[#095CC3] hover:text-[#064F95] shrink-0\">Lihat semua kursus</a></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "</p><p class=\"mt-1.5 text-xs text-inp-muted\">Siap diunduh PDF</p></div><div class=\"pt-2.5 border-t border-inp-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1\"><a href=\"/my-certificates\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors\">Buka sertifikat saya</a> <a href=\"/verify\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-medium text-inp-muted hover:text-inp-blue transition-colors\">Verifikasi publik</a></div></section></div><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-8 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Kursus Aktif Anda</h2><a href=\"/my-courses\" class=\"inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0\">Lihat semua kursus</a></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if len(stats.LearnerEnrolls) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "<div class=\"px-5 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#FAFDFF] flex-1\"><p class=\"text-sm text-[#305473]\">Anda belum terdaftar pada kursus mana pun saat ini.</p><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-xs font-bold shrink-0 transition-colors\">Jelajahi katalog kursus</a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "<div class=\"px-5 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-inp-tint flex-1\"><p class=\"text-sm text-inp-body\">Anda belum terdaftar pada kursus mana pun saat ini.</p><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold shrink-0 transition-colors\">Jelajahi katalog kursus</a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 144, "<div class=\"divide-y divide-[#D8E7F4] flex-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 144, "<div class=\"divide-y divide-inp-border flex-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			for _, item := range stats.LearnerEnrolls {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "<div class=\"px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-[#F7FBFF] transition-colors\"><div class=\"min-w-0 flex-1\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"inp-mono text-xs font-semibold text-[#095CC3]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "<div class=\"px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-inp-tint transition-colors\"><div class=\"min-w-0 flex-1\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"inp-mono text-xs font-semibold text-inp-blue\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var65 string
 				templ_7745c5c3_Var65, templ_7745c5c3_Err = templ.JoinStringErrs(item.CourseCode)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 663, Col: 87}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 663, Col: 86}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var65))
 				if templ_7745c5c3_Err != nil {
@@ -1552,24 +1552,24 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 					return templ_7745c5c3_Err
 				}
 				if item.Status == "completed" {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 147, "<span class=\"inline-flex items-center rounded-md bg-[#ECFDF3] border border-[#BBF7D0] px-2 py-0.5 text-xs font-semibold text-[#14532D]\">Selesai</span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 147, "<span class=\"inline-flex items-center rounded-md bg-inp-success-bg border border-inp-success-border px-2 py-0.5 text-xs font-semibold text-inp-success\">Selesai</span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 148, "<span class=\"inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 text-xs font-semibold text-[#064F95]\">Sedang belajar</span>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 148, "<span class=\"inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2 py-0.5 text-xs font-semibold text-inp-blue-dark\">Sedang belajar</span>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 149, "</div><h3 class=\"mt-1 text-base font-bold text-[#0C2949] leading-snug\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 149, "</div><h3 class=\"mt-1 text-base font-bold text-inp-ink leading-snug\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var66 string
 				templ_7745c5c3_Var66, templ_7745c5c3_Err = templ.JoinStringErrs(item.CourseTitle)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 674, Col: 92}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 674, Col: 90}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var66))
 				if templ_7745c5c3_Err != nil {
@@ -1580,7 +1580,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 					return templ_7745c5c3_Err
 				}
 				if item.ScheduleTitle != "" {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "<p class=\"text-xs text-[#506981] mt-0.5\">Jadwal: ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "<p class=\"text-xs text-inp-muted mt-0.5\">Jadwal: ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1624,7 +1624,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 155, "\" class=\"progress progress-primary flex-1 h-2\"></progress> <span class=\"text-xs font-semibold text-[#305473] inp-tabular shrink-0\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 155, "\" class=\"progress progress-primary flex-1 h-2\"></progress> <span class=\"text-xs font-semibold text-inp-body inp-tabular shrink-0\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1650,7 +1650,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 157, "\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-xs font-bold shrink-0 transition-colors\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 157, "\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold shrink-0 transition-colors\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1675,7 +1675,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 162, "</section><section class=\"lg:col-span-4 h-full bg-white rounded-xl border border-[#D8E7F4] overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-[#D8E7F4] flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-[#0C2949]\">Pintasan Belajar</h2></div><div class=\"divide-y divide-[#D8E7F4]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 162, "</section><section class=\"lg:col-span-4 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0\"><div class=\"px-5 h-12 border-b border-inp-border flex items-center shrink-0\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Pintasan Belajar</h2></div><div class=\"divide-y divide-inp-border\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1737,20 +1737,20 @@ func dashboardListLink(href, title, subtitle string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 165, "\" class=\"px-5 py-2.5 min-h-[44px] hover:bg-[#F7FBFF] flex items-center justify-between gap-3 group transition-colors\"><div class=\"min-w-0\"><p class=\"text-[13px] font-semibold text-[#0C2949] group-hover:text-[#095CC3] transition-colors\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 165, "\" class=\"px-5 py-2.5 min-h-[44px] hover:bg-inp-tint flex items-center justify-between gap-3 group transition-colors\"><div class=\"min-w-0\"><p class=\"text-[13px] font-semibold text-inp-ink group-hover:text-inp-blue transition-colors\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var74 string
 		templ_7745c5c3_Var74, templ_7745c5c3_Err = templ.JoinStringErrs(title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 722, Col: 107}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/dashboard.templ`, Line: 722, Col: 104}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var74))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 166, "</p><p class=\"text-xs text-[#506981] mt-0.5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 166, "</p><p class=\"text-xs text-inp-muted mt-0.5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1763,7 +1763,7 @@ func dashboardListLink(href, title, subtitle string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "</p></div><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-4 h-4 text-[#506981] group-hover:text-[#095CC3] group-hover:translate-x-0.5 transition-all shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></a>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "</p></div><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-4 h-4 text-inp-muted group-hover:text-inp-blue group-hover:translate-x-0.5 transition-all shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></a>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

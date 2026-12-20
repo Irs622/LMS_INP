@@ -44,12 +44,12 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Progres <span class=\"inp-serif font-medium text-[#095CC3]\">Pembelajaran Saya</span></h1><p class=\"text-sm text-[#305473] mt-1\">Pantau penyelesaian materi wajib, kelulusan asesmen, kehadiran, dan status kelulusan kursus.</p></div><a href=\"/my-courses\" class=\"btn btn-outline min-h-[44px]\">Kursus Saya</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Progres <span class=\"inp-serif font-medium text-inp-blue\">Pembelajaran Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Pantau penyelesaian materi wajib, kelulusan asesmen, kehadiran, dan status kelulusan kursus.</p></div><a href=\"/my-courses\" class=\"btn btn-outline min-h-[44px]\">Kursus Saya</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(items) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3\"><h2 class=\"text-base font-bold text-[#0C2949]\">Belum ada progres belajar</h2><p class=\"text-sm text-[#305473] max-w-md\">Anda belum terdaftar pada kursus mana pun. Buka katalog untuk memulai pembelajaran.</p><a href=\"/courses\" class=\"btn btn-primary min-h-[44px] mt-1\">Jelajahi Katalog Kursus</a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div class=\"inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3\"><h2 class=\"text-base font-bold text-inp-ink\">Belum ada progres belajar</h2><p class=\"text-sm text-inp-body max-w-md\">Anda belum terdaftar pada kursus mana pun. Buka katalog untuk memulai pembelajaran.</p><a href=\"/courses\" class=\"btn btn-primary min-h-[44px] mt-1\">Jelajahi Katalog Kursus</a></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -67,7 +67,7 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						var templ_7745c5c3_Var3 = []any{"inp-surface p-5 sm:p-6 flex flex-col gap-4", templ.KV("border-t-2 border-t-[#C49A55]", item.Status == "completed")}
+						var templ_7745c5c3_Var3 = []any{"inp-surface p-5 sm:p-6 flex flex-col gap-4", templ.KV("border-t-2 border-t-inp-gold", item.Status == "completed")}
 						templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var3...)
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
@@ -108,20 +108,20 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span><h2 class=\"text-lg font-bold text-[#0C2949] mt-1\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</span><h2 class=\"text-lg font-bold text-inp-ink mt-1\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var6 string
 					templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(item.CourseTitle)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/progress/templates.templ`, Line: 33, Col: 77}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/progress/templates.templ`, Line: 33, Col: 75}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</h2><p class=\"text-xs text-[#506981] mt-0.5\">Terdaftar: ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</h2><p class=\"text-xs text-inp-muted mt-0.5\">Terdaftar: ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -162,14 +162,14 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" class=\"btn btn-primary btn-sm min-h-[44px]\">Buka Kursus</a></div></div><div class=\"grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-[#D8E7F4] pt-3 text-sm\"><div class=\"flex flex-col gap-1.5\"><div class=\"flex justify-between text-xs\"><span class=\"text-[#305473] font-medium\">Materi Wajib</span> <span class=\"font-bold text-[#0C2949] inp-tabular\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" class=\"btn btn-primary btn-sm min-h-[44px]\">Buka Kursus</a></div></div><div class=\"grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-inp-border pt-3 text-sm\"><div class=\"flex flex-col gap-1.5\"><div class=\"flex justify-between text-xs\"><span class=\"text-inp-body font-medium\">Materi Wajib</span> <span class=\"font-bold text-inp-ink inp-tabular\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d/%d (%d%%)", item.Snapshot.CompletedMandatoryLessons, item.Snapshot.TotalMandatoryLessons, item.Snapshot.LessonPercent))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/progress/templates.templ`, Line: 50, Col: 197}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/progress/templates.templ`, Line: 50, Col: 195}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {
@@ -188,12 +188,12 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" max=\"100\"></progress></div><div class=\"flex flex-col gap-1 text-xs\"><span class=\"text-[#305473] font-medium\">Asesmen Wajib</span> ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" max=\"100\"></progress></div><div class=\"flex flex-col gap-1 text-xs\"><span class=\"text-inp-body font-medium\">Asesmen Wajib</span> ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					if item.Snapshot.RequireAssessments {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div class=\"font-semibold text-[#0C2949] inp-tabular\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<div class=\"font-semibold text-inp-ink inp-tabular\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -211,7 +211,7 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 							return templ_7745c5c3_Err
 						}
 						if item.Snapshot.AvgBestScore != nil {
-							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"text-[#506981] font-normal\">(Rata-rata terbaik: ")
+							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"text-inp-muted font-normal\">(Rata-rata terbaik: ")
 							if templ_7745c5c3_Err != nil {
 								return templ_7745c5c3_Err
 							}
@@ -234,12 +234,12 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					} else {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-[#506981]\">Tidak diwajibkan</span>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-inp-muted\">Tidak diwajibkan</span>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div><div class=\"flex flex-col gap-1 text-xs\"><span class=\"text-[#305473] font-medium\">Kehadiran Pelatihan</span> ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div><div class=\"flex flex-col gap-1 text-xs\"><span class=\"text-inp-body font-medium\">Kehadiran Pelatihan</span> ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -256,7 +256,7 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 							}
 						}
 					} else {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<span class=\"text-[#506981]\">Tidak diwajibkan</span>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<span class=\"text-inp-muted\">Tidak diwajibkan</span>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}

@@ -78,7 +78,7 @@ templ verifyMainBand() {
 			{ children... }
 		</section>
 	} else {
-		<section class="bg-white border-b border-[#D8E7F4]">
+		<section class="bg-white border-b border-inp-border">
 			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
 				{ children... }
 			</div>
@@ -92,7 +92,7 @@ templ verifyFAQBand() {
 			{ children... }
 		</section>
 	} else {
-		<section class="bg-[#EFF9FF]">
+		<section class="bg-inp-sky-50">
 			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-16">
 				{ children... }
 			</div>
@@ -101,14 +101,14 @@ templ verifyFAQBand() {
 }
 
 templ verifyQuickForm(title, subtitle, initialToken string) {
-	<div class="rounded-2xl border border-[#D8E7F4] bg-[#EFF9FF] p-6 flex flex-col gap-4">
+	<div class="rounded-2xl border border-inp-border bg-inp-sky-50 p-6 flex flex-col gap-4">
 		<div>
-			<h2 class="text-lg font-bold text-[#0C2949]">{ title }</h2>
-			<p class="mt-1 text-sm text-[#305473] leading-6">{ subtitle }</p>
+			<h2 class="text-lg font-bold text-inp-ink">{ title }</h2>
+			<p class="mt-1 text-sm text-inp-body leading-6">{ subtitle }</p>
 		</div>
 		<form method="post" action="/verify" class="flex flex-col gap-3">
 			<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-			<label for="verify-number-retry" class="block text-sm font-semibold text-[#0C2949] leading-5">
+			<label for="verify-number-retry" class="block text-sm font-semibold text-inp-ink leading-5">
 				Nomor sertifikat
 			</label>
 			<input
@@ -119,9 +119,9 @@ templ verifyQuickForm(title, subtitle, initialToken string) {
 				autocomplete="off"
 				value={ initialToken }
 				placeholder="Contoh: CERT/2026/0001"
-				class="inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+				class="inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
 			/>
-			<label for="verify-name-retry" class="block text-sm font-semibold text-[#0C2949] leading-5">
+			<label for="verify-name-retry" class="block text-sm font-semibold text-inp-ink leading-5">
 				Nama penerima
 			</label>
 			<input
@@ -131,11 +131,11 @@ templ verifyQuickForm(title, subtitle, initialToken string) {
 				required
 				autocomplete="off"
 				placeholder="Nama lengkap penerima sertifikat"
-				class="w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+				class="w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
 			/>
 			<button
 				type="submit"
-				class="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors w-full"
+				class="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors w-full"
 			>
 				@verifySearchIcon()
 				<span>Cek sertifikat</span>
@@ -146,14 +146,14 @@ templ verifyQuickForm(title, subtitle, initialToken string) {
 
 templ verifyFAQItem(question, answer string) {
 	<details class="group">
-		<summary class="list-none cursor-pointer w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors [&::-webkit-details-marker]:hidden">
+		<summary class="list-none cursor-pointer w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-inp-ink hover:text-inp-blue transition-colors [&::-webkit-details-marker]:hidden">
 			<span>{ question }</span>
-			<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-[#0C2949] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">
+			<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-inp-ink shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">
 				<path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"></path>
 			</svg>
 		</summary>
 		<div class="pb-5 pr-6 max-w-2xl">
-			<p class="text-sm text-[#305473] leading-7">{ answer }</p>
+			<p class="text-sm text-inp-body leading-7">{ answer }</p>
 		</div>
 	</details>
 }
@@ -196,25 +196,25 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 			@verifyMainBand() {
 				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
 					<div class="lg:col-span-7 min-w-0">
-						<p class="text-xs font-semibold uppercase tracking-wider text-[#064F95]">
+						<p class="text-xs font-semibold uppercase tracking-wider text-inp-blue-dark">
 							Layanan Verifikasi Publik
 						</p>
-						<h1 class="mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight">
-							Verifikasi <span class="inp-serif font-medium text-[#095CC3]">sertifikat</span>
+						<h1 class="mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight">
+							Verifikasi <span class="inp-serif font-medium text-inp-blue">sertifikat</span>
 						</h1>
-						<p class="mt-4 max-w-lg text-base text-[#305473] leading-7">
+						<p class="mt-4 max-w-lg text-base text-inp-body leading-7">
 							Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.
 						</p>
 
 						if errMsg != "" {
-							<div class="mt-5 max-w-[612px] rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]" role="alert">
+							<div class="mt-5 max-w-[612px] rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger" role="alert">
 								{ errMsg }
 							</div>
 						}
 
 						<form method="post" action="/verify" class="mt-7 max-w-[612px]">
 							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-							<label for="verify-number" class="block text-sm font-semibold text-[#0C2949] leading-5">
+							<label for="verify-number" class="block text-sm font-semibold text-inp-ink leading-5">
 								Nomor sertifikat
 							</label>
 							<div class="mt-2 flex flex-col gap-3">
@@ -226,9 +226,9 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 									autocomplete="off"
 									value={ initialNumber }
 									placeholder="Contoh: CERT/2026/0001"
-									class="inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+									class="inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
 								/>
-								<label for="verify-name" class="block text-sm font-semibold text-[#0C2949] leading-5">
+								<label for="verify-name" class="block text-sm font-semibold text-inp-ink leading-5">
 									Nama penerima (persis seperti tercetak)
 								</label>
 								<input
@@ -238,67 +238,67 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 									required
 									autocomplete="off"
 									placeholder="Nama lengkap penerima sertifikat"
-									class="flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+									class="flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
 								/>
 								<button
 									type="submit"
-									class="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors shrink-0"
+									class="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors shrink-0"
 								>
 									@verifySearchIcon()
 									<span>Cek sertifikat</span>
 								</button>
 							</div>
-							<p class="mt-2.5 text-xs text-[#506981]">
+							<p class="mt-2.5 text-xs text-inp-muted">
 								Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.
 							</p>
 						</form>
 
-						<div class="mt-9 pt-6 border-t border-[#D8E7F4] grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]">
+						<div class="mt-9 pt-6 border-t border-inp-border grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]">
 							<div>
-								<p class="inp-mono text-xs font-bold text-[#095CC3]">01</p>
-								<p class="mt-1 text-sm font-bold text-[#0C2949]">Salin atau pindai QR</p>
-								<p class="mt-1 text-xs text-[#506981] leading-5">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p>
+								<p class="inp-mono text-xs font-bold text-inp-blue">01</p>
+								<p class="mt-1 text-sm font-bold text-inp-ink">Salin atau pindai QR</p>
+								<p class="mt-1 text-xs text-inp-muted leading-5">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p>
 							</div>
 							<div>
-								<p class="inp-mono text-xs font-bold text-[#095CC3]">02</p>
-								<p class="mt-1 text-sm font-bold text-[#0C2949]">Periksa status resmi</p>
-								<p class="mt-1 text-xs text-[#506981] leading-5">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p>
+								<p class="inp-mono text-xs font-bold text-inp-blue">02</p>
+								<p class="mt-1 text-sm font-bold text-inp-ink">Periksa status resmi</p>
+								<p class="mt-1 text-xs text-inp-muted leading-5">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p>
 							</div>
 							<div>
-								<p class="inp-mono text-xs font-bold text-[#095CC3]">03</p>
-								<p class="mt-1 text-sm font-bold text-[#0C2949]">Cocokkan identitas</p>
-								<p class="mt-1 text-xs text-[#506981] leading-5">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p>
+								<p class="inp-mono text-xs font-bold text-inp-blue">03</p>
+								<p class="mt-1 text-sm font-bold text-inp-ink">Cocokkan identitas</p>
+								<p class="mt-1 text-xs text-inp-muted leading-5">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p>
 							</div>
 						</div>
 					</div>
 
-					<div class="lg:col-span-5 bg-[#DFF1FE] rounded-2xl p-6 sm:p-9 flex flex-col items-center">
+					<div class="lg:col-span-5 bg-inp-sky-100 rounded-2xl p-6 sm:p-9 flex flex-col items-center">
 						<div class="w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
-							<div class="p-1 border-2 border-[#0C2949]">
-								<div class="px-5 py-5 border border-[#C49A55]">
+							<div class="p-1 border-2 border-inp-ink">
+								<div class="px-5 py-5 border border-inp-gold">
 									<div class="flex items-center justify-center gap-2">
 										<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
-										<span class="text-sm font-extrabold text-[#0C2949]">{ web.BrandingFromContext(ctx).OrgName }</span>
+										<span class="text-sm font-extrabold text-inp-ink">{ web.BrandingFromContext(ctx).OrgName }</span>
 									</div>
-									<p class="mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9">
+									<p class="mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-inp-ink leading-9">
 										Sertifikat Penyelesaian
 									</p>
-									<div class="mt-2 mx-auto w-48 pb-1 border-b-2 border-[#C49A55] text-center">
-										<span class="inp-mono text-xs sm:text-sm text-[#0C2949]">INP/CERT/2026/00014</span>
+									<div class="mt-2 mx-auto w-48 pb-1 border-b-2 border-inp-gold text-center">
+										<span class="inp-mono text-xs sm:text-sm text-inp-ink">INP/CERT/2026/00014</span>
 									</div>
-									<div class="mt-5 pt-3 border-t border-[#E4D1B2] flex items-center justify-between gap-4">
+									<div class="mt-5 pt-3 border-t border-inp-gold-soft flex items-center justify-between gap-4">
 										<div>
-											<p class="text-xs text-[#506981]">Token verifikasi</p>
-											<p class="mt-1 inp-mono text-xs font-bold text-[#095CC3]">Area kode &amp; QR</p>
+											<p class="text-xs text-inp-muted">Token verifikasi</p>
+											<p class="mt-1 inp-mono text-xs font-bold text-inp-blue">Area kode &amp; QR</p>
 										</div>
-										<div class="p-1.5 bg-white border border-[#CAD5E2] rounded-md shrink-0">
+										<div class="p-1.5 bg-white border border-inp-border-alt rounded-md shrink-0">
 											@verifyQRSpecimen()
 										</div>
 									</div>
 								</div>
 							</div>
 						</div>
-						<p class="mt-5 text-center text-xs sm:text-sm text-[#305473]">
+						<p class="mt-5 text-center text-xs sm:text-sm text-inp-body">
 							Contoh tampilan sertifikat resmi. Pindai kode QR pada sertifikat digital untuk membuka hasil verifikasi.
 						</p>
 					</div>
@@ -307,8 +307,8 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 
 			@verifyFAQBand() {
 				<div>
-					<h2 class="text-2xl sm:text-3xl font-bold text-[#0C2949] leading-9">Pertanyaan umum</h2>
-					<div class="mt-4 divide-y divide-[#D8E7F4] border-y border-[#D8E7F4]">
+					<h2 class="text-2xl sm:text-3xl font-bold text-inp-ink leading-9">Pertanyaan umum</h2>
+					<div class="mt-4 divide-y divide-inp-border border-y border-inp-border">
 						@verifyFAQItem(
 							"Di mana saya menemukan kode verifikasi?",
 							"Lihat nomor atau kode verifikasi pada sertifikat digital. Anda juga bisa memindai kode QR dengan kamera ponsel untuk langsung membuka hasil verifikasi.",
@@ -336,15 +336,15 @@ templ VerifyResultPage(cert *Certificate, token string) {
 					<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
 						<div class="lg:col-span-7 min-w-0 flex flex-col gap-5">
 							<div>
-								<span class="inline-flex items-center rounded-full bg-[#FEF2F2] border border-[#FECACA] px-3 py-1 text-xs font-bold text-[#991B1B]">
+								<span class="inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger">
 									Status Verifikasi: Tidak Ditemukan
 								</span>
 							</div>
-							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[#0C2949] leading-tight">
+							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight">
 								Sertifikat Tidak Ditemukan
 							</h1>
-							<p class="text-sm sm:text-base text-[#305473] leading-7 max-w-xl">
-								Nomor sertifikat <span class="inp-mono text-xs bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 rounded text-[#0C2949]">{ token }</span> tidak ditemukan atau nama penerima tidak cocok pada sistem { web.BrandingFromContext(ctx).AppName }. Pastikan seluruh karakter disalin dengan benar atau pindai langsung kode QR pada dokumen sertifikat resmi.
+							<p class="text-sm sm:text-base text-inp-body leading-7 max-w-xl">
+								Nomor sertifikat <span class="inp-mono text-xs bg-inp-sky-50 border border-inp-border px-2 py-0.5 rounded text-inp-ink">{ token }</span> tidak ditemukan atau nama penerima tidak cocok pada sistem { web.BrandingFromContext(ctx).AppName }. Pastikan seluruh karakter disalin dengan benar atau pindai langsung kode QR pada dokumen sertifikat resmi.
 							</p>
 							<div>
 								<a href="/verify" class="btn btn-outline min-h-[44px] w-fit">Kembali ke Halaman Verifikasi</a>
@@ -358,34 +358,34 @@ templ VerifyResultPage(cert *Certificate, token string) {
 					<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
 						<div class="lg:col-span-7 min-w-0 flex flex-col gap-5">
 							<div class="flex flex-wrap items-center gap-3">
-								<span class="inline-flex items-center rounded-full bg-[#FEF2F2] border border-[#FECACA] px-3 py-1 text-xs font-bold text-[#991B1B]">
+								<span class="inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger">
 									DICABUT (REVOKED)
 								</span>
-								<span class="inp-mono text-xs font-semibold text-[#305473]">{ cert.CertificateNumber }</span>
+								<span class="inp-mono text-xs font-semibold text-inp-body">{ cert.CertificateNumber }</span>
 							</div>
-							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[#0C2949] leading-tight">
+							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight">
 								Sertifikat Ini Telah Dicabut
 							</h1>
-							<div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-sm text-[#991B1B]" role="alert">
+							<div class="rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3.5 text-sm text-inp-danger" role="alert">
 								Alasan pencabutan: { cert.RevocationReason }
 							</div>
-							<dl class="divide-y divide-[#D8E7F4] border-y border-[#D8E7F4] text-sm">
+							<dl class="divide-y divide-inp-border border-y border-inp-border text-sm">
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Penerima</dt>
-									<dd class="sm:col-span-2 font-semibold text-[#0C2949]">{ cert.RecipientNameSnapshot }</dd>
+									<dt class="text-inp-muted">Penerima</dt>
+									<dd class="sm:col-span-2 font-semibold text-inp-ink">{ cert.RecipientNameSnapshot }</dd>
 								</div>
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Program Pelatihan</dt>
-									<dd class="sm:col-span-2 font-semibold text-[#0C2949]">{ cert.CourseTitleSnapshot }</dd>
+									<dt class="text-inp-muted">Program Pelatihan</dt>
+									<dd class="sm:col-span-2 font-semibold text-inp-ink">{ cert.CourseTitleSnapshot }</dd>
 								</div>
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Tanggal Terbit</dt>
-									<dd class="sm:col-span-2 text-[#305473]">{ FormatDateID(cert.IssuedAt) }</dd>
+									<dt class="text-inp-muted">Tanggal Terbit</dt>
+									<dd class="sm:col-span-2 text-inp-body">{ FormatDateID(cert.IssuedAt) }</dd>
 								</div>
 								if cert.RevokedAt != nil {
 									<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-										<dt class="text-[#506981]">Tanggal Dicabut</dt>
-										<dd class="sm:col-span-2 text-[#305473]">{ FormatDateID(*cert.RevokedAt) }</dd>
+										<dt class="text-inp-muted">Tanggal Dicabut</dt>
+										<dd class="sm:col-span-2 text-inp-body">{ FormatDateID(*cert.RevokedAt) }</dd>
 									</div>
 								}
 							</dl>
@@ -398,90 +398,90 @@ templ VerifyResultPage(cert *Certificate, token string) {
 					<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
 						<div class="lg:col-span-6 min-w-0 flex flex-col gap-5">
 							<div class="flex flex-wrap items-center gap-3">
-								<span class="inp-pop inline-flex items-center rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-3 py-1 text-xs font-bold text-[#14532D]">
+								<span class="inp-pop inline-flex items-center rounded-full bg-inp-success-bg border border-inp-success-border px-3 py-1 text-xs font-bold text-inp-success">
 									SAH / VALID
 								</span>
-								<span class="inp-mono text-xs font-semibold text-[#305473]">{ cert.CertificateNumber }</span>
+								<span class="inp-mono text-xs font-semibold text-inp-body">{ cert.CertificateNumber }</span>
 							</div>
-							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[#0C2949] leading-tight">
-								Sertifikat Resmi <span class="inp-serif font-medium text-[#095CC3]">Terverifikasi</span>
+							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight">
+								Sertifikat Resmi <span class="inp-serif font-medium text-inp-blue">Terverifikasi</span>
 							</h1>
-							<p class="text-sm sm:text-base text-[#305473] leading-6">
+							<p class="text-sm sm:text-base text-inp-body leading-6">
 								Dokumen ini tercatat secara resmi dan masih berlaku pada sistem { web.BrandingFromContext(ctx).AppName }.
 							</p>
-							<dl class="divide-y divide-[#D8E7F4] border-y border-[#D8E7F4] text-sm">
+							<dl class="divide-y divide-inp-border border-y border-inp-border text-sm">
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Nama Penerima</dt>
-									<dd class="sm:col-span-2 font-bold text-[#0C2949]">{ cert.RecipientNameSnapshot }</dd>
+									<dt class="text-inp-muted">Nama Penerima</dt>
+									<dd class="sm:col-span-2 font-bold text-inp-ink">{ cert.RecipientNameSnapshot }</dd>
 								</div>
 								if cert.RecipientOrgSnapshot != "" {
 									<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-										<dt class="text-[#506981]">Organisasi / Instansi</dt>
-										<dd class="sm:col-span-2 font-medium text-[#305473]">{ cert.RecipientOrgSnapshot }</dd>
+										<dt class="text-inp-muted">Organisasi / Instansi</dt>
+										<dd class="sm:col-span-2 font-medium text-inp-body">{ cert.RecipientOrgSnapshot }</dd>
 									</div>
 								}
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Program Pelatihan</dt>
-									<dd class="sm:col-span-2 font-semibold text-[#0C2949]">{ cert.CourseTitleSnapshot }</dd>
+									<dt class="text-inp-muted">Program Pelatihan</dt>
+									<dd class="sm:col-span-2 font-semibold text-inp-ink">{ cert.CourseTitleSnapshot }</dd>
 								</div>
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Nomor Sertifikat</dt>
-									<dd class="sm:col-span-2 inp-mono font-semibold text-[#0C2949]">{ cert.CertificateNumber }</dd>
+									<dt class="text-inp-muted">Nomor Sertifikat</dt>
+									<dd class="sm:col-span-2 inp-mono font-semibold text-inp-ink">{ cert.CertificateNumber }</dd>
 								</div>
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Tanggal Terbit</dt>
-									<dd class="sm:col-span-2 text-[#305473]">{ FormatDateID(cert.IssuedAt) }</dd>
+									<dt class="text-inp-muted">Tanggal Terbit</dt>
+									<dd class="sm:col-span-2 text-inp-body">{ FormatDateID(cert.IssuedAt) }</dd>
 								</div>
 								<div class="py-3 grid grid-cols-1 sm:grid-cols-3 gap-1">
-									<dt class="text-[#506981]">Pejabat Penandatangan</dt>
-									<dd class="sm:col-span-2 text-[#305473]">
-										<span class="block font-semibold text-[#0C2949]">{ cert.SignatoryNameSnapshot }</span>
-										<span class="block text-xs text-[#506981]">{ cert.SignatoryTitleSnapshot }</span>
+									<dt class="text-inp-muted">Pejabat Penandatangan</dt>
+									<dd class="sm:col-span-2 text-inp-body">
+										<span class="block font-semibold text-inp-ink">{ cert.SignatoryNameSnapshot }</span>
+										<span class="block text-xs text-inp-muted">{ cert.SignatoryTitleSnapshot }</span>
 									</dd>
 								</div>
 							</dl>
 							<div class="flex flex-wrap items-center gap-3 pt-1">
 								<a href="/verify" class="btn btn-outline min-h-[44px]">Verifikasi Sertifikat Lain</a>
-								<a href="/courses" class="btn btn-ghost text-[#095CC3] min-h-[44px]">Lihat Katalog Kursus</a>
+								<a href="/courses" class="btn btn-ghost text-inp-blue min-h-[44px]">Lihat Katalog Kursus</a>
 							</div>
 						</div>
 
-						<div class="lg:col-span-6 bg-[#DFF1FE] rounded-2xl p-6 sm:p-10 flex flex-col items-center">
+						<div class="lg:col-span-6 bg-inp-sky-100 rounded-2xl p-6 sm:p-10 flex flex-col items-center">
 							<div class="w-full max-w-md bg-white p-2.5 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
-								<div class="p-1.5 border-2 border-[#0C2949]">
-									<div class="px-6 py-7 border border-[#C49A55] text-center">
+								<div class="p-1.5 border-2 border-inp-ink">
+									<div class="px-6 py-7 border border-inp-gold text-center">
 										<div class="flex items-center justify-center gap-2">
 											<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
-											<span class="text-sm font-extrabold text-[#0C2949]">{ web.BrandingFromContext(ctx).OrgName }</span>
+											<span class="text-sm font-extrabold text-inp-ink">{ web.BrandingFromContext(ctx).OrgName }</span>
 										</div>
-										<p class="mt-5 inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9">
+										<p class="mt-5 inp-cert-serif text-2xl sm:text-3xl text-inp-ink leading-9">
 											Sertifikat Penyelesaian
 										</p>
-										<div class="mt-2 mx-auto w-52 pb-1 border-b-2 border-[#C49A55]">
-											<span class="inp-mono text-xs text-[#0C2949]">{ cert.CertificateNumber }</span>
+										<div class="mt-2 mx-auto w-52 pb-1 border-b-2 border-inp-gold">
+											<span class="inp-mono text-xs text-inp-ink">{ cert.CertificateNumber }</span>
 										</div>
-										<p class="mt-6 text-xs text-[#506981]">Diberikan kepada</p>
-										<p class="mt-1 text-xl sm:text-2xl font-bold text-[#0C2949] break-words">
+										<p class="mt-6 text-xs text-inp-muted">Diberikan kepada</p>
+										<p class="mt-1 text-xl sm:text-2xl font-bold text-inp-ink break-words">
 											{ cert.RecipientNameSnapshot }
 										</p>
-										<p class="mt-4 text-xs text-[#506981]">Atas keberhasilan menyelesaikan program</p>
-										<p class="mt-1 text-sm sm:text-base font-semibold text-[#095CC3] break-words">
+										<p class="mt-4 text-xs text-inp-muted">Atas keberhasilan menyelesaikan program</p>
+										<p class="mt-1 text-sm sm:text-base font-semibold text-inp-blue break-words">
 											{ cert.CourseTitleSnapshot }
 										</p>
-										<div class="mt-6 pt-4 border-t border-[#E4D1B2] grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+										<div class="mt-6 pt-4 border-t border-inp-gold-soft grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
 											<div>
-												<p class="text-xs text-[#506981]">Tanggal Terbit</p>
-												<p class="mt-0.5 text-xs font-semibold text-[#0C2949]">{ FormatDateID(cert.IssuedAt) }</p>
+												<p class="text-xs text-inp-muted">Tanggal Terbit</p>
+												<p class="mt-0.5 text-xs font-semibold text-inp-ink">{ FormatDateID(cert.IssuedAt) }</p>
 											</div>
 											<div class="sm:text-right">
-												<p class="text-xs font-bold text-[#0C2949]">{ cert.SignatoryNameSnapshot }</p>
-												<p class="mt-0.5 text-xs text-[#506981]">{ cert.SignatoryTitleSnapshot }</p>
+												<p class="text-xs font-bold text-inp-ink">{ cert.SignatoryNameSnapshot }</p>
+												<p class="mt-0.5 text-xs text-inp-muted">{ cert.SignatoryTitleSnapshot }</p>
 											</div>
 										</div>
 									</div>
 								</div>
 							</div>
-							<p class="mt-5 text-center text-xs sm:text-sm text-[#305473]">
+							<p class="mt-5 text-center text-xs sm:text-sm text-inp-body">
 								Pratinjau ringkasan dokumen sertifikat resmi yang terverifikasi.
 							</p>
 						</div>
@@ -497,36 +497,36 @@ templ MyCertificatesPage(items []Certificate) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#0C2949]">Sertifikat <span class="inp-serif font-medium text-[#095CC3]">Saya</span></h1>
-					<p class="text-sm text-[#305473] mt-1">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p>
+					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="inp-serif font-medium text-inp-blue">Saya</span></h1>
+					<p class="text-sm text-inp-body mt-1">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p>
 				</div>
 				<a href="/my-courses" class="btn btn-outline min-h-[44px]">Kursus Saya</a>
 			</section>
 
 			if len(items) == 0 {
 				<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
-					<h2 class="text-base font-bold text-[#0C2949]">Belum ada sertifikat terbit</h2>
-					<p class="text-sm text-[#305473] max-w-md">Sertifikat akan muncul otomatis di halaman ini setelah seluruh persyaratan kelulusan kursus terpenuhi.</p>
+					<h2 class="text-base font-bold text-inp-ink">Belum ada sertifikat terbit</h2>
+					<p class="text-sm text-inp-body max-w-md">Sertifikat akan muncul otomatis di halaman ini setelah seluruh persyaratan kelulusan kursus terpenuhi.</p>
 					<a href="/my-progress" class="btn btn-primary min-h-[44px] mt-1">Lihat Progres Belajar</a>
 				</div>
 			} else {
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					for _, c := range items {
-						<article class={ "inp-surface p-5 flex flex-col gap-3", templ.KV("border-t-2 border-t-[#C49A55]", c.Status == "active") }>
+						<article class={ "inp-surface p-5 flex flex-col gap-3", templ.KV("border-t-2 border-t-inp-gold", c.Status == "active") }>
 							<div class="flex items-center justify-between gap-2">
-								<span class="font-mono text-xs text-[#305473] font-semibold">{ c.CertificateNumber }</span>
+								<span class="font-mono text-xs text-inp-body font-semibold">{ c.CertificateNumber }</span>
 								if c.Status == "active" {
 									<span class="badge badge-success badge-xs">Sah</span>
 								} else {
 									<span class="badge badge-error badge-xs">Dicabut</span>
 								}
 							</div>
-							<h2 class="text-base font-bold text-[#0C2949]">{ c.CourseTitleSnapshot }</h2>
-							<p class="text-xs text-[#506981]">Diterbitkan: { FormatDateID(c.IssuedAt) }</p>
+							<h2 class="text-base font-bold text-inp-ink">{ c.CourseTitleSnapshot }</h2>
+							<p class="text-xs text-inp-muted">Diterbitkan: { FormatDateID(c.IssuedAt) }</p>
 							if c.Status == "revoked" && c.RevocationReason != "" {
-								<p class="text-xs text-[#991B1B]">Alasan dicabut: { c.RevocationReason }</p>
+								<p class="text-xs text-inp-danger">Alasan dicabut: { c.RevocationReason }</p>
 							}
-							<div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#D8E7F4] mt-auto">
+							<div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-inp-border mt-auto">
 								<a href={ templ.SafeURL("/verify?number=" + c.CertificateNumber) } class="btn btn-outline btn-xs min-h-[44px]">Halaman Verifikasi</a>
 								if c.Status == "active" {
 									if c.PDFStatus == "generated" || c.PDFStatus == "pending" {
@@ -549,8 +549,8 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#0C2949]">Sertifikat Terbit: { c.Title }</h1>
-					<p class="text-sm text-[#506981] mt-1 font-mono">{ c.Code }</p>
+					<h1 class="inp-h1 text-inp-ink">Sertifikat Terbit: { c.Title }</h1>
+					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code }</p>
 				</div>
 				<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-outline min-h-[44px]">Kembali ke Peserta</a>
 			</section>
@@ -569,7 +569,7 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 						</thead>
 						<tbody>
 							if len(items) == 0 {
-								<tr><td colspan="5" class="text-center py-8 text-[#506981]">Belum ada sertifikat yang diterbitkan untuk kursus ini.</td></tr>
+								<tr><td colspan="5" class="text-center py-8 text-inp-muted">Belum ada sertifikat yang diterbitkan untuk kursus ini.</td></tr>
 							} else {
 								for _, cert := range items {
 									<tr>
@@ -577,7 +577,7 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 										<td>
 											<div class="font-medium">{ cert.RecipientNameSnapshot }</div>
 											if cert.RecipientOrgSnapshot != "" {
-												<div class="text-xs text-[#506981]">{ cert.RecipientOrgSnapshot }</div>
+												<div class="text-xs text-inp-muted">{ cert.RecipientOrgSnapshot }</div>
 											}
 										</td>
 										<td class="text-xs">{ FormatDateID(cert.IssuedAt) }</td>
@@ -609,8 +609,8 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 	@web.BaseLayout("Manajemen Sertifikat") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6">
-				<h1 class="inp-h1 text-[#0C2949]">Manajemen <span class="inp-serif font-medium text-[#095CC3]">Sertifikat</span></h1>
-				<p class="text-sm text-[#305473] mt-1">Kelola sertifikat otomatis, terbitkan manual untuk enrollment selesai, retry PDF gagal, dan pencabutan sertifikat.</p>
+				<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Sertifikat</span></h1>
+				<p class="text-sm text-inp-body mt-1">Kelola sertifikat otomatis, terbitkan manual untuk enrollment selesai, retry PDF gagal, dan pencabutan sertifikat.</p>
 			</section>
 
 			if vm.Flash != "" {
@@ -622,7 +622,7 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 
 			if len(vm.Eligible) > 0 {
 				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
-					<h2 class="text-base font-bold text-[#0C2949]">Terbitkan Sertifikat Manual (Enrollment Selesai)</h2>
+					<h2 class="text-base font-bold text-inp-ink">Terbitkan Sertifikat Manual (Enrollment Selesai)</h2>
 					<form method="post" action="/admin/certificates/issue" class="flex flex-wrap gap-3 items-end">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<label class="form-control flex-1 min-w-64">
@@ -671,7 +671,7 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 					</select>
 				</label>
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-				<span id="cert-loading" class="htmx-indicator text-xs font-semibold text-[#506981]">Memuat sertifikat...</span>
+				<span id="cert-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat sertifikat...</span>
 			</form>
 
 			<div id="certificates-table">
@@ -697,17 +697,17 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="5" class="text-center py-8 text-[#506981]">Belum ada data sertifikat.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-inp-muted">Belum ada data sertifikat.</td></tr>
 						} else {
 							for _, cert := range vm.Items {
 								<tr>
 									<td>
 										<div class="font-mono text-xs font-semibold">{ cert.CertificateNumber }</div>
-										<div class="text-xs text-[#506981]">{ FormatDateID(cert.IssuedAt) }</div>
+										<div class="text-xs text-inp-muted">{ FormatDateID(cert.IssuedAt) }</div>
 									</td>
 									<td>
 										<div class="font-medium">{ cert.RecipientNameSnapshot }</div>
-										<div class="text-xs text-[#506981]">{ cert.CourseTitleSnapshot }</div>
+										<div class="text-xs text-inp-muted">{ cert.CourseTitleSnapshot }</div>
 										if cert.Status == "revoked" && cert.RevocationReason != "" {
 											<div class="text-xs text-error mt-1">Alasan: { cert.RevocationReason }</div>
 										}
@@ -757,7 +757,7 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 		</div>
 
 		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-[#506981]">
+			<div class="flex items-center justify-between text-xs text-inp-muted">
 				<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
 				<div class="join">
 					if vm.Page > 1 {

@@ -2,7 +2,7 @@
 
 Dokumen ini menetapkan arah visual, token warna, tipografi, tata letak responsif, serta nada bahasa antarmuka untuk **INPARTNER LMS** (**PT Inpartner Optima Integra**). Seluruh templat Templ, komponen HTMX, skrip klien, dan stylesheet Tailwind/daisyUI merujuk pada sistem desain ini.
 
-Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
+Dial: ENERGY 2 / RHYTHM 2 / MOTION 2
 
 ---
 
@@ -10,7 +10,7 @@ Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
 
 - **Pembacaan Desain:** Portal pembelajaran korporat dan mitra eksternal untuk PT Inpartner Optima Integra dengan karakter **Biru INPARTNER** yang cerah di permukaan kerja dan tegas di blok aksen navy.
 - **Karakter Visual:** Kanvas terang bersih (`#FFFFFF` & `#EFF9FF`) dengan **Biru Utama INPARTNER** (`#095CC3`), aksen terpilih (`#064F95`), bidang penekanan **Biru Navy Gelap** (`#0C2949`), sorotan **Biru Langit** (`#DFF1FE` & `#84CFFF`), serta aksen **Emas Sertifikasi** (`#C49A55` / `#E4D1B2`) khusus pada bingkai sertifikat.
-- **Tema Bawaan:** Mode terang tetap (*light corporate*) untuk keterbacaan materi, katalog kursus, studi kasus, dan verifikasi sertifikat, disertai blok gelap terarah (`#0C2949`) pada latihan studi kasus dan footer.
+- **Tema Bawaan:** Mode terang tetap (*light corporate*) untuk keterbacaan materi, katalog kursus, studi kasus, dan verifikasi sertifikat, disertai blok gelap terarah (`#0C2949`) pada latihan studi kasus. Footer terang `#DFF1FE` berbatas `#BFD9F0`.
 - **Motif Identitas (*Identity Motif*):** Header terang `#EFF9FF` berbatas halus `#D8E7F4` dengan penanda bawah biru aktif (`3px`, `#095CC3`), dipadukan penekanan frasa editorial serif berwarna biru (`#095CC3` di bidang terang, `#84CFFF` di bidang gelap).
 
 ### Tiga Dial & Lima Pengungkit (*Liveliness Levers*)
@@ -19,7 +19,7 @@ Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
 |---|---|---|
 | **ENERGY** | `2` (Seimbang) | Header terang `#EFF9FF` yang ramah dan profesional, hero bergambar lokakarya nyata, serta kontras jelas antara seksi putih, tint biru `#DFF1FE`, dan navy `#0C2949`. |
 | **RHYTHM** | `2` (Terstruktur dengan Variasi) | Komposisi bervariasi per fungsi seksi: hero split dengan masking visual kanan, katalog master-detail, latihan studi kasus interaktif di bidang gelap, alur 4 langkah dengan foto, serta verifikasi sertifikat berdampingan dengan pratinjau QR. |
-| **MOTION** | `1` (Tenang) | Transisi `150ms` untuk hover, pergantian tab, akordeon, dan pembukaan drawer/dropdown; tunduk pada `prefers-reduced-motion: reduce`. |
+| **MOTION** | `2` (Hidup tapi tenang) | Sistem motion lokal di `web/styles/input.css` + `web/static/js/anim.js`: token durasi 150/250/450/650ms, page-enter berstagger, scroll-reveal sekali jalan, hero zoom perlahan, lift kartu/tombol saat hover (hanya `@media (hover:hover)`), skeleton infinite-scroll, fade gambar lazy. Tanpa CDN/inline style (patuh CSP), konten terlihat tanpa JS, dan `prefers-reduced-motion: reduce` meniadakan durasi **dan delay** sehingga tidak ada konten tak terlihat sesaat. |
 
 1. **Satu Titik Fokus per Layar:** Setiap bagian beranda dan halaman internal memiliki satu aksi utama yang jelas (`Jelajahi kursus`, `Periksa jawaban`, `Cek sertifikat`, `Masuk`).
 2. **Kontras Hierarki:** Membedakan blok utama, sub-keterangan, dan metadata melalui kombinasi ukuran fluid, warna tinta (`#0C2949`, `#305473`, `#506981`), dan bidang latar bergantian.
@@ -30,6 +30,8 @@ Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
 ---
 
 ## 2. Palet Warna & Token CSS (Terverifikasi WCAG AA)
+
+Token yang sama dideklarasikan sebagai warna tema Tailwind (`@theme` di `web/styles/input.css`): utilitas `text-inp-ink`, `bg-inp-sky-50`, `border-inp-border`, `bg-inp-blue`, dst. Template dan JS **tidak** memakai kelas hex arbitrer (`text-[#0C2949]`); hex hanya tinggal di definisi token, atribut SVG, dan dokumen ini.
 
 ```css
 :root {
@@ -119,18 +121,20 @@ Karena header `Content-Security-Policy` hanya mengizinkan `style-src 'self'` (ta
 Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsung dalam binary Go (`web/embed.go`):
 
 1. **Header (`#EFF9FF`, tinggi `80px`, `max-w-[1392px]`):** Logo SVG + merek `INPARTNER LMS`, tautan `Beranda`, `Katalog kursus`, `Latihan`, `Cara belajar`, `Verifikasi sertifikat` (untuk publik) atau menu peran + `Kelola` (untuk pengguna masuk), serta tombol mobile `"Menu"` (`< 1024px`).
-2. **Hero (`#beranda`):** Gradien `#DFF1FE` ke `#FFFFFF` dengan foto `/static/img/hero-workshop.jpg` di kanan, judul `Dari ruang kelas ke dunia kerja.`, serta tombol `Jelajahi kursus` dan `Coba latihan`.
-3. **Pilihan kursus (`#kursus`):** Daftar master-detail interaktif dengan filter `Semua` / `Publik` / `Internal`, urutkan, dan 5 pratinjau kursus (`/static/img/course-*.jpg`).
+2. **Hero (`#beranda`):** Gradien `#DFF1FE`/`#EFF9FF` dengan **satu** foto responsif `hero-workshop` (`srcset` 768/1280/1536w; statis di bawah teks pada mobile, full-bleed di belakang teks pada desktop), judul `Dari ruang kelas ke dunia kerja.`, serta tombol `Jelajahi kursus` dan `Coba latihan`.
+3. **Pilihan kursus (`#kursus`):** Daftar master-detail interaktif dengan filter `Semua` / `Publik` / `Internal` (tautan ke katalog terfilter tanpa JS; filter di tempat dengan JS), urutkan, dan pratinjau kursus live dari database (thumbnail varian `srcset` atau foto fallback `course-*-400/800.jpg`).
 4. **Latihan studi kasus (`#latihan`, `#0C2949`):** 3 topik latihan (`01 AI`, `02 Evaluasi program`, `03 Keuangan`), penghitung progres selesai, pilihan radio, dan umpan balik jawaban langsung di `web/static/js/landing.js`.
-5. **Cara belajar (`#cara-belajar`, `#DFF1FE`):** Foto `/static/img/how-it-works.jpg` berdampingan dengan akordeon 4 langkah interaktif.
+5. **Cara belajar (`#cara-belajar`, `#DFF1FE`):** Foto `how-it-works` (`srcset` 768/1200w) berdampingan dengan akordeon 4 langkah `<details>` native (berfungsi tanpa JS, sama seperti FAQ dan contoh hasil verifikasi).
 6. **Verifikasi sertifikat (`#verifikasi`, `#FFFFFF`):** Formulir cek sertifikat nyata (`GET /verify?token=...`), tombol bantu kode contoh, pratinjau hasil contoh, kartu sertifikat berbingkai `#0C2949` + `#C49A55`, dan akordeon `Pertanyaan umum`.
-7. **Footer (`#0C2949`):** 3 kolom (`INPARTNER LMS` + lokasi `Jakarta, Indonesia`, `Pembelajaran`, `Akses`), hak cipta, keterangan pratinjau simulasi di beranda, dan tombol `Kembali ke atas`.
+7. **Footer (terang `#DFF1FE`, batas `#BFD9F0`):** Kolom merek + `Ikuti Kami` (Instagram/TikTok/LinkedIn/Facebook), `Kontak` (telepon, email, situs, alamat Jakarta & Surabaya), `Pembelajaran`, dan `Akses`; baris bawah hak cipta dan tombol `Kembali ke atas`.
 
 ---
 
 ## 5. Halaman Katalog Kursus (`/courses`)
 
 - **Keselarasan Token:** Menggunakan kanvas `#EFF9FF` (`--inp-sky-50`), wadah gambar `#DFF1FE` (`--inp-sky-100`), aksen `#095CC3` (`--inp-blue-700`), dan batas komponen interaktif `#7A8FA8` (`--inp-border-ui`, rasio `3.11:1` di atas `#EFF9FF`) agar konsisten dengan palet `DESIGN.md` dan memenuhi WCAG 1.4.11.
+- **Interaksi:** Pencarian live ter-debounce 500ms dengan `hx-replace-url` (mengetik tidak membanjiri history), filter/tab/urutan `hx-push-url`, tombol Back HTMX ditangani server (history-restore menerima halaman penuh), infinite-scroll keyset (tanpa duplikasi/terlewat saat data berubah) dengan fallback pagination + tautan "Muat lagi" tanpa JS, satu live region persisten untuk pengumuman hasil filter, dan "Atur ulang filter" benar-benar mereset form.
+- **Gambar kartu:** Thumbnail unggahan di-resize saat upload menjadi varian JPEG 400/800/1200w (WebP asli disajikan apa adanya), disajikan dengan `srcset`/`sizes`, ETag, dan cache `immutable` pada URL berversi; thumbnail lama di-backfill malas pada request pertama.
 - **Alasan Hierarki Grid Seragam (R-14 / R-31):** Seluruh kartu kursus pada grid 3 kolom (`1` kolom mobile, `2` tablet, `3` desktop) memakai tinggi gambar dan struktur seragam karena setiap kursus adalah entitas direktori setara yang dipindai sejajar berdasarkan badge akses, topik, durasi pelajaran, instruktur, dan sisa kursi.
 - **Relevansi Ikon Fungsional (R-04):**
   - *Search* (`catalogIconSearch`): menandakan bidang pencarian judul, topik, atau instruktur di bilah filter utama.
@@ -147,12 +151,12 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 Seluruh pengguna yang telah masuk (`super_admin`, `learning_admin`, `instructor`, `learner`) menggunakan `workspaceShell` terpadu agar navigasi, tipografi, dan palet warna konsisten dengan halaman beranda dan katalog. Pengunjung anonim tetap menggunakan `siteHeader` + `siteFooter` publik.
 
 ### Struktur Shell
-- **Sidebar Kiri Desktop (`#workspace-sidebar`, `w-64`, `bg-white`, `border-r border-[#D8E7F4]`):** Terkunci pada `sticky top-0 h-screen` dengan tombol sembunyikan/tampilkan di topbar (`localStorage`) dan state tersinkronisasi untuk keyboard/screen reader. Menu dikelompokkan sesuai role aktif: *Utama*, *Pembelajaran Saya* (learner), *Pengajaran* (instructor), *Operasional Pelatihan* dan *Pengguna & Pengawasan* (admin), serta *Administrasi Sistem* (super admin).
-- **Drawer Mobile (`#workspace-mobile-sidebar`, `< 1024px`):** Terbuka melalui tombol `[data-sidebar-toggle]`, dapat ditutup lewat backdrop, tombol `Tutup`, klik tautan, maupun tombol `Escape` dengan pengembalian fokus ke pemicu.
+- **Sidebar Kiri Desktop (`#workspace-sidebar`, `w-64`, `bg-white`, `border-r border-inp-border`):** Terkunci pada `sticky top-0 h-screen` dengan tombol sembunyikan/tampilkan di topbar; state collapse disimpan di cookie `inpartner_sidebar_collapsed` dan dirender server pada paint pertama (tanpa kedip localStorage), tersinkronisasi untuk keyboard/screen reader. Menu dikelompokkan sesuai role aktif: *Utama*, *Pembelajaran Saya* (learner), *Pengajaran* (instructor), *Operasional Pelatihan* dan *Pengguna & Pengawasan* (admin), serta *Administrasi Sistem* (super admin).
+- **Drawer Mobile (`#workspace-mobile-sidebar` dan drawer publik `#mobile-nav-drawer`, `< 1024px`):** Terbuka melalui tombol toggle/Menu, fokus awal jatuh ke tombol `Tutup` (bukan backdrop), dapat ditutup lewat backdrop, tombol `Tutup`, klik tautan, maupun `Escape` dengan pengembalian fokus ke pemicu dan focus trap. Tanpa JS, navigasi mobile tampil sebagai daftar tautan biasa di bawah header.
 - **Topbar (`h-16`, `bg-white`, `border-b border-[#D8E7F4]`):** Tombol toggle sidebar (`44x44px`), breadcrumb `Ruang kerja > {title}`, serta dropdown akun (`#workspace-user-menu`, border `#7A8FA8`) berisi inisial `#095CC3`, nama, email, label role utama, tautan profil/ganti sandi/beranda publik, dan tombol keluar (`POST /logout` + CSRF).
-- **Kanvas Utama:** Latar `#EFF9FF`, lebar maksimum `max-w-[1420px]`, padding responsif `px-4 sm:px-8 lg:px-10 py-6 lg:py-8`.
+- **Kanvas Utama:** Latar `#EFF9FF`, lebar maksimum `max-w-[1600px]`, padding `px-4 sm:px-6 py-5`. Halaman publik (beranda/katalog) memakai kontainer `max-w-[1392px] px-4 sm:px-8 lg:px-16`; katalog untuk pengguna masuk memakai shell workspace yang sama.
 - **Header Halaman Interior (`.inp-page-header`) & Kartu (`.inp-surface`):** Seluruh halaman autentikasi, peserta, instruktur, dan admin memakai token warna `DESIGN.md` secara penuh (tanpa hex lama), radius `1rem` (`rounded-2xl`), batas tombol outline `#7A8FA8` (`>= 3.11:1` non-teks), serta header gradien terang `#DFF1FE` ke `#EFF9FF` ke `#FFFFFF` dengan penekanan `Source Serif 4` biru `#095CC3` yang seragam dengan beranda. Blok fokus gelap `.inp-hero-band` (halaman pengerjaan asesmen) memakai garis atas biru `#095CC3`, sedangkan aksen emas `#C49A55` hanya dipakai pada sertifikasi dan peringatan prioritas.
-- **Penanda Menu Aktif:** Bentuk `border-l-[3px] border-[#095CC3]`, latar `#DFF1FE`, teks `#064F95` tebal, dan `aria-current="page"`. Pemisah tautan footer sidebar (`Verifikasi sertifikat`) diseragamkan menggunakan `border-t border-[#D8E7F4]`.
+- **Penanda Menu Aktif:** Sidebar workspace: latar `#DFF1FE`, teks `#064F95` tebal, `aria-current="page"` (tanpa border kiri). Drawer mobile publik: latar `#DFF1FE`, teks `#064F95` tebal, `border-l-[3px] border-inp-blue`. Nav desktop publik: teks biru + garis bawah 3px. Pemisah tautan footer sidebar (`Verifikasi sertifikat`) memakai `border-t border-inp-border`.
 
 ### Alasan Keputusan Desain Dashboard (R-31 & R-14)
 - **Band sambutan terang gradien (`#DFF1FE` ke `#EFF9FF` ke `#FFFFFF`):** Menjaga kesinambungan identitas visual langsung dengan hero landing page tanpa eyebrow pill berlebih di atas H1.
@@ -189,4 +193,6 @@ Seluruh pengguna yang telah masuk (`super_admin`, `learning_admin`, `instructor`
 - **Dilarang** memakai karakter em dash (`—`) di `.templ`, `.js`, maupun `.go` UI handler.
 - **Dilarang** menaruh `<script>` inline atau `onclick=` karena CSP menuntut `script-src 'self'`.
 - Seluruh tombol/tautan interaktif minimal berukuran sentuh `44px`, memiliki `cursor: pointer`, dan fokus keyboard `:focus-visible`.
-- Data simulasi pada bagian pratinjau kursus & contoh sertifikat di beranda dinyatakan jujur pada footer (`Pratinjau interaktif · Data simulasi`).
+- Contoh sertifikat di beranda dinyatakan jujur sebagai data simulasi pada kartunya; daftar kursus beranda selalu data live (state kosong/error jujur bila belum ada kursus terbit).
+- Target sentuh interaktif minimal 44px di semua ukuran layar (kontrol kecil daisyUI dinaikkan di CSS), label form tidak pernah placeholder-only, dan efek hover transform hanya aktif pada perangkat dengan hover sungguhan.
+- Performa: HTML/JSON ter-gzip (middleware Go + Nginx), aset statis berversi hash `immutable` setahun dengan ETag/Last-Modified, dan banner error HTMX global tersedia di semua layout termasuk landing.

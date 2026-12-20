@@ -191,10 +191,10 @@ templ catalogPageBody(vm CatalogVM) {
 			<div class="flex flex-col">
 				<div>
 					<h1 class="text-4xl sm:text-5xl lg:text-[60px] tracking-tight leading-[1.08]">
-						<span class="font-bold text-[#0C2949]">Katalog </span>
-						<span class="inp-serif font-medium text-[#095CC3]">kursus</span>
+						<span class="font-bold text-inp-ink">Katalog </span>
+						<span class="inp-serif font-medium text-inp-blue">kursus</span>
 					</h1>
-					<p class="mt-3 max-w-xl text-sm text-[#305473] leading-6">
+					<p class="mt-3 max-w-xl text-sm text-inp-body leading-6">
 						Telusuri program pelatihan { web.BrandingFromContext(ctx).OrgName } berdasarkan topik, akses peserta, dan sisa kuota.
 					</p>
 				</div>
@@ -210,7 +210,7 @@ templ catalogPageBody(vm CatalogVM) {
 					hx-indicator="#catalog-loading"
 					hx-sync="#catalog-results:replace"
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
-					class="mt-6 p-2 bg-white rounded-xl border border-[#7A8FA8] focus-within:border-[#095CC3] flex flex-col sm:flex-row sm:items-center gap-2 transition-colors"
+					class="mt-6 p-2 bg-white rounded-xl border border-inp-border-ui focus-within:border-inp-blue flex flex-col sm:flex-row sm:items-center gap-2 transition-colors"
 				>
 					<div class="flex-1 min-w-0 px-3 flex items-center gap-3">
 						@catalogIconSearch()
@@ -229,11 +229,11 @@ templ catalogPageBody(vm CatalogVM) {
 							hx-indicator="#catalog-loading"
 							hx-sync="#catalog-results:replace"
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
-							class="w-full h-12 px-1 bg-transparent text-base text-[#0C2949] placeholder:text-[#506981] rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#095CC3]"
+							class="w-full h-12 px-1 bg-transparent text-base text-inp-ink placeholder:text-inp-muted rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inp-blue"
 						/>
 					</div>
 
-					<div class="relative sm:w-56 border-t sm:border-t-0 sm:border-l border-[#CAD5E2] pt-2 sm:pt-0 sm:pl-2">
+					<div class="relative sm:w-56 border-t sm:border-t-0 sm:border-l border-inp-border-alt pt-2 sm:pt-0 sm:pl-2">
 						<label for="catalog-topic" class="sr-only">Pilih topik</label>
 						<select
 							id="catalog-topic"
@@ -246,7 +246,7 @@ templ catalogPageBody(vm CatalogVM) {
 							hx-indicator="#catalog-loading"
 							hx-sync="#catalog-results:replace"
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
-							class="w-full min-h-[44px] pl-3 pr-9 py-2 bg-white text-sm font-semibold text-[#0C2949] appearance-none rounded-lg"
+							class="w-full min-h-[44px] pl-3 pr-9 py-2 bg-white text-sm font-semibold text-inp-ink appearance-none rounded-lg"
 						>
 							<option value="" selected?={ vm.Filter.Topic == "" }>Semua topik</option>
 							for _, t := range vm.Result.Topics {
@@ -267,13 +267,13 @@ templ catalogPageBody(vm CatalogVM) {
 			<div
 				id="catalog-error"
 				role="alert"
-				class="hidden mt-4 rounded-xl border border-[#991B1B] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B] flex flex-wrap items-center justify-between gap-3"
+				class="hidden mt-4 rounded-xl border border-inp-danger bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger flex flex-wrap items-center justify-between gap-3"
 			>
 				<span>Gagal memuat katalog kursus. Periksa koneksi Anda lalu coba kembali.</span>
 				<button
 					type="button"
 					data-catalog-retry
-					class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-[#991B1B] text-xs font-bold text-[#991B1B] hover:bg-[#991B1B] hover:text-white transition-colors"
+					class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-inp-danger text-xs font-bold text-inp-danger hover:bg-inp-danger hover:text-white transition-colors"
 				>
 					Muat ulang
 				</button>
@@ -289,7 +289,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 	<div>
 		<input type="hidden" form="catalog-filter-form" name="audience" value={ vm.Filter.Audience }/>
 
-		<div class="pt-8 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4">
+		<div class="pt-8 border-b border-inp-border flex flex-wrap items-center justify-between gap-4">
 			<nav aria-label="Filter akses kursus" class="flex items-center gap-6 sm:gap-8">
 				@catalogTabLink(
 					catalogURL(vm.Filter.Search, vm.Filter.Topic, "", vm.Filter.Sort, 1),
@@ -314,7 +314,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 			</nav>
 
 			<div class="flex items-center gap-1.5 py-1">
-				<label for="catalog-sort" class="text-xs text-[#305473]">Urutkan:</label>
+				<label for="catalog-sort" class="text-xs text-inp-body">Urutkan:</label>
 				<div class="relative">
 					<select
 						id="catalog-sort"
@@ -328,7 +328,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 						hx-indicator="#catalog-loading"
 						hx-sync="#catalog-results:replace"
 						hx-include="#catalog-filter-form, #catalog-results input[name='audience']"
-						class="min-h-[44px] pl-2 pr-7 py-2 bg-transparent text-xs font-bold text-[#0C2949] appearance-none rounded-lg"
+						class="min-h-[44px] pl-2 pr-7 py-2 bg-transparent text-xs font-bold text-inp-ink appearance-none rounded-lg"
 					>
 						<option value="recommended" selected?={ vm.Filter.Sort == "" || vm.Filter.Sort == "recommended" }>Rekomendasi</option>
 						<option value="lessons_desc" selected?={ vm.Filter.Sort == "lessons_desc" }>Materi terbanyak</option>
@@ -344,8 +344,8 @@ templ CatalogResultsPartial(vm CatalogVM) {
 
 		<div class="min-h-[56px] py-3 flex flex-wrap items-center justify-between gap-3">
 			<div class="flex items-center gap-3">
-				<p data-catalog-summary class="text-xs text-[#305473] leading-5">{ vm.SummaryLine() }</p>
-				<span id="catalog-loading" class="htmx-indicator text-xs text-[#506981]">Memuat...</span>
+				<p data-catalog-summary class="text-xs text-inp-body leading-5">{ vm.SummaryLine() }</p>
+				<span id="catalog-loading" class="htmx-indicator text-xs text-inp-muted">Memuat...</span>
 			</div>
 			if vm.HasActiveFilter() {
 				<a
@@ -356,7 +356,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 					hx-swap="innerHTML"
 					hx-push-url="true"
 					hx-sync="#catalog-results:replace"
-					class="inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-[#095CC3] hover:underline"
+					class="inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-inp-blue hover:underline"
 				>
 					Atur ulang filter
 				</a>
@@ -364,18 +364,18 @@ templ CatalogResultsPartial(vm CatalogVM) {
 		</div>
 
 		if len(vm.Result.Items) == 0 {
-			<div class="mt-2 bg-white rounded-xl border border-[#7A8FA8] p-8 sm:p-12 flex flex-col items-center text-center gap-3">
+			<div class="mt-2 bg-white rounded-xl border border-inp-border-ui p-8 sm:p-12 flex flex-col items-center text-center gap-3">
 				if vm.HasActiveFilter() {
-					<h2 class="text-lg font-bold text-[#0C2949]">Kursus tidak ditemukan</h2>
-					<p class="text-sm text-[#305473] max-w-md leading-6">
+					<h2 class="text-lg font-bold text-inp-ink">Kursus tidak ditemukan</h2>
+					<p class="text-sm text-inp-body max-w-md leading-6">
 						Tidak ada kursus yang sesuai dengan filter atau kata kunci pencarian Anda saat ini.
 					</p>
-					<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-5 mt-1 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors">
+					<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-5 mt-1 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors">
 						Tampilkan Semua Kursus
 					</a>
 				} else {
-					<h2 class="text-lg font-bold text-[#0C2949]">Belum ada kursus yang dipublikasikan</h2>
-					<p class="text-sm text-[#305473] max-w-md leading-6">
+					<h2 class="text-lg font-bold text-inp-ink">Belum ada kursus yang dipublikasikan</h2>
+					<p class="text-sm text-inp-body max-w-md leading-6">
 						Katalog program pelatihan akan tampil di sini setelah dipublikasikan oleh administrator pembelajaran.
 					</p>
 				}
@@ -391,8 +391,8 @@ templ CatalogResultsPartial(vm CatalogVM) {
 			if vm.TotalPages() > 1 {
 				// Pagination stays as the no-JS fallback; with JS the
 				// infinite-scroll sentinel above takes over.
-				<nav aria-label="Navigasi halaman katalog" class="inp-no-js-only mt-10 pt-6 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-3">
-					<p class="text-xs text-[#506981]">
+				<nav aria-label="Navigasi halaman katalog" class="inp-no-js-only mt-10 pt-6 border-t border-inp-border flex flex-wrap items-center justify-between gap-3">
+					<p class="text-xs text-inp-muted">
 						Halaman { fmt.Sprintf("%d", vm.Page) } dari { fmt.Sprintf("%d", vm.TotalPages()) }
 					</p>
 					<div class="flex items-center gap-2">
@@ -403,7 +403,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 								hx-target="#catalog-results"
 								hx-swap="innerHTML"
 								hx-push-url="true"
-								class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors"
+								class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors"
 							>
 								Sebelumnya
 							</a>
@@ -415,7 +415,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 								hx-target="#catalog-results"
 								hx-swap="innerHTML"
 								hx-push-url="true"
-								class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors"
+								class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors"
 							>
 								Berikutnya
 							</a>
@@ -466,7 +466,7 @@ templ catalogScrollSentinel(vm CatalogVM) {
 					}
 				</div>
 			</div>
-			<p class="inp-js-only mt-6 text-center text-xs text-[#506981]">Memuat kursus berikutnya saat Anda menggulir ke bawah.</p>
+			<p class="inp-js-only mt-6 text-center text-xs text-inp-muted">Memuat kursus berikutnya saat Anda menggulir ke bawah.</p>
 			<div class="mt-4 flex justify-center">
 				<button
 					type="button"
@@ -476,22 +476,22 @@ templ catalogScrollSentinel(vm CatalogVM) {
 					hx-swap="outerHTML"
 					hx-sync="#catalog-results:drop"
 					hx-indicator="#catalog-sentinel-loading"
-					class="inp-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors"
+					class="inp-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors"
 				>
 					Muat lagi
 				</button>
 				<a
 					href={ templ.SafeURL(vm.NextPageURL()) }
-					class="inp-no-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors"
+					class="inp-no-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors"
 				>
 					Muat lagi
 				</a>
 			</div>
 		</div>
 	} else if vm.TotalPages() > 1 || vm.Page > 1 {
-		<div class="col-span-full mt-2 pt-6 border-t border-[#D8E7F4] text-center">
-			<p class="text-sm font-semibold text-[#0C2949]">Semua kursus sudah ditampilkan.</p>
-			<p class="mt-1 text-xs text-[#506981]">{ vm.SummaryLine() } &middot; gunakan filter di atas untuk mempersempit pilihan.</p>
+		<div class="col-span-full mt-2 pt-6 border-t border-inp-border text-center">
+			<p class="text-sm font-semibold text-inp-ink">Semua kursus sudah ditampilkan.</p>
+			<p class="mt-1 text-xs text-inp-muted">{ vm.SummaryLine() } &middot; gunakan filter di atas untuk mempersempit pilihan.</p>
 		</div>
 	}
 }
@@ -515,12 +515,12 @@ templ catalogTabLink(href, label string, count int, active bool) {
 		{ catalogTabAttrs(active)... }
 		class={
 			"inline-flex items-center justify-center gap-2 min-w-[44px] min-h-[48px] px-2 border-b-[3px] text-sm font-bold leading-5 transition-colors",
-			templ.KV("border-[#095CC3] text-[#095CC3]", active),
-			templ.KV("border-transparent text-[#305473] hover:text-[#0C2949]", !active),
+			templ.KV("border-inp-blue text-inp-blue", active),
+			templ.KV("border-transparent text-inp-body hover:text-inp-ink", !active),
 		}
 	>
 		<span>{ label }</span>
-		<span class={ "text-xs font-medium leading-4", templ.KV("text-[#095CC3]", active), templ.KV("text-[#506981]", !active) }>
+		<span class={ "text-xs font-medium leading-4", templ.KV("text-inp-blue", active), templ.KV("text-inp-muted", !active) }>
 			{ fmt.Sprintf("%d", count) }
 		</span>
 	</a>
@@ -530,9 +530,9 @@ templ catalogCardItem(item CatalogCard) {
 	<article data-reveal class="flex flex-col">
 		<a
 			href={ templ.SafeURL("/courses/" + item.Course.Slug) }
-			class="inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#095CC3]"
+			class="inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inp-blue"
 		>
-			<div class="inp-course-thumb relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden">
+			<div class="inp-course-thumb relative w-full h-48 bg-inp-sky-100 rounded-xl overflow-hidden">
 				<img
 					src={ item.ImageURL }
 					srcset={ item.ImageSrcSet }
@@ -544,7 +544,7 @@ templ catalogCardItem(item CatalogCard) {
 					decoding="async"
 					class="inp-lazy-img w-full h-full object-cover"
 				/>
-				<span class="absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-[#0C2949] leading-4">
+				<span class="absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-inp-ink leading-4">
 					if item.Course.Audience == "internal_only" {
 						@catalogIconLock()
 						<span>Internal</span>
@@ -556,18 +556,18 @@ templ catalogCardItem(item CatalogCard) {
 			</div>
 
 			<div class="pt-4 flex items-center justify-between gap-3">
-				<span class="text-xs font-semibold text-[#095CC3] leading-5">{ item.Topic }</span>
-				<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#305473] leading-5 shrink-0">
+				<span class="text-xs font-semibold text-inp-blue leading-5">{ item.Topic }</span>
+				<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-inp-body leading-5 shrink-0">
 					@catalogIconClock()
 					<span>{ item.DurationLabel }</span>
 				</span>
 			</div>
 
-			<h2 class="pt-2 pb-3 text-xl font-bold text-[#0C2949] group-hover:text-[#095CC3] leading-7 transition-colors">
+			<h2 class="pt-2 pb-3 text-xl font-bold text-inp-ink group-hover:text-inp-blue leading-7 transition-colors">
 				{ item.Course.Title }
 			</h2>
 
-			<p class="pb-5 text-sm text-[#305473] leading-6 line-clamp-2">
+			<p class="pb-5 text-sm text-inp-body leading-6 line-clamp-2">
 				if item.Course.Summary != "" {
 					{ item.Course.Summary }
 				} else {
@@ -575,9 +575,9 @@ templ catalogCardItem(item CatalogCard) {
 				}
 			</p>
 
-			<div class="mt-auto pt-3 border-t border-[#D8E7F4] flex items-center justify-between gap-3">
-				<span class="text-xs text-[#506981] leading-5 truncate">{ item.Instructor }</span>
-				<span class="inline-flex items-center gap-1.5 text-xs text-[#506981] leading-5 shrink-0">
+			<div class="mt-auto pt-3 border-t border-inp-border flex items-center justify-between gap-3">
+				<span class="text-xs text-inp-muted leading-5 truncate">{ item.Instructor }</span>
+				<span class="inline-flex items-center gap-1.5 text-xs text-inp-muted leading-5 shrink-0">
 					@catalogIconUsers()
 					<span>{ item.SeatLabel }</span>
 				</span>
@@ -626,7 +626,7 @@ templ CatalogDetailPage(vm DetailVM) {
 	@web.BaseLayout(vm.Course.Title) {
 		<div class="flex flex-col gap-6">
 			<div>
-				<a href="/courses" class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#506981] hover:text-[#095CC3] transition-colors">
+				<a href="/courses" class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-inp-muted hover:text-inp-blue transition-colors">
 					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
 						<path stroke-linecap="round" stroke-linejoin="round" d="M12.667 8H3.333m0 0L7.333 4m-4 4l4 4"></path>
 					</svg>
@@ -642,22 +642,22 @@ templ CatalogDetailPage(vm DetailVM) {
 				<div class="lg:col-span-2 flex flex-col gap-6">
 					<section class="inp-surface overflow-hidden">
 						if vm.Course.ThumbnailStorageKey != "" {
-							<figure class="aspect-[16/9] max-h-80 bg-[#DFF1FE] overflow-hidden border-b border-[#D8E7F4]">
+							<figure class="aspect-[16/9] max-h-80 bg-inp-sky-100 overflow-hidden border-b border-inp-border">
 								<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 1200) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 100vw, 800px" alt={ vm.Course.Title } width="960" height="540" loading="eager" fetchpriority="high" decoding="async" class="w-full h-full object-cover"/>
 							</figure>
 						}
 						<div class="p-6 sm:p-8 flex flex-col gap-4">
 							<div class="flex flex-wrap items-center gap-2">
-								<span class="inline-flex items-center rounded-md bg-[#DFF1FE] border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#064F95] inp-mono">{ vm.Course.Code }</span>
-								<span class="inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#0C2949]">{ audienceLabel(vm.Course.Audience) }</span>
-								<span class="inline-flex items-center rounded-md bg-white border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#506981]">{ enrollmentModeLabel(vm.Course.EnrollmentMode) }</span>
+								<span class="inline-flex items-center rounded-md bg-inp-sky-100 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-blue-dark inp-mono">{ vm.Course.Code }</span>
+								<span class="inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-ink">{ audienceLabel(vm.Course.Audience) }</span>
+								<span class="inline-flex items-center rounded-md bg-white border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-muted">{ enrollmentModeLabel(vm.Course.EnrollmentMode) }</span>
 							</div>
-							<h1 class="text-2xl lg:text-3xl font-bold text-[#0C2949] leading-tight">{ vm.Course.Title }</h1>
+							<h1 class="text-2xl lg:text-3xl font-bold text-inp-ink leading-tight">{ vm.Course.Title }</h1>
 							if vm.Course.Summary != "" {
-								<p class="text-base text-[#305473] font-medium leading-7">{ vm.Course.Summary }</p>
+								<p class="text-base text-inp-body font-medium leading-7">{ vm.Course.Summary }</p>
 							}
 							if vm.Course.Description != "" {
-								<div class="text-sm text-[#305473] whitespace-pre-wrap leading-7 border-t border-[#D8E7F4] pt-4">
+								<div class="text-sm text-inp-body whitespace-pre-wrap leading-7 border-t border-inp-border pt-4">
 									{ vm.Course.Description }
 								</div>
 							}
@@ -665,35 +665,35 @@ templ CatalogDetailPage(vm DetailVM) {
 					</section>
 
 					<section class="inp-surface p-6 sm:p-8 flex flex-col gap-5">
-						<div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[#D8E7F4]">
-							<h2 class="text-xl font-bold text-[#0C2949]">Silabus <span class="inp-serif font-medium text-[#095CC3]">Pembelajaran</span></h2>
+						<div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-inp-border">
+							<h2 class="text-xl font-bold text-inp-ink">Silabus <span class="inp-serif font-medium text-inp-blue">Pembelajaran</span></h2>
 							if len(vm.Syllabus) > 0 {
-								<span class="text-xs font-semibold text-[#506981] inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Syllabus)) }</span>
+								<span class="text-xs font-semibold text-inp-muted inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Syllabus)) }</span>
 							}
 						</div>
 						if len(vm.Syllabus) == 0 {
-							<p class="text-sm text-[#506981]">Silabus modul belum tersedia.</p>
+							<p class="text-sm text-inp-muted">Silabus modul belum tersedia.</p>
 						} else {
 							<div class="flex flex-col gap-5">
 								for idx, m := range vm.Syllabus {
-									<div class="border border-[#D8E7F4] rounded-xl overflow-hidden">
-										<div class="bg-[#EFF9FF] px-4 py-3 border-b border-[#D8E7F4] flex items-center gap-3">
-											<span class="inp-mono text-xs font-bold text-[#095CC3] shrink-0">{ fmt.Sprintf("%02d", idx+1) }</span>
-											<h3 class="font-bold text-sm sm:text-base text-[#0C2949]">{ m.Title }</h3>
+									<div class="border border-inp-border rounded-xl overflow-hidden">
+										<div class="bg-inp-sky-50 px-4 py-3 border-b border-inp-border flex items-center gap-3">
+											<span class="inp-mono text-xs font-bold text-inp-blue shrink-0">{ fmt.Sprintf("%02d", idx+1) }</span>
+											<h3 class="font-bold text-sm sm:text-base text-inp-ink">{ m.Title }</h3>
 										</div>
 										if len(m.Lessons) > 0 {
-											<ul class="divide-y divide-[#D8E7F4] text-sm text-[#305473]">
+											<ul class="divide-y divide-inp-border text-sm text-inp-body">
 												for _, l := range m.Lessons {
 													<li class="px-4 py-3 flex items-center justify-between gap-3">
 														<span class="leading-snug">{ l.Title }</span>
 														if l.IsMandatory {
-															<span class="inline-flex items-center rounded-md bg-[#DFF1FE] px-2 py-0.5 text-xs font-semibold text-[#064F95] shrink-0">Wajib</span>
+															<span class="inline-flex items-center rounded-md bg-inp-sky-100 px-2 py-0.5 text-xs font-semibold text-inp-blue-dark shrink-0">Wajib</span>
 														}
 													</li>
 												}
 											</ul>
 										} else {
-											<p class="px-4 py-3 text-xs text-[#506981]">Belum ada pelajaran pada modul ini.</p>
+											<p class="px-4 py-3 text-xs text-inp-muted">Belum ada pelajaran pada modul ini.</p>
 										}
 									</div>
 								}
@@ -703,22 +703,22 @@ templ CatalogDetailPage(vm DetailVM) {
 				</div>
 
 				<aside class="lg:sticky lg:top-24 flex flex-col gap-5">
-					<div class="rounded-2xl bg-[#DFF1FE] border border-[#D8E7F4] p-6 flex flex-col gap-4">
-						<h2 class="text-base font-bold text-[#0C2949]">Pendaftaran Kursus</h2>
+					<div class="rounded-2xl bg-inp-sky-100 border border-inp-border p-6 flex flex-col gap-4">
+						<h2 class="text-base font-bold text-inp-ink">Pendaftaran Kursus</h2>
 						if p := web.PrincipalFromContext(ctx); p == nil {
-							<p class="text-sm text-[#305473] leading-6">Masuk atau daftar akun terlebih dahulu untuk mengikuti kursus ini.</p>
-							<a href="/login" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors">Masuk untuk Mendaftar</a>
+							<p class="text-sm text-inp-body leading-6">Masuk atau daftar akun terlebih dahulu untuk mengikuti kursus ini.</p>
+							<a href="/login" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Masuk untuk Mendaftar</a>
 						} else if vm.Enrolled && (vm.EnrollStatus == "active" || vm.EnrollStatus == "completed") {
 							<div class="alert alert-success text-xs" role="status">
 								<span>Anda sudah terdaftar pada kursus ini.</span>
 							</div>
-							<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors">Lanjutkan Belajar</a>
+							<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Lanjutkan Belajar</a>
 						} else if vm.Course.EnrollmentMode == "self_enroll" {
 							<form method="post" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/enroll", vm.Course.ID)) } class="flex flex-col gap-3">
 								<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 								if len(vm.Schedules) > 0 {
 									<label class="form-control w-full">
-										<div class="label py-1"><span class="label-text text-xs font-semibold text-[#0C2949]">Pilih Jadwal (Opsional)</span></div>
+										<div class="label py-1"><span class="label-text text-xs font-semibold text-inp-ink">Pilih Jadwal (Opsional)</span></div>
 										<select name="schedule_id" class="select select-bordered select-sm w-full min-h-[44px] bg-white">
 											<option value="">Tanpa jadwal khusus</option>
 											for _, sc := range vm.Schedules {
@@ -729,49 +729,49 @@ templ CatalogDetailPage(vm DetailVM) {
 										</select>
 									</label>
 								}
-								<button type="submit" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors">Daftar Sekarang</button>
+								<button type="submit" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Daftar Sekarang</button>
 							</form>
 						} else {
-							<p class="text-sm text-[#305473] leading-6">
+							<p class="text-sm text-inp-body leading-6">
 								Pendaftaran kursus ini dikelola oleh administrator INPARTNER.
 							</p>
 						}
 					</div>
 
 					<div class="inp-surface p-5 flex flex-col gap-3">
-						<h2 class="text-base font-bold text-[#0C2949]">Syarat Kelulusan</h2>
-						<dl class="divide-y divide-[#D8E7F4] text-sm">
+						<h2 class="text-base font-bold text-inp-ink">Syarat Kelulusan</h2>
+						<dl class="divide-y divide-inp-border text-sm">
 							<div class="py-2 flex items-center justify-between gap-2">
-								<dt class="text-[#305473]">Materi wajib selesai</dt>
-								<dd class="font-bold text-[#0C2949]">{ boolLabel(vm.Course.RequireMandatoryLessons) }</dd>
+								<dt class="text-inp-body">Materi wajib selesai</dt>
+								<dd class="font-bold text-inp-ink">{ boolLabel(vm.Course.RequireMandatoryLessons) }</dd>
 							</div>
 							<div class="py-2 flex items-center justify-between gap-2">
-								<dt class="text-[#305473]">Asesmen wajib lulus</dt>
-								<dd class="font-bold text-[#0C2949]">{ boolLabel(vm.Course.RequireAssessments) }</dd>
+								<dt class="text-inp-body">Asesmen wajib lulus</dt>
+								<dd class="font-bold text-inp-ink">{ boolLabel(vm.Course.RequireAssessments) }</dd>
 							</div>
 							if vm.Course.MinAssessmentScore != nil {
 								<div class="py-2 flex items-center justify-between gap-2">
-									<dt class="text-[#305473]">Nilai minimum</dt>
-									<dd class="font-bold text-[#0C2949] inp-tabular">{ fmt.Sprintf("%.0f", *vm.Course.MinAssessmentScore) }</dd>
+									<dt class="text-inp-body">Nilai minimum</dt>
+									<dd class="font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%.0f", *vm.Course.MinAssessmentScore) }</dd>
 								</div>
 							}
 							<div class="py-2 flex items-center justify-between gap-2">
-								<dt class="text-[#305473]">Kehadiran wajib</dt>
-								<dd class="font-bold text-[#0C2949]">{ boolLabel(vm.Course.RequireAttendance) }</dd>
+								<dt class="text-inp-body">Kehadiran wajib</dt>
+								<dd class="font-bold text-inp-ink">{ boolLabel(vm.Course.RequireAttendance) }</dd>
 							</div>
 						</dl>
 					</div>
 
 					if len(vm.Instructors) > 0 {
 						<div class="inp-surface p-5 flex flex-col gap-3">
-							<h2 class="text-base font-bold text-[#0C2949]">Instruktur</h2>
+							<h2 class="text-base font-bold text-inp-ink">Instruktur</h2>
 							<ul class="flex flex-col gap-2.5">
 								for _, inst := range vm.Instructors {
 									<li class="flex items-center gap-3">
-										<span class="w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
+										<span class="w-8 h-8 rounded-full bg-inp-blue text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
 											{ web.UserInitials(inst.FullName) }
 										</span>
-										<span class="text-sm font-semibold text-[#0C2949]">{ inst.FullName }</span>
+										<span class="text-sm font-semibold text-inp-ink">{ inst.FullName }</span>
 									</li>
 								}
 							</ul>
@@ -788,8 +788,8 @@ templ AdminCoursesPage(vm AdminListVM) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#0C2949]">Manajemen <span class="inp-serif font-medium text-[#095CC3]">Kursus</span></h1>
-					<p class="text-sm text-[#305473] mt-1">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p>
+					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
+					<p class="text-sm text-inp-body mt-1">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p>
 				</div>
 				<a href="/admin/courses/new" class="btn btn-primary min-h-[44px]">+ Buat Kursus</a>
 			</section>
@@ -826,7 +826,7 @@ templ AdminCoursesPage(vm AdminListVM) {
 					</select>
 				</label>
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-				<span id="admin-courses-loading" class="htmx-indicator text-xs font-semibold text-[#506981]">Memuat kursus...</span>
+				<span id="admin-courses-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat kursus...</span>
 			</form>
 
 			<div id="admin-courses-table">
@@ -855,17 +855,17 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="4" class="text-center py-8 text-[#506981]">Belum ada kursus.</td></tr>
+							<tr><td colspan="4" class="text-center py-8 text-inp-muted">Belum ada kursus.</td></tr>
 						} else {
 							for _, c := range vm.Items {
 								<tr>
 									<td>
 										<div class="font-semibold">{ c.Title }</div>
-										<div class="text-xs text-[#506981] font-mono">{ c.Code } &bull; /{ c.Slug }</div>
+										<div class="text-xs text-inp-muted font-mono">{ c.Code } &bull; /{ c.Slug }</div>
 									</td>
 									<td>
 										<div class="text-xs">{ audienceLabel(c.Audience) }</div>
-										<div class="text-xs text-[#506981]">{ enrollmentModeLabel(c.EnrollmentMode) }</div>
+										<div class="text-xs text-inp-muted">{ enrollmentModeLabel(c.EnrollmentMode) }</div>
 									</td>
 									<td>
 										if c.Status == "published" {
@@ -910,7 +910,7 @@ templ CreateCoursePage(in SaveInput, errMsg string) {
 	@web.BaseLayout("Buat Kursus Baru") {
 		<div class="max-w-2xl mx-auto flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
-				<h1 class="inp-h1 text-[#0C2949]">Buat <span class="inp-serif font-medium text-[#095CC3]">Kursus Baru</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Buat <span class="inp-serif font-medium text-inp-blue">Kursus Baru</span></h1>
 				<a href="/admin/courses" class="btn btn-outline min-h-[44px]">Kembali</a>
 			</section>
 			if errMsg != "" {
@@ -935,8 +935,8 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#0C2949]">{ c.Title }</h1>
-					<p class="text-sm text-[#506981] mt-1 font-mono">{ c.Code } &bull; { courseStatusLabel(c.Status) }</p>
+					<h1 class="inp-h1 text-inp-ink">{ c.Title }</h1>
+					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code } &bull; { courseStatusLabel(c.Status) }</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
 					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Modul &amp; Materi</a>
@@ -954,7 +954,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 
 			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 				<div class="lg:col-span-2 inp-surface p-5 sm:p-6 flex flex-col gap-4">
-					<h2 class="text-base font-bold text-[#0C2949]">Informasi &amp; Kebijakan Kelulusan</h2>
+					<h2 class="text-base font-bold text-inp-ink">Informasi &amp; Kebijakan Kelulusan</h2>
 					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d", c.ID)) } enctype="multipart/form-data" class="flex flex-col gap-4">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						@courseFormFields(in)
@@ -963,7 +963,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 							<input type="file" name="thumbnail" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="file-input file-input-bordered file-input-sm w-full"/>
 						</label>
 						if c.ThumbnailStorageKey != "" {
-							<img src={ ThumbnailURL(c.ID, c.ThumbnailStorageKey, 400) } alt={ c.Title } width="224" height="128" loading="lazy" decoding="async" class="inp-lazy-img h-32 w-56 object-cover rounded-lg border border-[#D8E7F4]"/>
+							<img src={ ThumbnailURL(c.ID, c.ThumbnailStorageKey, 400) } alt={ c.Title } width="224" height="128" loading="lazy" decoding="async" class="inp-lazy-img h-32 w-56 object-cover rounded-lg border border-inp-border"/>
 						}
 						<div class="flex justify-end pt-2">
 							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Perubahan</button>
@@ -972,16 +972,16 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 				</div>
 
 				<div class="inp-surface p-5 sm:p-6 h-fit flex flex-col gap-4">
-					<h2 class="text-base font-bold text-[#0C2949]">Instruktur Kursus</h2>
+					<h2 class="text-base font-bold text-inp-ink">Instruktur Kursus</h2>
 						if len(instructors) == 0 {
-							<p class="text-xs text-[#506981]">Belum ada instruktur yang ditugaskan.</p>
+							<p class="text-xs text-inp-muted">Belum ada instruktur yang ditugaskan.</p>
 						} else {
 							<ul class="flex flex-col gap-2">
 								for _, inst := range instructors {
-									<li class="flex items-center justify-between gap-2 border border-[#D8E7F4] rounded-lg px-3 py-2 text-sm">
+									<li class="flex items-center justify-between gap-2 border border-inp-border rounded-lg px-3 py-2 text-sm">
 										<div>
 											<div class="font-medium">{ inst.FullName }</div>
-											<div class="text-xs text-[#506981]">{ inst.Email }</div>
+											<div class="text-xs text-inp-muted">{ inst.Email }</div>
 										</div>
 										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors/%d/remove", c.ID, inst.UserID)) } hx-boost="true" hx-confirm="Hapus penugasan instruktur ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>

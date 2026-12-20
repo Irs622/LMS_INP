@@ -40,12 +40,12 @@ func HomePage(showcase LandingShowcase) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!-- Section 1: Hero: one responsive image (srcset), static below\n\t\t     the copy on mobile and full-bleed behind it on desktop. --> <section id=\"beranda\" class=\"relative overflow-hidden bg-gradient-to-r from-[#DFF1FE] via-[#EFF9FF] to-[#DFF1FE] border-b border-[#D8E7F4] lg:min-h-[calc(100svh-5rem)] lg:max-h-[900px] lg:flex lg:items-center\"><div class=\"relative z-10 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24\"><div class=\"inp-hero-stagger relative z-10 max-w-[640px]\"><h1 class=\"text-4xl sm:text-5xl lg:text-[68px] font-bold tracking-tight text-[#0C2949] leading-[1.12]\">Dari ruang kelas<br><span class=\"inp-serif font-medium text-[#095CC3] leading-[1.18]\">ke dunia kerja.</span></h1><p class=\"mt-6 max-w-[468px] text-base sm:text-lg text-[#305473] leading-7\">Belajar bersama praktisi INPARTNER Academy lewat studi kasus tentang pengelolaan program, keuangan, dan AI.</p><div class=\"mt-8 flex flex-wrap items-center gap-4 sm:gap-7\"><a href=\"/courses\" class=\"inline-flex items-center justify-center gap-3 min-h-[52px] px-6 py-3 bg-[#095CC3] hover:bg-[#064F95] text-white text-base font-bold rounded-lg transition-colors\"><span>Jelajahi kursus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-5 h-5\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4.167 10h11.666m0 0L10.833 5m5 5l-5 5\"></path></svg></a> <a href=\"#latihan\" class=\"inline-flex items-center gap-2.5 min-h-[48px] px-2 text-base font-bold text-[#0C2949] hover:text-[#095CC3] transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-5 h-5\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6.25 4.75l9.25 5.25-9.25 5.25V4.75z\"></path></svg> <span>Coba latihan</span></a> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!-- Section 1: Hero: one responsive image (srcset), static below\n\t\t     the copy on mobile and full-bleed behind it on desktop. --> <section id=\"beranda\" class=\"relative overflow-hidden bg-gradient-to-r from-inp-sky-100 via-inp-sky-50 to-inp-sky-100 border-b border-inp-border lg:min-h-[calc(100svh-5rem)] lg:max-h-[900px] lg:flex lg:items-center\"><div class=\"relative z-10 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24\"><div class=\"inp-hero-stagger relative z-10 max-w-[640px]\"><h1 class=\"text-4xl sm:text-5xl lg:text-[68px] font-bold tracking-tight text-inp-ink leading-[1.12]\">Dari ruang kelas<br><span class=\"inp-serif font-medium text-inp-blue leading-[1.18]\">ke dunia kerja.</span></h1><p class=\"mt-6 max-w-[468px] text-base sm:text-lg text-inp-body leading-7\">Belajar bersama praktisi INPARTNER Academy lewat studi kasus tentang pengelolaan program, keuangan, dan AI.</p><div class=\"mt-8 flex flex-wrap items-center gap-4 sm:gap-7\"><a href=\"/courses\" class=\"inline-flex items-center justify-center gap-3 min-h-[52px] px-6 py-3 bg-inp-blue hover:bg-inp-blue-dark text-white text-base font-bold rounded-lg transition-colors\"><span>Jelajahi kursus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-5 h-5\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4.167 10h11.666m0 0L10.833 5m5 5l-5 5\"></path></svg></a> <a href=\"#latihan\" class=\"inline-flex items-center gap-2.5 min-h-[48px] px-2 text-base font-bold text-inp-ink hover:text-inp-blue transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-5 h-5\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6.25 4.75l9.25 5.25-9.25 5.25V4.75z\"></path></svg> <span>Coba latihan</span></a> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if PrincipalFromContext(ctx) != nil {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"/dashboard\" class=\"inline-flex items-center min-h-[48px] px-2 text-sm font-bold text-[#095CC3] hover:text-[#064F95] underline underline-offset-4\">Buka dashboard</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<a href=\"/dashboard\" class=\"inline-flex items-center min-h-[48px] px-2 text-sm font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4\">Buka dashboard</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -76,42 +76,42 @@ func HomePage(showcase LandingShowcase) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" sizes=\"(max-width: 1023px) 100vw, 1392px\" alt=\"Tiga peserta lokakarya mendiskusikan hasil kerja di depan laptop\" width=\"1536\" height=\"864\" fetchpriority=\"high\" decoding=\"async\" class=\"inp-hero-img w-full aspect-video lg:aspect-auto lg:h-full object-cover object-right rounded-xl lg:rounded-none border border-[#D8E7F4] lg:border-0\"><div class=\"hidden lg:block absolute inset-0 bg-gradient-to-r from-[#DFF1FE]/95 via-[#DFF1FE]/45 via-45% to-transparent\" aria-hidden=\"true\"></div></div></div></section><!-- Section 2: Pilihan kursus --> <section id=\"kursus\" class=\"bg-white\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Pilihan <span class=\"inp-serif font-medium text-[#095CC3]\">kursus</span></h2><a href=\"/courses\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-[#095CC3] hover:text-[#064F95] transition-colors\"><span>Buka katalog lengkap</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "\" sizes=\"(max-width: 1023px) 100vw, 1392px\" alt=\"Tiga peserta lokakarya mendiskusikan hasil kerja di depan laptop\" width=\"1536\" height=\"864\" fetchpriority=\"high\" decoding=\"async\" class=\"inp-hero-img w-full aspect-video lg:aspect-auto lg:h-full object-cover object-right rounded-xl lg:rounded-none border border-inp-border lg:border-0\"><div class=\"hidden lg:block absolute inset-0 bg-gradient-to-r from-inp-sky-100/95 via-inp-sky-100/45 via-45% to-transparent\" aria-hidden=\"true\"></div></div></div></section><!-- Section 2: Pilihan kursus --> <section id=\"kursus\" class=\"bg-white\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight\">Pilihan <span class=\"inp-serif font-medium text-inp-blue\">kursus</span></h2><a href=\"/courses\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark transition-colors\"><span>Buka katalog lengkap</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(showcase.Courses) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"mt-6 rounded-xl border border-[#D8E7F4] bg-[#EFF9FF] px-6 py-10 text-center\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"mt-6 rounded-xl border border-inp-border bg-inp-sky-50 px-6 py-10 text-center\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				if showcase.LoadError {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<h3 class=\"text-lg font-bold text-[#0C2949]\">Daftar kursus belum dapat dimuat</h3><p class=\"mt-2 text-sm text-[#305473] leading-6\">Terjadi kendala saat memuat kursus. Silakan muat ulang halaman ini beberapa saat lagi, atau buka katalog lengkap.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<h3 class=\"text-lg font-bold text-inp-ink\">Daftar kursus belum dapat dimuat</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Terjadi kendala saat memuat kursus. Silakan muat ulang halaman ini beberapa saat lagi, atau buka katalog lengkap.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<h3 class=\"text-lg font-bold text-[#0C2949]\">Belum ada kursus yang diterbitkan</h3><p class=\"mt-2 text-sm text-[#305473] leading-6\">Kursus yang diterbitkan akan tampil di sini. Sementara itu, Anda dapat melihat katalog atau mencoba latihan studi kasus di bawah.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<h3 class=\"text-lg font-bold text-inp-ink\">Belum ada kursus yang diterbitkan</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Kursus yang diterbitkan akan tampil di sini. Sementara itu, Anda dapat melihat katalog atau mencoba latihan studi kasus di bawah.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"/courses\" class=\"mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors\">Buka katalog kursus</a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<a href=\"/courses\" class=\"mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors\">Buka katalog kursus</a></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div class=\"mt-6 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4\"><div role=\"group\" aria-label=\"Filter kategori kursus\" class=\"flex items-center gap-6\"><a href=\"/courses\" aria-pressed=\"true\" data-course-filter=\"all\" class=\"inline-flex items-center min-h-[48px] px-1 border-b-2 border-[#095CC3] text-sm font-bold text-[#095CC3] transition-colors\">Semua</a> <a href=\"/courses?audience=public\" aria-pressed=\"false\" data-course-filter=\"public\" class=\"inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors\">Publik</a> ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div class=\"mt-6 border-b border-inp-border flex flex-wrap items-center justify-between gap-4\"><div role=\"group\" aria-label=\"Filter kategori kursus\" class=\"flex items-center gap-6\"><a href=\"/courses\" aria-pressed=\"true\" data-course-filter=\"all\" class=\"inline-flex items-center min-h-[48px] px-1 border-b-2 border-inp-blue text-sm font-bold text-inp-blue transition-colors\">Semua</a> <a href=\"/courses?audience=public\" aria-pressed=\"false\" data-course-filter=\"public\" class=\"inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-inp-muted hover:text-inp-ink transition-colors\">Publik</a> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				if showcase.HasInternal {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<a href=\"/courses?audience=internal\" aria-pressed=\"false\" data-course-filter=\"internal\" class=\"inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors\">Internal</a>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<a href=\"/courses?audience=internal\" aria-pressed=\"false\" data-course-filter=\"internal\" class=\"inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-inp-muted hover:text-inp-ink transition-colors\">Internal</a>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><div class=\"flex items-center gap-3 py-2\"><p data-course-seats-total class=\"text-sm text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><div class=\"flex items-center gap-3 py-2\"><p data-course-seats-total class=\"text-sm text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -124,7 +124,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</p></div></div><div class=\"mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-5 min-w-0\"><div class=\"flex items-center justify-between gap-3 pb-2\"><span data-course-count class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</p></div></div><div class=\"mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-5 min-w-0\"><div class=\"flex items-center justify-between gap-3 pb-2\"><span data-course-count class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -137,7 +137,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span><div class=\"flex items-center gap-2\"><label for=\"course-sort-select\" class=\"text-xs text-[#506981]\">Urutkan:</label> <select id=\"course-sort-select\" data-course-sort class=\"min-h-[44px] px-2.5 py-1 bg-white border border-[#CAD5E2] rounded-lg text-xs font-bold text-[#0C2949]\"><option value=\"recommended\" selected>Rekomendasi</option> <option value=\"duration-asc\">Durasi terpendek</option> <option value=\"seats-desc\">Kursi terbanyak</option></select></div></div><div data-course-list class=\"flex flex-col border-t border-[#D8E7F4]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span><div class=\"flex items-center gap-2\"><label for=\"course-sort-select\" class=\"text-xs text-inp-muted\">Urutkan:</label> <select id=\"course-sort-select\" data-course-sort class=\"min-h-[44px] px-2.5 py-1 bg-white border border-inp-border-alt rounded-lg text-xs font-bold text-inp-ink\"><option value=\"recommended\" selected>Rekomendasi</option> <option value=\"duration-asc\">Durasi terpendek</option> <option value=\"seats-desc\">Kursi terbanyak</option></select></div></div><div data-course-list class=\"flex flex-col border-t border-inp-border\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -165,14 +165,14 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" class=\"inline-flex items-center min-h-[44px] text-sm font-bold text-[#095CC3] hover:underline\">Lihat silabus: ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" class=\"inline-flex items-center min-h-[44px] text-sm font-bold text-inp-blue hover:underline\">Lihat silabus: ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var8 string
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(item.ShortTitle)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 144, Col: 173}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 144, Col: 172}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
 					if templ_7745c5c3_Err != nil {
@@ -227,20 +227,20 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" width=\"960\" height=\"414\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img w-full h-56 sm:h-[276px] object-cover rounded-xl border border-[#D8E7F4]\"><div class=\"pt-5 flex items-center justify-between gap-4\"><span data-detail-category class=\"text-xs font-semibold text-[#095CC3]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "\" width=\"960\" height=\"414\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img w-full h-56 sm:h-[276px] object-cover rounded-xl border border-inp-border\"><div class=\"pt-5 flex items-center justify-between gap-4\"><span data-detail-category class=\"text-xs font-semibold text-inp-blue\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var12 string
 					templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(showcase.Courses[0].Category)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 165, Col: 110}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 165, Col: 109}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</span><div class=\"inline-flex items-center gap-1.5 text-xs font-semibold text-[#305473]\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.3\" class=\"w-3.5 h-3.5 shrink-0\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"></circle> <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M8 4.75V8l2.25 1.5\"></path></svg> <span data-detail-duration>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "</span><div class=\"inline-flex items-center gap-1.5 text-xs font-semibold text-inp-body\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.3\" class=\"w-3.5 h-3.5 shrink-0\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"></circle> <path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M8 4.75V8l2.25 1.5\"></path></svg> <span data-detail-duration>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -253,7 +253,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</span></div></div><h3 data-detail-title class=\"mt-3 text-2xl sm:text-3xl font-bold text-[#0C2949] leading-tight\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</span></div></div><h3 data-detail-title class=\"mt-3 text-2xl sm:text-3xl font-bold text-inp-ink leading-tight\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -266,7 +266,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</h3><p data-detail-summary class=\"mt-3 text-base text-[#305473] leading-7\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</h3><p data-detail-summary class=\"mt-3 text-base text-inp-body leading-7\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -279,14 +279,14 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</p><div class=\"mt-6 pt-5 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs text-[#506981]\">Instruktur</p><p data-detail-instructor class=\"mt-1 text-sm font-bold text-[#0C2949]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "</p><div class=\"mt-6 pt-5 border-t border-inp-border flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs text-inp-muted\">Instruktur</p><p data-detail-instructor class=\"mt-1 text-sm font-bold text-inp-ink\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var16 string
 					templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(showcase.Courses[0].Instructor)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 183, Col: 113}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 183, Col: 111}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 					if templ_7745c5c3_Err != nil {
@@ -305,7 +305,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" class=\"inline-flex items-center justify-center gap-3 min-h-[44px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors\"><span>Lihat silabus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div></div>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" class=\"inline-flex items-center justify-center gap-3 min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors\"><span>Lihat silabus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div></div>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -315,7 +315,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</div></section><!-- Section 3: Latihan studi kasus --> <section id=\"latihan\" class=\"inp-dark-band\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-6\"><div class=\"max-w-xl\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight\">Latihan <span class=\"inp-serif font-medium text-[#84CFFF]\">studi kasus</span></h2><p class=\"mt-3 text-base text-[#DFF1FE] leading-6\">Coba satu soal per topik tanpa masuk. Hasilnya tidak memengaruhi nilai kursus.</p></div><div class=\"flex items-center gap-4\"><span data-case-progress-text class=\"text-sm font-semibold text-white\">0 dari 3 kasus selesai</span><div class=\"flex items-center gap-1.5\" aria-hidden=\"true\"><span data-case-bar=\"0\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span> <span data-case-bar=\"1\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span> <span data-case-bar=\"2\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span></div></div></div><div role=\"group\" aria-label=\"Topik latihan studi kasus\" class=\"mt-7 border-b border-white/25 flex flex-wrap gap-6 sm:gap-9\"><button type=\"button\" aria-pressed=\"true\" data-case-tab=\"0\" class=\"min-h-[56px] border-b-[3px] border-[#84CFFF] flex items-center gap-2 text-base font-semibold text-[#84CFFF] transition-colors\"><span class=\"inp-mono text-xs font-semibold\">01</span> <span>AI</span></button> <button type=\"button\" aria-pressed=\"false\" data-case-tab=\"1\" class=\"min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-[#DFF1FE] hover:text-white transition-colors\"><span class=\"inp-mono text-xs font-semibold\">02</span> <span>Evaluasi program</span></button> <button type=\"button\" aria-pressed=\"false\" data-case-tab=\"2\" class=\"min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-[#DFF1FE] hover:text-white transition-colors\"><span class=\"inp-mono text-xs font-semibold\">03</span> <span>Keuangan</span></button></div><div class=\"mt-6 bg-white text-[#0C2949] rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12\"><div class=\"lg:col-span-5 bg-[#DFF1FE] flex flex-col\"><img data-case-img src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "</div></section><!-- Section 3: Latihan studi kasus --> <section id=\"latihan\" class=\"inp-dark-band\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-6\"><div class=\"max-w-xl\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight\">Latihan <span class=\"inp-serif font-medium text-inp-sky\">studi kasus</span></h2><p class=\"mt-3 text-base text-inp-sky-100 leading-6\">Coba satu soal per topik tanpa masuk. Hasilnya tidak memengaruhi nilai kursus.</p></div><div class=\"flex items-center gap-4\"><span data-case-progress-text class=\"text-sm font-semibold text-white\">0 dari 3 kasus selesai</span><div class=\"flex items-center gap-1.5\" aria-hidden=\"true\"><span data-case-bar=\"0\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span> <span data-case-bar=\"1\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span> <span data-case-bar=\"2\" class=\"w-8 h-1.5 rounded-full bg-white/25 transition-colors\"></span></div></div></div><div role=\"group\" aria-label=\"Topik latihan studi kasus\" class=\"mt-7 border-b border-white/25 flex flex-wrap gap-6 sm:gap-9\"><button type=\"button\" aria-pressed=\"true\" data-case-tab=\"0\" class=\"min-h-[56px] border-b-[3px] border-inp-sky flex items-center gap-2 text-base font-semibold text-inp-sky transition-colors\"><span class=\"inp-mono text-xs font-semibold\">01</span> <span>AI</span></button> <button type=\"button\" aria-pressed=\"false\" data-case-tab=\"1\" class=\"min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-inp-sky-100 hover:text-white transition-colors\"><span class=\"inp-mono text-xs font-semibold\">02</span> <span>Evaluasi program</span></button> <button type=\"button\" aria-pressed=\"false\" data-case-tab=\"2\" class=\"min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-inp-sky-100 hover:text-white transition-colors\"><span class=\"inp-mono text-xs font-semibold\">03</span> <span>Keuangan</span></button></div><div class=\"mt-6 bg-white text-inp-ink rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12\"><div class=\"lg:col-span-5 bg-inp-sky-100 flex flex-col\"><img data-case-img src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -328,7 +328,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" alt=\"Ilustrasi studi kasus AI\" width=\"960\" height=\"414\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img w-full h-56 sm:h-60 object-cover\"><div class=\"p-6 sm:p-8 flex-1 flex flex-col\"><h3 data-case-title class=\"text-2xl font-bold text-[#0C2949] leading-8\">Tenggat dalam ringkasan rapat</h3><p data-case-desc class=\"mt-3 text-base text-[#305473] leading-7\">Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.</p><a data-case-syllabus href=\"/courses?q=AI\" class=\"mt-auto pt-4 inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-[#095CC3] hover:text-[#064F95]\"><span>Lihat silabus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div></div><div class=\"lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between\"><div><h3 data-case-question class=\"text-2xl font-bold text-[#0C2949] leading-8\">Apa yang Anda lakukan sebelum membagikan ringkasan?</h3><fieldset class=\"mt-5\"><legend class=\"sr-only\">Pilih langkah terbaik</legend><div data-case-options class=\"flex flex-col gap-3\"><label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-[#CAD5E2] hover:border-[#095CC3] flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"0\" class=\"radio radio-primary radio-sm\"> <span>Gunakan tanggal dari rapat sebelumnya</span></label> <label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-[#CAD5E2] hover:border-[#095CC3] flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"1\" class=\"radio radio-primary radio-sm\"> <span>Tandai tenggat untuk dikonfirmasi</span></label> <label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-[#CAD5E2] hover:border-[#095CC3] flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"2\" class=\"radio radio-primary radio-sm\"> <span>Kirim ringkasan tanpa mengubahnya</span></label></div></fieldset><div data-case-feedback aria-live=\"polite\" class=\"hidden mt-4 rounded-lg border px-4 py-3 text-sm leading-6\"></div></div><div class=\"pt-6 flex flex-wrap items-center justify-end gap-3\"><button type=\"button\" data-case-submit disabled class=\"inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#F0F4F9] text-[#506981] text-sm font-bold transition-colors disabled:opacity-100\"><span>Periksa jawaban</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></button></div></div></div></div><noscript><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pb-16\"><div class=\"bg-white text-[#0C2949] rounded-xl p-6 sm:p-8\"><h3 class=\"text-lg font-bold\">Pembahasan latihan studi kasus</h3><p class=\"mt-2 text-sm text-[#305473] leading-6\">Tanpa JavaScript, ketiga kasus dan pembahasannya ditampilkan langsung di sini.</p><ul class=\"mt-4 flex flex-col gap-4 text-sm leading-6 text-[#305473]\"><li><strong class=\"text-[#0C2949]\">AI: Tenggat dalam ringkasan rapat.</strong> Tandai tenggat untuk dikonfirmasi. AI dapat menyisipkan detail yang tidak ada di catatan sumber, jadi tandai bagian yang belum terkonfirmasi sebelum dibagikan. <a href=\"/courses?q=AI\" class=\"font-bold text-[#095CC3] hover:underline\">Lihat silabus terkait</a></li><li><strong class=\"text-[#0C2949]\">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href=\"/courses?q=MEAL\" class=\"font-bold text-[#095CC3] hover:underline\">Lihat silabus terkait</a></li><li><strong class=\"text-[#0C2949]\">Keuangan: Deviasi anggaran pos logistik.</strong> Verifikasi bukti transaksi dan tinjau ulang deviasi bersama tim keuangan. Penundaan atau pengalihan pos tanpa otorisasi menyembunyikan risiko biaya. <a href=\"/courses?q=Keuangan\" class=\"font-bold text-[#095CC3] hover:underline\">Lihat silabus terkait</a></li></ul></div></div></noscript></section><!-- Section 4: Cara belajar --> <section id=\"cara-belajar\" class=\"bg-[#DFF1FE]\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-6\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Cara <span class=\"inp-serif font-medium text-[#095CC3]\">belajar</span></h2><p class=\"mt-4 max-w-md text-base text-[#305473] leading-7\">Empat langkah dari memilih kursus hingga mendapatkan sertifikat digital.</p><div class=\"mt-6\"><img src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\" alt=\"Ilustrasi studi kasus AI\" width=\"960\" height=\"414\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img w-full h-56 sm:h-60 object-cover\"><div class=\"p-6 sm:p-8 flex-1 flex flex-col\"><h3 data-case-title class=\"text-2xl font-bold text-inp-ink leading-8\">Tenggat dalam ringkasan rapat</h3><p data-case-desc class=\"mt-3 text-base text-inp-body leading-7\">Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.</p><a data-case-syllabus href=\"/courses?q=AI\" class=\"mt-auto pt-4 inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark\"><span>Lihat silabus</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></a></div></div><div class=\"lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between\"><div><h3 data-case-question class=\"text-2xl font-bold text-inp-ink leading-8\">Apa yang Anda lakukan sebelum membagikan ringkasan?</h3><fieldset class=\"mt-5\"><legend class=\"sr-only\">Pilih langkah terbaik</legend><div data-case-options class=\"flex flex-col gap-3\"><label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-inp-border-alt hover:border-inp-blue flex items-center gap-3 text-sm font-semibold text-inp-ink transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"0\" class=\"radio radio-primary radio-sm\"> <span>Gunakan tanggal dari rapat sebelumnya</span></label> <label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-inp-border-alt hover:border-inp-blue flex items-center gap-3 text-sm font-semibold text-inp-ink transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"1\" class=\"radio radio-primary radio-sm\"> <span>Tandai tenggat untuk dikonfirmasi</span></label> <label class=\"min-h-[48px] px-4 py-3 rounded-lg border border-inp-border-alt hover:border-inp-blue flex items-center gap-3 text-sm font-semibold text-inp-ink transition-colors\"><input type=\"radio\" name=\"case_choice\" value=\"2\" class=\"radio radio-primary radio-sm\"> <span>Kirim ringkasan tanpa mengubahnya</span></label></div></fieldset><div data-case-feedback aria-live=\"polite\" class=\"hidden mt-4 rounded-lg border px-4 py-3 text-sm leading-6\"></div></div><div class=\"pt-6 flex flex-wrap items-center justify-end gap-3\"><button type=\"button\" data-case-submit disabled class=\"inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-inp-canvas text-inp-muted text-sm font-bold transition-colors disabled:opacity-100\"><span>Periksa jawaban</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3.333 8h9.334m0 0L8.667 4m4 4l-4 4\"></path></svg></button></div></div></div></div><noscript><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pb-16\"><div class=\"bg-white text-inp-ink rounded-xl p-6 sm:p-8\"><h3 class=\"text-lg font-bold\">Pembahasan latihan studi kasus</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Tanpa JavaScript, ketiga kasus dan pembahasannya ditampilkan langsung di sini.</p><ul class=\"mt-4 flex flex-col gap-4 text-sm leading-6 text-inp-body\"><li><strong class=\"text-inp-ink\">AI: Tenggat dalam ringkasan rapat.</strong> Tandai tenggat untuk dikonfirmasi. AI dapat menyisipkan detail yang tidak ada di catatan sumber, jadi tandai bagian yang belum terkonfirmasi sebelum dibagikan. <a href=\"/courses?q=AI\" class=\"font-bold text-inp-blue hover:underline\">Lihat silabus terkait</a></li><li><strong class=\"text-inp-ink\">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href=\"/courses?q=MEAL\" class=\"font-bold text-inp-blue hover:underline\">Lihat silabus terkait</a></li><li><strong class=\"text-inp-ink\">Keuangan: Deviasi anggaran pos logistik.</strong> Verifikasi bukti transaksi dan tinjau ulang deviasi bersama tim keuangan. Penundaan atau pengalihan pos tanpa otorisasi menyembunyikan risiko biaya. <a href=\"/courses?q=Keuangan\" class=\"font-bold text-inp-blue hover:underline\">Lihat silabus terkait</a></li></ul></div></div></noscript></section><!-- Section 4: Cara belajar --> <section id=\"cara-belajar\" class=\"bg-inp-sky-100\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-6\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight\">Cara <span class=\"inp-serif font-medium text-inp-blue\">belajar</span></h2><p class=\"mt-4 max-w-md text-base text-inp-body leading-7\">Empat langkah dari memilih kursus hingga mendapatkan sertifikat digital.</p><div class=\"mt-6\"><img src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -406,7 +406,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div></div></section><!-- Section 5: Verifikasi sertifikat + Pertanyaan umum --> <section id=\"verifikasi\" class=\"bg-white\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-24\"><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Verifikasi <span class=\"inp-serif font-medium text-[#095CC3]\">sertifikat</span></h2><p class=\"mt-5 max-w-lg text-base text-[#305473] leading-7\">Periksa status sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p><form method=\"get\" action=\"/verify\" class=\"mt-7 max-w-[612px]\"><label for=\"landing-verify-token\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nomor sertifikat atau kode verifikasi</label><div class=\"mt-2 flex flex-col sm:flex-row gap-3\"><input id=\"landing-verify-token\" type=\"text\" name=\"token\" required placeholder=\"Masukkan nomor atau kode sertifikat Anda\" class=\"inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981]\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors shrink-0\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><circle cx=\"7.25\" cy=\"7.25\" r=\"4.5\"></circle> <path stroke-linecap=\"round\" d=\"M10.5 10.5L13.5 13.5\"></path></svg> <span>Cek sertifikat</span></button></div></form><details id=\"sample-verify-details\" class=\"mt-3\"><summary data-toggle-sample-result class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors list-none cursor-pointer\"><span>Lihat contoh hasil</span> <svg data-sample-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.4\" class=\"w-4 h-4 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"sample-verify-result\" class=\"mt-4 max-w-[612px] rounded-xl border border-[#D8E7F4] bg-[#EFF9FF] p-5\"><div class=\"flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#D8E7F4]\"><span class=\"text-xs font-bold uppercase tracking-wider text-[#064F95]\">Contoh Hasil Verifikasi (Data Simulasi)</span> <span class=\"inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-2.5 py-0.5 text-xs font-bold text-[#14532D]\">Sah dan Berlaku</span></div><dl class=\"mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm\"><div><dt class=\"text-xs text-[#506981]\">Nomor Sertifikat</dt><dd class=\"inp-mono font-semibold text-[#0C2949]\">INP/CERT/2026/00014</dd></div><div><dt class=\"text-xs text-[#506981]\">Kode Verifikasi</dt><dd class=\"inp-mono font-bold text-[#095CC3]\">INP-AI-00014</dd></div><div><dt class=\"text-xs text-[#506981]\">Nama Peserta</dt><dd class=\"font-semibold text-[#0C2949]\">Nadia Kusuma (Contoh)</dd></div><div><dt class=\"text-xs text-[#506981]\">Kursus</dt><dd class=\"font-semibold text-[#0C2949]\">AI untuk Produktivitas Kerja</dd></div></dl></div></details></div><div class=\"lg:col-span-5 bg-[#DFF1FE] rounded-xl p-6 sm:p-9 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-[#0C2949]\"><div class=\"px-5 py-5 border border-[#C49A55]\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</div></div></section><!-- Section 5: Verifikasi sertifikat + Pertanyaan umum --> <section id=\"verifikasi\" class=\"bg-white\"><div data-reveal class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-24\"><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><h2 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight\">Verifikasi <span class=\"inp-serif font-medium text-inp-blue\">sertifikat</span></h2><p class=\"mt-5 max-w-lg text-base text-inp-body leading-7\">Periksa status sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p><form method=\"get\" action=\"/verify\" class=\"mt-7 max-w-[612px]\"><label for=\"landing-verify-token\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nomor sertifikat atau kode verifikasi</label><div class=\"mt-2 flex flex-col sm:flex-row gap-3\"><input id=\"landing-verify-token\" type=\"text\" name=\"token\" required placeholder=\"Masukkan nomor atau kode sertifikat Anda\" class=\"inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors shrink-0\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4\" aria-hidden=\"true\"><circle cx=\"7.25\" cy=\"7.25\" r=\"4.5\"></circle> <path stroke-linecap=\"round\" d=\"M10.5 10.5L13.5 13.5\"></path></svg> <span>Cek sertifikat</span></button></div></form><details id=\"sample-verify-details\" class=\"mt-3\"><summary data-toggle-sample-result class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer\"><span>Lihat contoh hasil</span> <svg data-sample-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.4\" class=\"w-4 h-4 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"sample-verify-result\" class=\"mt-4 max-w-[612px] rounded-xl border border-inp-border bg-inp-sky-50 p-5\"><div class=\"flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-inp-border\"><span class=\"text-xs font-bold uppercase tracking-wider text-inp-blue-dark\">Contoh Hasil Verifikasi (Data Simulasi)</span> <span class=\"inline-flex items-center gap-1.5 rounded-full bg-inp-success-bg border border-inp-success-border px-2.5 py-0.5 text-xs font-bold text-inp-success\">Sah dan Berlaku</span></div><dl class=\"mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm\"><div><dt class=\"text-xs text-inp-muted\">Nomor Sertifikat</dt><dd class=\"inp-mono font-semibold text-inp-ink\">INP/CERT/2026/00014</dd></div><div><dt class=\"text-xs text-inp-muted\">Kode Verifikasi</dt><dd class=\"inp-mono font-bold text-inp-blue\">INP-AI-00014</dd></div><div><dt class=\"text-xs text-inp-muted\">Nama Peserta</dt><dd class=\"font-semibold text-inp-ink\">Nadia Kusuma (Contoh)</dd></div><div><dt class=\"text-xs text-inp-muted\">Kursus</dt><dd class=\"font-semibold text-inp-ink\">AI untuk Produktivitas Kerja</dd></div></dl></div></details></div><div class=\"lg:col-span-5 bg-inp-sky-100 rounded-xl p-6 sm:p-9 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-inp-ink\"><div class=\"px-5 py-5 border border-inp-gold\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -419,7 +419,7 @@ func HomePage(showcase LandingShowcase) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-[#0C2949]\">INPARTNER Academy</span></div><p class=\"mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-44 pb-1 border-b-2 border-[#C49A55] text-center\"><span class=\"inp-mono text-sm text-[#0C2949]\">INP/CERT/2026/00014</span></div><div class=\"mt-5 pt-3 border-t border-[#E4D1B2] flex items-center justify-between gap-4\"><div><p class=\"text-xs text-[#506981]\">Kode verifikasi</p><p class=\"mt-1 inp-mono text-sm font-bold text-[#095CC3]\">INP-AI-00014</p></div><button type=\"button\" data-sample-qr-btn aria-label=\"Lihat contoh hasil verifikasi dari kode QR contoh\" class=\"p-1.5 bg-white border border-[#CAD5E2] rounded-md hover:border-[#095CC3] transition-colors shrink-0\"><svg viewBox=\"0 0 36 36\" class=\"w-16 h-16\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" fill=\"#FFFFFF\"></rect> <rect x=\"2\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"24\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"27\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"2\" y=\"24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"27\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"3\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"19\" y=\"6\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"11\" width=\"3\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"20\" y=\"14\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"27\" y=\"15\" width=\"7\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"3\" y=\"15\" width=\"8\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"7\" y=\"19\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"14\" y=\"20\" width=\"5\" height=\"5\" fill=\"#095CC3\"></rect> <rect x=\"22\" y=\"20\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect> <rect x=\"28\" y=\"21\" width=\"6\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"28\" width=\"4\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"25\" y=\"29\" width=\"4\" height=\"5\" fill=\"#0C2949\"></rect> <rect x=\"31\" y=\"27\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect></svg></button></div></div></div></div><p class=\"mt-5 text-center text-sm text-[#305473]\">Contoh sertifikat &middot; Pindai atau pilih kode QR untuk melihat hasilnya.</p></div></div><div class=\"mt-14 pt-9 border-t border-[#D8E7F4]\"><h3 class=\"text-2xl sm:text-3xl font-bold text-[#0C2949] leading-9\">Pertanyaan umum</h3><div class=\"mt-4 divide-y divide-[#D8E7F4] border-b border-[#D8E7F4]\" data-faq-accordion>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-inp-ink\">INPARTNER Academy</span></div><p class=\"mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-inp-ink leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-44 pb-1 border-b-2 border-inp-gold text-center\"><span class=\"inp-mono text-sm text-inp-ink\">INP/CERT/2026/00014</span></div><div class=\"mt-5 pt-3 border-t border-inp-gold-soft flex items-center justify-between gap-4\"><div><p class=\"text-xs text-inp-muted\">Kode verifikasi</p><p class=\"mt-1 inp-mono text-sm font-bold text-inp-blue\">INP-AI-00014</p></div><button type=\"button\" data-sample-qr-btn aria-label=\"Lihat contoh hasil verifikasi dari kode QR contoh\" class=\"p-1.5 bg-white border border-inp-border-alt rounded-md hover:border-inp-blue transition-colors shrink-0\"><svg viewBox=\"0 0 36 36\" class=\"w-16 h-16\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" fill=\"#FFFFFF\"></rect> <rect x=\"2\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"24\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"27\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"2\" y=\"24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"27\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"3\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"19\" y=\"6\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"11\" width=\"3\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"20\" y=\"14\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"27\" y=\"15\" width=\"7\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"3\" y=\"15\" width=\"8\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"7\" y=\"19\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"14\" y=\"20\" width=\"5\" height=\"5\" fill=\"#095CC3\"></rect> <rect x=\"22\" y=\"20\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect> <rect x=\"28\" y=\"21\" width=\"6\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"28\" width=\"4\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"25\" y=\"29\" width=\"4\" height=\"5\" fill=\"#0C2949\"></rect> <rect x=\"31\" y=\"27\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect></svg></button></div></div></div></div><p class=\"mt-5 text-center text-sm text-inp-body\">Contoh sertifikat &middot; Pindai atau pilih kode QR untuk melihat hasilnya.</p></div></div><div class=\"mt-14 pt-9 border-t border-inp-border\"><h3 class=\"text-2xl sm:text-3xl font-bold text-inp-ink leading-9\">Pertanyaan umum</h3><div class=\"mt-4 divide-y divide-inp-border border-b border-inp-border\" data-faq-accordion>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -694,9 +694,9 @@ func courseShowcaseRow(item LandingCourse, order int, active bool) templ.Compone
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var39 = []any{"w-full text-left pr-3 py-4 border-b border-[#D8E7F4] flex items-center gap-4 border-l-[3px] transition-colors",
-				templ.KV("bg-[#DFF1FE] border-l-[#095CC3]", active),
-				templ.KV("bg-white hover:bg-[#EFF9FF] border-l-transparent", !active),
+			var templ_7745c5c3_Var39 = []any{"w-full text-left pr-3 py-4 border-b border-inp-border flex items-center gap-4 border-l-[3px] transition-colors",
+				templ.KV("bg-inp-sky-100 border-l-inp-blue", active),
+				templ.KV("bg-white hover:bg-inp-sky-50 border-l-transparent", !active),
 			}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var39...)
 			if templ_7745c5c3_Err != nil {
@@ -751,7 +751,7 @@ func courseShowcaseRow(item LandingCourse, order int, active bool) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\" sizes=\"96px\" alt=\"\" width=\"96\" height=\"64\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img ml-3 w-24 h-16 rounded-md object-cover shrink-0 border border-[#D8E7F4]\"> <span class=\"flex-1 min-w-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\" sizes=\"96px\" alt=\"\" width=\"96\" height=\"64\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img ml-3 w-24 h-16 rounded-md object-cover shrink-0 border border-inp-border\"> <span class=\"flex-1 min-w-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -763,7 +763,7 @@ func courseShowcaseRow(item LandingCourse, order int, active bool) templ.Compone
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var43 = []any{"block text-base font-bold leading-5", templ.KV("text-[#064F95]", active), templ.KV("text-[#0C2949]", !active)}
+			var templ_7745c5c3_Var43 = []any{"block text-base font-bold leading-5", templ.KV("text-inp-blue-dark", active), templ.KV("text-inp-ink", !active)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var43...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -804,7 +804,7 @@ func courseShowcaseRow(item LandingCourse, order int, active bool) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</span> <span class=\"block mt-1.5 text-xs text-[#506981] leading-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</span> <span class=\"block mt-1.5 text-xs text-inp-muted leading-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -843,7 +843,7 @@ func courseShowcaseRow(item LandingCourse, order int, active bool) templ.Compone
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</span></span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-[#095CC3] shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></button>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</span></span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-inp-blue shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M6 3.5l4.5 4.5L6 12.5\"></path></svg></button>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -917,12 +917,12 @@ func learningStepItem(num, title, body, linkHref, linkLabel string, openByDefaul
 			return templ_7745c5c3_Err
 		}
 		if !isLast {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<div class=\"w-px bg-[#095CC3]/30 absolute left-[21px] top-11 bottom-0\" aria-hidden=\"true\"></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<div class=\"w-px bg-inp-blue/30 absolute left-[21px] top-11 bottom-0\" aria-hidden=\"true\"></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<summary data-step-trigger class=\"w-full min-h-[44px] flex items-center gap-5 text-left group list-none cursor-pointer\"><span data-step-badge class=\"relative z-10 w-11 h-11 rounded-full border bg-[#DFF1FE] border-[#095CC3]/40 text-[#064F95] flex items-center justify-center text-base font-bold shrink-0 transition-colors\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<summary data-step-trigger class=\"w-full min-h-[44px] flex items-center gap-5 text-left group list-none cursor-pointer\"><span data-step-badge class=\"relative z-10 w-11 h-11 rounded-full border bg-inp-sky-100 border-inp-blue/40 text-inp-blue-dark flex items-center justify-center text-base font-bold shrink-0 transition-colors\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -935,7 +935,7 @@ func learningStepItem(num, title, body, linkHref, linkLabel string, openByDefaul
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "</span> <span class=\"flex-1 text-xl font-bold text-[#0C2949] group-hover:text-[#095CC3] leading-7 transition-colors\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "</span> <span class=\"flex-1 text-xl font-bold text-inp-ink group-hover:text-inp-blue leading-7 transition-colors\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -948,7 +948,7 @@ func learningStepItem(num, title, body, linkHref, linkLabel string, openByDefaul
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "</span> <svg data-step-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-[#064F95] shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "</span> <svg data-step-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-inp-blue-dark shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -961,14 +961,14 @@ func learningStepItem(num, title, body, linkHref, linkLabel string, openByDefaul
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "\" data-step-panel class=\"pl-16 pt-2\"><p class=\"max-w-lg text-base text-[#305473] leading-7\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 74, "\" data-step-panel class=\"pl-16 pt-2\"><p class=\"max-w-lg text-base text-inp-body leading-7\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var55 string
 		templ_7745c5c3_Var55, templ_7745c5c3_Err = templ.JoinStringErrs(body)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 634, Col: 64}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 634, Col: 63}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var55))
 		if templ_7745c5c3_Err != nil {
@@ -992,7 +992,7 @@ func learningStepItem(num, title, body, linkHref, linkLabel string, openByDefaul
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-[#095CC3] hover:text-[#064F95]\"><span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 77, "\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark\"><span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1036,7 +1036,7 @@ func faqItem(id, question, answer string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<details data-faq-item><summary data-faq-trigger class=\"w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors list-none cursor-pointer\"><span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "<details data-faq-item><summary data-faq-trigger class=\"w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer\"><span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1049,7 +1049,7 @@ func faqItem(id, question, answer string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, "</span> <svg data-faq-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-[#0C2949] shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 81, "</span> <svg data-faq-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-inp-ink shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1062,14 +1062,14 @@ func faqItem(id, question, answer string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "\" data-faq-panel class=\"pb-5 pr-6 max-w-2xl\"><p class=\"text-sm text-[#305473] leading-7\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "\" data-faq-panel class=\"pb-5 pr-6 max-w-2xl\"><p class=\"text-sm text-inp-body leading-7\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var61 string
 		templ_7745c5c3_Var61, templ_7745c5c3_Err = templ.JoinStringErrs(answer)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 659, Col: 55}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 659, Col: 54}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var61))
 		if templ_7745c5c3_Err != nil {

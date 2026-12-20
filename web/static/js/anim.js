@@ -75,6 +75,15 @@
       return;
     }
     scope.querySelectorAll(revealSelector).forEach(function (el) {
+      // Already on screen when this script ran (above the fold, or an
+      // HTMX swap into view): reveal instantly with no animation, so
+      // content the user may already have seen never flashes out and
+      // back in. Only below-the-fold elements get the scroll reveal.
+      var rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight && rect.bottom > 0) {
+        el.classList.add("inp-in", "inp-instant");
+        return;
+      }
       observer.observe(el);
     });
   }

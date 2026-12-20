@@ -30,8 +30,8 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#0C2949]">Modul &amp; Materi: { c.Title }</h1>
-					<p class="text-sm text-[#506981] mt-1 font-mono">{ c.Code }</p>
+					<h1 class="inp-h1 text-inp-ink">Modul &amp; Materi: { c.Title }</h1>
+					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code }</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
 					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Asesmen</a>
@@ -47,7 +47,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 			}
 
 			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
-				<h2 class="text-base font-bold text-[#0C2949]">Tambah Modul Baru</h2>
+				<h2 class="text-base font-bold text-inp-ink">Tambah Modul Baru</h2>
 					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/modules", c.ID)) } class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<label class="form-control md:col-span-2">
@@ -69,13 +69,13 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 			</div>
 
 			if len(curriculum) == 0 {
-				<div class="inp-surface p-10 text-center text-[#506981]">
+				<div class="inp-surface p-10 text-center text-inp-muted">
 					Belum ada modul pada kursus ini. Tambahkan modul pertama di atas.
 				</div>
 			} else {
 				for _, cm := range curriculum {
 					<section class="inp-surface p-5 sm:p-6 flex flex-col gap-4">
-						<div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8E7F4] pb-3">
+						<div class="flex flex-wrap items-center justify-between gap-3 border-b border-inp-border pb-3">
 								<div>
 									<div class="flex items-center gap-2">
 										<span class="badge badge-outline badge-sm">Urutan #{ fmt.Sprintf("%d", cm.Module.SortOrder) }</span>
@@ -97,14 +97,14 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 							</div>
 
 							if len(cm.Lessons) == 0 {
-								<p class="text-xs text-[#506981]">Belum ada pelajaran dalam modul ini.</p>
+								<p class="text-xs text-inp-muted">Belum ada pelajaran dalam modul ini.</p>
 							} else {
 								<div class="flex flex-col gap-2">
 									for _, l := range cm.Lessons {
-										<div class="flex flex-wrap items-center justify-between gap-3 border border-[#D8E7F4] rounded-lg px-4 py-3">
+										<div class="flex flex-wrap items-center justify-between gap-3 border border-inp-border rounded-lg px-4 py-3">
 											<div>
 												<div class="flex flex-wrap items-center gap-2">
-													<span class="text-xs font-mono text-[#506981]">#{ fmt.Sprintf("%d", l.SortOrder) }</span>
+													<span class="text-xs font-mono text-inp-muted">#{ fmt.Sprintf("%d", l.SortOrder) }</span>
 													<span class="font-medium text-sm">{ l.Title }</span>
 													<span class="badge badge-outline badge-xs">{ contentTypeLabel(l.ContentType) }</span>
 													if l.IsMandatory {
@@ -115,7 +115,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 													}
 												</div>
 												if len(l.Materials) > 0 {
-													<div class="text-xs text-[#506981] mt-1">
+													<div class="text-xs text-inp-muted mt-1">
 														{ fmt.Sprintf("%d file lampiran terunggah", len(l.Materials)) }
 													</div>
 												}
@@ -143,14 +143,14 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 		<div class="max-w-3xl mx-auto flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-[#0C2949]">
+					<h1 class="inp-h1 text-inp-ink">
 						if existing == nil {
 							Tambah Pelajaran Baru
 						} else {
 							Ubah Pelajaran
 						}
 					</h1>
-					<p class="text-sm text-[#305473] mt-1">{ c.Title } &rarr; { m.Title }</p>
+					<p class="text-sm text-inp-body mt-1">{ c.Title } &rarr; { m.Title }</p>
 				</div>
 				<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline min-h-[44px]">Kembali ke Kurikulum</a>
 			</section>
@@ -230,14 +230,14 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 
 			if existing != nil {
 				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-4">
-					<h2 class="text-base font-bold text-[#0C2949]">Lampiran File Materi (PDF, DOCX, PPTX, XLSX, PNG/JPG/WebP)</h2>
+					<h2 class="text-base font-bold text-inp-ink">Lampiran File Materi (PDF, DOCX, PPTX, XLSX, PNG/JPG/WebP)</h2>
 					if len(existing.Materials) > 0 {
 						<ul class="flex flex-col gap-2">
 							for _, mat := range existing.Materials {
-								<li class="flex flex-wrap items-center justify-between gap-3 border border-[#D8E7F4] rounded-lg px-4 py-2 text-sm">
+								<li class="flex flex-wrap items-center justify-between gap-3 border border-inp-border rounded-lg px-4 py-2 text-sm">
 									<div>
 										<div class="font-medium">{ mat.Title }</div>
-										<div class="text-xs text-[#506981]">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
+										<div class="text-xs text-inp-muted">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
 									</div>
 									<div class="flex items-center gap-2">
 										<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="btn btn-outline btn-xs">Unduh</a>
@@ -250,10 +250,10 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 							}
 						</ul>
 					} else {
-						<p class="text-xs text-[#506981]">Belum ada file lampiran pada pelajaran ini.</p>
+						<p class="text-xs text-inp-muted">Belum ada file lampiran pada pelajaran ini.</p>
 					}
 
-					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/materials", existing.ID)) } enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end pt-3 border-t border-[#D8E7F4]">
+					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/materials", existing.ID)) } enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end pt-3 border-t border-inp-border">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<label class="form-control">
 							<div class="label py-1"><span class="label-text text-xs font-medium">Judul Lampiran</span></div>

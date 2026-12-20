@@ -62,7 +62,10 @@
       });
     }
     window.addEventListener("beforeunload", function (ev) {
-      if (!submitting) {
+      // Warn only when there are unsaved changes: answers already
+      // autosaved (or never touched) leave nothing to lose, and a
+      // warning on every leave trains users to ignore it.
+      if (!submitting && dirty) {
         ev.preventDefault();
         ev.returnValue = "";
       }

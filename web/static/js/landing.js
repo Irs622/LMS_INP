@@ -25,15 +25,15 @@
       courseItems.forEach(function (row) {
         var isTarget = row === item;
         row.setAttribute("aria-pressed", isTarget ? "true" : "false");
-        row.classList.toggle("bg-[#DFF1FE]", isTarget);
-        row.classList.toggle("border-l-[#095CC3]", isTarget);
+        row.classList.toggle("bg-inp-sky-100", isTarget);
+        row.classList.toggle("border-l-inp-blue", isTarget);
         row.classList.toggle("bg-white", !isTarget);
-        row.classList.toggle("hover:bg-[#EFF9FF]", !isTarget);
+        row.classList.toggle("hover:bg-inp-sky-50", !isTarget);
         row.classList.toggle("border-l-transparent", !isTarget);
         var titleSpan = row.querySelector("[data-row-title]");
         if (titleSpan) {
-          titleSpan.classList.toggle("text-[#064F95]", isTarget);
-          titleSpan.classList.toggle("text-[#0C2949]", !isTarget);
+          titleSpan.classList.toggle("text-inp-blue-dark", isTarget);
+          titleSpan.classList.toggle("text-inp-ink", !isTarget);
         }
       });
 
@@ -117,10 +117,10 @@
         filterTabs.forEach(function (t) {
           var active = t === tab;
           t.setAttribute("aria-pressed", active ? "true" : "false");
-          t.classList.toggle("border-[#095CC3]", active);
-          t.classList.toggle("text-[#095CC3]", active);
+          t.classList.toggle("border-inp-blue", active);
+          t.classList.toggle("text-inp-blue", active);
           t.classList.toggle("border-transparent", !active);
-          t.classList.toggle("text-[#506981]", !active);
+          t.classList.toggle("text-inp-muted", !active);
         });
         applyFilterAndSort();
       });
@@ -207,18 +207,18 @@
       }
       caseBars.forEach(function (bar, i) {
         var filled = Boolean(completedCases[i]);
-        bar.classList.toggle("bg-[#84CFFF]", filled);
+        bar.classList.toggle("bg-inp-sky", filled);
         bar.classList.toggle("bg-white/25", !filled);
       });
     }
 
     function setSubmitEnabled(enabled) {
       caseSubmit.disabled = !enabled;
-      caseSubmit.classList.toggle("bg-[#095CC3]", enabled);
-      caseSubmit.classList.toggle("hover:bg-[#064F95]", enabled);
+      caseSubmit.classList.toggle("bg-inp-blue", enabled);
+      caseSubmit.classList.toggle("hover:bg-inp-blue-dark", enabled);
       caseSubmit.classList.toggle("text-white", enabled);
-      caseSubmit.classList.toggle("bg-[#F0F4F9]", !enabled);
-      caseSubmit.classList.toggle("text-[#506981]", !enabled);
+      caseSubmit.classList.toggle("bg-inp-canvas", !enabled);
+      caseSubmit.classList.toggle("text-inp-muted", !enabled);
     }
 
     function showFeedback(isCorrect, text) {
@@ -226,17 +226,17 @@
       caseFeedback.textContent = text;
       caseFeedback.classList.remove(
         "hidden",
-        "bg-[#ECFDF3]",
-        "border-[#BBF7D0]",
-        "text-[#14532D]",
-        "bg-[#FDF6E3]",
-        "border-[#E4D1B2]",
-        "text-[#7A5205]"
+        "bg-inp-success-bg",
+        "border-inp-success-border",
+        "text-inp-success",
+        "bg-inp-gold-bg",
+        "border-inp-gold-soft",
+        "text-inp-gold-dark"
       );
       if (isCorrect) {
-        caseFeedback.classList.add("bg-[#ECFDF3]", "border-[#BBF7D0]", "text-[#14532D]");
+        caseFeedback.classList.add("bg-inp-success-bg", "border-inp-success-border", "text-inp-success");
       } else {
-        caseFeedback.classList.add("bg-[#FDF6E3]", "border-[#E4D1B2]", "text-[#7A5205]");
+        caseFeedback.classList.add("bg-inp-gold-bg", "border-inp-gold-soft", "text-inp-gold-dark");
       }
     }
 
@@ -246,10 +246,10 @@
       caseTabs.forEach(function (tab, i) {
         var active = i === idx;
         tab.setAttribute("aria-pressed", active ? "true" : "false");
-        tab.classList.toggle("border-[#84CFFF]", active);
-        tab.classList.toggle("text-[#84CFFF]", active);
+        tab.classList.toggle("border-inp-sky", active);
+        tab.classList.toggle("text-inp-sky", active);
         tab.classList.toggle("border-transparent", !active);
-        tab.classList.toggle("text-[#DFF1FE]", !active);
+        tab.classList.toggle("text-inp-sky-100", !active);
       });
 
       if (caseImg) {
@@ -266,8 +266,8 @@
         var label = document.createElement("label");
         var isPicked = selectedAnswers[idx] === optIdx;
         label.className =
-          "min-h-[48px] px-4 py-3 rounded-lg border flex items-center gap-3 text-sm font-semibold text-[#0C2949] transition-colors " +
-          (isPicked ? "border-[#095CC3] bg-[#EFF9FF]" : "border-[#CAD5E2] hover:border-[#095CC3]");
+          "min-h-[48px] px-4 py-3 rounded-lg border flex items-center gap-3 text-sm font-semibold text-inp-ink transition-colors " +
+          (isPicked ? "border-inp-blue bg-inp-sky-50" : "border-inp-border-alt hover:border-inp-blue");
 
         var input = document.createElement("input");
         input.type = "radio";
@@ -304,9 +304,9 @@
         var labels = caseOptionsWrap.querySelectorAll("label");
         labels.forEach(function (lbl, i) {
           var active = i === selectedAnswers[activeCaseIdx];
-          lbl.classList.toggle("border-[#095CC3]", active);
-          lbl.classList.toggle("bg-[#EFF9FF]", active);
-          lbl.classList.toggle("border-[#CAD5E2]", !active);
+          lbl.classList.toggle("border-inp-blue", active);
+          lbl.classList.toggle("bg-inp-sky-50", active);
+          lbl.classList.toggle("border-inp-border-alt", !active);
         });
       }
     });

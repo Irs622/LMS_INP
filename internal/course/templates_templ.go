@@ -281,7 +281,7 @@ func catalogPageBody(vm CatalogVM) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"flex flex-col\"><div><h1 class=\"text-4xl sm:text-5xl lg:text-[60px] tracking-tight leading-[1.08]\"><span class=\"font-bold text-[#0C2949]\">Katalog </span> <span class=\"inp-serif font-medium text-[#095CC3]\">kursus</span></h1><p class=\"mt-3 max-w-xl text-sm text-[#305473] leading-6\">Telusuri program pelatihan ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"flex flex-col\"><div><h1 class=\"text-4xl sm:text-5xl lg:text-[60px] tracking-tight leading-[1.08]\"><span class=\"font-bold text-inp-ink\">Katalog </span> <span class=\"inp-serif font-medium text-inp-blue\">kursus</span></h1><p class=\"mt-3 max-w-xl text-sm text-inp-body leading-6\">Telusuri program pelatihan ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -294,7 +294,7 @@ func catalogPageBody(vm CatalogVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " berdasarkan topik, akses peserta, dan sisa kuota.</p></div><form id=\"catalog-filter-form\" method=\"get\" action=\"/courses\" hx-get=\"/courses\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']\" class=\"mt-6 p-2 bg-white rounded-xl border border-[#7A8FA8] focus-within:border-[#095CC3] flex flex-col sm:flex-row sm:items-center gap-2 transition-colors\"><div class=\"flex-1 min-w-0 px-3 flex items-center gap-3\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, " berdasarkan topik, akses peserta, dan sisa kuota.</p></div><form id=\"catalog-filter-form\" method=\"get\" action=\"/courses\" hx-get=\"/courses\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']\" class=\"mt-6 p-2 bg-white rounded-xl border border-inp-border-ui focus-within:border-inp-blue flex flex-col sm:flex-row sm:items-center gap-2 transition-colors\"><div class=\"flex-1 min-w-0 px-3 flex items-center gap-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -315,7 +315,7 @@ func catalogPageBody(vm CatalogVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" placeholder=\"Judul, topik, atau instruktur\" hx-get=\"/courses\" hx-trigger=\"input changed delay:500ms, search\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-replace-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']\" class=\"w-full h-12 px-1 bg-transparent text-base text-[#0C2949] placeholder:text-[#506981] rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#095CC3]\"></div><div class=\"relative sm:w-56 border-t sm:border-t-0 sm:border-l border-[#CAD5E2] pt-2 sm:pt-0 sm:pl-2\"><label for=\"catalog-topic\" class=\"sr-only\">Pilih topik</label> <select id=\"catalog-topic\" name=\"topic\" hx-get=\"/courses\" hx-trigger=\"change\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']\" class=\"w-full min-h-[44px] pl-3 pr-9 py-2 bg-white text-sm font-semibold text-[#0C2949] appearance-none rounded-lg\"><option value=\"\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" placeholder=\"Judul, topik, atau instruktur\" hx-get=\"/courses\" hx-trigger=\"input changed delay:500ms, search\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-replace-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']\" class=\"w-full h-12 px-1 bg-transparent text-base text-inp-ink placeholder:text-inp-muted rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inp-blue\"></div><div class=\"relative sm:w-56 border-t sm:border-t-0 sm:border-l border-inp-border-alt pt-2 sm:pt-0 sm:pl-2\"><label for=\"catalog-topic\" class=\"sr-only\">Pilih topik</label> <select id=\"catalog-topic\" name=\"topic\" hx-get=\"/courses\" hx-trigger=\"change\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']\" class=\"w-full min-h-[44px] pl-3 pr-9 py-2 bg-white text-sm font-semibold text-inp-ink appearance-none rounded-lg\"><option value=\"\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -379,7 +379,7 @@ func catalogPageBody(vm CatalogVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</span></div><button type=\"submit\" class=\"btn btn-primary min-h-[44px] px-5 shrink-0 sm:sr-only\">Cari kursus</button></form></div><div id=\"catalog-error\" role=\"alert\" class=\"hidden mt-4 rounded-xl border border-[#991B1B] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B] flex flex-wrap items-center justify-between gap-3\"><span>Gagal memuat katalog kursus. Periksa koneksi Anda lalu coba kembali.</span> <button type=\"button\" data-catalog-retry class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-[#991B1B] text-xs font-bold text-[#991B1B] hover:bg-[#991B1B] hover:text-white transition-colors\">Muat ulang</button></div><p id=\"catalog-live-status\" class=\"sr-only\" aria-live=\"polite\"></p><div id=\"catalog-results\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</span></div><button type=\"submit\" class=\"btn btn-primary min-h-[44px] px-5 shrink-0 sm:sr-only\">Cari kursus</button></form></div><div id=\"catalog-error\" role=\"alert\" class=\"hidden mt-4 rounded-xl border border-inp-danger bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger flex flex-wrap items-center justify-between gap-3\"><span>Gagal memuat katalog kursus. Periksa koneksi Anda lalu coba kembali.</span> <button type=\"button\" data-catalog-retry class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-inp-danger text-xs font-bold text-inp-danger hover:bg-inp-danger hover:text-white transition-colors\">Muat ulang</button></div><p id=\"catalog-live-status\" class=\"sr-only\" aria-live=\"polite\"></p><div id=\"catalog-results\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -425,7 +425,7 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\"><div class=\"pt-8 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4\"><nav aria-label=\"Filter akses kursus\" class=\"flex items-center gap-6 sm:gap-8\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\"><div class=\"pt-8 border-b border-inp-border flex flex-wrap items-center justify-between gap-4\"><nav aria-label=\"Filter akses kursus\" class=\"flex items-center gap-6 sm:gap-8\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -458,7 +458,7 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</nav><div class=\"flex items-center gap-1.5 py-1\"><label for=\"catalog-sort\" class=\"text-xs text-[#305473]\">Urutkan:</label><div class=\"relative\"><select id=\"catalog-sort\" form=\"catalog-filter-form\" name=\"sort\" hx-get=\"/courses\" hx-trigger=\"change\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience']\" class=\"min-h-[44px] pl-2 pr-7 py-2 bg-transparent text-xs font-bold text-[#0C2949] appearance-none rounded-lg\"><option value=\"recommended\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</nav><div class=\"flex items-center gap-1.5 py-1\"><label for=\"catalog-sort\" class=\"text-xs text-inp-body\">Urutkan:</label><div class=\"relative\"><select id=\"catalog-sort\" form=\"catalog-filter-form\" name=\"sort\" hx-get=\"/courses\" hx-trigger=\"change\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#catalog-loading\" hx-sync=\"#catalog-results:replace\" hx-include=\"#catalog-filter-form, #catalog-results input[name='audience']\" class=\"min-h-[44px] pl-2 pr-7 py-2 bg-transparent text-xs font-bold text-inp-ink appearance-none rounded-lg\"><option value=\"recommended\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -506,25 +506,25 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div></div></div><div class=\"min-h-[56px] py-3 flex flex-wrap items-center justify-between gap-3\"><div class=\"flex items-center gap-3\"><p data-catalog-summary class=\"text-xs text-[#305473] leading-5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div></div></div><div class=\"min-h-[56px] py-3 flex flex-wrap items-center justify-between gap-3\"><div class=\"flex items-center gap-3\"><p data-catalog-summary class=\"text-xs text-inp-body leading-5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var11 string
 		templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(vm.SummaryLine())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 347, Col: 87}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 347, Col: 86}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</p><span id=\"catalog-loading\" class=\"htmx-indicator text-xs text-[#506981]\">Memuat...</span></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</p><span id=\"catalog-loading\" class=\"htmx-indicator text-xs text-inp-muted\">Memuat...</span></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		if vm.HasActiveFilter() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<a href=\"/courses\" data-catalog-reset hx-get=\"/courses\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-sync=\"#catalog-results:replace\" class=\"inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-[#095CC3] hover:underline\">Atur ulang filter</a>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<a href=\"/courses\" data-catalog-reset hx-get=\"/courses\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-sync=\"#catalog-results:replace\" class=\"inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-inp-blue hover:underline\">Atur ulang filter</a>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -534,17 +534,17 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(vm.Result.Items) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"mt-2 bg-white rounded-xl border border-[#7A8FA8] p-8 sm:p-12 flex flex-col items-center text-center gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"mt-2 bg-white rounded-xl border border-inp-border-ui p-8 sm:p-12 flex flex-col items-center text-center gap-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if vm.HasActiveFilter() {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<h2 class=\"text-lg font-bold text-[#0C2949]\">Kursus tidak ditemukan</h2><p class=\"text-sm text-[#305473] max-w-md leading-6\">Tidak ada kursus yang sesuai dengan filter atau kata kunci pencarian Anda saat ini.</p><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-5 mt-1 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors\">Tampilkan Semua Kursus</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "<h2 class=\"text-lg font-bold text-inp-ink\">Kursus tidak ditemukan</h2><p class=\"text-sm text-inp-body max-w-md leading-6\">Tidak ada kursus yang sesuai dengan filter atau kata kunci pencarian Anda saat ini.</p><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-5 mt-1 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors\">Tampilkan Semua Kursus</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<h2 class=\"text-lg font-bold text-[#0C2949]\">Belum ada kursus yang dipublikasikan</h2><p class=\"text-sm text-[#305473] max-w-md leading-6\">Katalog program pelatihan akan tampil di sini setelah dipublikasikan oleh administrator pembelajaran.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<h2 class=\"text-lg font-bold text-inp-ink\">Belum ada kursus yang dipublikasikan</h2><p class=\"text-sm text-inp-body max-w-md leading-6\">Katalog program pelatihan akan tampil di sini setelah dipublikasikan oleh administrator pembelajaran.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -573,7 +573,7 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if vm.TotalPages() > 1 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "  <nav aria-label=\"Navigasi halaman katalog\" class=\"inp-no-js-only mt-10 pt-6 border-t border-[#D8E7F4] flex flex-wrap items-center justify-between gap-3\"><p class=\"text-xs text-[#506981]\">Halaman ")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "  <nav aria-label=\"Navigasi halaman katalog\" class=\"inp-no-js-only mt-10 pt-6 border-t border-inp-border flex flex-wrap items-center justify-between gap-3\"><p class=\"text-xs text-inp-muted\">Halaman ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -630,7 +630,7 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors\">Sebelumnya</a> ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors\">Sebelumnya</a> ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -662,7 +662,7 @@ func CatalogResultsPartial(vm CatalogVM) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors\">Berikutnya</a>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "\" hx-target=\"#catalog-results\" hx-swap=\"innerHTML\" hx-push-url=\"true\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors\">Berikutnya</a>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -762,7 +762,7 @@ func catalogScrollSentinel(vm CatalogVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</div></div><p class=\"inp-js-only mt-6 text-center text-xs text-[#506981]\">Memuat kursus berikutnya saat Anda menggulir ke bawah.</p><div class=\"mt-4 flex justify-center\"><button type=\"button\" hx-get=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</div></div><p class=\"inp-js-only mt-6 text-center text-xs text-inp-muted\">Memuat kursus berikutnya saat Anda menggulir ke bawah.</p><div class=\"mt-4 flex justify-center\"><button type=\"button\" hx-get=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -775,7 +775,7 @@ func catalogScrollSentinel(vm CatalogVM) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" hx-trigger=\"click\" hx-target=\"#catalog-sentinel\" hx-swap=\"outerHTML\" hx-sync=\"#catalog-results:drop\" hx-indicator=\"#catalog-sentinel-loading\" class=\"inp-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors\">Muat lagi</button> <a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "\" hx-trigger=\"click\" hx-target=\"#catalog-sentinel\" hx-swap=\"outerHTML\" hx-sync=\"#catalog-results:drop\" hx-indicator=\"#catalog-sentinel-loading\" class=\"inp-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors\">Muat lagi</button> <a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -788,12 +788,12 @@ func catalogScrollSentinel(vm CatalogVM) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\" class=\"inp-no-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors\">Muat lagi</a></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "\" class=\"inp-no-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-inp-border-ui text-xs font-bold text-inp-ink hover:border-inp-blue hover:text-inp-blue transition-colors\">Muat lagi</a></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 		} else if vm.TotalPages() > 1 || vm.Page > 1 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<div class=\"col-span-full mt-2 pt-6 border-t border-[#D8E7F4] text-center\"><p class=\"text-sm font-semibold text-[#0C2949]\">Semua kursus sudah ditampilkan.</p><p class=\"mt-1 text-xs text-[#506981]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "<div class=\"col-span-full mt-2 pt-6 border-t border-inp-border text-center\"><p class=\"text-sm font-semibold text-inp-ink\">Semua kursus sudah ditampilkan.</p><p class=\"mt-1 text-xs text-inp-muted\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -882,8 +882,8 @@ func catalogTabLink(href, label string, count int, active bool) templ.Component 
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var27 = []any{"inline-flex items-center justify-center gap-2 min-w-[44px] min-h-[48px] px-2 border-b-[3px] text-sm font-bold leading-5 transition-colors",
-				templ.KV("border-[#095CC3] text-[#095CC3]", active),
-				templ.KV("border-transparent text-[#305473] hover:text-[#0C2949]", !active),
+				templ.KV("border-inp-blue text-inp-blue", active),
+				templ.KV("border-transparent text-inp-body hover:text-inp-ink", !active),
 			}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var27...)
 			if templ_7745c5c3_Err != nil {
@@ -937,7 +937,7 @@ func catalogTabLink(href, label string, count int, active bool) templ.Component 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var30 = []any{"text-xs font-medium leading-4", templ.KV("text-[#095CC3]", active), templ.KV("text-[#506981]", !active)}
+			var templ_7745c5c3_Var30 = []any{"text-xs font-medium leading-4", templ.KV("text-inp-blue", active), templ.KV("text-inp-muted", !active)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var30...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -1016,7 +1016,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "\" class=\"inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#095CC3]\"><div class=\"inp-course-thumb relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden\"><img src=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "\" class=\"inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inp-blue\"><div class=\"inp-course-thumb relative w-full h-48 bg-inp-sky-100 rounded-xl overflow-hidden\"><img src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1055,7 +1055,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "\" width=\"400\" height=\"192\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img w-full h-full object-cover\"> <span class=\"absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-[#0C2949] leading-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "\" width=\"400\" height=\"192\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img w-full h-full object-cover\"> <span class=\"absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-inp-ink leading-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1078,20 +1078,20 @@ func catalogCardItem(item CatalogCard) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "</span></div><div class=\"pt-4 flex items-center justify-between gap-3\"><span class=\"text-xs font-semibold text-[#095CC3] leading-5\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "</span></div><div class=\"pt-4 flex items-center justify-between gap-3\"><span class=\"text-xs font-semibold text-inp-blue leading-5\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var38 string
 		templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinStringErrs(item.Topic)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 559, Col: 77}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 559, Col: 76}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var38))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "</span> <span class=\"inline-flex items-center gap-1.5 text-xs font-semibold text-[#305473] leading-5 shrink-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "</span> <span class=\"inline-flex items-center gap-1.5 text-xs font-semibold text-inp-body leading-5 shrink-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1112,7 +1112,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</span></span></div><h2 class=\"pt-2 pb-3 text-xl font-bold text-[#0C2949] group-hover:text-[#095CC3] leading-7 transition-colors\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "</span></span></div><h2 class=\"pt-2 pb-3 text-xl font-bold text-inp-ink group-hover:text-inp-blue leading-7 transition-colors\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1125,7 +1125,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "</h2><p class=\"pb-5 text-sm text-[#305473] leading-6 line-clamp-2\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "</h2><p class=\"pb-5 text-sm text-inp-body leading-6 line-clamp-2\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1145,7 +1145,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "</p><div class=\"mt-auto pt-3 border-t border-[#D8E7F4] flex items-center justify-between gap-3\"><span class=\"text-xs text-[#506981] leading-5 truncate\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "</p><div class=\"mt-auto pt-3 border-t border-inp-border flex items-center justify-between gap-3\"><span class=\"text-xs text-inp-muted leading-5 truncate\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1158,7 +1158,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "</span> <span class=\"inline-flex items-center gap-1.5 text-xs text-[#506981] leading-5 shrink-0\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 86, "</span> <span class=\"inline-flex items-center gap-1.5 text-xs text-inp-muted leading-5 shrink-0\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1366,7 +1366,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "<div class=\"flex flex-col gap-6\"><div><a href=\"/courses\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#506981] hover:text-[#095CC3] transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-4 h-4 shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12.667 8H3.333m0 0L7.333 4m-4 4l4 4\"></path></svg> <span>Kembali ke Katalog Kursus</span></a></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 95, "<div class=\"flex flex-col gap-6\"><div><a href=\"/courses\" class=\"inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-inp-muted hover:text-inp-blue transition-colors\"><svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.6\" class=\"w-4 h-4 shrink-0\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12.667 8H3.333m0 0L7.333 4m-4 4l4 4\"></path></svg> <span>Kembali ke Katalog Kursus</span></a></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1394,7 +1394,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if vm.Course.ThumbnailStorageKey != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "<figure class=\"aspect-[16/9] max-h-80 bg-[#DFF1FE] overflow-hidden border-b border-[#D8E7F4]\"><img src=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 99, "<figure class=\"aspect-[16/9] max-h-80 bg-inp-sky-100 overflow-hidden border-b border-inp-border\"><img src=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1438,20 +1438,20 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<div class=\"p-6 sm:p-8 flex flex-col gap-4\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"inline-flex items-center rounded-md bg-[#DFF1FE] border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#064F95] inp-mono\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 103, "<div class=\"p-6 sm:p-8 flex flex-col gap-4\"><div class=\"flex flex-wrap items-center gap-2\"><span class=\"inline-flex items-center rounded-md bg-inp-sky-100 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-blue-dark inp-mono\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var56 string
 			templ_7745c5c3_Var56, templ_7745c5c3_Err = templ.JoinStringErrs(vm.Course.Code)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 651, Col: 171}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 651, Col: 178}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var56))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "</span> <span class=\"inline-flex items-center rounded-md bg-[#EFF9FF] border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#0C2949]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 104, "</span> <span class=\"inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1464,27 +1464,27 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "</span> <span class=\"inline-flex items-center rounded-md bg-white border border-[#D8E7F4] px-2.5 py-0.5 text-xs font-semibold text-[#506981]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 105, "</span> <span class=\"inline-flex items-center rounded-md bg-white border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-muted\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var58 string
 			templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinStringErrs(enrollmentModeLabel(vm.Course.EnrollmentMode))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 653, Col: 189}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 653, Col: 190}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</span></div><h1 class=\"text-2xl lg:text-3xl font-bold text-[#0C2949] leading-tight\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 106, "</span></div><h1 class=\"text-2xl lg:text-3xl font-bold text-inp-ink leading-tight\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var59 string
 			templ_7745c5c3_Var59, templ_7745c5c3_Err = templ.JoinStringErrs(vm.Course.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 655, Col: 96}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 655, Col: 94}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var59))
 			if templ_7745c5c3_Err != nil {
@@ -1495,14 +1495,14 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if vm.Course.Summary != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "<p class=\"text-base text-[#305473] font-medium leading-7\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 108, "<p class=\"text-base text-inp-body font-medium leading-7\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var60 string
 				templ_7745c5c3_Var60, templ_7745c5c3_Err = templ.JoinStringErrs(vm.Course.Summary)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 657, Col: 85}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 657, Col: 84}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var60))
 				if templ_7745c5c3_Err != nil {
@@ -1514,7 +1514,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				}
 			}
 			if vm.Course.Description != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "<div class=\"text-sm text-[#305473] whitespace-pre-wrap leading-7 border-t border-[#D8E7F4] pt-4\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "<div class=\"text-sm text-inp-body whitespace-pre-wrap leading-7 border-t border-inp-border pt-4\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1532,12 +1532,12 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "</div></section><section class=\"inp-surface p-6 sm:p-8 flex flex-col gap-5\"><div class=\"flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[#D8E7F4]\"><h2 class=\"text-xl font-bold text-[#0C2949]\">Silabus <span class=\"inp-serif font-medium text-[#095CC3]\">Pembelajaran</span></h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 112, "</div></section><section class=\"inp-surface p-6 sm:p-8 flex flex-col gap-5\"><div class=\"flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-inp-border\"><h2 class=\"text-xl font-bold text-inp-ink\">Silabus <span class=\"inp-serif font-medium text-inp-blue\">Pembelajaran</span></h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(vm.Syllabus) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<span class=\"text-xs font-semibold text-[#506981] inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<span class=\"text-xs font-semibold text-inp-muted inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1560,7 +1560,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(vm.Syllabus) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "<p class=\"text-sm text-[#506981]\">Silabus modul belum tersedia.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 116, "<p class=\"text-sm text-inp-muted\">Silabus modul belum tersedia.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1570,27 +1570,27 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				for idx, m := range vm.Syllabus {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div class=\"border border-[#D8E7F4] rounded-xl overflow-hidden\"><div class=\"bg-[#EFF9FF] px-4 py-3 border-b border-[#D8E7F4] flex items-center gap-3\"><span class=\"inp-mono text-xs font-bold text-[#095CC3] shrink-0\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div class=\"border border-inp-border rounded-xl overflow-hidden\"><div class=\"bg-inp-sky-50 px-4 py-3 border-b border-inp-border flex items-center gap-3\"><span class=\"inp-mono text-xs font-bold text-inp-blue shrink-0\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var63 string
 					templ_7745c5c3_Var63, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%02d", idx+1))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 681, Col: 104}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 681, Col: 103}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var63))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "</span><h3 class=\"font-bold text-sm sm:text-base text-[#0C2949]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 119, "</span><h3 class=\"font-bold text-sm sm:text-base text-inp-ink\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var64 string
 					templ_7745c5c3_Var64, templ_7745c5c3_Err = templ.JoinStringErrs(m.Title)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 682, Col: 78}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 682, Col: 76}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var64))
 					if templ_7745c5c3_Err != nil {
@@ -1601,7 +1601,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if len(m.Lessons) > 0 {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 121, "<ul class=\"divide-y divide-[#D8E7F4] text-sm text-[#305473]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 121, "<ul class=\"divide-y divide-inp-border text-sm text-inp-body\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1624,7 +1624,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 								return templ_7745c5c3_Err
 							}
 							if l.IsMandatory {
-								templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "<span class=\"inline-flex items-center rounded-md bg-[#DFF1FE] px-2 py-0.5 text-xs font-semibold text-[#064F95] shrink-0\">Wajib</span>")
+								templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "<span class=\"inline-flex items-center rounded-md bg-inp-sky-100 px-2 py-0.5 text-xs font-semibold text-inp-blue-dark shrink-0\">Wajib</span>")
 								if templ_7745c5c3_Err != nil {
 									return templ_7745c5c3_Err
 								}
@@ -1639,7 +1639,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					} else {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<p class=\"px-4 py-3 text-xs text-[#506981]\">Belum ada pelajaran pada modul ini.</p>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<p class=\"px-4 py-3 text-xs text-inp-muted\">Belum ada pelajaran pada modul ini.</p>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1654,12 +1654,12 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "</section></div><aside class=\"lg:sticky lg:top-24 flex flex-col gap-5\"><div class=\"rounded-2xl bg-[#DFF1FE] border border-[#D8E7F4] p-6 flex flex-col gap-4\"><h2 class=\"text-base font-bold text-[#0C2949]\">Pendaftaran Kursus</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 130, "</section></div><aside class=\"lg:sticky lg:top-24 flex flex-col gap-5\"><div class=\"rounded-2xl bg-inp-sky-100 border border-inp-border p-6 flex flex-col gap-4\"><h2 class=\"text-base font-bold text-inp-ink\">Pendaftaran Kursus</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if p := web.PrincipalFromContext(ctx); p == nil {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, "<p class=\"text-sm text-[#305473] leading-6\">Masuk atau daftar akun terlebih dahulu untuk mengikuti kursus ini.</p><a href=\"/login\" class=\"inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Masuk untuk Mendaftar</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, "<p class=\"text-sm text-inp-body leading-6\">Masuk atau daftar akun terlebih dahulu untuk mengikuti kursus ini.</p><a href=\"/login\" class=\"inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Masuk untuk Mendaftar</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1677,7 +1677,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, "\" class=\"inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Lanjutkan Belajar</a>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 133, "\" class=\"inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Lanjutkan Belajar</a>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1713,7 +1713,7 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				if len(vm.Schedules) > 0 {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "<label class=\"form-control w-full\"><div class=\"label py-1\"><span class=\"label-text text-xs font-semibold text-[#0C2949]\">Pilih Jadwal (Opsional)</span></div><select name=\"schedule_id\" class=\"select select-bordered select-sm w-full min-h-[44px] bg-white\"><option value=\"\">Tanpa jadwal khusus</option> ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "<label class=\"form-control w-full\"><div class=\"label py-1\"><span class=\"label-text text-xs font-semibold text-inp-ink\">Pilih Jadwal (Opsional)</span></div><select name=\"schedule_id\" class=\"select select-bordered select-sm w-full min-h-[44px] bg-white\"><option value=\"\">Tanpa jadwal khusus</option> ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1754,37 +1754,37 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<button type=\"submit\" class=\"inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold transition-colors\">Daftar Sekarang</button></form>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<button type=\"submit\" class=\"inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors\">Daftar Sekarang</button></form>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "<p class=\"text-sm text-[#305473] leading-6\">Pendaftaran kursus ini dikelola oleh administrator INPARTNER.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "<p class=\"text-sm text-inp-body leading-6\">Pendaftaran kursus ini dikelola oleh administrator INPARTNER.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 144, "</div><div class=\"inp-surface p-5 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-[#0C2949]\">Syarat Kelulusan</h2><dl class=\"divide-y divide-[#D8E7F4] text-sm\"><div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-[#305473]\">Materi wajib selesai</dt><dd class=\"font-bold text-[#0C2949]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 144, "</div><div class=\"inp-surface p-5 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-inp-ink\">Syarat Kelulusan</h2><dl class=\"divide-y divide-inp-border text-sm\"><div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-inp-body\">Materi wajib selesai</dt><dd class=\"font-bold text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var71 string
 			templ_7745c5c3_Var71, templ_7745c5c3_Err = templ.JoinStringErrs(boolLabel(vm.Course.RequireMandatoryLessons))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 746, Col: 91}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 746, Col: 89}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var71))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "</dd></div><div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-[#305473]\">Asesmen wajib lulus</dt><dd class=\"font-bold text-[#0C2949]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "</dd></div><div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-inp-body\">Asesmen wajib lulus</dt><dd class=\"font-bold text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var72 string
 			templ_7745c5c3_Var72, templ_7745c5c3_Err = templ.JoinStringErrs(boolLabel(vm.Course.RequireAssessments))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 750, Col: 86}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 750, Col: 84}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var72))
 			if templ_7745c5c3_Err != nil {
@@ -1795,14 +1795,14 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if vm.Course.MinAssessmentScore != nil {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 147, "<div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-[#305473]\">Nilai minimum</dt><dd class=\"font-bold text-[#0C2949] inp-tabular\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 147, "<div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-inp-body\">Nilai minimum</dt><dd class=\"font-bold text-inp-ink inp-tabular\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var73 string
 				templ_7745c5c3_Var73, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%.0f", *vm.Course.MinAssessmentScore))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 755, Col: 110}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 755, Col: 108}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var73))
 				if templ_7745c5c3_Err != nil {
@@ -1813,14 +1813,14 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 149, "<div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-[#305473]\">Kehadiran wajib</dt><dd class=\"font-bold text-[#0C2949]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 149, "<div class=\"py-2 flex items-center justify-between gap-2\"><dt class=\"text-inp-body\">Kehadiran wajib</dt><dd class=\"font-bold text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var74 string
 			templ_7745c5c3_Var74, templ_7745c5c3_Err = templ.JoinStringErrs(boolLabel(vm.Course.RequireAttendance))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 760, Col: 85}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 760, Col: 83}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var74))
 			if templ_7745c5c3_Err != nil {
@@ -1831,12 +1831,12 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(vm.Instructors) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "<div class=\"inp-surface p-5 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-[#0C2949]\">Instruktur</h2><ul class=\"flex flex-col gap-2.5\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 151, "<div class=\"inp-surface p-5 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-inp-ink\">Instruktur</h2><ul class=\"flex flex-col gap-2.5\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				for _, inst := range vm.Instructors {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<li class=\"flex items-center gap-3\"><span class=\"w-8 h-8 rounded-full bg-[#095CC3] text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 152, "<li class=\"flex items-center gap-3\"><span class=\"w-8 h-8 rounded-full bg-inp-blue text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1849,14 +1849,14 @@ func CatalogDetailPage(vm DetailVM) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 153, "</span> <span class=\"text-sm font-semibold text-[#0C2949]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 153, "</span> <span class=\"text-sm font-semibold text-inp-ink\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var76 string
 					templ_7745c5c3_Var76, templ_7745c5c3_Err = templ.JoinStringErrs(inst.FullName)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 774, Col: 76}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 774, Col: 74}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var76))
 					if templ_7745c5c3_Err != nil {
@@ -1915,7 +1915,7 @@ func AdminCoursesPage(vm AdminListVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 157, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Manajemen <span class=\"inp-serif font-medium text-[#095CC3]\">Kursus</span></h1><p class=\"text-sm text-[#305473] mt-1\">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p></div><a href=\"/admin/courses/new\" class=\"btn btn-primary min-h-[44px]\">+ Buat Kursus</a></section><form method=\"get\" action=\"/admin/courses\" hx-get=\"/admin/courses\" hx-target=\"#admin-courses-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#admin-courses-loading\" class=\"inp-surface p-4 flex flex-wrap items-end gap-3\"><label class=\"form-control flex-1 min-w-52\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Cari Kode / Judul</span></div><input type=\"search\" name=\"q\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 157, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"inp-serif font-medium text-inp-blue\">Kursus</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p></div><a href=\"/admin/courses/new\" class=\"btn btn-primary min-h-[44px]\">+ Buat Kursus</a></section><form method=\"get\" action=\"/admin/courses\" hx-get=\"/admin/courses\" hx-target=\"#admin-courses-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#admin-courses-loading\" class=\"inp-surface p-4 flex flex-wrap items-end gap-3\"><label class=\"form-control flex-1 min-w-52\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Cari Kode / Judul</span></div><input type=\"search\" name=\"q\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1998,7 +1998,7 @@ func AdminCoursesPage(vm AdminListVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 172, ">Khusus Internal</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm\">Terapkan</button> <span id=\"admin-courses-loading\" class=\"htmx-indicator text-xs font-semibold text-[#506981]\">Memuat kursus...</span></form><div id=\"admin-courses-table\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 172, ">Khusus Internal</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm\">Terapkan</button> <span id=\"admin-courses-loading\" class=\"htmx-indicator text-xs font-semibold text-inp-muted\">Memuat kursus...</span></form><div id=\"admin-courses-table\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2065,7 +2065,7 @@ func AdminCoursesTablePartial(vm AdminListVM) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(vm.Items) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 178, "<tr><td colspan=\"4\" class=\"text-center py-8 text-[#506981]\">Belum ada kursus.</td></tr>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 178, "<tr><td colspan=\"4\" class=\"text-center py-8 text-inp-muted\">Belum ada kursus.</td></tr>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2084,7 +2084,7 @@ func AdminCoursesTablePartial(vm AdminListVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 180, "</div><div class=\"text-xs text-[#506981] font-mono\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 180, "</div><div class=\"text-xs text-inp-muted font-mono\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2123,7 +2123,7 @@ func AdminCoursesTablePartial(vm AdminListVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 183, "</div><div class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 183, "</div><div class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2305,7 +2305,7 @@ func CreateCoursePage(in SaveInput, errMsg string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 200, "<div class=\"max-w-2xl mx-auto flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4\"><h1 class=\"inp-h1 text-[#0C2949]\">Buat <span class=\"inp-serif font-medium text-[#095CC3]\">Kursus Baru</span></h1><a href=\"/admin/courses\" class=\"btn btn-outline min-h-[44px]\">Kembali</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 200, "<div class=\"max-w-2xl mx-auto flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4\"><h1 class=\"inp-h1 text-inp-ink\">Buat <span class=\"inp-serif font-medium text-inp-blue\">Kursus Baru</span></h1><a href=\"/admin/courses\" class=\"btn btn-outline min-h-[44px]\">Kembali</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2392,20 +2392,20 @@ func EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligib
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 206, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 206, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var100 string
 			templ_7745c5c3_Var100, templ_7745c5c3_Err = templ.JoinStringErrs(c.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 938, Col: 48}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/course/templates.templ`, Line: 938, Col: 46}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var100))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 207, "</h1><p class=\"text-sm text-[#506981] mt-1 font-mono\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 207, "</h1><p class=\"text-sm text-inp-muted mt-1 font-mono\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2499,7 +2499,7 @@ func EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligib
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 216, "<div class=\"grid grid-cols-1 lg:grid-cols-3 gap-6 items-start\"><div class=\"lg:col-span-2 inp-surface p-5 sm:p-6 flex flex-col gap-4\"><h2 class=\"text-base font-bold text-[#0C2949]\">Informasi &amp; Kebijakan Kelulusan</h2><form method=\"post\" action=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 216, "<div class=\"grid grid-cols-1 lg:grid-cols-3 gap-6 items-start\"><div class=\"lg:col-span-2 inp-surface p-5 sm:p-6 flex flex-col gap-4\"><h2 class=\"text-base font-bold text-inp-ink\">Informasi &amp; Kebijakan Kelulusan</h2><form method=\"post\" action=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2564,17 +2564,17 @@ func EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligib
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 222, "\" width=\"224\" height=\"128\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img h-32 w-56 object-cover rounded-lg border border-[#D8E7F4]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 222, "\" width=\"224\" height=\"128\" loading=\"lazy\" decoding=\"async\" class=\"inp-lazy-img h-32 w-56 object-cover rounded-lg border border-inp-border\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 223, "<div class=\"flex justify-end pt-2\"><button type=\"submit\" class=\"btn btn-primary min-h-[44px]\">Simpan Perubahan</button></div></form></div><div class=\"inp-surface p-5 sm:p-6 h-fit flex flex-col gap-4\"><h2 class=\"text-base font-bold text-[#0C2949]\">Instruktur Kursus</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 223, "<div class=\"flex justify-end pt-2\"><button type=\"submit\" class=\"btn btn-primary min-h-[44px]\">Simpan Perubahan</button></div></form></div><div class=\"inp-surface p-5 sm:p-6 h-fit flex flex-col gap-4\"><h2 class=\"text-base font-bold text-inp-ink\">Instruktur Kursus</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(instructors) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "<p class=\"text-xs text-[#506981]\">Belum ada instruktur yang ditugaskan.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 224, "<p class=\"text-xs text-inp-muted\">Belum ada instruktur yang ditugaskan.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2584,7 +2584,7 @@ func EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligib
 					return templ_7745c5c3_Err
 				}
 				for _, inst := range instructors {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 226, "<li class=\"flex items-center justify-between gap-2 border border-[#D8E7F4] rounded-lg px-3 py-2 text-sm\"><div><div class=\"font-medium\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 226, "<li class=\"flex items-center justify-between gap-2 border border-inp-border rounded-lg px-3 py-2 text-sm\"><div><div class=\"font-medium\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -2597,7 +2597,7 @@ func EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligib
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 227, "</div><div class=\"text-xs text-[#506981]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 227, "</div><div class=\"text-xs text-inp-muted\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

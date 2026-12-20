@@ -150,7 +150,7 @@ func verifyMainBand() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<section class=\"bg-white border-b border-[#D8E7F4]\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<section class=\"bg-white border-b border-inp-border\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -199,7 +199,7 @@ func verifyFAQBand() templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section class=\"bg-[#EFF9FF]\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-16\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section class=\"bg-inp-sky-50\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-16\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -233,27 +233,27 @@ func verifyQuickForm(title, subtitle, initialToken string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"rounded-2xl border border-[#D8E7F4] bg-[#EFF9FF] p-6 flex flex-col gap-4\"><div><h2 class=\"text-lg font-bold text-[#0C2949]\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"rounded-2xl border border-inp-border bg-inp-sky-50 p-6 flex flex-col gap-4\"><div><h2 class=\"text-lg font-bold text-inp-ink\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 106, Col: 55}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 106, Col: 53}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</h2><p class=\"mt-1 text-sm text-[#305473] leading-6\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</h2><p class=\"mt-1 text-sm text-inp-body leading-6\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(subtitle)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 107, Col: 62}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 107, Col: 61}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
@@ -272,7 +272,7 @@ func verifyQuickForm(title, subtitle, initialToken string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\"> <label for=\"verify-number-retry\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nomor sertifikat</label> <input id=\"verify-number-retry\" type=\"text\" name=\"number\" required autocomplete=\"off\" value=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\"> <label for=\"verify-number-retry\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nomor sertifikat</label> <input id=\"verify-number-retry\" type=\"text\" name=\"number\" required autocomplete=\"off\" value=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -285,7 +285,7 @@ func verifyQuickForm(title, subtitle, initialToken string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" placeholder=\"Contoh: CERT/2026/0001\" class=\"inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"> <label for=\"verify-name-retry\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nama penerima</label> <input id=\"verify-name-retry\" type=\"text\" name=\"recipient_name\" required autocomplete=\"off\" placeholder=\"Nama lengkap penerima sertifikat\" class=\"w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors w-full\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" placeholder=\"Contoh: CERT/2026/0001\" class=\"inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"> <label for=\"verify-name-retry\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nama penerima</label> <input id=\"verify-name-retry\" type=\"text\" name=\"recipient_name\" required autocomplete=\"off\" placeholder=\"Nama lengkap penerima sertifikat\" class=\"w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors w-full\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -318,7 +318,7 @@ func verifyFAQItem(question, answer string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<details class=\"group\"><summary class=\"list-none cursor-pointer w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors [&::-webkit-details-marker]:hidden\"><span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<details class=\"group\"><summary class=\"list-none cursor-pointer w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-inp-ink hover:text-inp-blue transition-colors [&::-webkit-details-marker]:hidden\"><span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -331,14 +331,14 @@ func verifyFAQItem(question, answer string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-[#0C2949] shrink-0 transition-transform group-open:rotate-180\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div class=\"pb-5 pr-6 max-w-2xl\"><p class=\"text-sm text-[#305473] leading-7\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span> <svg xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-inp-ink shrink-0 transition-transform group-open:rotate-180\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div class=\"pb-5 pr-6 max-w-2xl\"><p class=\"text-sm text-inp-body leading-7\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var11 string
 		templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(answer)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 156, Col: 55}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 156, Col: 54}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 		if templ_7745c5c3_Err != nil {
@@ -455,12 +455,12 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><p class=\"text-xs font-semibold uppercase tracking-wider text-[#064F95]\">Layanan Verifikasi Publik</p><h1 class=\"mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight\">Verifikasi <span class=\"inp-serif font-medium text-[#095CC3]\">sertifikat</span></h1><p class=\"mt-4 max-w-lg text-base text-[#305473] leading-7\">Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><p class=\"text-xs font-semibold uppercase tracking-wider text-inp-blue-dark\">Layanan Verifikasi Publik</p><h1 class=\"mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight\">Verifikasi <span class=\"inp-serif font-medium text-inp-blue\">sertifikat</span></h1><p class=\"mt-4 max-w-lg text-base text-inp-body leading-7\">Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					if errMsg != "" {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<div class=\"mt-5 max-w-[612px] rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]\" role=\"alert\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<div class=\"mt-5 max-w-[612px] rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger\" role=\"alert\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -491,7 +491,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\"> <label for=\"verify-number\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nomor sertifikat</label><div class=\"mt-2 flex flex-col gap-3\"><input id=\"verify-number\" type=\"text\" name=\"number\" required autocomplete=\"off\" value=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\"> <label for=\"verify-number\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nomor sertifikat</label><div class=\"mt-2 flex flex-col gap-3\"><input id=\"verify-number\" type=\"text\" name=\"number\" required autocomplete=\"off\" value=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -504,7 +504,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" placeholder=\"Contoh: CERT/2026/0001\" class=\"inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"> <label for=\"verify-name\" class=\"block text-sm font-semibold text-[#0C2949] leading-5\">Nama penerima (persis seperti tercetak)</label> <input id=\"verify-name\" type=\"text\" name=\"recipient_name\" required autocomplete=\"off\" placeholder=\"Nama lengkap penerima sertifikat\" class=\"flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors shrink-0\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" placeholder=\"Contoh: CERT/2026/0001\" class=\"inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"> <label for=\"verify-name\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Nama penerima (persis seperti tercetak)</label> <input id=\"verify-name\" type=\"text\" name=\"recipient_name\" required autocomplete=\"off\" placeholder=\"Nama lengkap penerima sertifikat\" class=\"flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"> <button type=\"submit\" class=\"inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors shrink-0\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -512,7 +512,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<span>Cek sertifikat</span></button></div><p class=\"mt-2.5 text-xs text-[#506981]\">Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.</p></form><div class=\"mt-9 pt-6 border-t border-[#D8E7F4] grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]\"><div><p class=\"inp-mono text-xs font-bold text-[#095CC3]\">01</p><p class=\"mt-1 text-sm font-bold text-[#0C2949]\">Salin atau pindai QR</p><p class=\"mt-1 text-xs text-[#506981] leading-5\">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p></div><div><p class=\"inp-mono text-xs font-bold text-[#095CC3]\">02</p><p class=\"mt-1 text-sm font-bold text-[#0C2949]\">Periksa status resmi</p><p class=\"mt-1 text-xs text-[#506981] leading-5\">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p></div><div><p class=\"inp-mono text-xs font-bold text-[#095CC3]\">03</p><p class=\"mt-1 text-sm font-bold text-[#0C2949]\">Cocokkan identitas</p><p class=\"mt-1 text-xs text-[#506981] leading-5\">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p></div></div></div><div class=\"lg:col-span-5 bg-[#DFF1FE] rounded-2xl p-6 sm:p-9 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-[#0C2949]\"><div class=\"px-5 py-5 border border-[#C49A55]\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<span>Cek sertifikat</span></button></div><p class=\"mt-2.5 text-xs text-inp-muted\">Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.</p></form><div class=\"mt-9 pt-6 border-t border-inp-border grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]\"><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">01</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Salin atau pindai QR</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p></div><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">02</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Periksa status resmi</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p></div><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">03</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Cocokkan identitas</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p></div></div></div><div class=\"lg:col-span-5 bg-inp-sky-100 rounded-2xl p-6 sm:p-9 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-inp-ink\"><div class=\"px-5 py-5 border border-inp-gold\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -525,20 +525,20 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-[#0C2949]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-inp-ink\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var22 string
 					templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(web.BrandingFromContext(ctx).OrgName)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 281, Col: 100}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 281, Col: 98}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div><p class=\"mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-48 pb-1 border-b-2 border-[#C49A55] text-center\"><span class=\"inp-mono text-xs sm:text-sm text-[#0C2949]\">INP/CERT/2026/00014</span></div><div class=\"mt-5 pt-3 border-t border-[#E4D1B2] flex items-center justify-between gap-4\"><div><p class=\"text-xs text-[#506981]\">Token verifikasi</p><p class=\"mt-1 inp-mono text-xs font-bold text-[#095CC3]\">Area kode &amp; QR</p></div><div class=\"p-1.5 bg-white border border-[#CAD5E2] rounded-md shrink-0\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</span></div><p class=\"mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-inp-ink leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-48 pb-1 border-b-2 border-inp-gold text-center\"><span class=\"inp-mono text-xs sm:text-sm text-inp-ink\">INP/CERT/2026/00014</span></div><div class=\"mt-5 pt-3 border-t border-inp-gold-soft flex items-center justify-between gap-4\"><div><p class=\"text-xs text-inp-muted\">Token verifikasi</p><p class=\"mt-1 inp-mono text-xs font-bold text-inp-blue\">Area kode &amp; QR</p></div><div class=\"p-1.5 bg-white border border-inp-border-alt rounded-md shrink-0\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -546,7 +546,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</div></div></div></div></div><p class=\"mt-5 text-center text-xs sm:text-sm text-[#305473]\">Contoh tampilan sertifikat resmi. Pindai kode QR pada sertifikat digital untuk membuka hasil verifikasi.</p></div></div>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</div></div></div></div></div><p class=\"mt-5 text-center text-xs sm:text-sm text-inp-body\">Contoh tampilan sertifikat resmi. Pindai kode QR pada sertifikat digital untuk membuka hasil verifikasi.</p></div></div>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -568,7 +568,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<div><h2 class=\"text-2xl sm:text-3xl font-bold text-[#0C2949] leading-9\">Pertanyaan umum</h2><div class=\"mt-4 divide-y divide-[#D8E7F4] border-y border-[#D8E7F4]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<div><h2 class=\"text-2xl sm:text-3xl font-bold text-inp-ink leading-9\">Pertanyaan umum</h2><div class=\"mt-4 divide-y divide-inp-border border-y border-inp-border\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -673,7 +673,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 					}
 					ctx = templ.InitializeContext(ctx)
 					if cert == nil {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-7 min-w-0 flex flex-col gap-5\"><div><span class=\"inline-flex items-center rounded-full bg-[#FEF2F2] border border-[#FECACA] px-3 py-1 text-xs font-bold text-[#991B1B]\">Status Verifikasi: Tidak Ditemukan</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-[#0C2949] leading-tight\">Sertifikat Tidak Ditemukan</h1><p class=\"text-sm sm:text-base text-[#305473] leading-7 max-w-xl\">Nomor sertifikat <span class=\"inp-mono text-xs bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 rounded text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-7 min-w-0 flex flex-col gap-5\"><div><span class=\"inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger\">Status Verifikasi: Tidak Ditemukan</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight\">Sertifikat Tidak Ditemukan</h1><p class=\"text-sm sm:text-base text-inp-body leading-7 max-w-xl\">Nomor sertifikat <span class=\"inp-mono text-xs bg-inp-sky-50 border border-inp-border px-2 py-0.5 rounded text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -712,20 +712,20 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					} else if cert.Status == "revoked" {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-7 min-w-0 flex flex-col gap-5\"><div class=\"flex flex-wrap items-center gap-3\"><span class=\"inline-flex items-center rounded-full bg-[#FEF2F2] border border-[#FECACA] px-3 py-1 text-xs font-bold text-[#991B1B]\">DICABUT (REVOKED)</span> <span class=\"inp-mono text-xs font-semibold text-[#305473]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-7 min-w-0 flex flex-col gap-5\"><div class=\"flex flex-wrap items-center gap-3\"><span class=\"inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger\">DICABUT (REVOKED)</span> <span class=\"inp-mono text-xs font-semibold text-inp-body\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var30 string
 						templ_7745c5c3_Var30, templ_7745c5c3_Err = templ.JoinStringErrs(cert.CertificateNumber)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 364, Col: 92}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 364, Col: 91}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var30))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-[#0C2949] leading-tight\">Sertifikat Ini Telah Dicabut</h1><div class=\"rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-sm text-[#991B1B]\" role=\"alert\">Alasan pencabutan: ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight\">Sertifikat Ini Telah Dicabut</h1><div class=\"rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3.5 text-sm text-inp-danger\" role=\"alert\">Alasan pencabutan: ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -738,40 +738,40 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</div><dl class=\"divide-y divide-[#D8E7F4] border-y border-[#D8E7F4] text-sm\"><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Penerima</dt><dd class=\"sm:col-span-2 font-semibold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</div><dl class=\"divide-y divide-inp-border border-y border-inp-border text-sm\"><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Penerima</dt><dd class=\"sm:col-span-2 font-semibold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var32 string
 						templ_7745c5c3_Var32, templ_7745c5c3_Err = templ.JoinStringErrs(cert.RecipientNameSnapshot)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 375, Col: 92}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 375, Col: 90}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var32))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Program Pelatihan</dt><dd class=\"sm:col-span-2 font-semibold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Program Pelatihan</dt><dd class=\"sm:col-span-2 font-semibold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var33 string
 						templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(cert.CourseTitleSnapshot)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 379, Col: 90}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 379, Col: 88}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Tanggal Terbit</dt><dd class=\"sm:col-span-2 text-[#305473]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Tanggal Terbit</dt><dd class=\"sm:col-span-2 text-inp-body\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var34 string
 						templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(FormatDateID(cert.IssuedAt))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 383, Col: 79}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 383, Col: 78}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
 						if templ_7745c5c3_Err != nil {
@@ -782,14 +782,14 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 							return templ_7745c5c3_Err
 						}
 						if cert.RevokedAt != nil {
-							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Tanggal Dicabut</dt><dd class=\"sm:col-span-2 text-[#305473]\">")
+							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "<div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Tanggal Dicabut</dt><dd class=\"sm:col-span-2 text-inp-body\">")
 							if templ_7745c5c3_Err != nil {
 								return templ_7745c5c3_Err
 							}
 							var templ_7745c5c3_Var35 string
 							templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(FormatDateID(*cert.RevokedAt))
 							if templ_7745c5c3_Err != nil {
-								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 388, Col: 82}
+								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 388, Col: 81}
 							}
 							_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
 							if templ_7745c5c3_Err != nil {
@@ -813,20 +813,20 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					} else {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start\"><div class=\"lg:col-span-6 min-w-0 flex flex-col gap-5\"><div class=\"flex flex-wrap items-center gap-3\"><span class=\"inp-pop inline-flex items-center rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-3 py-1 text-xs font-bold text-[#14532D]\">SAH / VALID</span> <span class=\"inp-mono text-xs font-semibold text-[#305473]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start\"><div class=\"lg:col-span-6 min-w-0 flex flex-col gap-5\"><div class=\"flex flex-wrap items-center gap-3\"><span class=\"inp-pop inline-flex items-center rounded-full bg-inp-success-bg border border-inp-success-border px-3 py-1 text-xs font-bold text-inp-success\">SAH / VALID</span> <span class=\"inp-mono text-xs font-semibold text-inp-body\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var36 string
 						templ_7745c5c3_Var36, templ_7745c5c3_Err = templ.JoinStringErrs(cert.CertificateNumber)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 404, Col: 92}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 404, Col: 91}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var36))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-[#0C2949] leading-tight\">Sertifikat Resmi <span class=\"inp-serif font-medium text-[#095CC3]\">Terverifikasi</span></h1><p class=\"text-sm sm:text-base text-[#305473] leading-6\">Dokumen ini tercatat secara resmi dan masih berlaku pada sistem ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight\">Sertifikat Resmi <span class=\"inp-serif font-medium text-inp-blue\">Terverifikasi</span></h1><p class=\"text-sm sm:text-base text-inp-body leading-6\">Dokumen ini tercatat secara resmi dan masih berlaku pada sistem ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -839,14 +839,14 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, ".</p><dl class=\"divide-y divide-[#D8E7F4] border-y border-[#D8E7F4] text-sm\"><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Nama Penerima</dt><dd class=\"sm:col-span-2 font-bold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, ".</p><dl class=\"divide-y divide-inp-border border-y border-inp-border text-sm\"><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Nama Penerima</dt><dd class=\"sm:col-span-2 font-bold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var38 string
 						templ_7745c5c3_Var38, templ_7745c5c3_Err = templ.JoinStringErrs(cert.RecipientNameSnapshot)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 415, Col: 88}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 415, Col: 86}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var38))
 						if templ_7745c5c3_Err != nil {
@@ -857,14 +857,14 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 							return templ_7745c5c3_Err
 						}
 						if cert.RecipientOrgSnapshot != "" {
-							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Organisasi / Instansi</dt><dd class=\"sm:col-span-2 font-medium text-[#305473]\">")
+							templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Organisasi / Instansi</dt><dd class=\"sm:col-span-2 font-medium text-inp-body\">")
 							if templ_7745c5c3_Err != nil {
 								return templ_7745c5c3_Err
 							}
 							var templ_7745c5c3_Var39 string
 							templ_7745c5c3_Var39, templ_7745c5c3_Err = templ.JoinStringErrs(cert.RecipientOrgSnapshot)
 							if templ_7745c5c3_Err != nil {
-								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 420, Col: 90}
+								return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 420, Col: 89}
 							}
 							_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var39))
 							if templ_7745c5c3_Err != nil {
@@ -875,59 +875,59 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 								return templ_7745c5c3_Err
 							}
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Program Pelatihan</dt><dd class=\"sm:col-span-2 font-semibold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "<div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Program Pelatihan</dt><dd class=\"sm:col-span-2 font-semibold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var40 string
 						templ_7745c5c3_Var40, templ_7745c5c3_Err = templ.JoinStringErrs(cert.CourseTitleSnapshot)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 425, Col: 90}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 425, Col: 88}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var40))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Nomor Sertifikat</dt><dd class=\"sm:col-span-2 inp-mono font-semibold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Nomor Sertifikat</dt><dd class=\"sm:col-span-2 inp-mono font-semibold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var41 string
 						templ_7745c5c3_Var41, templ_7745c5c3_Err = templ.JoinStringErrs(cert.CertificateNumber)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 429, Col: 97}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 429, Col: 95}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var41))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Tanggal Terbit</dt><dd class=\"sm:col-span-2 text-[#305473]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Tanggal Terbit</dt><dd class=\"sm:col-span-2 text-inp-body\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var42 string
 						templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(FormatDateID(cert.IssuedAt))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 433, Col: 79}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 433, Col: 78}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-[#506981]\">Pejabat Penandatangan</dt><dd class=\"sm:col-span-2 text-[#305473]\"><span class=\"block font-semibold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "</dd></div><div class=\"py-3 grid grid-cols-1 sm:grid-cols-3 gap-1\"><dt class=\"text-inp-muted\">Pejabat Penandatangan</dt><dd class=\"sm:col-span-2 text-inp-body\"><span class=\"block font-semibold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var43 string
 						templ_7745c5c3_Var43, templ_7745c5c3_Err = templ.JoinStringErrs(cert.SignatoryNameSnapshot)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 438, Col: 87}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 438, Col: 85}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var43))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</span> <span class=\"block text-xs text-[#506981]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</span> <span class=\"block text-xs text-inp-muted\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -940,7 +940,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "</span></dd></div></dl><div class=\"flex flex-wrap items-center gap-3 pt-1\"><a href=\"/verify\" class=\"btn btn-outline min-h-[44px]\">Verifikasi Sertifikat Lain</a> <a href=\"/courses\" class=\"btn btn-ghost text-[#095CC3] min-h-[44px]\">Lihat Katalog Kursus</a></div></div><div class=\"lg:col-span-6 bg-[#DFF1FE] rounded-2xl p-6 sm:p-10 flex flex-col items-center\"><div class=\"w-full max-w-md bg-white p-2.5 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1.5 border-2 border-[#0C2949]\"><div class=\"px-6 py-7 border border-[#C49A55] text-center\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "</span></dd></div></dl><div class=\"flex flex-wrap items-center gap-3 pt-1\"><a href=\"/verify\" class=\"btn btn-outline min-h-[44px]\">Verifikasi Sertifikat Lain</a> <a href=\"/courses\" class=\"btn btn-ghost text-inp-blue min-h-[44px]\">Lihat Katalog Kursus</a></div></div><div class=\"lg:col-span-6 bg-inp-sky-100 rounded-2xl p-6 sm:p-10 flex flex-col items-center\"><div class=\"w-full max-w-md bg-white p-2.5 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1.5 border-2 border-inp-ink\"><div class=\"px-6 py-7 border border-inp-gold text-center\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -953,33 +953,33 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var46 string
 						templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(web.BrandingFromContext(ctx).OrgName)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 455, Col: 101}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 455, Col: 99}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</span></div><p class=\"mt-5 inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-52 pb-1 border-b-2 border-[#C49A55]\"><span class=\"inp-mono text-xs text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "</span></div><p class=\"mt-5 inp-cert-serif text-2xl sm:text-3xl text-inp-ink leading-9\">Sertifikat Penyelesaian</p><div class=\"mt-2 mx-auto w-52 pb-1 border-b-2 border-inp-gold\"><span class=\"inp-mono text-xs text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var47 string
 						templ_7745c5c3_Var47, templ_7745c5c3_Err = templ.JoinStringErrs(cert.CertificateNumber)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 461, Col: 81}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 461, Col: 79}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var47))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "</span></div><p class=\"mt-6 text-xs text-[#506981]\">Diberikan kepada</p><p class=\"mt-1 text-xl sm:text-2xl font-bold text-[#0C2949] break-words\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "</span></div><p class=\"mt-6 text-xs text-inp-muted\">Diberikan kepada</p><p class=\"mt-1 text-xl sm:text-2xl font-bold text-inp-ink break-words\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -992,7 +992,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</p><p class=\"mt-4 text-xs text-[#506981]\">Atas keberhasilan menyelesaikan program</p><p class=\"mt-1 text-sm sm:text-base font-semibold text-[#095CC3] break-words\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "</p><p class=\"mt-4 text-xs text-inp-muted\">Atas keberhasilan menyelesaikan program</p><p class=\"mt-1 text-sm sm:text-base font-semibold text-inp-blue break-words\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1005,33 +1005,33 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</p><div class=\"mt-6 pt-4 border-t border-[#E4D1B2] grid grid-cols-1 sm:grid-cols-2 gap-4 text-left\"><div><p class=\"text-xs text-[#506981]\">Tanggal Terbit</p><p class=\"mt-0.5 text-xs font-semibold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</p><div class=\"mt-6 pt-4 border-t border-inp-gold-soft grid grid-cols-1 sm:grid-cols-2 gap-4 text-left\"><div><p class=\"text-xs text-inp-muted\">Tanggal Terbit</p><p class=\"mt-0.5 text-xs font-semibold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var50 string
 						templ_7745c5c3_Var50, templ_7745c5c3_Err = templ.JoinStringErrs(FormatDateID(cert.IssuedAt))
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 474, Col: 96}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 474, Col: 94}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var50))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "</p></div><div class=\"sm:text-right\"><p class=\"text-xs font-bold text-[#0C2949]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "</p></div><div class=\"sm:text-right\"><p class=\"text-xs font-bold text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var51 string
 						templ_7745c5c3_Var51, templ_7745c5c3_Err = templ.JoinStringErrs(cert.SignatoryNameSnapshot)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 477, Col: 84}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 477, Col: 82}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var51))
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "</p><p class=\"mt-0.5 text-xs text-[#506981]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "</p><p class=\"mt-0.5 text-xs text-inp-muted\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1044,7 +1044,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "</p></div></div></div></div></div><p class=\"mt-5 text-center text-xs sm:text-sm text-[#305473]\">Pratinjau ringkasan dokumen sertifikat resmi yang terverifikasi.</p></div></div>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "</p></div></div></div></div></div><p class=\"mt-5 text-center text-xs sm:text-sm text-inp-body\">Pratinjau ringkasan dokumen sertifikat resmi yang terverifikasi.</p></div></div>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1100,12 +1100,12 @@ func MyCertificatesPage(items []Certificate) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Sertifikat <span class=\"inp-serif font-medium text-[#095CC3]\">Saya</span></h1><p class=\"text-sm text-[#305473] mt-1\">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p></div><a href=\"/my-courses\" class=\"btn btn-outline min-h-[44px]\">Kursus Saya</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Sertifikat <span class=\"inp-serif font-medium text-inp-blue\">Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p></div><a href=\"/my-courses\" class=\"btn btn-outline min-h-[44px]\">Kursus Saya</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(items) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<div class=\"inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3\"><h2 class=\"text-base font-bold text-[#0C2949]\">Belum ada sertifikat terbit</h2><p class=\"text-sm text-[#305473] max-w-md\">Sertifikat akan muncul otomatis di halaman ini setelah seluruh persyaratan kelulusan kursus terpenuhi.</p><a href=\"/my-progress\" class=\"btn btn-primary min-h-[44px] mt-1\">Lihat Progres Belajar</a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "<div class=\"inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3\"><h2 class=\"text-base font-bold text-inp-ink\">Belum ada sertifikat terbit</h2><p class=\"text-sm text-inp-body max-w-md\">Sertifikat akan muncul otomatis di halaman ini setelah seluruh persyaratan kelulusan kursus terpenuhi.</p><a href=\"/my-progress\" class=\"btn btn-primary min-h-[44px] mt-1\">Lihat Progres Belajar</a></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1123,7 +1123,7 @@ func MyCertificatesPage(items []Certificate) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						var templ_7745c5c3_Var55 = []any{"inp-surface p-5 flex flex-col gap-3", templ.KV("border-t-2 border-t-[#C49A55]", c.Status == "active")}
+						var templ_7745c5c3_Var55 = []any{"inp-surface p-5 flex flex-col gap-3", templ.KV("border-t-2 border-t-inp-gold", c.Status == "active")}
 						templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var55...)
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
@@ -1151,14 +1151,14 @@ func MyCertificatesPage(items []Certificate) templ.Component {
 						}
 						templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "><div class=\"flex items-center justify-between gap-2\"><span class=\"font-mono text-xs text-[#305473] font-semibold\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 75, "><div class=\"flex items-center justify-between gap-2\"><span class=\"font-mono text-xs text-inp-body font-semibold\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var57 string
 					templ_7745c5c3_Var57, templ_7745c5c3_Err = templ.JoinStringErrs(c.CertificateNumber)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 517, Col: 90}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 517, Col: 89}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var57))
 					if templ_7745c5c3_Err != nil {
@@ -1179,20 +1179,20 @@ func MyCertificatesPage(items []Certificate) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "</div><h2 class=\"text-base font-bold text-[#0C2949]\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 79, "</div><h2 class=\"text-base font-bold text-inp-ink\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 					var templ_7745c5c3_Var58 string
 					templ_7745c5c3_Var58, templ_7745c5c3_Err = templ.JoinStringErrs(c.CourseTitleSnapshot)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 524, Col: 77}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 524, Col: 75}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var58))
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "</h2><p class=\"text-xs text-[#506981]\">Diterbitkan: ")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 80, "</h2><p class=\"text-xs text-inp-muted\">Diterbitkan: ")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1210,14 +1210,14 @@ func MyCertificatesPage(items []Certificate) templ.Component {
 						return templ_7745c5c3_Err
 					}
 					if c.Status == "revoked" && c.RevocationReason != "" {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<p class=\"text-xs text-[#991B1B]\">Alasan dicabut: ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 82, "<p class=\"text-xs text-inp-danger\">Alasan dicabut: ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
 						var templ_7745c5c3_Var60 string
 						templ_7745c5c3_Var60, templ_7745c5c3_Err = templ.JoinStringErrs(c.RevocationReason)
 						if templ_7745c5c3_Err != nil {
-							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 527, Col: 78}
+							return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 527, Col: 79}
 						}
 						_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var60))
 						if templ_7745c5c3_Err != nil {
@@ -1228,7 +1228,7 @@ func MyCertificatesPage(items []Certificate) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "<div class=\"flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#D8E7F4] mt-auto\"><a href=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 84, "<div class=\"flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-inp-border mt-auto\"><a href=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1324,20 +1324,20 @@ func CourseCertificatesPage(c course.Course, items []Certificate) templ.Componen
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-[#0C2949]\">Sertifikat Terbit: ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 92, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Sertifikat Terbit: ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var65 string
 			templ_7745c5c3_Var65, templ_7745c5c3_Err = templ.JoinStringErrs(c.Title)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 552, Col: 67}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/certificate/templates.templ`, Line: 552, Col: 65}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var65))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "</h1><p class=\"text-sm text-[#506981] mt-1 font-mono\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 93, "</h1><p class=\"text-sm text-inp-muted mt-1 font-mono\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1368,7 +1368,7 @@ func CourseCertificatesPage(c course.Course, items []Certificate) templ.Componen
 				return templ_7745c5c3_Err
 			}
 			if len(items) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "<tr><td colspan=\"5\" class=\"text-center py-8 text-[#506981]\">Belum ada sertifikat yang diterbitkan untuk kursus ini.</td></tr>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 96, "<tr><td colspan=\"5\" class=\"text-center py-8 text-inp-muted\">Belum ada sertifikat yang diterbitkan untuk kursus ini.</td></tr>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1405,7 +1405,7 @@ func CourseCertificatesPage(c course.Course, items []Certificate) templ.Componen
 						return templ_7745c5c3_Err
 					}
 					if cert.RecipientOrgSnapshot != "" {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<div class=\"text-xs text-[#506981]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 100, "<div class=\"text-xs text-inp-muted\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1526,7 +1526,7 @@ func AdminCertificatesPage(vm AdminCertificatesVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6\"><h1 class=\"inp-h1 text-[#0C2949]\">Manajemen <span class=\"inp-serif font-medium text-[#095CC3]\">Sertifikat</span></h1><p class=\"text-sm text-[#305473] mt-1\">Kelola sertifikat otomatis, terbitkan manual untuk enrollment selesai, retry PDF gagal, dan pencabutan sertifikat.</p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 110, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header p-5 sm:p-6\"><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"inp-serif font-medium text-inp-blue\">Sertifikat</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola sertifikat otomatis, terbitkan manual untuk enrollment selesai, retry PDF gagal, dan pencabutan sertifikat.</p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1569,7 +1569,7 @@ func AdminCertificatesPage(vm AdminCertificatesVM) templ.Component {
 				}
 			}
 			if len(vm.Eligible) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "<div class=\"inp-surface p-5 sm:p-6 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-[#0C2949]\">Terbitkan Sertifikat Manual (Enrollment Selesai)</h2><form method=\"post\" action=\"/admin/certificates/issue\" class=\"flex flex-wrap gap-3 items-end\"><input type=\"hidden\" name=\"csrf_token\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "<div class=\"inp-surface p-5 sm:p-6 flex flex-col gap-3\"><h2 class=\"text-base font-bold text-inp-ink\">Terbitkan Sertifikat Manual (Enrollment Selesai)</h2><form method=\"post\" action=\"/admin/certificates/issue\" class=\"flex flex-wrap gap-3 items-end\"><input type=\"hidden\" name=\"csrf_token\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1732,7 +1732,7 @@ func AdminCertificatesPage(vm AdminCertificatesVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 138, ">Gagal</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm\">Terapkan</button> <span id=\"cert-loading\" class=\"htmx-indicator text-xs font-semibold text-[#506981]\">Memuat sertifikat...</span></form><div id=\"certificates-table\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 138, ">Gagal</option></select></label> <button type=\"submit\" class=\"btn btn-primary btn-sm\">Terapkan</button> <span id=\"cert-loading\" class=\"htmx-indicator text-xs font-semibold text-inp-muted\">Memuat sertifikat...</span></form><div id=\"certificates-table\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1776,7 +1776,7 @@ func AdminCertificatesTablePartial(vm AdminCertificatesVM) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(vm.Items) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "<tr><td colspan=\"5\" class=\"text-center py-8 text-[#506981]\">Belum ada data sertifikat.</td></tr>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "<tr><td colspan=\"5\" class=\"text-center py-8 text-inp-muted\">Belum ada data sertifikat.</td></tr>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1795,7 +1795,7 @@ func AdminCertificatesTablePartial(vm AdminCertificatesVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "</div><div class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 143, "</div><div class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1821,7 +1821,7 @@ func AdminCertificatesTablePartial(vm AdminCertificatesVM) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "</div><div class=\"text-xs text-[#506981]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 145, "</div><div class=\"text-xs text-inp-muted\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -2074,7 +2074,7 @@ func AdminCertificatesTablePartial(vm AdminCertificatesVM) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if vm.TotalPages() > 1 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "<div class=\"flex items-center justify-between text-xs text-[#506981]\"><span>Menampilkan halaman ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 173, "<div class=\"flex items-center justify-between text-xs text-inp-muted\"><span>Menampilkan halaman ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
