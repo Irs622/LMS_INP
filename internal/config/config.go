@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/joho/godotenv"
 )
@@ -63,13 +64,13 @@ func Load() (Config, error) {
 // LoadFromEnv parses and validates Config using the provided lookup function.
 func LoadFromEnv(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		AppEnv:            envOrDefault(getenv, "APP_ENV", "development"),
-		AppAddr:           envOrDefault(getenv, "APP_ADDR", "127.0.0.1:8080"),
-		BaseURL:           strings.TrimRight(envOrDefault(getenv, "APP_BASE_URL", "http://127.0.0.1:8080"), "/"),
-		DatabaseURL:       strings.TrimSpace(getenv("DATABASE_URL")),
-		StorageDir:        envOrDefault(getenv, "STORAGE_DIR", "./storage"),
-		SessionCookieName: envOrDefault(getenv, "SESSION_COOKIE_NAME", "inpartner_session"),
-		LogLevel:          strings.ToLower(envOrDefault(getenv, "LOG_LEVEL", "info")),
+		AppEnv:                      envOrDefault(getenv, "APP_ENV", "development"),
+		AppAddr:                     envOrDefault(getenv, "APP_ADDR", "127.0.0.1:8080"),
+		BaseURL:                     strings.TrimRight(envOrDefault(getenv, "APP_BASE_URL", "http://127.0.0.1:8080"), "/"),
+		DatabaseURL:                 strings.TrimSpace(getenv("DATABASE_URL")),
+		StorageDir:                  envOrDefault(getenv, "STORAGE_DIR", "./storage"),
+		SessionCookieName:           envOrDefault(getenv, "SESSION_COOKIE_NAME", "inpartner_session"),
+		LogLevel:                    strings.ToLower(envOrDefault(getenv, "LOG_LEVEL", "info")),
 		SeedAdminEmail:              strings.ToLower(strings.TrimSpace(getenv("SEED_ADMIN_EMAIL"))),
 		SeedAdminName:               strings.TrimSpace(getenv("SEED_ADMIN_NAME")),
 		SeedAdminPassword:           getenv("SEED_ADMIN_PASSWORD"),
@@ -134,6 +135,86 @@ func (c Config) Validate() error {
 	if c.IsProduction() && !strings.HasPrefix(c.BaseURL, "https://") {
 		return fmt.Errorf("APP_BASE_URL must start with https:// in production (got %q)", c.BaseURL)
 	}
+	if c.IsProduction() {
+		// Refuse to boot production with example/placeholder credentials
+		// copied verbatim from .env.example or deploy/env/*.example.
+		if isPlaceholderCredential(c.DatabaseURL) {
+			return errors.New("DATABASE_URL still contains a placeholder credential; set a real database password in production")
+		}
+		seedPasswords := []struct {
+			envName  string
+			password string
+		}{
+			{"SEED_ADMIN_PASSWORD", c.SeedAdminPassword},
+			{"SEED_LEARNING_ADMIN_PASSWORD", c.SeedLearningAdminPassword},
+			{"SEED_INSTRUCTOR_PASSWORD", c.SeedInstructorPassword},
+			{"SEED_LEARNER_PASSWORD", c.SeedLearnerPassword},
+			{"SEED_EXTERNAL_LEARNER_PASSWORD", c.SeedExternalLearnerPassword},
+		}
+		for _, sp := range seedPasswords {
+			if sp.password != "" && isPlaceholderCredential(sp.password) {
+				return fmt.Errorf("%s still contains a placeholder/example value; set a real password in production", sp.envName)
+			}
+		}
+	}
+	return nil
+}
+
+// placeholderMarkers are substrings that identify example credentials from
+// .env.example and deploy/env/production.env.example.
+var placeholderMarkers = []string{
+	"CHANGE_ME",
+	"inpartner_dev_password",
+	"ChangeMe123!",
+	"LearningAdmin123!",
+	"Instructor123!",
+	"Learner123!",
+	"Eksternal123!",
+}
+
+func isPlaceholderCredential(value string) bool {
+	for _, marker := range placeholderMarkers {
+		if strings.Contains(value, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// isHardPlaceholderCredential matches the CHANGE_ME-style placeholders from the
+// production example; these are never valid in any environment. Known
+// development example passwords are only rejected in production, so the
+// documented local seed flow keeps working.
+func isHardPlaceholderCredential(value string) bool {
+	return strings.Contains(value, "CHANGE_ME")
+}
+
+// validateSeedPassword enforces seed-password rules: placeholder values are
+// always rejected, and in production every seed password (super_admin above
+// all) must be at least 12 characters with upper, lower, digit, and symbol.
+func validateSeedPassword(envPrefix, password string, production bool) error {
+	if isHardPlaceholderCredential(password) || (production && isPlaceholderCredential(password)) {
+		return fmt.Errorf("%s_PASSWORD still contains a placeholder/example value; set a real password", envPrefix)
+	}
+	if !production {
+		return nil
+	}
+	var hasUpper, hasLower, hasDigit, hasSymbol bool
+	for _, r := range password {
+		switch {
+		case unicode.IsUpper(r):
+			hasUpper = true
+		case unicode.IsLower(r):
+			hasLower = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		default:
+			hasSymbol = true
+		}
+	}
+	if len([]rune(password)) < 12 || !hasUpper || !hasLower || !hasDigit || !hasSymbol {
+		return fmt.Errorf("%s_PASSWORD is too weak for production: use at least 12 characters with upper, lower, digit, and symbol", envPrefix)
+	}
 	return nil
 }
 
@@ -146,6 +227,9 @@ func (c Config) IsProduction() bool {
 func (c Config) SeedAccounts() ([]SeedAccount, error) {
 	if c.SeedAdminEmail == "" || c.SeedAdminName == "" || c.SeedAdminPassword == "" {
 		return nil, errors.New("SEED_ADMIN_EMAIL, SEED_ADMIN_NAME, and SEED_ADMIN_PASSWORD are required")
+	}
+	if err := validateSeedPassword("SEED_ADMIN", c.SeedAdminPassword, c.IsProduction()); err != nil {
+		return nil, err
 	}
 
 	accounts := []SeedAccount{
@@ -217,6 +301,9 @@ func (c Config) SeedAccounts() ([]SeedAccount, error) {
 		}
 		if opt.email == "" || opt.name == "" || opt.password == "" {
 			return nil, fmt.Errorf("%s_EMAIL, %s_NAME, and %s_PASSWORD must all be set together", opt.prefix, opt.prefix, opt.prefix)
+		}
+		if err := validateSeedPassword(opt.prefix, opt.password, c.IsProduction()); err != nil {
+			return nil, err
 		}
 		accounts = append(accounts, SeedAccount{
 			Role:             opt.role,

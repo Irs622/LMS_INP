@@ -222,3 +222,69 @@ func TestConfig_SeedAccounts(t *testing.T) {
 		}
 	})
 }
+
+func TestConfig_ProductionRejectsPlaceholderCredentials(t *testing.T) {
+	base := map[string]string{
+		"APP_ENV":      "production",
+		"APP_BASE_URL": "https://lms.inpartner.co.id",
+		"DATABASE_URL": "postgres://inpartner:CHANGE_ME_STRONG_DB_VALUE@127.0.0.1:5432/inpartner_lms?sslmode=disable",
+	}
+	if _, err := LoadFromEnv(func(k string) string { return base[k] }); err == nil {
+		t.Fatal("expected placeholder DATABASE_URL credential to be rejected in production")
+	}
+
+	base["DATABASE_URL"] = "postgres://inpartner:S3cureDbPass!2026@127.0.0.1:5432/inpartner_lms?sslmode=disable"
+	base["SEED_ADMIN_PASSWORD"] = "CHANGE_ME_ON_FIRST_SEED"
+	if _, err := LoadFromEnv(func(k string) string { return base[k] }); err == nil {
+		t.Fatal("expected placeholder SEED_ADMIN_PASSWORD to be rejected in production")
+	}
+}
+
+func TestConfig_SeedPasswordStrengthProduction(t *testing.T) {
+	mkEnv := func(adminPassword string) map[string]string {
+		return map[string]string{
+			"APP_ENV":             "production",
+			"APP_BASE_URL":        "https://lms.inpartner.co.id",
+			"DATABASE_URL":        "postgres://inpartner:S3cureDbPass!2026@127.0.0.1:5432/inpartner_lms?sslmode=disable",
+			"SEED_ADMIN_EMAIL":    "admin@inpartner.co.id",
+			"SEED_ADMIN_NAME":     "Super Admin",
+			"SEED_ADMIN_PASSWORD": adminPassword,
+		}
+	}
+	for _, weak := range []string{"short", "alllowercase12", "NoDigitsHere!!", "NoSymbol12345", "ChangeMe123!"} {
+		env := mkEnv(weak)
+		cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+		if err != nil {
+			// Placeholder rejection at Load time is also acceptable.
+			continue
+		}
+		if _, err := cfg.SeedAccounts(); err == nil {
+			t.Fatalf("expected weak/placeholder production seed password %q to be rejected", weak)
+		}
+	}
+
+	env := mkEnv("Str0ng!SeedPass2026")
+	cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("LoadFromEnv strong password: %v", err)
+	}
+	if _, err := cfg.SeedAccounts(); err != nil {
+		t.Fatalf("expected strong production seed password to be accepted: %v", err)
+	}
+}
+
+func TestConfig_SeedPlaceholderRejectedInDevelopment(t *testing.T) {
+	env := map[string]string{
+		"DATABASE_URL":        "postgres://u:p@127.0.0.1:5432/db",
+		"SEED_ADMIN_EMAIL":    "admin@inpartner.co.id",
+		"SEED_ADMIN_NAME":     "Super Admin",
+		"SEED_ADMIN_PASSWORD": "CHANGE_ME_ON_FIRST_SEED",
+	}
+	cfg, err := LoadFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("LoadFromEnv: %v", err)
+	}
+	if _, err := cfg.SeedAccounts(); err == nil {
+		t.Fatal("expected CHANGE_ME placeholder seed password to be rejected even in development")
+	}
+}
