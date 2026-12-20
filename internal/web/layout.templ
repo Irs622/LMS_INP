@@ -22,7 +22,7 @@ templ BaseLayout(title string) {
 					@globalHTMXErrorBanner()
 					{ children... }
 				</main>
-				@siteFooter(false)
+				@siteFooter()
 			}
 		</body>
 	</html>
@@ -42,7 +42,7 @@ templ LandingLayout(title string) {
 			<main id="main-content" tabindex="-1" class="flex-1 w-full bg-white min-w-0">
 				{ children... }
 			</main>
-			@siteFooter(true)
+			@siteFooter()
 		</body>
 	</html>
 }
@@ -66,7 +66,7 @@ templ CatalogLayout(title string) {
 				<main id="main-content" tabindex="-1" class="flex-1 w-full bg-[#EFF9FF] min-w-0">
 					{ children... }
 				</main>
-				@siteFooter(false)
+				@siteFooter()
 			}
 		</body>
 	</html>
@@ -271,7 +271,7 @@ templ mobileNavDrawer() {
 	</div>
 }
 
-templ siteFooter(showPreviewNote bool) {
+templ siteFooter() {
 	<footer class="bg-[#DFF1FE] border-t border-[#BFD9F0] text-[#0C2949]">
 		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16">
 			<div class="py-12 lg:py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
@@ -404,9 +404,6 @@ templ siteFooter(showPreviewNote bool) {
 			<div class="py-5 border-t border-[#BFD9F0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
 				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#305473]">
 					<span>Copyright &copy; 2026 INPARTNER. All rights reserved.</span>
-					if showPreviewNote {
-						<span>Pratinjau interaktif &middot; Data simulasi</span>
-					}
 				</div>
 				<button
 					type="button"

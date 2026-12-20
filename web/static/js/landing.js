@@ -360,7 +360,6 @@
 
   // 4. Certificate Verification Helpers (#verifikasi)
   var tokenInput = document.getElementById("landing-verify-token");
-  var fillBtn = document.querySelector("[data-fill-sample-code]");
   var toggleSampleBtn = document.querySelector("[data-toggle-sample-result]");
   var sampleResultBox = document.getElementById("sample-verify-result");
   var sampleChevron = document.querySelector("[data-sample-chevron]");
@@ -375,12 +374,6 @@
     }
   }
 
-  if (fillBtn && tokenInput) {
-    fillBtn.addEventListener("click", function () {
-      tokenInput.value = fillBtn.getAttribute("data-fill-sample-code") || "INP-AI-00014";
-      tokenInput.focus();
-    });
-  }
 
   if (toggleSampleBtn && sampleResultBox) {
     toggleSampleBtn.addEventListener("click", function () {
@@ -390,9 +383,6 @@
 
   if (sampleQrBtn && sampleResultBox) {
     sampleQrBtn.addEventListener("click", function () {
-      if (tokenInput) {
-        tokenInput.value = "INP-AI-00014";
-      }
       setSampleVisible(true);
       sampleResultBox.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",

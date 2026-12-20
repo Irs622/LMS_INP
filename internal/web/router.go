@@ -153,19 +153,18 @@ func NewRouter(deps Dependencies) http.Handler {
 
 		webRouter.Get("/", func(w http.ResponseWriter, r *http.Request) {
 			var liveCourses []LandingCourse
+			loadErr := false
 			if deps.LandingCourses != nil {
-				viewerCategory := ""
-				if p := PrincipalFromContext(r.Context()); p != nil && (p.Category == "internal" || p.IsAdmin()) {
-					viewerCategory = "internal"
-				}
+				viewerCategory := PrincipalFromContext(r.Context()).ViewerCategory()
 				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), viewerCategory, 8)
 				if err != nil {
 					slog.Warn("load landing courses failed", "error", err)
+					loadErr = true
 				} else {
 					liveCourses = loaded
 				}
 			}
-			showcase := BuildLandingShowcase(liveCourses)
+			showcase := BuildLandingShowcase(liveCourses, loadErr)
 			Render(w, r, http.StatusOK, HomePage(deps.AppEnv, showcase))
 		})
 		webRouter.Head("/", func(w http.ResponseWriter, r *http.Request) {

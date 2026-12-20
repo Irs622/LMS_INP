@@ -234,15 +234,16 @@ func TestAssetURL_CacheBusting(t *testing.T) {
 
 type stubLandingCourseProvider struct {
 	courses      []LandingCourse
+	err          error
 	lastCategory string
 }
 
 func (s *stubLandingCourseProvider) ListLandingCourses(_ context.Context, viewerCategory string, _ int) ([]LandingCourse, error) {
 	s.lastCategory = viewerCategory
-	return s.courses, nil
+	return s.courses, s.err
 }
 
-func TestHomeLandingCourses_LiveAndFallback(t *testing.T) {
+func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 	// 1. Live public-only courses: hides Internal tab and renders live course info.
 	prov := &stubLandingCourseProvider{
 		courses: []LandingCourse{
@@ -330,7 +331,15 @@ func TestHomeLandingCourses_LiveAndFallback(t *testing.T) {
 		t.Fatalf("expected internal viewerCategory for internal user, got %q", prov.lastCategory)
 	}
 
-	// 3. Empty provider falls back gracefully to curated showcase courses.
+	// Live page must not claim simulation data in the footer, and the sample
+	// certificate code must not be fillable into the real verification form.
+	for _, banned := range []string{"Data simulasi</span>", "data-fill-sample-code", "Gunakan kode contoh"} {
+		if strings.Contains(body, banned) {
+			t.Fatalf("live landing must not contain %q", banned)
+		}
+	}
+
+	// 3. Empty provider shows an honest empty state, never fictional courses.
 	hEmpty := NewRouter(Dependencies{
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		AppEnv:         "test",
@@ -340,10 +349,36 @@ func TestHomeLandingCourses_LiveAndFallback(t *testing.T) {
 	recEmpty := httptest.NewRecorder()
 	hEmpty.ServeHTTP(recEmpty, httptest.NewRequest(http.MethodGet, "/", nil))
 	if recEmpty.Code != http.StatusOK {
-		t.Fatalf("GET / fallback: expected 200, got %d", recEmpty.Code)
+		t.Fatalf("GET / empty: expected 200, got %d", recEmpty.Code)
 	}
-	if !strings.Contains(recEmpty.Body.String(), "Pratinjau kurikulum") {
-		t.Fatal("expected fallback showcase badge 'Pratinjau kurikulum'")
+	emptyBody := recEmpty.Body.String()
+	if !strings.Contains(emptyBody, "Belum ada kursus yang diterbitkan") {
+		t.Fatal("expected honest empty-state heading")
+	}
+	for _, fictional := range []string{"Ratna Wulandari", "Bima Pratama", "12 kursi tersisa", "Pratinjau kurikulum"} {
+		if strings.Contains(emptyBody, fictional) {
+			t.Fatalf("empty landing must not present fictional course data %q", fictional)
+		}
+	}
+
+	// 4. Provider error shows an honest error state, not fictional courses.
+	hErr := NewRouter(Dependencies{
+		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+		AppEnv:         "test",
+		DB:             stubPinger{},
+		LandingCourses: &stubLandingCourseProvider{err: errors.New("db down")},
+	})
+	recErr := httptest.NewRecorder()
+	hErr.ServeHTTP(recErr, httptest.NewRequest(http.MethodGet, "/", nil))
+	if recErr.Code != http.StatusOK {
+		t.Fatalf("GET / provider error: expected 200, got %d", recErr.Code)
+	}
+	errBody := recErr.Body.String()
+	if !strings.Contains(errBody, "Daftar kursus belum dapat dimuat") {
+		t.Fatal("expected honest error-state heading")
+	}
+	if strings.Contains(errBody, "Ratna Wulandari") {
+		t.Fatal("error landing must not present fictional course data")
 	}
 }
 
@@ -405,11 +440,11 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 
 	t.Run("pure learner with active course", func(t *testing.T) {
 		learner := &Principal{
-			UserID:    11,
-			Email:     "learner@inpartner.co.id",
-			FullName:  "Irsal Shydiq",
-			Category:  "internal",
-			Status:    "active",
+			UserID:   11,
+			Email:    "learner@inpartner.co.id",
+			FullName: "Irsal Shydiq",
+			Category: "internal",
+			Status:   "active",
 			Roles:    []string{RoleLearner},
 		}
 		if !learner.IsLearnerWorkspace() {
@@ -468,11 +503,11 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 
 	t.Run("pure learner empty state", func(t *testing.T) {
 		learner := &Principal{
-			UserID:    14,
-			Email:     "ext@mitra.co.id",
-			FullName:  "Nadia Kusuma",
-			Category:  "external",
-			Status:    "active",
+			UserID:   14,
+			Email:    "ext@mitra.co.id",
+			FullName: "Nadia Kusuma",
+			Category: "external",
+			Status:   "active",
 			Roles:    []string{RoleLearner},
 		}
 		body := getDashboard(t, makeRouter(learner, stubDashboardStatsProvider{
@@ -491,11 +526,11 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 
 	t.Run("pure instructor", func(t *testing.T) {
 		instructor := &Principal{
-			UserID:    13,
-			Email:     "inst@inpartner.co.id",
-			FullName:  "Budi Santoso",
-			Category:  "internal",
-			Status:    "active",
+			UserID:   13,
+			Email:    "inst@inpartner.co.id",
+			FullName: "Budi Santoso",
+			Category: "internal",
+			Status:   "active",
 			Roles:    []string{RoleInstructor},
 		}
 		if instructor.IsLearnerWorkspace() {
@@ -555,11 +590,11 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 
 	t.Run("learning_admin", func(t *testing.T) {
 		admin := &Principal{
-			UserID:    12,
-			Email:     "admin@inpartner.co.id",
-			FullName:  "Admin Pembelajaran",
-			Category:  "internal",
-			Status:    "active",
+			UserID:   12,
+			Email:    "admin@inpartner.co.id",
+			FullName: "Admin Pembelajaran",
+			Category: "internal",
+			Status:   "active",
 			Roles:    []string{RoleLearningAdmin, RoleLearner},
 		}
 		if admin.IsLearnerWorkspace() {
@@ -613,11 +648,11 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 
 	t.Run("super_admin", func(t *testing.T) {
 		super := &Principal{
-			UserID:    1,
-			Email:     "super@inpartner.co.id",
-			FullName:  "Raka Pratama",
-			Category:  "internal",
-			Status:    "active",
+			UserID:   1,
+			Email:    "super@inpartner.co.id",
+			FullName: "Raka Pratama",
+			Category: "internal",
+			Status:   "active",
 			Roles:    []string{RoleSuperAdmin},
 		}
 		body := getDashboard(t, makeRouter(super, stubDashboardStatsProvider{
@@ -653,11 +688,11 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 
 	t.Run("stats load error banner", func(t *testing.T) {
 		learner := &Principal{
-			UserID:    15,
-			Email:     "err@inpartner.co.id",
-			FullName:  "Peserta Uji",
-			Category:  "internal",
-			Status:    "active",
+			UserID:   15,
+			Email:    "err@inpartner.co.id",
+			FullName: "Peserta Uji",
+			Category: "internal",
+			Status:   "active",
 			Roles:    []string{RoleLearner},
 		}
 		body := getDashboard(t, makeRouter(learner, stubDashboardStatsProvider{

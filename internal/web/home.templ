@@ -79,6 +79,18 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 					</a>
 				</div>
 
+				if len(showcase.Courses) == 0 {
+					<div class="mt-6 rounded-xl border border-[#D8E7F4] bg-[#EFF9FF] px-6 py-10 text-center">
+						if showcase.LoadError {
+							<h3 class="text-lg font-bold text-[#0C2949]">Daftar kursus belum dapat dimuat</h3>
+							<p class="mt-2 text-sm text-[#305473] leading-6">Terjadi kendala saat memuat kursus. Silakan muat ulang halaman ini beberapa saat lagi, atau buka katalog lengkap.</p>
+						} else {
+							<h3 class="text-lg font-bold text-[#0C2949]">Belum ada kursus yang diterbitkan</h3>
+							<p class="mt-2 text-sm text-[#305473] leading-6">Kursus yang diterbitkan akan tampil di sini. Sementara itu, Anda dapat melihat katalog atau mencoba latihan studi kasus di bawah.</p>
+						}
+						<a href="/courses" class="mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-[#095CC3] hover:bg-[#064F95] text-white text-sm font-bold rounded-lg transition-colors">Buka katalog kursus</a>
+					</div>
+				} else {
 				<div class="mt-6 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4">
 					<div role="tablist" aria-label="Filter kategori kursus" class="flex items-center gap-6">
 						<button
@@ -112,9 +124,6 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 						}
 					</div>
 					<div class="flex items-center gap-3 py-2">
-						if !showcase.IsLive {
-							<span class="text-xs font-medium text-[#506981] bg-[#EFF9FF] border border-[#D8E7F4] rounded-full px-2.5 py-0.5">Pratinjau kurikulum</span>
-						}
 						<p data-course-seats-total class="text-sm text-[#506981]">{ showcase.InitialSeatsSummary() }</p>
 					</div>
 				</div>
@@ -191,6 +200,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 						</div>
 					}
 				</div>
+				}
 			</div>
 		</section>
 
@@ -407,7 +417,7 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 									type="text"
 									name="token"
 									required
-									placeholder="Contoh: INP-AI-00014"
+									placeholder="Masukkan nomor atau kode sertifikat Anda"
 									class="inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981]"
 								/>
 								<button
@@ -424,13 +434,6 @@ templ HomePage(appEnv string, showcase LandingShowcase) {
 						</form>
 
 						<div class="mt-3 flex flex-wrap items-center gap-5">
-							<button
-								type="button"
-								data-fill-sample-code="INP-AI-00014"
-								class="min-h-[44px] text-sm font-semibold text-[#095CC3] hover:text-[#064F95] hover:underline underline-offset-4 transition-colors"
-							>
-								Gunakan kode contoh
-							</button>
 							<button
 								type="button"
 								data-toggle-sample-result
