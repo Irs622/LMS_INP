@@ -164,7 +164,7 @@ func TestAutosaveDraftAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start second attempt: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE assessment_attempts SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, attempt2ID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE assessment_attempts SET started_at = NOW() - INTERVAL '2 hours', expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, attempt2ID); err != nil {
 		t.Fatalf("expire attempt: %v", err)
 	}
 	if err := svc.SaveDraftAnswers(ctx, learnerID, attempt2ID, map[int64]int64{questionID: correctID}); !errors.Is(err, ErrAttemptExpired) {
