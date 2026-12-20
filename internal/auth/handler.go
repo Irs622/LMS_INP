@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,19 +17,22 @@ import (
 type Handler struct {
 	svc         *Service
 	rateLimiter *web.LoginRateLimiter
-	cookieName  string
-	sessionTTL  time.Duration
-	isProd      bool
+	// changeLimiter caps password-change attempts per user+IP.
+	changeLimiter *web.RateLimiter
+	cookieName    string
+	sessionTTL    time.Duration
+	isProd        bool
 }
 
 // NewHandler constructs an auth Handler.
 func NewHandler(svc *Service, rateLimiter *web.LoginRateLimiter, cookieName string, sessionTTL time.Duration, isProd bool) *Handler {
 	return &Handler{
-		svc:         svc,
-		rateLimiter: rateLimiter,
-		cookieName:  cookieName,
-		sessionTTL:  sessionTTL,
-		isProd:      isProd,
+		svc:           svc,
+		rateLimiter:   rateLimiter,
+		changeLimiter: web.NewRateLimiter(5, 15*time.Minute),
+		cookieName:    cookieName,
+		sessionTTL:    sessionTTL,
+		isProd:        isProd,
 	}
 }
 
@@ -69,9 +73,11 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	ip := web.ClientIP(r)
 	ipKey := "ip:" + ip
-	emailKey := "email:" + email
+	// IP+email, never email alone: an attacker must not lock the victim
+	// out from everywhere by failing logins with the victim's email.
+	emailKey := "ipemail:" + ip + ":" + email
 
-	if !h.rateLimiter.Allow(ipKey) || (email != "" && !h.rateLimiter.Allow(emailKey)) {
+	if !h.rateLimiter.TryAcquire(ipKey) || (email != "" && !h.rateLimiter.TryAcquire(emailKey)) {
 		web.Render(w, r, http.StatusTooManyRequests, LoginPage(
 			email,
 			"Terlalu banyak percobaan masuk yang gagal. Silakan tunggu beberapa menit sebelum mencoba lagi.",
@@ -82,10 +88,6 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 
 	rawToken, principal, err := h.svc.Authenticate(r.Context(), email, password, ip, r.UserAgent())
 	if err != nil {
-		h.rateLimiter.RecordFailure(ipKey)
-		if email != "" {
-			h.rateLimiter.RecordFailure(emailKey)
-		}
 
 		status := http.StatusUnauthorized
 		msg := "Email atau kata sandi tidak valid."
@@ -173,7 +175,15 @@ func (h *Handler) submitChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := h.svc.ChangePassword(r.Context(), p.UserID, p.SessionID, currentPassword, newPassword, web.ClientIP(r))
+	ip := web.ClientIP(r)
+	limitKey := "changepw:" + ip + ":" + strconv.FormatInt(p.UserID, 10)
+	if !h.changeLimiter.TryAcquire(limitKey) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.changeLimiter.RetryAfter(limitKey).Seconds())+1))
+		web.Render(w, r, http.StatusTooManyRequests, ChangePasswordPage(p.MustChangePassword, "Terlalu banyak percobaan mengganti kata sandi. Silakan tunggu beberapa menit.", ""))
+		return
+	}
+
+	rawToken, err := h.svc.ChangePasswordAndRotate(r.Context(), p.UserID, p.SessionID, currentPassword, newPassword, ip, r.UserAgent())
 	if err != nil {
 		status := http.StatusUnprocessableEntity
 		msg := err.Error()
@@ -188,9 +198,21 @@ func (h *Handler) submitChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.changeLimiter.Reset(limitKey)
+	// Session rotated: replace the cookie with the fresh token.
+	http.SetCookie(w, &http.Cookie{
+		Name:     h.cookieName,
+		Value:    rawToken,
+		Path:     "/",
+		Expires:  time.Now().Add(h.sessionTTL),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   h.isProd,
+	})
+
 	if p.MustChangePassword {
 		web.Redirect(w, r, "/dashboard")
 		return
 	}
-	web.Render(w, r, http.StatusOK, ChangePasswordPage(false, "", "Kata sandi berhasil diperbarui. Sesi lain pada perangkat lain telah dicabut."))
+	web.Render(w, r, http.StatusOK, ChangePasswordPage(false, "", "Kata sandi berhasil diperbarui. Sesi lama pada semua perangkat telah dicabut dan sesi Anda diperbarui."))
 }

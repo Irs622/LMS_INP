@@ -293,8 +293,15 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 		}
 
 		// Follow canonical lock hierarchy (users -> registration_requests) to prevent deadlocks.
-		if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
+		var userCategory, userStatus string
+		if err := tx.QueryRow(ctx, `SELECT category, status FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&userCategory, &userStatus); err != nil {
 			return fmt.Errorf("lock applicant user: %w", err)
+		}
+		// Re-check at approval time: the account may have been activated,
+		// suspended, or recategorized since the request was submitted.
+		// Approving must never silently overwrite/reactivate such an account.
+		if userCategory != "external" || userStatus != "inactive" {
+			return fmt.Errorf("%w: status/kategori akun berubah sejak permohonan diajukan (kategori %s, status %s); periksa akun sebelum menyetujui", ErrRequestAlreadyProcessed, userCategory, userStatus)
 		}
 
 		var (
@@ -392,9 +399,19 @@ func (s *Service) Reject(ctx context.Context, requestID, reviewerID int64, notes
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var userID int64
+		if err := tx.QueryRow(ctx, `SELECT user_id FROM registration_requests WHERE id = $1`, requestID).Scan(&userID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrRequestNotFound
+			}
+			return fmt.Errorf("lookup registration request user: %w", err)
+		}
+		// Same lock hierarchy as Approve (users -> registration_requests).
+		if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
+			return fmt.Errorf("lock applicant user: %w", err)
+		}
 		var reqStatus string
-		const lockReqQ = `SELECT user_id, status FROM registration_requests WHERE id = $1 FOR UPDATE`
-		err := tx.QueryRow(ctx, lockReqQ, requestID).Scan(&userID, &reqStatus)
+		const lockReqQ = `SELECT status FROM registration_requests WHERE id = $1 FOR UPDATE`
+		err := tx.QueryRow(ctx, lockReqQ, requestID).Scan(&reqStatus)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRequestNotFound
 		}

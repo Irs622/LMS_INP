@@ -66,32 +66,31 @@ func (h *Handler) submitRegister(w http.ResponseWriter, r *http.Request) {
 		ApplicantNotes:   r.FormValue("applicant_notes"),
 	}
 
-	// Bound public registration attempts per IP and per email before any
-	// Argon2id hashing or database work happens in the service. Attempts are
-	// recorded regardless of outcome; the sliding window frees quota again,
-	// so legitimate applicants are never locked out permanently.
+	// Bound public registration attempts per IP and per IP+email before any
+	// Argon2id hashing or database work. Never per email alone: that would
+	// let an attacker lock a victim's email out of registration entirely.
+	// TryAcquire reserves quota atomically for concurrent bursts.
 	ip := web.ClientIP(r)
 	ipKey := "register-ip:" + ip
-	emailKey := "register-email:" + strings.ToLower(strings.TrimSpace(in.Email))
-	if !h.rateLimiter.Allow(ipKey) || (strings.TrimSpace(in.Email) != "" && !h.rateLimiter.Allow(emailKey)) {
+	emailKey := "register-ipemail:" + ip + ":" + strings.ToLower(strings.TrimSpace(in.Email))
+	if !h.rateLimiter.TryAcquire(ipKey) || (strings.TrimSpace(in.Email) != "" && !h.rateLimiter.TryAcquire(emailKey)) {
 		in.Password = ""
 		in.PasswordConfirm = ""
 		web.Render(w, r, http.StatusTooManyRequests, RegisterPage(in,
 			"Terlalu banyak percobaan pendaftaran. Silakan tunggu beberapa saat sebelum mencoba lagi.", false))
 		return
 	}
-	h.rateLimiter.RecordFailure(ipKey)
-	if strings.TrimSpace(in.Email) != "" {
-		h.rateLimiter.RecordFailure(emailKey)
-	}
-
 	_, err := h.svc.RegisterExternal(r.Context(), in, ip)
 	if err != nil {
+		// Do not reveal whether the email is already registered or has a
+		// pending request: answer exactly like a fresh submission.
+		if errors.Is(err, ErrEmailAlreadyRegistered) || errors.Is(err, ErrPendingRequestExists) {
+			web.Render(w, r, http.StatusCreated, RegisterPage(RegisterInput{}, "", true))
+			return
+		}
 		status := http.StatusUnprocessableEntity
 		msg := err.Error()
 		switch {
-		case errors.Is(err, ErrEmailAlreadyRegistered), errors.Is(err, ErrPendingRequestExists):
-			status = http.StatusConflict
 		case errors.Is(err, ErrValidation):
 			status = http.StatusUnprocessableEntity
 		default:

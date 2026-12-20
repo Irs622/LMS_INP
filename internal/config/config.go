@@ -51,6 +51,7 @@ type Config struct {
 	StorageDir                  string
 	SessionCookieName           string
 	SessionTTL                  time.Duration
+	SessionIdleTimeout          time.Duration
 	LogLevel                    string
 	APIDocsEnabled              bool
 	TrustedProxies              []netip.Prefix
@@ -120,7 +121,16 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	if err != nil || ttlHours <= 0 {
 		return Config{}, fmt.Errorf("invalid SESSION_TTL_HOURS %q: must be positive integer", ttlHoursStr)
 	}
+	if ttlHours > 72 {
+		return Config{}, fmt.Errorf("invalid SESSION_TTL_HOURS %q: must be at most 72", ttlHoursStr)
+	}
 	cfg.SessionTTL = time.Duration(ttlHours) * time.Hour
+	idleMinutesStr := envOrDefault(getenv, "SESSION_IDLE_TIMEOUT_MINUTES", "120")
+	idleMinutes, err := strconv.Atoi(idleMinutesStr)
+	if err != nil || idleMinutes <= 0 || idleMinutes > 24*60 {
+		return Config{}, fmt.Errorf("invalid SESSION_IDLE_TIMEOUT_MINUTES %q: must be 1..1440", idleMinutesStr)
+	}
+	cfg.SessionIdleTimeout = time.Duration(idleMinutes) * time.Minute
 
 	// API docs default: enabled outside production, disabled in
 	// production unless explicitly turned on.
@@ -139,6 +149,13 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.TrustedProxies = trustedProxies
+
+	if cfg.IsProduction() && !strings.HasPrefix(cfg.SessionCookieName, "__Host-") {
+		// __Host- prefix: browser enforces Secure + Path=/ + no Domain.
+		// Deploying this renames the cookie, so existing browser sessions
+		// are logged out once.
+		cfg.SessionCookieName = "__Host-" + cfg.SessionCookieName
+	}
 
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err

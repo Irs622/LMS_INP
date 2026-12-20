@@ -40,11 +40,12 @@ func TestSubmitRegister_RateLimitedBeforeService(t *testing.T) {
 	}
 }
 
-// TestSubmitRegister_RateLimitedByEmail covers the per-email key: rotating IPs
-// cannot flood the approval queue for one target email either.
-func TestSubmitRegister_RateLimitedByEmail(t *testing.T) {
+// TestSubmitRegister_RateLimitedByIPEmail covers the IP+email key: the same
+// source flooding one email is limited, but the victim registering from a
+// different IP is not locked out by the attacker's attempts.
+func TestSubmitRegister_RateLimitedByIPEmail(t *testing.T) {
 	limiter := web.NewRateLimiter(1, time.Hour)
-	limiter.RecordFailure("register-email:target@example.test")
+	limiter.RecordFailure("register-ipemail:198.51.100.23:target@example.test")
 
 	h := &Handler{svc: nil, rateLimiter: limiter}
 
@@ -62,6 +63,19 @@ func TestSubmitRegister_RateLimitedByEmail(t *testing.T) {
 	h.submitRegister(rec, req)
 
 	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("expected 429 for email-rate-limited registration, got %d", rec.Code)
+		t.Fatalf("expected 429 for IP+email-rate-limited registration, got %d", rec.Code)
+	}
+
+	// Same email from another IP: not limited (reaches validation, 422 for
+	// the deliberately mismatched confirmation, proving no email lockout).
+	h2 := &Handler{svc: NewService(nil), rateLimiter: limiter}
+	form.Set("password_confirm", "Different123!")
+	req2 := httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(form.Encode()))
+	req2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req2.RemoteAddr = "198.51.100.99:54321"
+	rec2 := httptest.NewRecorder()
+	h2.submitRegister(rec2, req2)
+	if rec2.Code == http.StatusTooManyRequests {
+		t.Fatalf("victim email locked out from a different IP: got 429")
 	}
 }

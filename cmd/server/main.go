@@ -64,7 +64,7 @@ func main() {
 	}
 
 	roleSvc := role.NewService(pool)
-	authSvc := auth.NewService(pool, cfg.SessionTTL)
+	authSvc := auth.NewService(pool, cfg.SessionTTL, cfg.SessionIdleTimeout)
 	regSvc := registration.NewService(pool)
 	userSvc := user.NewService(pool, roleSvc)
 	courseSvc := course.NewService(pool, store)

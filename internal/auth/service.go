@@ -41,15 +41,32 @@ func (e *AccountRejectedError) Error() string {
 
 // Service handles credential verification, PostgreSQL-backed sessions, and password changes.
 type Service struct {
-	pool       *pgxpool.Pool
-	sessionTTL time.Duration
+	pool        *pgxpool.Pool
+	sessionTTL  time.Duration
+	idleTimeout time.Duration
 }
 
-// NewService constructs an auth Service.
-func NewService(pool *pgxpool.Pool, sessionTTL time.Duration) *Service {
+// dummyPasswordHash equalizes login timing for unknown emails: the same
+// Argon2id verification runs whether or not the account exists.
+var dummyPasswordHash string
+
+func init() {
+	h, err := HashPassword(context.Background(), "dummy-password-for-timing-equalization")
+	if err == nil {
+		dummyPasswordHash = h
+	}
+}
+
+// NewService constructs an auth Service. idleTimeout defaults to 2 hours.
+func NewService(pool *pgxpool.Pool, sessionTTL time.Duration, idleTimeout ...time.Duration) *Service {
+	idle := 2 * time.Hour
+	if len(idleTimeout) > 0 && idleTimeout[0] > 0 {
+		idle = idleTimeout[0]
+	}
 	return &Service{
-		pool:       pool,
-		sessionTTL: sessionTTL,
+		pool:        pool,
+		sessionTTL:  sessionTTL,
+		idleTimeout: idle,
 	}
 }
 
@@ -77,10 +94,13 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 		&userID, &passwordHash, &fullName, &category, &status, &mustChangePassword,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
+		// Timing equalization + PII-minimal audit (no email hash: an
+		// unsalted hash of an email is dictionary-reversible).
+		_, _ = VerifyPassword(ctx, password, dummyPasswordHash)
 		_ = audit.Write(ctx, s.pool, audit.Entry{
 			Action:     "auth.login_failed",
 			EntityType: "user",
-			Metadata:   map[string]any{"email_sha256": hashToken(normEmail), "reason": "unknown_email"},
+			Metadata:   map[string]any{"reason": "unknown_email"},
 			IPAddress:  ip,
 		})
 		return "", nil, ErrInvalidCredentials
@@ -202,8 +222,9 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 
 	tokenHash := hashToken(rawToken)
 	var p web.Principal
+	var lastSeenAt time.Time
 	const q = `
-		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status, u.must_change_password
+		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status, u.must_change_password, s.last_seen_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
@@ -219,12 +240,21 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 		&p.Category,
 		&p.Status,
 		&p.MustChangePassword,
+		&lastSeenAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("resolve session: %w", err)
+	}
+
+	if s.idleTimeout > 0 && time.Since(lastSeenAt) > s.idleTimeout {
+		return nil, nil
+	}
+	if time.Since(lastSeenAt) > 5*time.Minute {
+		// Throttled activity touch for the idle timeout.
+		_, _ = s.pool.Exec(ctx, `UPDATE sessions SET last_seen_at = NOW() WHERE id = $1 AND revoked_at IS NULL`, p.SessionID)
 	}
 
 	p.CSRFToken = deriveCSRFToken(rawToken)
@@ -252,34 +282,48 @@ func (s *Service) Logout(ctx context.Context, sessionID, userID int64, ip string
 	})
 }
 
-// ChangePassword verifies currentPassword, updates the hash, clears must_change_password, and revokes all other sessions.
+// ChangePassword verifies currentPassword, updates the hash, clears
+// must_change_password, and revokes all other sessions.
 func (s *Service) ChangePassword(ctx context.Context, userID, currentSessionID int64, currentPassword, newPassword, ip string) error {
+	_, err := s.changePassword(ctx, userID, currentSessionID, currentPassword, newPassword, ip, "", false)
+	return err
+}
+
+// ChangePasswordAndRotate is ChangePassword plus session rotation: every
+// existing session (including the current one) is revoked and a fresh
+// session token is issued, so a stolen cookie dies with the password change.
+func (s *Service) ChangePasswordAndRotate(ctx context.Context, userID, currentSessionID int64, currentPassword, newPassword, ip, userAgent string) (string, error) {
+	return s.changePassword(ctx, userID, currentSessionID, currentPassword, newPassword, ip, userAgent, true)
+}
+
+func (s *Service) changePassword(ctx context.Context, userID, currentSessionID int64, currentPassword, newPassword, ip, userAgent string, rotate bool) (string, error) {
 	if len(newPassword) < 8 || len(newPassword) > 128 {
-		return ErrWeakPassword
+		return "", ErrWeakPassword
 	}
 	if currentPassword == newPassword {
-		return ErrSamePassword
+		return "", ErrSamePassword
 	}
 
 	var storedHash string
 	if err := s.pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, userID).Scan(&storedHash); err != nil {
-		return fmt.Errorf("load user password hash: %w", err)
+		return "", fmt.Errorf("load user password hash: %w", err)
 	}
 
 	ok, err := VerifyPassword(ctx, currentPassword, storedHash)
 	if err != nil {
-		return fmt.Errorf("verify current password: %w", err)
+		return "", fmt.Errorf("verify current password: %w", err)
 	}
 	if !ok {
-		return ErrInvalidCredentials
+		return "", ErrInvalidCredentials
 	}
 
 	newHash, err := HashPassword(ctx, newPassword)
 	if err != nil {
-		return fmt.Errorf("hash new password: %w", err)
+		return "", fmt.Errorf("hash new password: %w", err)
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	rawToken := ""
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		const updateUserQ = `
 			UPDATE users
 			SET password_hash = $1, must_change_password = FALSE, updated_at = NOW()
@@ -289,13 +333,35 @@ func (s *Service) ChangePassword(ctx context.Context, userID, currentSessionID i
 			return fmt.Errorf("update password hash: %w", err)
 		}
 
-		const revokeOthersQ = `
+		revokeQ := `
 			UPDATE sessions
 			SET revoked_at = NOW()
 			WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL
 		`
-		if _, err := tx.Exec(ctx, revokeOthersQ, userID, currentSessionID); err != nil {
+		if rotate {
+			revokeQ = `
+				UPDATE sessions
+				SET revoked_at = NOW()
+				WHERE user_id = $1 AND revoked_at IS NULL
+			`
+		}
+		if _, err := tx.Exec(ctx, revokeQ, userID, currentSessionID); err != nil {
 			return fmt.Errorf("revoke other sessions: %w", err)
+		}
+
+		if rotate {
+			var tokenHash string
+			var genErr error
+			rawToken, tokenHash, genErr = generateSessionToken()
+			if genErr != nil {
+				return genErr
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+				VALUES ($1, $2, $3, $4, $5)
+			`, userID, tokenHash, ip, truncateString(userAgent, 512), time.Now().Add(s.sessionTTL)); err != nil {
+				return fmt.Errorf("create rotated session: %w", err)
+			}
 		}
 
 		return audit.Write(ctx, tx, audit.Entry{
@@ -303,9 +369,11 @@ func (s *Service) ChangePassword(ctx context.Context, userID, currentSessionID i
 			Action:      "auth.password_changed",
 			EntityType:  "user",
 			EntityID:    &userID,
+			Metadata:    map[string]any{"session_rotated": rotate},
 			IPAddress:   ip,
 		})
 	})
+	return rawToken, err
 }
 
 // CleanupExpiredSessions deletes sessions that expired or were revoked more than 7 days ago.
@@ -314,6 +382,7 @@ func (s *Service) CleanupExpiredSessions(ctx context.Context) (int64, error) {
 		DELETE FROM sessions
 		WHERE (expires_at < NOW() - INTERVAL '7 days')
 		   OR (revoked_at IS NOT NULL AND revoked_at < NOW() - INTERVAL '7 days')
+		   OR (last_seen_at < NOW() - INTERVAL '8 days')
 	`
 	tag, err := s.pool.Exec(ctx, q)
 	if err != nil {

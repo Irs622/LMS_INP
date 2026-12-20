@@ -49,15 +49,43 @@ func main() {
 	}
 }
 
-func seedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, acc config.SeedAccount) error {
-	var existingID int64
-	err := pool.QueryRow(ctx, `SELECT id FROM users WHERE email = $1`, acc.Email).Scan(&existingID)
-	if err == nil {
-		logger.Info("seed account already exists; skipping", "role", acc.Role, "email", acc.Email, "user_id", existingID)
-		return nil
+// verifyExistingSeedAccount fails loudly when an account with the seed
+// email exists but is not the expected active account with the seed role:
+// silently skipping would mask a hijacked/misconfigured admin email.
+func verifyExistingSeedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, acc config.SeedAccount) (bool, error) {
+	var (
+		existingID int64
+		category   string
+		status     string
+		hasRole    bool
+	)
+	err := pool.QueryRow(ctx, `
+		SELECT u.id, u.category, u.status,
+		       EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		               WHERE ur.user_id = u.id AND r.code = $2)
+		FROM users u WHERE u.email = $1
+	`, acc.Email, acc.Role).Scan(&existingID, &category, &status, &hasRole)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("check existing user: %w", err)
+	if err != nil {
+		return false, fmt.Errorf("check existing user: %w", err)
+	}
+	if category != acc.Category || status != "active" || !hasRole {
+		return true, fmt.Errorf("seed email %s already exists but does not match expected account (category %s want %s, status %s want active, has role %s: %v); refusing to skip silently — fix the account or the seed config",
+			acc.Email, category, acc.Category, status, acc.Role, hasRole)
+	}
+	logger.Warn("seed account already exists and matches; password/role/status NOT modified", "role", acc.Role, "email", acc.Email, "user_id", existingID)
+	return true, nil
+}
+
+func seedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, acc config.SeedAccount) error {
+	exists, err := verifyExistingSeedAccount(ctx, pool, logger, acc)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return nil
 	}
 
 	// Hash password outside the DB transaction to avoid holding connections during Argon2id work.
@@ -71,7 +99,7 @@ func seedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, a
 	err = database.WithTx(ctx, pool, func(tx pgx.Tx) error {
 		const insertUserSQL = `
 			INSERT INTO users (email, password_hash, full_name, category, status, organization_name, must_change_password)
-			VALUES ($1, $2, $3, $4, 'active', $5, FALSE)
+			VALUES ($1, $2, $3, $4, 'active', $5, TRUE)
 			ON CONFLICT (email) DO NOTHING
 			RETURNING id
 		`
@@ -114,9 +142,10 @@ func seedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, a
 	}
 
 	if seeded {
-		logger.Info("seeded initial account", "role", acc.Role, "category", acc.Category, "email", acc.Email, "user_id", createdUserID)
-	} else {
-		logger.Info("seed account already exists; skipping", "role", acc.Role, "email", acc.Email)
+		logger.Info("seeded initial account (must change password at first login)", "role", acc.Role, "category", acc.Category, "email", acc.Email, "user_id", createdUserID)
+		return nil
 	}
-	return nil
+	// Lost a concurrent insert race: verify the winner is the expected account.
+	_, err = verifyExistingSeedAccount(ctx, pool, logger, acc)
+	return err
 }
