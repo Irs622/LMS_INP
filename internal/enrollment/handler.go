@@ -305,6 +305,17 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 		return
 	}
 
+	// Audience is re-enforced after enrollment: a course switched to
+	// internal_only stops being playable for external learners, while
+	// admins and assigned instructors keep access.
+	if !p.CanAccessAudience(c.Audience) {
+		allowed, _ := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
+		if !allowed {
+			web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Khusus Pengguna Internal", "Kursus ini hanya tersedia untuk pengguna internal PT Inpartner Optima Integra.", "/my-courses"))
+			return
+		}
+	}
+
 	curriculum, err := h.lessonSvc.ListCurriculum(r.Context(), courseID, true)
 	if err != nil {
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat materi pembelajaran.", "/my-courses"))

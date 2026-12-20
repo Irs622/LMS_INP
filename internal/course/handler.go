@@ -55,10 +55,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 
 func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
-	viewerCategory := ""
-	if p != nil && (p.Category == "internal" || p.IsAdmin()) {
-		viewerCategory = "internal"
-	}
+	viewerCategory := p.ViewerCategory()
 
 	q := r.URL.Query()
 	search := strings.TrimSpace(q.Get("q"))
@@ -110,10 +107,7 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
-	viewerCategory := ""
-	if p != nil {
-		viewerCategory = p.Category
-	}
+	viewerCategory := p.ViewerCategory()
 
 	slug := chi.URLParam(r, "slug")
 	c, err := h.svc.GetPublishedBySlug(r.Context(), slug, viewerCategory)
@@ -174,8 +168,8 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "akses ditolak", http.StatusForbidden)
 			return
 		}
-	} else if c.Audience == "internal_only" {
-		if p == nil || (p.Category != "internal" && !p.IsAdmin()) {
+	} else if c.Audience == web.AudienceInternalOnly {
+		if !p.CanAccessAudience(c.Audience) {
 			http.Error(w, "akses ditolak", http.StatusForbidden)
 			return
 		}

@@ -11,6 +11,7 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/enrollment"
+	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -816,13 +817,15 @@ func (s *Service) GetOverviewForLearner(ctx context.Context, userID, courseID, a
 		enrollmentID int64
 		courseTitle  string
 	)
-	const enrollQ = `
+	enrollQ := `
 		SELECT e.id, c.title
 		FROM enrollments e
 		JOIN courses c ON c.id = e.course_id
+		JOIN users u ON u.id = e.user_id
 		WHERE e.user_id = $1 AND e.course_id = $2
 		  AND e.status IN ('active', 'completed')
 		  AND c.status = 'published'
+		  AND ` + web.AudienceAccessSQL("c", "u") + `
 	`
 	if err := s.pool.QueryRow(ctx, enrollQ, userID, courseID).Scan(&enrollmentID, &courseTitle); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -918,11 +921,13 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 			enrollmentID int64
 			enrollStatus string
 		)
-		const lockEnrollQ = `
+		lockEnrollQ := `
 			SELECT e.id, e.status
 			FROM enrollments e
 			JOIN courses c ON c.id = e.course_id
+			JOIN users u ON u.id = e.user_id
 			WHERE e.user_id = $1 AND e.course_id = $2 AND c.status = 'published'
+			  AND ` + web.AudienceAccessSQL("c", "u") + `
 			FOR UPDATE OF e
 		`
 		if err := tx.QueryRow(ctx, lockEnrollQ, userID, courseID).Scan(&enrollmentID, &enrollStatus); err != nil {
@@ -1018,28 +1023,30 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 // GetAttemptForTaking loads an active attempt's questions WITHOUT answer keys (strictly no is_correct column selected).
 func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int64) (LearnerAttemptView, error) {
 	var (
-		view         LearnerAttemptView
-		ownerUserID  int64
-		enrollStatus string
-		status       string
-		isExpired    bool
+		view            LearnerAttemptView
+		ownerUserID     int64
+		enrollStatus    string
+		status          string
+		isExpired       bool
+		audienceAllowed bool
 	)
-	const q = `
+	q := `
 		SELECT aa.id, aa.assessment_id, e.course_id, c.title,
 		       a.title, a.description, aa.attempt_number, a.max_attempts, a.passing_score::float8,
 		       aa.started_at, aa.expires_at, aa.status, (NOW() > aa.expires_at) AS is_expired,
-		       e.user_id, e.status
+		       e.user_id, e.status, ` + web.AudienceAccessSQL("c", "u") + `
 		FROM assessment_attempts aa
 		JOIN assessments a ON a.id = aa.assessment_id
 		JOIN enrollments e ON e.id = aa.enrollment_id
 		JOIN courses c ON c.id = e.course_id
+		JOIN users u ON u.id = e.user_id
 		WHERE aa.id = $1
 	`
 	err := s.pool.QueryRow(ctx, q, attemptID).Scan(
 		&view.AttemptID, &view.AssessmentID, &view.CourseID, &view.CourseTitle,
 		&view.Title, &view.Description, &view.AttemptNumber, &view.MaxAttempts, &view.PassingScore,
 		&view.StartedAt, &view.ExpiresAt, &status, &isExpired,
-		&ownerUserID, &enrollStatus,
+		&ownerUserID, &enrollStatus, &audienceAllowed,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return LearnerAttemptView{}, ErrNotFound
@@ -1047,7 +1054,7 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 	if err != nil {
 		return LearnerAttemptView{}, fmt.Errorf("load attempt for taking: %w", err)
 	}
-	if ownerUserID != userID || (enrollStatus != "active" && enrollStatus != "completed") {
+	if ownerUserID != userID || (enrollStatus != "active" && enrollStatus != "completed") || !audienceAllowed {
 		return LearnerAttemptView{}, ErrForbidden
 	}
 	if status == "in_progress" && isExpired {
@@ -1137,13 +1144,22 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 
 		// Canonical lock order: enrollments -> assessment_attempts.
 		var (
-			ownerUserID  int64
-			enrollStatus string
+			ownerUserID     int64
+			enrollStatus    string
+			audienceAllowed bool
 		)
-		if err := tx.QueryRow(ctx, `SELECT user_id, course_id, status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&ownerUserID, &courseID, &enrollStatus); err != nil {
+		lockEnrollQ := `
+			SELECT e.user_id, e.course_id, e.status, ` + web.AudienceAccessSQL("c", "u") + `
+			FROM enrollments e
+			JOIN courses c ON c.id = e.course_id
+			JOIN users u ON u.id = e.user_id
+			WHERE e.id = $1
+			FOR UPDATE OF e
+		`
+		if err := tx.QueryRow(ctx, lockEnrollQ, enrollmentID).Scan(&ownerUserID, &courseID, &enrollStatus, &audienceAllowed); err != nil {
 			return fmt.Errorf("lock enrollment for submit: %w", err)
 		}
-		if ownerUserID != userID || (enrollStatus != "active" && enrollStatus != "completed") {
+		if ownerUserID != userID || (enrollStatus != "active" && enrollStatus != "completed") || !audienceAllowed {
 			return ErrForbidden
 		}
 
@@ -1267,27 +1283,30 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 		submittedAt *time.Time
 	)
 	var (
-		maxAttempts  int
-		attemptsUsed int
+		maxAttempts     int
+		attemptsUsed    int
+		audienceAllowed bool
 	)
-	const q = `
+	q := `
 		SELECT aa.id, aa.assessment_id, e.course_id, c.title, a.title,
 		       aa.attempt_number, a.passing_score::float8, aa.status,
 		       aa.score::float8, aa.max_score::float8, aa.percentage::float8, aa.passed,
 		       aa.started_at, aa.submitted_at, e.user_id, a.max_attempts,
 		       (SELECT COUNT(*)::int FROM assessment_attempts used
-		        WHERE used.assessment_id = aa.assessment_id AND used.enrollment_id = aa.enrollment_id)
+		        WHERE used.assessment_id = aa.assessment_id AND used.enrollment_id = aa.enrollment_id),
+		       ` + web.AudienceAccessSQL("c", "u") + `
 		FROM assessment_attempts aa
 		JOIN assessments a ON a.id = aa.assessment_id
 		JOIN enrollments e ON e.id = aa.enrollment_id
 		JOIN courses c ON c.id = e.course_id
+		JOIN users u ON u.id = e.user_id
 		WHERE aa.id = $1
 	`
 	err := s.pool.QueryRow(ctx, q, attemptID).Scan(
 		&res.AttemptID, &res.AssessmentID, &res.CourseID, &res.CourseTitle, &res.Title,
 		&res.AttemptNumber, &res.PassingScore, &status,
 		&score, &maxScore, &percentage, &passed,
-		&res.StartedAt, &submittedAt, &ownerUserID, &maxAttempts, &attemptsUsed,
+		&res.StartedAt, &submittedAt, &ownerUserID, &maxAttempts, &attemptsUsed, &audienceAllowed,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AttemptResultView{}, ErrNotFound
@@ -1295,7 +1314,7 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 	if err != nil {
 		return AttemptResultView{}, fmt.Errorf("load attempt result: %w", err)
 	}
-	if ownerUserID != userID {
+	if ownerUserID != userID || !audienceAllowed {
 		return AttemptResultView{}, ErrForbidden
 	}
 	if status != "submitted" || score == nil || maxScore == nil || percentage == nil || passed == nil || submittedAt == nil {

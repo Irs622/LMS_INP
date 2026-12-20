@@ -1,0 +1,43 @@
+package web
+
+import "fmt"
+
+// Course audience values stored in courses.audience.
+const (
+	AudienceAll          = "all"
+	AudienceInternalOnly = "internal_only"
+)
+
+// CanAccessAudience reports whether the principal may access a course with
+// the given audience. Internal-only courses are limited to internal users
+// and administrators; everyone may access unrestricted courses.
+func (p *Principal) CanAccessAudience(audience string) bool {
+	if audience != AudienceInternalOnly {
+		return true
+	}
+	return p != nil && (p.Category == "internal" || p.IsAdmin())
+}
+
+// ViewerCategory returns the catalog visibility category for the principal:
+// administrators see internal courses regardless of their own category, so
+// catalog and course detail stay consistent for external admins.
+func (p *Principal) ViewerCategory() string {
+	if p != nil && (p.Category == "internal" || p.IsAdmin()) {
+		return "internal"
+	}
+	return ""
+}
+
+// AudienceAccessSQL returns a SQL predicate enforcing course audience for a
+// query that joins courses as courseAlias and users as userAlias. Access is
+// granted when the course is unrestricted, the user is internal, the user is
+// an administrator, or the user is an instructor assigned to the course.
+// Aliases must be fixed identifiers from the calling query, never user input.
+func AudienceAccessSQL(courseAlias, userAlias string) string {
+	return fmt.Sprintf(`(%[1]s.audience <> 'internal_only'
+		OR %[2]s.category = 'internal'
+		OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+			WHERE ur.user_id = %[2]s.id AND r.code IN ('super_admin', 'learning_admin'))
+		OR EXISTS (SELECT 1 FROM course_instructors ci
+			WHERE ci.course_id = %[1]s.id AND ci.user_id = %[2]s.id))`, courseAlias, userAlias)
+}

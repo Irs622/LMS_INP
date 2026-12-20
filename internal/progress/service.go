@@ -9,6 +9,7 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/enrollment"
+	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -121,18 +122,21 @@ func (s *Service) SetCertificateIssuer(issuer CertificateIssuer) {
 // RecordLessonVisit records an in_progress marker when an active learner views a published lesson, without downgrading completed lessons.
 func (s *Service) RecordLessonVisit(ctx context.Context, enrollmentID, courseID, lessonID int64) error {
 	var valid bool
-	const checkQ = `
+	checkQ := `
 		SELECT EXISTS (
 			SELECT 1
 			FROM lessons l
 			JOIN course_modules cm ON cm.id = l.module_id
+			JOIN courses c ON c.id = cm.course_id
 			JOIN enrollments e ON e.course_id = cm.course_id
+			JOIN users u ON u.id = e.user_id
 			WHERE e.id = $1
 			  AND cm.course_id = $2
 			  AND l.id = $3
 			  AND e.status IN ('active', 'completed')
 			  AND cm.is_published = TRUE
 			  AND l.is_published = TRUE
+			  AND ` + web.AudienceAccessSQL("c", "u") + `
 		)
 	`
 	if err := s.pool.QueryRow(ctx, checkQ, enrollmentID, courseID, lessonID).Scan(&valid); err != nil {
@@ -182,20 +186,22 @@ func (s *Service) MarkLessonCompleted(ctx context.Context, userID, courseID, les
 		}
 
 		var lessonExists bool
-		const lessonCheckQ = `
+		lessonCheckQ := `
 			SELECT EXISTS (
 				SELECT 1
 				FROM lessons l
 				JOIN course_modules cm ON cm.id = l.module_id
 				JOIN courses c ON c.id = cm.course_id
+				JOIN users u ON u.id = $3
 				WHERE l.id = $1
 				  AND cm.course_id = $2
 				  AND c.status = 'published'
 				  AND cm.is_published = TRUE
 				  AND l.is_published = TRUE
+				  AND ` + web.AudienceAccessSQL("c", "u") + `
 			)
 		`
-		if err := tx.QueryRow(ctx, lessonCheckQ, lessonID, courseID).Scan(&lessonExists); err != nil {
+		if err := tx.QueryRow(ctx, lessonCheckQ, lessonID, courseID, userID).Scan(&lessonExists); err != nil {
 			return fmt.Errorf("check lesson for completion: %w", err)
 		}
 		if !lessonExists {
@@ -474,11 +480,13 @@ func (s *Service) GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs 
 
 // ListLearnerProgress returns all active and completed enrollments with detailed progress snapshots for userID.
 func (s *Service) ListLearnerProgress(ctx context.Context, userID int64) ([]LearnerProgressItem, error) {
-	const q = `
+	q := `
 		SELECT e.id, c.id, c.code, c.slug, c.title, e.status, e.enrolled_at, e.completed_at
 		FROM enrollments e
 		JOIN courses c ON c.id = e.course_id
+		JOIN users u ON u.id = e.user_id
 		WHERE e.user_id = $1 AND e.status IN ('active', 'completed') AND c.status = 'published'
+		  AND ` + web.AudienceAccessSQL("c", "u") + `
 		ORDER BY e.enrolled_at DESC, e.id DESC
 	`
 	rows, err := s.pool.Query(ctx, q, userID)

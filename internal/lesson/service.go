@@ -71,6 +71,7 @@ type MaterialAccessInfo struct {
 	Material        Material
 	CourseID        int64
 	CourseStatus    string
+	CourseAudience  string
 	ModulePublished bool
 	LessonPublished bool
 }
@@ -489,7 +490,7 @@ func (s *Service) DeleteMaterial(ctx context.Context, actorID, materialID int64,
 func (s *Service) GetMaterialForDownload(ctx context.Context, materialID int64) (MaterialAccessInfo, error) {
 	const q = `
 		SELECT lm.id, lm.lesson_id, lm.title, lm.original_filename, lm.storage_key, lm.mime_type, lm.size_bytes, lm.created_at,
-		       c.id, c.status, cm.is_published, l.is_published
+		       c.id, c.status, c.audience, cm.is_published, l.is_published
 		FROM lesson_materials lm
 		JOIN lessons l ON l.id = lm.lesson_id
 		JOIN course_modules cm ON cm.id = l.module_id
@@ -501,7 +502,7 @@ func (s *Service) GetMaterialForDownload(ctx context.Context, materialID int64) 
 		&info.Material.ID, &info.Material.LessonID, &info.Material.Title,
 		&info.Material.OriginalFilename, &info.Material.StorageKey, &info.Material.MimeType,
 		&info.Material.SizeBytes, &info.Material.CreatedAt,
-		&info.CourseID, &info.CourseStatus, &info.ModulePublished, &info.LessonPublished,
+		&info.CourseID, &info.CourseStatus, &info.CourseAudience, &info.ModulePublished, &info.LessonPublished,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MaterialAccessInfo{}, ErrNotFound

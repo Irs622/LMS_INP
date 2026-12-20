@@ -233,18 +233,18 @@ func validateEnrollTx(ctx context.Context, tx pgx.Tx, targetUserID, courseID int
 	if courseStatus != "published" {
 		return ErrCourseNotPublished
 	}
-	if audience == "internal_only" && userCategory != "internal" {
+	// ADR-009: assigned instructor cannot enroll as a learner in the same course without an explicit learner role.
+	var isAssignedInstructor bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
+		return fmt.Errorf("check course instructor conflict: %w", err)
+	}
+	if audience == web.AudienceInternalOnly && userCategory != "internal" && !isAssignedInstructor {
 		return ErrAudienceForbidden
 	}
 	if isSelfEnroll && enrollMode != "self_enroll" {
 		return ErrSelfEnrollDisabled
 	}
 
-	// ADR-009: assigned instructor cannot enroll as a learner in the same course without an explicit learner role.
-	var isAssignedInstructor bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
-		return fmt.Errorf("check course instructor conflict: %w", err)
-	}
 	if isAssignedInstructor {
 		var hasLearnerRole bool
 		if err := tx.QueryRow(ctx, `
@@ -447,13 +447,15 @@ func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Enrollmen
 
 // ListLearnerCourses returns active and completed courses for userID.
 func (s *Service) ListLearnerCourses(ctx context.Context, userID int64) ([]LearnerCourseCard, error) {
-	const q = `
+	q := `
 		SELECT e.id, c.id, c.code, c.slug, c.title, c.summary, COALESCE(c.thumbnail_storage_key, ''),
 		       e.status, COALESCE(ts.title, ''), e.enrolled_at
 		FROM enrollments e
 		JOIN courses c ON c.id = e.course_id
+		JOIN users u ON u.id = e.user_id
 		LEFT JOIN training_schedules ts ON ts.id = e.schedule_id
 		WHERE e.user_id = $1 AND e.status IN ('active', 'completed') AND c.status = 'published'
+		  AND ` + web.AudienceAccessSQL("c", "u") + `
 		ORDER BY e.enrolled_at DESC, e.id DESC
 	`
 	rows, err := s.pool.Query(ctx, q, userID)

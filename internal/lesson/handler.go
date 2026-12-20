@@ -362,7 +362,7 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 	if !canDownload && p.HasRole(web.RoleInstructor) {
 		canDownload, _ = h.courseSvc.IsInstructorAssigned(r.Context(), info.CourseID, p.UserID)
 	}
-	if !canDownload && info.CourseStatus == "published" && info.ModulePublished && info.LessonPublished && h.enrollChecker != nil {
+	if !canDownload && info.CourseStatus == "published" && info.ModulePublished && info.LessonPublished && p.CanAccessAudience(info.CourseAudience) && h.enrollChecker != nil {
 		canDownload, _ = h.enrollChecker.IsEnrolled(r.Context(), p.UserID, info.CourseID)
 	}
 	if !canDownload {
