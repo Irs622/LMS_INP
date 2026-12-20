@@ -18,7 +18,7 @@ templ BaseLayout(title string) {
 			} else {
 				@siteHeader()
 				@mobileNavDrawer()
-				<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
+				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
 					@globalHTMXErrorBanner()
 					{ children... }
 				</main>
@@ -63,7 +63,7 @@ templ CatalogLayout(title string) {
 			} else {
 				@siteHeader()
 				@mobileNavDrawer()
-				<main id="main-content" tabindex="-1" class="flex-1 w-full bg-[#EFF9FF] min-w-0">
+				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full bg-[#EFF9FF] min-w-0">
 					{ children... }
 				</main>
 				@siteFooter()
@@ -82,6 +82,7 @@ templ siteHead(title string, loadLandingJS bool) {
 		<link rel="stylesheet" href={ AssetURL("/static/css/app.css") }/>
 		<script src={ AssetURL("/static/js/htmx.min.js") } defer></script>
 		<script src={ AssetURL("/static/js/nav.js") } defer></script>
+		<script src={ AssetURL("/static/js/anim.js") } defer></script>
 		if loadLandingJS {
 			<script src={ AssetURL("/static/js/landing.js") } defer></script>
 		}
@@ -550,7 +551,7 @@ templ workspaceShell(title string, p *Principal) {
 				</div>
 			</header>
 
-			<main id="main-content" tabindex="-1" class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 min-w-0">
+			<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 min-w-0">
 				@globalHTMXErrorBanner()
 				{ children... }
 			</main>

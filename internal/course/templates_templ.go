@@ -815,7 +815,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<article class=\"flex flex-col\"><a href=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<article data-reveal class=\"flex flex-col\"><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -828,7 +828,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "\" class=\"group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#095CC3]\"><div class=\"relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden\"><img src=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "\" class=\"inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#095CC3]\"><div class=\"inp-course-thumb relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden\"><img src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -854,7 +854,7 @@ func catalogCardItem(item CatalogCard) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "\" width=\"400\" height=\"192\" loading=\"lazy\" decoding=\"async\" class=\"w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-150\"> <span class=\"absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-[#0C2949] leading-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "\" width=\"400\" height=\"192\" loading=\"lazy\" decoding=\"async\" class=\"w-full h-full object-cover\"> <span class=\"absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-[#0C2949] leading-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

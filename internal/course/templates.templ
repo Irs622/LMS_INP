@@ -397,12 +397,12 @@ templ catalogTabLink(href, label string, count int, active bool) {
 }
 
 templ catalogCardItem(item CatalogCard) {
-	<article class="flex flex-col">
+	<article data-reveal class="flex flex-col">
 		<a
 			href={ templ.SafeURL("/courses/" + item.Course.Slug) }
-			class="group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#095CC3]"
+			class="inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#095CC3]"
 		>
-			<div class="relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden">
+			<div class="inp-course-thumb relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden">
 				<img
 					src={ item.ImageURL }
 					alt={ item.Course.Title }
@@ -410,7 +410,7 @@ templ catalogCardItem(item CatalogCard) {
 					height="192"
 					loading="lazy"
 					decoding="async"
-					class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-150"
+					class="w-full h-full object-cover"
 				/>
 				<span class="absolute top-3.5 right-3.5 px-3 py-1.5 bg-white/95 rounded-md inline-flex items-center gap-1.5 text-xs font-bold text-[#0C2949] leading-4">
 					if item.Course.Audience == "internal_only" {

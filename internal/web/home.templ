@@ -14,13 +14,13 @@ templ HomePage(showcase LandingShowcase) {
 					height="864"
 					fetchpriority="high"
 					decoding="async"
-					class="h-full w-full object-cover object-right"
+					class="inp-hero-img h-full w-full object-cover object-right"
 				/>
 				<div class="absolute inset-0 bg-gradient-to-r from-[#DFF1FE]/95 via-[#DFF1FE]/45 via-45% to-transparent"></div>
 			</div>
 
 			<div class="relative w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24">
-				<div class="max-w-[640px]">
+				<div class="inp-hero-stagger max-w-[640px]">
 					<h1 class="text-4xl sm:text-5xl lg:text-[68px] font-bold tracking-tight text-[#0C2949] leading-[1.12]">
 						Dari ruang kelas
 						<br/>
@@ -58,7 +58,7 @@ templ HomePage(showcase LandingShowcase) {
 						height="864"
 						loading="eager"
 						decoding="async"
-						class="w-full aspect-video object-cover object-right rounded-xl border border-[#D8E7F4]"
+						class="inp-scale-in w-full aspect-video object-cover object-right rounded-xl border border-[#D8E7F4]"
 					/>
 				</div>
 			</div>
@@ -66,7 +66,7 @@ templ HomePage(showcase LandingShowcase) {
 
 		<!-- Section 2: Pilihan kursus -->
 		<section id="kursus" class="bg-white">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20">
+			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20">
 				<div class="flex flex-wrap items-end justify-between gap-4">
 					<h2 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight">
 						Pilihan <span class="inp-serif font-medium text-[#095CC3]">kursus</span>
@@ -151,7 +151,7 @@ templ HomePage(showcase LandingShowcase) {
 					</div>
 
 					if len(showcase.Courses) > 0 {
-						<div class="lg:col-span-7 min-w-0" data-course-detail>
+						<div class="lg:col-span-7 min-w-0" data-course-detail data-reveal>
 							<img
 								data-detail-img
 								src={ showcase.Courses[0].ImageURL }
@@ -203,7 +203,7 @@ templ HomePage(showcase LandingShowcase) {
 
 		<!-- Section 3: Latihan studi kasus -->
 		<section id="latihan" class="inp-dark-band">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20">
+			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20">
 				<div class="flex flex-wrap items-end justify-between gap-6">
 					<div class="max-w-xl">
 						<h2 class="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight">
@@ -327,7 +327,7 @@ templ HomePage(showcase LandingShowcase) {
 
 		<!-- Section 4: Cara belajar -->
 		<section id="cara-belajar" class="bg-[#DFF1FE]">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
 				<div class="lg:col-span-6">
 					<h2 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight">
 						Cara <span class="inp-serif font-medium text-[#095CC3]">belajar</span>
@@ -391,7 +391,7 @@ templ HomePage(showcase LandingShowcase) {
 
 		<!-- Section 5: Verifikasi sertifikat + Pertanyaan umum -->
 		<section id="verifikasi" class="bg-white">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-24">
+			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-24">
 				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
 					<div class="lg:col-span-7 min-w-0">
 						<h2 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#0C2949] leading-tight">

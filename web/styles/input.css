@@ -74,6 +74,16 @@
   --inp-success-bg: #ecfdf3;
   --inp-danger-fg: #991b1b;
   --inp-danger-bg: #fef2f2;
+
+  /* Motion tokens: one duration/easing language for the whole site. */
+  --inp-dur-fast: 150ms;
+  --inp-dur-base: 250ms;
+  --inp-dur-slow: 450ms;
+  --inp-dur-reveal: 650ms;
+  --inp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --inp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --inp-shadow-lift: 0 12px 32px rgba(12, 41, 73, 0.14);
+  --inp-shadow-soft: 0 6px 20px rgba(12, 41, 73, 0.08);
 }
 
 @layer base {
@@ -499,5 +509,466 @@
   .md-content hr {
     border-color: var(--inp-border);
     margin: 1rem 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion system                                                       */
+/*                                                                     */
+/* Rules of the house:                                                 */
+/* - transform/opacity only, so animations never trigger layout.      */
+/* - Content is visible by default. Scroll-reveal hiding only applies */
+/*   under html.inp-js, which anim.js adds; without JS (or if the     */
+/*   script fails) everything simply shows.                           */
+/* - prefers-reduced-motion is already honoured globally in the base  */
+/*   layer (durations collapse to ~0), so every rule below is safe.   */
+/* - Do not combine [data-reveal] with a hover transform on the same  */
+/*   element: the reveal animation fill would win over the hover.     */
+/*   Reveal the wrapper, lift the child.                              */
+/* ------------------------------------------------------------------ */
+
+@keyframes inp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes inp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes inp-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes inp-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes inp-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes inp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes inp-hero-zoom {
+  from {
+    transform: scale(1.07);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes inp-pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@layer components {
+  /* --- Page entrance: direct children rise in, gently staggered --- */
+  .inp-page-enter > * {
+    animation: inp-fade-up var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+  .inp-page-enter > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .inp-page-enter > *:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .inp-page-enter > *:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .inp-page-enter > *:nth-child(n + 5) {
+    animation-delay: 220ms;
+  }
+
+  /* --- Scroll reveal (driven by anim.js IntersectionObserver) --- */
+  html.inp-js [data-reveal] {
+    opacity: 0;
+  }
+  html.inp-js [data-reveal].inp-in {
+    animation: inp-fade-up var(--inp-dur-reveal) var(--inp-ease-out) both;
+    animation-delay: var(--inp-delay, 0ms);
+  }
+
+  /* --- One-shot entrances --- */
+  .inp-scale-in {
+    animation: inp-scale-in var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+  .inp-fade-in {
+    animation: inp-fade-in var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+  .inp-pop {
+    animation: inp-pop 500ms var(--inp-ease-out) both;
+  }
+
+  /* Stagger the direct children of a container on load. */
+  .inp-stagger > * {
+    animation: inp-fade-up var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+  .inp-stagger > *:nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .inp-stagger > *:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .inp-stagger > *:nth-child(4) {
+    animation-delay: 240ms;
+  }
+  .inp-stagger > *:nth-child(n + 5) {
+    animation-delay: 300ms;
+  }
+
+  /* --- Landing hero --- */
+  .inp-hero-stagger > * {
+    animation: inp-fade-up 700ms var(--inp-ease-out) both;
+  }
+  .inp-hero-stagger > *:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .inp-hero-stagger > *:nth-child(3) {
+    animation-delay: 240ms;
+  }
+  .inp-hero-img {
+    animation: inp-hero-zoom 6s var(--inp-ease-out) both;
+    will-change: transform;
+  }
+
+  /* --- Header: shadow once the page scrolls (anim.js toggles class) --- */
+  .inp-header {
+    transition: box-shadow var(--inp-dur-base) ease;
+  }
+  html.inp-scrolled .inp-header {
+    box-shadow: 0 6px 24px rgba(12, 41, 73, 0.1);
+  }
+
+  /* Nav underline grows from the left; the active page keeps it full. */
+  .inp-nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    border-radius: 2px 2px 0 0;
+    background-color: var(--inp-blue-700);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  .inp-nav-link:hover::after,
+  .inp-nav-link:focus-visible::after,
+  .inp-nav-link-active::after {
+    transform: scaleX(1);
+  }
+
+  /* --- Buttons & links: tactile press, gentle lift on primary --- */
+  .btn {
+    transition:
+      transform var(--inp-dur-fast) var(--inp-ease-out),
+      box-shadow var(--inp-dur-base) ease,
+      background-color var(--inp-dur-fast) ease,
+      border-color var(--inp-dur-fast) ease,
+      color var(--inp-dur-fast) ease;
+  }
+  .btn:hover {
+    transform: translateY(-1px);
+  }
+  .btn:active {
+    transform: translateY(0) scale(0.97);
+  }
+  .btn-primary:hover {
+    box-shadow: 0 8px 20px rgba(9, 92, 195, 0.28);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Arrow icons inside links nudge forward on hover. */
+  a:hover > svg,
+  button:hover > svg {
+    transition: transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+
+  /* --- Cards --- */
+  .inp-lift {
+    transition:
+      transform var(--inp-dur-base) var(--inp-ease-out),
+      box-shadow var(--inp-dur-base) ease,
+      border-color var(--inp-dur-base) ease;
+  }
+  .inp-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--inp-shadow-lift);
+  }
+
+  /* Catalog course card: image zooms, title already recolours. */
+  .inp-course-card {
+    transition: transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  .inp-course-card:hover {
+    transform: translateY(-4px);
+  }
+  .inp-course-card .inp-course-thumb {
+    transition: box-shadow var(--inp-dur-base) ease;
+  }
+  .inp-course-card:hover .inp-course-thumb {
+    box-shadow: var(--inp-shadow-lift);
+  }
+  .inp-course-card img {
+    transition: transform 600ms var(--inp-ease-out);
+  }
+  .inp-course-card:hover img {
+    transform: scale(1.06);
+  }
+
+  /* Landing showcase rows slide a touch when hovered/selected. */
+  [data-course-item] {
+    transition:
+      background-color var(--inp-dur-fast) ease,
+      border-color var(--inp-dur-fast) ease,
+      transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  [data-course-item]:hover {
+    transform: translateX(4px);
+  }
+  [data-course-detail] img {
+    transition: opacity var(--inp-dur-base) ease;
+  }
+
+  /* --- Drawers & dropdowns (display toggle restarts the animation) --- */
+  #mobile-nav-drawer:not(.hidden) > div:first-child,
+  #workspace-mobile-sidebar:not(.hidden) > div:first-child {
+    animation: inp-fade-in var(--inp-dur-base) ease both;
+  }
+  #mobile-nav-drawer:not(.hidden) > div:last-child {
+    animation: inp-slide-in-right var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+  #workspace-mobile-sidebar:not(.hidden) > div:last-child {
+    animation: inp-slide-in-left var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+  [data-dropdown-menu]:not(.hidden) {
+    animation: inp-scale-in var(--inp-dur-fast) var(--inp-ease-out) both;
+    transform-origin: top right;
+  }
+  [data-dropdown-toggle] svg {
+    transition: transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  [data-dropdown-toggle][aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  /* --- Dialogs / modals, if used --- */
+  dialog[open] {
+    animation: inp-scale-in var(--inp-dur-base) var(--inp-ease-out) both;
+  }
+  dialog[open]::backdrop {
+    animation: inp-fade-in var(--inp-dur-base) ease both;
+  }
+  .modal-box {
+    animation: inp-scale-in var(--inp-dur-base) var(--inp-ease-out) both;
+  }
+
+  /* --- Alerts & banners slide in instead of popping --- */
+  .alert,
+  #global-htmx-error:not(.hidden) {
+    animation: inp-fade-up var(--inp-dur-slow) var(--inp-ease-out) both;
+  }
+
+  /* --- Tables: row hover eases, new rows fade after HTMX swaps --- */
+  .table tbody tr {
+    transition: background-color var(--inp-dur-fast) ease;
+  }
+
+  /* --- HTMX swap choreography --- */
+  .htmx-swapping {
+    opacity: 0;
+    transition: opacity var(--inp-dur-fast) ease;
+  }
+  .htmx-added {
+    animation: inp-fade-in var(--inp-dur-base) ease both;
+  }
+  .htmx-indicator {
+    animation: inp-pulse-soft 1.2s ease-in-out infinite;
+  }
+  .htmx-request .btn,
+  .btn.htmx-request {
+    pointer-events: none;
+    opacity: 0.75;
+  }
+
+  /* --- Progress bars fill smoothly --- */
+  progress {
+    overflow: hidden;
+  }
+  progress::-webkit-progress-value {
+    transition: width 700ms var(--inp-ease-out);
+  }
+  progress::-moz-progress-bar {
+    transition: width 700ms var(--inp-ease-out);
+  }
+  .inp-progress-fill {
+    transition: width 700ms var(--inp-ease-out);
+  }
+
+  /* --- Tabs & filter pills --- */
+  .tab,
+  [data-course-filter],
+  [data-case-tab] {
+    transition:
+      color var(--inp-dur-fast) ease,
+      border-color var(--inp-dur-fast) ease,
+      background-color var(--inp-dur-fast) ease,
+      transform var(--inp-dur-fast) var(--inp-ease-out);
+  }
+  .tab:active,
+  [data-course-filter]:active,
+  [data-case-tab]:active {
+    transform: scale(0.97);
+  }
+
+  /* --- Accordion / details chevrons --- */
+  details > summary svg,
+  [data-accordion-trigger] svg,
+  [data-faq-trigger] svg {
+    transition: transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  details[open] > summary svg {
+    transform: rotate(180deg);
+  }
+  details > *:not(summary) {
+    animation: inp-fade-in var(--inp-dur-base) ease both;
+  }
+
+  /* --- Answer options (assessment + landing case study) --- */
+  label:has(> input[type="radio"]),
+  label:has(> input[type="checkbox"]) {
+    transition:
+      background-color var(--inp-dur-fast) ease,
+      border-color var(--inp-dur-fast) ease,
+      box-shadow var(--inp-dur-base) ease,
+      transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  label:has(> input[type="radio"]):hover,
+  label:has(> input[type="checkbox"]):hover {
+    transform: translateX(3px);
+  }
+  label:has(> input[type="radio"]:checked),
+  label:has(> input[type="checkbox"]:checked) {
+    border-color: var(--inp-blue-700);
+    background-color: var(--inp-sky-50);
+    box-shadow: var(--inp-shadow-soft);
+  }
+
+  /* --- Assessment timer: calm, pulses only when time is nearly up --- */
+  .inp-timer-low {
+    animation: inp-pulse-soft 1s ease-in-out infinite;
+  }
+  [data-autosave-status] {
+    transition: opacity var(--inp-dur-base) ease, color var(--inp-dur-base) ease;
+  }
+
+  /* --- Sidebar links nudge on hover --- */
+  #workspace-sidebar nav a,
+  #workspace-mobile-sidebar nav a {
+    transition:
+      background-color var(--inp-dur-fast) ease,
+      color var(--inp-dur-fast) ease,
+      transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  #workspace-sidebar nav a:hover,
+  #workspace-mobile-sidebar nav a:hover {
+    transform: translateX(3px);
+  }
+
+  /* --- Form fields: focus ring eases in --- */
+  .input,
+  .select,
+  .textarea {
+    transition:
+      border-color var(--inp-dur-fast) ease,
+      box-shadow var(--inp-dur-base) ease;
+  }
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
+    box-shadow: 0 0 0 3px rgba(9, 92, 195, 0.16);
+  }
+
+  /* --- Badges & stats settle in --- */
+  .stat {
+    transition:
+      transform var(--inp-dur-base) var(--inp-ease-out),
+      box-shadow var(--inp-dur-base) ease;
+  }
+  .stat:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--inp-shadow-soft);
+  }
+
+  /* --- Footer social buttons lift --- */
+  footer a[aria-label] {
+    transition:
+      transform var(--inp-dur-base) var(--inp-ease-out),
+      background-color var(--inp-dur-fast) ease,
+      border-color var(--inp-dur-fast) ease,
+      color var(--inp-dur-fast) ease;
+  }
+  footer a[aria-label]:hover {
+    transform: translateY(-3px);
+  }
+  [data-scroll-top] span:last-child {
+    transition: transform var(--inp-dur-base) var(--inp-ease-out);
+  }
+  [data-scroll-top]:hover span:last-child {
+    transform: translateY(-3px);
   }
 }
