@@ -43,7 +43,9 @@
     var siblings = parent.querySelectorAll(":scope > [data-reveal]");
     var index = Array.prototype.indexOf.call(siblings, el);
     if (index <= 0) return 0;
-    return Math.min(index, 6) * 70;
+    // Modulo one catalog page so infinite-scroll appends stagger like
+    // the first page instead of all waiting the maximum delay.
+    return Math.min(index % 12, 6) * 70;
   }
 
   var observer = null;
@@ -79,13 +81,31 @@
 
   watchReveals(document);
 
-  // Content swapped in by HTMX (catalog results, tables, player) gets the
-  // same reveal treatment instead of appearing abruptly.
-  document.body.addEventListener("htmx:afterSwap", function (evt) {
-    var target = evt.detail && evt.detail.target;
-    if (target && target.querySelectorAll) {
-      watchReveals(target);
-    }
+  /* Lazy images fade in once loaded. Already-complete images (cache)
+     show immediately; errors and a safety timeout reveal too, so an
+     image can never stay invisible. */
+  function watchLazyImages(scope) {
+    scope.querySelectorAll("img.inp-lazy-img:not(.inp-loaded)").forEach(function (img) {
+      function done() {
+        img.classList.add("inp-loaded");
+      }
+      if (img.complete) {
+        done();
+        return;
+      }
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+      window.setTimeout(done, 4000);
+    });
+  }
+  watchLazyImages(document);
+
+  // Content swapped in by HTMX (catalog results, infinite-scroll cards,
+  // tables, player) gets the same reveal/lazy treatment. Watching the
+  // whole body covers outerHTML swaps whose target was replaced.
+  document.body.addEventListener("htmx:afterSwap", function () {
+    watchReveals(document.body);
+    watchLazyImages(document.body);
   });
 
   // If the observer never fires for an element already on screen (for

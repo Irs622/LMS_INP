@@ -88,7 +88,20 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    /* Anchor jumps land below the sticky header instead of under it. */
+    scroll-padding-top: 6rem;
+  }
+
+  /* Smooth scrolling only for users who have not asked for reduced
+     motion; the reduce block below also forces it back to auto. */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  section[id] {
+    scroll-margin-top: 6rem;
   }
 
   body {
@@ -970,5 +983,40 @@
   }
   [data-scroll-top]:hover span:last-child {
     transform: translateY(-3px);
+  }
+
+  /* --- Lazy scrolling: JS/no-JS visibility, skeleton, lazy images --- */
+  /* html.inp-js is added by anim.js; without JS the pagination nav and
+     plain "Muat lagi" link show, with JS the infinite-scroll controls do. */
+  .inp-js-only {
+    display: none !important;
+  }
+  html.inp-js .inp-js-only {
+    display: revert !important;
+  }
+  html.inp-js button.inp-js-only,
+  html.inp-js a.inp-js-only {
+    display: inline-flex !important;
+  }
+  html.inp-js .inp-no-js-only {
+    display: none !important;
+  }
+
+  /* Skeleton placeholders while the next catalog page loads. Opacity
+     pulse only; the global reduced-motion rule collapses it. */
+  .inp-skeleton {
+    background-color: var(--inp-sky-100);
+    animation: inp-pulse-soft 1.2s ease-in-out infinite;
+  }
+
+  /* Lazy images fade in once loaded (anim.js adds .inp-loaded). Hiding
+     is gated on html.inp-js, so no-JS keeps every image visible, and
+     anim.js also reveals on error/timeout so nothing stays hidden. */
+  html.inp-js img.inp-lazy-img {
+    opacity: 0;
+    transition: opacity var(--inp-dur-slow) var(--inp-ease-out);
+  }
+  html.inp-js img.inp-lazy-img.inp-loaded {
+    opacity: 1;
   }
 }

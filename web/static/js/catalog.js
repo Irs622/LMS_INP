@@ -24,6 +24,14 @@
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     if (isCatalogRequest(evt.detail)) {
       errorEl.classList.add("hidden");
+      // Announce how many cards are on screen after a filter reset or an
+      // infinite-scroll append, without moving keyboard focus.
+      var statusEl = document.getElementById("catalog-live-status");
+      var gridEl = document.getElementById("catalog-grid");
+      if (statusEl && gridEl) {
+        var count = gridEl.querySelectorAll("article").length;
+        statusEl.textContent = count + " kursus ditampilkan.";
+      }
     }
   });
 

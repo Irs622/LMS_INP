@@ -103,13 +103,20 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	})
 }
 
-func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
-	p := web.PrincipalFromContext(r.Context())
-	viewerCategory := p.ViewerCategory()
+// catalogPageSize is the number of course cards per catalog page; the
+// infinite-scroll sentinel appends one page at a time.
+const catalogPageSize = 12
 
-	q := r.URL.Query()
-	search := strings.TrimSpace(q.Get("q"))
-	topic := strings.TrimSpace(q.Get("topic"))
+// maxCatalogPage bounds the page parameter so a crafted URL cannot push a
+// huge OFFSET into the catalog query.
+const maxCatalogPage = 1000
+
+// parseCatalogRequest normalizes catalog query parameters. Audience is
+// clamped to what the viewer may see, so an external visitor asking for
+// audience=internal silently gets the unfiltered (public-safe) catalog.
+// cardsOnly reports the infinite-scroll partial request (partial=cards),
+// which returns just the next page of cards plus its sentinel.
+func parseCatalogRequest(q interface{ Get(string) string }, viewerCategory string) (CatalogFilter, bool) {
 	audience := strings.ToLower(strings.TrimSpace(q.Get("audience")))
 	if audience != "public" && (audience != "internal" || viewerCategory != "internal") {
 		audience = ""
@@ -124,16 +131,27 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 	if page < 1 {
 		page = 1
 	}
-	const pageSize = 12
-
+	if page > maxCatalogPage {
+		page = maxCatalogPage
+	}
 	filter := CatalogFilter{
-		Search:   search,
-		Topic:    topic,
+		Search:   strings.TrimSpace(q.Get("q")),
+		Topic:    strings.TrimSpace(q.Get("topic")),
 		Audience: audience,
 		Sort:     sortBy,
 		Page:     page,
-		PageSize: pageSize,
+		PageSize: catalogPageSize,
 	}
+	return filter, q.Get("partial") == "cards"
+}
+
+func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	viewerCategory := p.ViewerCategory()
+
+	filter, cardsOnly := parseCatalogRequest(r.URL.Query(), viewerCategory)
+	page := filter.Page
+	const pageSize = catalogPageSize
 
 	res, err := h.svc.ListCatalogCards(r.Context(), viewerCategory, filter)
 	if err != nil {
@@ -149,6 +167,12 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 		PageSize: pageSize,
 	}
 	if web.IsHTMX(r) {
+		if cardsOnly {
+			// Infinite scroll: append this page of cards (plus the next
+			// sentinel, or the end-of-list marker) in place of the sentinel.
+			web.Render(w, r, http.StatusOK, CatalogCardsPartial(vm))
+			return
+		}
 		web.Render(w, r, http.StatusOK, CatalogResultsPartial(vm))
 		return
 	}
