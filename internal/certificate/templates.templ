@@ -704,7 +704,7 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 												<a href={ templ.SafeURL("/verify/" + cert.VerificationToken) } class="btn btn-ghost btn-xs">Verifikasi</a>
 												if cert.PDFStatus == "generated" {
 													<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-xs">Unduh</a>
-												} else {
+												} else if cert.Status == "active" {
 													<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/certificates/%d/retry-pdf", cert.ID)) }>
 														<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 														<button type="submit" class="btn btn-warning btn-xs">Retry PDF</button>

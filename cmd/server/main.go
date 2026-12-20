@@ -200,6 +200,19 @@ func runRateLimiterCleanupLoop(ctx context.Context, limiters ...*web.LoginRateLi
 }
 
 func runCertificatePDFWorker(ctx context.Context, certSvc *certificate.Service, logger *slog.Logger) {
+	run := func() {
+		cleanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		rendered := certSvc.ProcessPendingPDFs(cleanCtx)
+		cancel()
+		if rendered > 0 {
+			logger.Info("rendered pending certificate PDFs", "count", rendered)
+		}
+	}
+
+	// Once at startup so PDFs left pending/failed-due by a previous run
+	// (deploy, crash) are retried immediately instead of after a minute.
+	run()
+
 	ticker := time.NewTicker(1 * time.Minute)
 	defer ticker.Stop()
 
@@ -208,12 +221,7 @@ func runCertificatePDFWorker(ctx context.Context, certSvc *certificate.Service, 
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			cleanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			rendered := certSvc.ProcessPendingPDFs(cleanCtx)
-			cancel()
-			if rendered > 0 {
-				logger.Info("rendered pending certificate PDFs", "count", rendered)
-			}
+			run()
 		}
 	}
 }

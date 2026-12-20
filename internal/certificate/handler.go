@@ -148,18 +148,25 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if cert.PDFStatus == "pending" || (cert.PDFStatus == "generated" && cert.PDFStorageKey == "") {
-		if renderErr := h.svc.RenderPDF(r.Context(), cert.ID); renderErr == nil {
-			if reloaded, reloadErr := h.svc.GetByID(r.Context(), cert.ID); reloadErr == nil {
-				cert = reloaded
-			}
+	// Synchronous render only when the PDF is pending/failed; RenderPDF's
+	// claim decides whether it is actually due and whether another
+	// renderer already owns it, so a download never double-renders.
+	var renderErr error
+	if cert.PDFStatus == "pending" || cert.PDFStatus == "failed" {
+		renderErr = h.svc.RenderPDF(r.Context(), cert.ID)
+		if reloaded, reloadErr := h.svc.GetByID(r.Context(), cert.ID); reloadErr == nil {
+			cert = reloaded
 		}
 	}
 
 	if cert.PDFStatus != "generated" || cert.PDFStorageKey == "" {
+		msg := "Dokumen PDF sertifikat sedang diproses atau gagal dibuat. Silakan hubungi administrator untuk retry PDF."
+		if errors.Is(renderErr, ErrPDFInProgress) {
+			msg = "Dokumen PDF sertifikat sedang dibuat. Silakan coba unduh lagi sebentar lagi."
+		}
 		web.Render(w, r, http.StatusServiceUnavailable, web.ErrorPage(
 			"PDF Sertifikat Belum Tersedia",
-			"Dokumen PDF sertifikat sedang diproses atau gagal dibuat. Silakan hubungi administrator untuk retry PDF.",
+			msg,
 			"/my-certificates",
 		))
 		return
@@ -210,6 +217,10 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Query().Get("flash") {
 	case "issued":
 		flash = "Sertifikat berhasil diterbitkan."
+	case "issued_pdf_failed":
+		flash = "Sertifikat berhasil diterbitkan, tetapi PDF-nya gagal dibuat dan akan dicoba lagi secara otomatis. Gunakan Retry PDF bila perlu."
+	case "already_active":
+		flash = "Sertifikat untuk enrollment ini sudah aktif sebelumnya, jadi tidak diterbitkan ulang."
 	case "retried":
 		flash = "Pembuatan PDF sertifikat berhasil dijalankan ulang."
 	case "revoked":
@@ -243,11 +254,21 @@ func (h *Handler) issueManual(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Enrollment Tidak Valid", "Pilih enrollment selesai yang valid.", "/admin/certificates"))
 		return
 	}
-	if _, err := h.svc.IssueManual(r.Context(), p.UserID, enrollmentID, web.ClientIP(r)); err != nil {
+	result, err := h.svc.IssueManual(r.Context(), p.UserID, enrollmentID, web.ClientIP(r))
+	if err != nil {
+		// Includes ErrAlreadyRevoked -> 409: a revoked certificate is
+		// not re-issued through this path.
 		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menerbitkan Sertifikat", err.Error(), "/admin/certificates"))
 		return
 	}
-	web.Redirect(w, r, "/admin/certificates?flash=issued")
+	switch {
+	case result.Outcome == IssueOutcomeAlreadyActive:
+		web.Redirect(w, r, "/admin/certificates?flash=already_active")
+	case result.PDFError != nil:
+		web.Redirect(w, r, "/admin/certificates?flash=issued_pdf_failed")
+	default:
+		web.Redirect(w, r, "/admin/certificates?flash=issued")
+	}
 }
 
 func (h *Handler) retryPDF(w http.ResponseWriter, r *http.Request) {
@@ -300,8 +321,10 @@ func mapErrorStatus(err error) int {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrAlreadyRevoked):
+	case errors.Is(err, ErrAlreadyRevoked), errors.Is(err, ErrPDFAlreadyGenerated), errors.Is(err, ErrPDFNotDue):
 		return http.StatusConflict
+	case errors.Is(err, ErrPDFInProgress):
+		return http.StatusServiceUnavailable
 	case errors.Is(err, ErrEnrollmentNotCompleted), errors.Is(err, ErrReasonRequired):
 		return http.StatusUnprocessableEntity
 	default:

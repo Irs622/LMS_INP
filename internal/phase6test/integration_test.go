@@ -407,10 +407,14 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 	if _, err := env.pool.Exec(ctx, `UPDATE enrollments SET status = 'completed', completed_at = NOW() WHERE id = $1`, enrollID); err != nil {
 		t.Fatalf("mark enrollment completed: %v", err)
 	}
-	certID, err := env.certSvc.IssueManual(ctx, adminID, enrollID, "127.0.0.1")
+	issued, err := env.certSvc.IssueManual(ctx, adminID, enrollID, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("issue manual certificate: %v", err)
 	}
+	if issued.Outcome != certificate.IssueOutcomeIssued || issued.PDFError != nil {
+		t.Fatalf("expected fresh issuance with PDF, got %+v", issued)
+	}
+	certID := issued.CertificateID
 	cert, _ := env.certSvc.GetByID(ctx, certID)
 
 	// Public verification valid

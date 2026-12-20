@@ -83,6 +83,9 @@ func TestMapErrorStatus(t *testing.T) {
 	cases := map[error]int{
 		ErrNotFound:               http.StatusNotFound,
 		ErrAlreadyRevoked:         http.StatusConflict,
+		ErrPDFAlreadyGenerated:    http.StatusConflict,
+		ErrPDFNotDue:              http.StatusConflict,
+		ErrPDFInProgress:          http.StatusServiceUnavailable,
 		ErrEnrollmentNotCompleted: http.StatusUnprocessableEntity,
 		ErrReasonRequired:         http.StatusUnprocessableEntity,
 		errors.New("boom"):        http.StatusInternalServerError,
@@ -91,5 +94,26 @@ func TestMapErrorStatus(t *testing.T) {
 		if got := mapErrorStatus(err); got != want {
 			t.Errorf("mapErrorStatus(%v) = %d, want %d", err, got, want)
 		}
+	}
+}
+
+// Automatic PDF retry backoff: 1m/5m/15m/60m after failures 1-4, and no
+// automatic retry scheduled once the 5-attempt budget is exhausted.
+func TestPDFRetryBackoff(t *testing.T) {
+	want := map[int]time.Duration{
+		1: time.Minute,
+		2: 5 * time.Minute,
+		3: 15 * time.Minute,
+		4: 60 * time.Minute,
+		5: 0,
+		6: 0,
+	}
+	for attempt, delay := range want {
+		if got := pdfRetryBackoff(attempt); got != delay {
+			t.Errorf("pdfRetryBackoff(%d) = %v, want %v", attempt, got, delay)
+		}
+	}
+	if pdfMaxAttempts != 5 {
+		t.Errorf("pdfMaxAttempts = %d, want 5", pdfMaxAttempts)
 	}
 }

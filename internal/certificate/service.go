@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -25,10 +26,86 @@ import (
 var (
 	ErrNotFound               = errors.New("sertifikat atau enrollment tidak ditemukan")
 	ErrEnrollmentNotCompleted = errors.New("sertifikat hanya dapat diterbitkan untuk enrollment yang sudah selesai")
-	ErrAlreadyRevoked         = errors.New("sertifikat ini sudah berstatus dicabut")
-	ErrReasonRequired         = errors.New("alasan pencabutan sertifikat wajib diisi")
-	ErrPDFNotAvailable        = errors.New("berkas PDF sertifikat belum tersedia")
+	// ErrAlreadyRevoked is returned when an operation needs an active
+	// certificate but it has been revoked. Re-issuing a revoked certificate
+	// is a product decision that this code deliberately does not make:
+	// issuance and PDF retry refuse instead of resurrecting it.
+	ErrAlreadyRevoked  = errors.New("sertifikat ini sudah dicabut dan tidak dapat diterbitkan ulang melalui jalur ini")
+	ErrReasonRequired  = errors.New("alasan pencabutan sertifikat wajib diisi")
+	ErrPDFNotAvailable = errors.New("berkas PDF sertifikat belum tersedia")
+	// ErrPDFInProgress means another renderer holds the PDF claim lease.
+	ErrPDFInProgress = errors.New("pembuatan PDF sertifikat sedang berjalan, silakan coba lagi sebentar lagi")
+	// ErrPDFAlreadyGenerated means the PDF already exists; retrying would
+	// only replace a good file, so it is refused.
+	ErrPDFAlreadyGenerated = errors.New("PDF sertifikat sudah tersedia")
+	// ErrPDFNotDue means the next automatic attempt is scheduled in the
+	// future or the automatic retry budget is exhausted.
+	ErrPDFNotDue = errors.New("pembuatan PDF sertifikat belum jatuh tempo untuk dicoba lagi")
 )
+
+// IssueOutcome describes what IssueManual actually did, so callers can
+// report it honestly instead of always claiming a fresh issuance.
+type IssueOutcome string
+
+const (
+	// IssueOutcomeIssued: a new certificate was created by this call.
+	IssueOutcomeIssued IssueOutcome = "issued"
+	// IssueOutcomeAlreadyActive: an active certificate already existed and
+	// was returned unchanged; nothing was re-issued.
+	IssueOutcomeAlreadyActive IssueOutcome = "already_active"
+	// IssueOutcomeRevoked: a revoked certificate already existed. It is
+	// never resurrected; IssueManual also returns ErrAlreadyRevoked.
+	IssueOutcomeRevoked IssueOutcome = "revoked"
+)
+
+// IssueResult is the outcome of IssueManual. PDFError is set when the
+// certificate was issued but its first PDF render failed; the certificate
+// itself is valid and the render will be retried automatically, so this is
+// reported separately from a hard issuance error.
+type IssueResult struct {
+	CertificateID int64
+	Outcome       IssueOutcome
+	PDFError      error
+}
+
+const (
+	// pdfMaxAttempts bounds consecutive automatic render failures before
+	// only a manual RetryPDF (which resets the budget) can try again.
+	pdfMaxAttempts = 5
+	// pdfClaimLease bounds how long one renderer may hold the claim before
+	// another renderer may take over.
+	pdfClaimLease = 2 * time.Minute
+)
+
+// pdfRetryBackoff returns the delay before the next automatic attempt after
+// the given consecutive failure count (1-based). The final allowed failure
+// returns 0, meaning no automatic retry is scheduled.
+func pdfRetryBackoff(attempt int) time.Duration {
+	switch attempt {
+	case 1:
+		return time.Minute
+	case 2:
+		return 5 * time.Minute
+	case 3:
+		return 15 * time.Minute
+	case 4:
+		return 60 * time.Minute
+	default:
+		return 0
+	}
+}
+
+// generatePDF is a seam for tests; production rendering is
+// GenerateCertificatePDF (pdf.go).
+var generatePDF = GenerateCertificatePDF
+
+// pdfStore is the slice of storage the certificate service needs. It is an
+// interface so tests can observe saved/deleted files without a real disk.
+type pdfStore interface {
+	Save(bucket, ext string, r io.Reader) (string, int64, error)
+	Open(storageKey string) (*os.File, error)
+	Delete(storageKey string) error
+}
 
 // Certificate represents a certificates row joined with learner/course context.
 type Certificate struct {
@@ -64,7 +141,7 @@ type CompletedEnrollmentOption struct {
 // Service manages certificate issuance, PDF rendering/retry, public verification, and revocation.
 type Service struct {
 	pool    *pgxpool.Pool
-	store   *storage.LocalStore
+	store   pdfStore
 	baseURL string
 	loc     *time.Location
 }
@@ -76,9 +153,15 @@ func NewService(pool *pgxpool.Pool, store *storage.LocalStore, baseURL string, l
 	if loc == nil {
 		loc = config.DefaultLocation()
 	}
+	// Keep a nil *LocalStore as a nil interface so s.store == nil checks
+	// keep working.
+	var ps pdfStore
+	if store != nil {
+		ps = store
+	}
 	return &Service{
 		pool:    pool,
-		store:   store,
+		store:   ps,
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		loc:     loc,
 	}
@@ -105,15 +188,25 @@ func pdfIssuedDate(t time.Time, loc *time.Location) time.Time {
 }
 
 // IssueOnCompletionTx implements progress.CertificateIssuer idempotently inside an open completion transaction.
+// An existing certificate is returned as-is: a revoked one is never
+// resurrected by course completion either.
 func (s *Service) IssueOnCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64) (int64, bool, error) {
-	return s.issueTx(ctx, tx, enrollmentID, nil, "")
+	certID, isNew, _, err := s.issueTx(ctx, tx, enrollmentID, nil, "")
+	return certID, isNew, err
 }
 
-// IssueManual issues a certificate for an already-completed enrollment and renders its PDF outside the transaction.
-func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, ip string) (int64, error) {
+// IssueManual issues a certificate for an already-completed enrollment and
+// renders its PDF outside the transaction. The outcome is honest about what
+// happened: an already-active certificate is reported as such (not as a
+// fresh issuance), a revoked certificate is refused with ErrAlreadyRevoked
+// instead of being silently returned as success, and a failed first PDF
+// render is surfaced in IssueResult.PDFError while the certificate itself
+// stands and the render is retried automatically.
+func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, ip string) (IssueResult, error) {
 	var (
-		certID int64
-		isNew  bool
+		certID     int64
+		isNew      bool
+		certStatus string
 	)
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var status string
@@ -128,24 +221,45 @@ func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, 
 		}
 
 		var issueErr error
-		certID, isNew, issueErr = s.issueTx(ctx, tx, enrollmentID, &actorID, ip)
+		certID, isNew, certStatus, issueErr = s.issueTx(ctx, tx, enrollmentID, &actorID, ip)
 		return issueErr
 	})
 	if err != nil {
-		return 0, err
+		return IssueResult{}, err
 	}
-	if isNew {
-		_ = s.RenderPDF(ctx, certID)
+	if !isNew && certStatus == "revoked" {
+		return IssueResult{CertificateID: certID, Outcome: IssueOutcomeRevoked}, ErrAlreadyRevoked
 	}
-	return certID, nil
+	if !isNew {
+		return IssueResult{CertificateID: certID, Outcome: IssueOutcomeAlreadyActive}, nil
+	}
+	result := IssueResult{CertificateID: certID, Outcome: IssueOutcomeIssued}
+	if renderErr := s.RenderPDF(ctx, certID); renderErr != nil {
+		// The certificate is issued; only its PDF failed. Report it
+		// instead of swallowing it — the retry schedule recorded by
+		// RenderPDF will try again automatically.
+		slog.Warn("certificate issued but initial pdf render failed; automatic retry scheduled",
+			"certificate_id", certID, "error", renderErr)
+		result.PDFError = renderErr
+	}
+	return result, nil
 }
 
-func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, issuedBy *int64, ip string) (int64, bool, error) {
-	var existingID int64
-	if err := tx.QueryRow(ctx, `SELECT id FROM certificates WHERE enrollment_id = $1`, enrollmentID).Scan(&existingID); err == nil {
-		return existingID, false, nil
+// issueTx returns the certificate id, whether this call created it, and the
+// certificate status ("active" for a fresh issuance, otherwise the existing
+// row's status). The existing row is locked FOR UPDATE so a concurrent
+// revoke cannot change the reported status mid-transaction; lock order is
+// enrollment (held by callers) before certificate, matching Revoke which
+// only ever locks the certificate.
+func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, issuedBy *int64, ip string) (int64, bool, string, error) {
+	var (
+		existingID     int64
+		existingStatus string
+	)
+	if err := tx.QueryRow(ctx, `SELECT id, status FROM certificates WHERE enrollment_id = $1 FOR UPDATE`, enrollmentID).Scan(&existingID, &existingStatus); err == nil {
+		return existingID, false, existingStatus, nil
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, fmt.Errorf("check existing certificate: %w", err)
+		return 0, false, "", fmt.Errorf("check existing certificate: %w", err)
 	}
 
 	var (
@@ -164,12 +278,12 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 	`
 	if err := tx.QueryRow(ctx, infoQ, enrollmentID).Scan(&userID, &enrollStatus, &recipientName, &recipientOrg, &courseTitle); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, false, ErrNotFound
+			return 0, false, "", ErrNotFound
 		}
-		return 0, false, fmt.Errorf("load certificate snapshot source: %w", err)
+		return 0, false, "", fmt.Errorf("load certificate snapshot source: %w", err)
 	}
 	if enrollStatus != "completed" {
-		return 0, false, ErrEnrollmentNotCompleted
+		return 0, false, "", ErrEnrollmentNotCompleted
 	}
 
 	prefix := loadSettingTx(ctx, tx, "certificate_number_prefix", "INP/CERT")
@@ -187,13 +301,13 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 		RETURNING last_number
 	`
 	if err := tx.QueryRow(ctx, seqQ, year).Scan(&seq); err != nil {
-		return 0, false, fmt.Errorf("increment certificate sequence: %w", err)
+		return 0, false, "", fmt.Errorf("increment certificate sequence: %w", err)
 	}
 
 	certNum := FormatCertificateNumber(prefix, year, seq)
 	token, err := generateVerificationToken()
 	if err != nil {
-		return 0, false, err
+		return 0, false, "", err
 	}
 
 	var certID int64
@@ -214,13 +328,13 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 		sigName, sigTitle, issuedBy,
 	).Scan(&certID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		if err2 := tx.QueryRow(ctx, `SELECT id FROM certificates WHERE enrollment_id = $1`, enrollmentID).Scan(&existingID); err2 != nil {
-			return 0, false, fmt.Errorf("reload certificate after conflict: %w", err2)
+		if err2 := tx.QueryRow(ctx, `SELECT id, status FROM certificates WHERE enrollment_id = $1 FOR UPDATE`, enrollmentID).Scan(&existingID, &existingStatus); err2 != nil {
+			return 0, false, "", fmt.Errorf("reload certificate after conflict: %w", err2)
 		}
-		return existingID, false, nil
+		return existingID, false, existingStatus, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("insert certificate: %w", err)
+		return 0, false, "", fmt.Errorf("insert certificate: %w", err)
 	}
 
 	actorPtr := issuedBy
@@ -235,80 +349,261 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 		Metadata:    map[string]any{"enrollment_id": enrollmentID, "certificate_number": certNum},
 		IPAddress:   ip,
 	}); err != nil {
-		return 0, false, err
+		return 0, false, "", err
 	}
 
-	return certID, true, nil
+	return certID, true, "active", nil
 }
 
-// RenderPDF generates and stores the PDF file for certID outside any DB transaction, recording generated or failed status.
+// pdfClaim is a won render lease: the snapshot fields to render plus the
+// fencing token and attempt number recorded by the atomic claim UPDATE.
+type pdfClaim struct {
+	token      string
+	attempt    int
+	oldKey     string
+	number     string
+	verifyTok  string
+	recipient  string
+	recipientO string
+	course     string
+	sigName    string
+	sigTitle   string
+	issuedAt   time.Time
+}
+
+// RenderPDF renders the PDF for certID if it is due for an automatic
+// attempt: active, pending/failed, retry budget left, next retry due, and
+// no live claim lease. Exactly one concurrent caller wins the claim; the
+// others get ErrPDFInProgress / ErrPDFAlreadyGenerated / ErrAlreadyRevoked /
+// ErrPDFNotDue and must not render (so no orphan files). A failed render
+// records pdf_status='failed' with exponential backoff; after
+// pdfMaxAttempts consecutive failures no automatic retry is scheduled.
 func (s *Service) RenderPDF(ctx context.Context, certID int64) error {
-	cert, err := s.GetByID(ctx, certID)
+	return s.renderPDF(ctx, certID, false)
+}
+
+// renderPDF is RenderPDF with an optional force flag for manual retry:
+// force ignores the schedule and resets the attempt budget, but still
+// respects a live claim lease and refuses generated/revoked certificates.
+func (s *Service) renderPDF(ctx context.Context, certID int64, force bool) error {
+	claim, err := s.claimPDF(ctx, certID, force)
 	if err != nil {
 		return err
 	}
 
 	orgName := loadSettingPool(ctx, s.pool, "org_name", "PT Inpartner Optima Integra")
-	verifyURL := fmt.Sprintf("%s/verify/%s", s.baseURL, cert.VerificationToken)
+	verifyURL := fmt.Sprintf("%s/verify/%s", s.baseURL, claim.verifyTok)
 
-	pdfBytes, err := GenerateCertificatePDF(PDFData{
+	pdfBytes, err := generatePDF(PDFData{
 		OrgName:           orgName,
-		CertificateNumber: cert.CertificateNumber,
-		RecipientName:     cert.RecipientNameSnapshot,
-		RecipientOrg:      cert.RecipientOrgSnapshot,
-		CourseTitle:       cert.CourseTitleSnapshot,
-		IssuedAt:          pdfIssuedDate(cert.IssuedAt, s.Location()),
-		SignatoryName:     cert.SignatoryNameSnapshot,
-		SignatoryTitle:    cert.SignatoryTitleSnapshot,
+		CertificateNumber: claim.number,
+		RecipientName:     claim.recipient,
+		RecipientOrg:      claim.recipientO,
+		CourseTitle:       claim.course,
+		IssuedAt:          pdfIssuedDate(claim.issuedAt, s.Location()),
+		SignatoryName:     claim.sigName,
+		SignatoryTitle:    claim.sigTitle,
 		VerifyURL:         verifyURL,
 	})
 	if err != nil {
-		s.markPDFFailed(ctx, certID, err)
-		return fmt.Errorf("generate certificate pdf: %w", err)
+		return s.failPDFClaim(ctx, certID, claim, fmt.Errorf("generate certificate pdf: %w", err))
 	}
 
 	if s.store == nil {
-		storeErr := errors.New("storage belum terkonfigurasi")
-		s.markPDFFailed(ctx, certID, storeErr)
-		return storeErr
+		return s.failPDFClaim(ctx, certID, claim, errors.New("storage belum terkonfigurasi"))
 	}
 
 	newKey, _, err := s.store.Save(storage.BucketCertificates, ".pdf", bytes.NewReader(pdfBytes))
 	if err != nil {
-		s.markPDFFailed(ctx, certID, err)
-		return fmt.Errorf("save certificate pdf: %w", err)
+		return s.failPDFClaim(ctx, certID, claim, fmt.Errorf("save certificate pdf: %w", err))
 	}
 
+	// Finalize only if we still own the claim and the certificate is still
+	// active. If the lease expired and another renderer took over, or the
+	// certificate was revoked mid-render, this updates zero rows and the
+	// file we just wrote is removed instead of becoming an orphan or,
+	// worse, the live PDF of a revoked certificate.
 	const updQ = `
 		UPDATE certificates
 		SET pdf_status = 'generated',
 		    pdf_storage_key = $1,
-		    pdf_error = ''
-		WHERE id = $2
+		    pdf_error = '',
+		    pdf_attempt_count = 0,
+		    pdf_next_retry_at = NULL,
+		    pdf_claim_token = '',
+		    pdf_claimed_at = NULL
+		WHERE id = $2 AND status = 'active' AND pdf_claim_token = $3
 	`
-	if _, err := s.pool.Exec(ctx, updQ, newKey, certID); err != nil {
-		_ = s.store.Delete(newKey)
+	tag, err := s.pool.Exec(ctx, updQ, newKey, certID, claim.token)
+	if err != nil {
+		s.deletePDFFile(certID, newKey)
 		return fmt.Errorf("update certificate pdf_status: %w", err)
 	}
+	if tag.RowsAffected() == 0 {
+		s.deletePDFFile(certID, newKey)
+		return s.diagnosePDFClaim(ctx, certID)
+	}
 
-	if cert.PDFStorageKey != "" && cert.PDFStorageKey != newKey {
-		_ = s.store.Delete(cert.PDFStorageKey)
+	if claim.oldKey != "" && claim.oldKey != newKey {
+		s.deletePDFFile(certID, claim.oldKey)
 	}
 	return nil
 }
 
-func (s *Service) markPDFFailed(ctx context.Context, certID int64, renderErr error) {
+// claimPDF atomically takes the render lease for certID. The single
+// conditional UPDATE is the synchronization point: concurrent claimants
+// serialize on the row, and only the first still matches the conditions.
+func (s *Service) claimPDF(ctx context.Context, certID int64, force bool) (pdfClaim, error) {
+	token, err := generateClaimToken()
+	if err != nil {
+		return pdfClaim{}, err
+	}
+	// Force (manual retry) resets the budget before counting this attempt,
+	// so a manual retry after exhaustion starts again at attempt 1.
+	const claimQ = `
+		UPDATE certificates
+		SET pdf_claim_token = $2,
+		    pdf_claimed_at = NOW(),
+		    pdf_attempt_count = CASE WHEN $3 THEN 1 ELSE pdf_attempt_count + 1 END
+		WHERE id = $1
+		  AND status = 'active'
+		  AND pdf_status IN ('pending', 'failed')
+		  AND (pdf_claim_token = '' OR pdf_claimed_at IS NULL
+		       OR pdf_claimed_at < NOW() - make_interval(secs => $4))
+		  AND ($3 OR (pdf_attempt_count < $5
+		              AND (pdf_next_retry_at IS NULL OR pdf_next_retry_at <= NOW())))
+		RETURNING pdf_attempt_count, COALESCE(pdf_storage_key, ''),
+		          certificate_number, verification_token,
+		          recipient_name_snapshot, recipient_org_snapshot,
+		          course_title_snapshot, signatory_name_snapshot,
+		          signatory_title_snapshot, issued_at
+	`
+	claim := pdfClaim{token: token}
+	err = s.pool.QueryRow(ctx, claimQ, certID, token, force,
+		int(pdfClaimLease.Seconds()), pdfMaxAttempts).Scan(
+		&claim.attempt, &claim.oldKey,
+		&claim.number, &claim.verifyTok,
+		&claim.recipient, &claim.recipientO,
+		&claim.course, &claim.sigName,
+		&claim.sigTitle, &claim.issuedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return pdfClaim{}, s.diagnosePDFClaim(ctx, certID)
+	}
+	if err != nil {
+		return pdfClaim{}, fmt.Errorf("claim certificate pdf render: %w", err)
+	}
+	return claim, nil
+}
+
+// diagnosePDFClaim explains why a claim (or a fenced finalize) matched zero
+// rows, as a sentinel the handler can map to 409/503.
+func (s *Service) diagnosePDFClaim(ctx context.Context, certID int64) error {
+	var (
+		status    string
+		pdfStatus string
+		claimedAt *time.Time
+		hasClaim  bool
+	)
+	const q = `
+		SELECT status, pdf_status, pdf_claimed_at,
+		       pdf_claim_token <> '' AND pdf_claimed_at IS NOT NULL
+		           AND pdf_claimed_at >= NOW() - make_interval(secs => $2)
+		FROM certificates WHERE id = $1
+	`
+	err := s.pool.QueryRow(ctx, q, certID, int(pdfClaimLease.Seconds())).
+		Scan(&status, &pdfStatus, &claimedAt, &hasClaim)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("diagnose certificate pdf claim: %w", err)
+	}
+	switch {
+	case status == "revoked":
+		return ErrAlreadyRevoked
+	case pdfStatus == "generated":
+		return ErrPDFAlreadyGenerated
+	case hasClaim:
+		return ErrPDFInProgress
+	default:
+		// Not due yet, or the automatic budget is exhausted.
+		return ErrPDFNotDue
+	}
+}
+
+// failPDFClaim records a render failure under the claim's fencing token:
+// pdf_status='failed', backoff 1m/5m/15m/60m, and no next retry once the
+// budget is exhausted. If the update matches zero rows the certificate was
+// revoked or the lease was taken over mid-render; that state wins and is
+// reported instead of the render error.
+func (s *Service) failPDFClaim(ctx context.Context, certID int64, claim pdfClaim, renderErr error) error {
 	msg := renderErr.Error()
 	if len(msg) > 500 {
 		msg = msg[:500]
 	}
-	slog.Error("certificate pdf render failed", "certificate_id", certID, "error", msg)
-	_, _ = s.pool.Exec(ctx, `UPDATE certificates SET pdf_status = 'failed', pdf_error = $1 WHERE id = $2`, msg, certID)
+	slog.Error("certificate pdf render failed",
+		"certificate_id", certID, "attempt", claim.attempt, "error", msg)
+	const updQ = `
+		UPDATE certificates
+		SET pdf_status = 'failed',
+		    pdf_error = $1,
+		    pdf_next_retry_at = CASE
+		        WHEN $4 > 0 THEN NOW() + make_interval(secs => $4)
+		        ELSE NULL
+		    END,
+		    pdf_claim_token = '',
+		    pdf_claimed_at = NULL
+		WHERE id = $2 AND status = 'active' AND pdf_claim_token = $3
+	`
+	tag, err := s.pool.Exec(ctx, updQ, msg, certID, claim.token,
+		int(pdfRetryBackoff(claim.attempt).Seconds()))
+	if err != nil {
+		return fmt.Errorf("record certificate pdf failure: %w (render error: %v)", err, renderErr)
+	}
+	if tag.RowsAffected() == 0 {
+		return s.diagnosePDFClaim(ctx, certID)
+	}
+	return renderErr
 }
 
-// ProcessPendingPDFs renders pending certificate PDFs outside DB transactions and returns the count rendered successfully.
+// deletePDFFile removes a stored PDF, logging (not hiding) failures: a
+// leftover file is an orphan an operator should be able to find in logs.
+func (s *Service) deletePDFFile(certID int64, key string) {
+	if s.store == nil || key == "" {
+		return
+	}
+	if err := s.store.Delete(key); err != nil {
+		slog.Error("delete certificate pdf file failed",
+			"certificate_id", certID, "storage_key", key, "error", err)
+	}
+}
+
+func generateClaimToken() (string, error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("generate pdf claim token: %w", err)
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// ProcessPendingPDFs renders due pending/failed certificate PDFs (budget
+// left, next retry due, no live lease), claiming one at a time so a
+// concurrent download/manual retry of the same certificate cannot
+// double-render. Returns the count rendered successfully.
 func (s *Service) ProcessPendingPDFs(ctx context.Context) int {
-	rows, err := s.pool.Query(ctx, `SELECT id FROM certificates WHERE pdf_status = 'pending' ORDER BY issued_at ASC LIMIT 20`)
+	const q = `
+		SELECT id FROM certificates
+		WHERE status = 'active'
+		  AND pdf_status IN ('pending', 'failed')
+		  AND pdf_attempt_count < $1
+		  AND (pdf_next_retry_at IS NULL OR pdf_next_retry_at <= NOW())
+		  AND (pdf_claim_token = '' OR pdf_claimed_at IS NULL
+		       OR pdf_claimed_at < NOW() - make_interval(secs => $2))
+		ORDER BY pdf_next_retry_at ASC NULLS FIRST, issued_at ASC
+		LIMIT 20
+	`
+	rows, err := s.pool.Query(ctx, q, pdfMaxAttempts, int(pdfClaimLease.Seconds()))
 	if err != nil {
 		slog.Warn("query pending certificate pdfs failed", "error", err)
 		return 0
@@ -321,22 +616,34 @@ func (s *Service) ProcessPendingPDFs(ctx context.Context) int {
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		slog.Warn("query pending certificate pdfs failed", "error", err)
+	}
 
 	rendered := 0
 	for _, id := range ids {
-		if err := s.RenderPDF(ctx, id); err == nil {
+		err := s.RenderPDF(ctx, id)
+		switch {
+		case err == nil:
 			rendered++
+		case errors.Is(err, ErrPDFInProgress), errors.Is(err, ErrPDFNotDue),
+			errors.Is(err, ErrPDFAlreadyGenerated), errors.Is(err, ErrAlreadyRevoked):
+			// Lost the claim race or state changed since the SELECT;
+			// whoever owns it now is responsible for it.
+		default:
+			slog.Warn("render pending certificate pdf failed", "certificate_id", id, "error", err)
 		}
 	}
 	return rendered
 }
 
-// RetryPDF re-runs PDF rendering for a certificate and writes an audit log entry.
+// RetryPDF force-renders a certificate PDF on manual request: it ignores
+// the automatic schedule and resets the attempt budget, but respects a
+// live claim lease and refuses generated (ErrPDFAlreadyGenerated) or
+// revoked (ErrAlreadyRevoked) certificates. Writes an audit entry on
+// success.
 func (s *Service) RetryPDF(ctx context.Context, actorID, certID int64, ip string) error {
-	if _, err := s.GetByID(ctx, certID); err != nil {
-		return err
-	}
-	if err := s.RenderPDF(ctx, certID); err != nil {
+	if err := s.renderPDF(ctx, certID, true); err != nil {
 		return err
 	}
 	return audit.Write(ctx, s.pool, audit.Entry{
@@ -370,12 +677,19 @@ func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip 
 			return ErrAlreadyRevoked
 		}
 
+		// Clearing the claim/schedule fences out any in-flight render:
+		// its finalize/failure update requires status='active' and its
+		// claim token, so it can no longer publish a PDF for this
+		// certificate, and the worker will not pick it up again.
 		const updQ = `
 			UPDATE certificates
 			SET status = 'revoked',
 			    revoked_at = NOW(),
 			    revoked_by = $1,
-			    revocation_reason = $2
+			    revocation_reason = $2,
+			    pdf_next_retry_at = NULL,
+			    pdf_claim_token = '',
+			    pdf_claimed_at = NULL
 			WHERE id = $3
 		`
 		if _, err := tx.Exec(ctx, updQ, actorID, cleanReason, certID); err != nil {
