@@ -546,7 +546,7 @@ func mapErrorStatus(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrInUse), errors.Is(err, ErrMaxAttemptsReached), errors.Is(err, ErrAttemptClosed), errors.Is(err, ErrAttemptNotSubmitted):
+	case errors.Is(err, ErrInUse), errors.Is(err, ErrAssessmentFrozen), errors.Is(err, ErrMaxAttemptsReached), errors.Is(err, ErrAttemptClosed), errors.Is(err, ErrAttemptNotSubmitted):
 		return http.StatusConflict
 	case errors.Is(err, ErrAttemptExpired):
 		return http.StatusGone

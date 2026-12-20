@@ -583,9 +583,13 @@ templ AttemptResultPage(r AttemptResultView) {
 								<span class="italic text-[#506981]">Tidak dijawab</span>
 							}
 						</div>
-						<div class="text-xs text-[#14532D]">
-							Kunci Jawaban: <span class="font-semibold">{ rev.CorrectOptionText }</span>
-						</div>
+						if r.AnswerKeyHidden {
+							<div class="text-xs italic text-[#506981]">Kunci jawaban ditampilkan setelah kesempatan percobaan Anda habis.</div>
+						} else {
+							<div class="text-xs text-[#14532D]">
+								Kunci Jawaban: <span class="font-semibold">{ rev.CorrectOptionText }</span>
+							</div>
+						}
 					</div>
 				}
 			</div>

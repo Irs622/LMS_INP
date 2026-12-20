@@ -28,6 +28,7 @@ var (
 	ErrAttemptClosed         = errors.New("percobaan asesmen sudah dikirim atau tidak lagi aktif")
 	ErrAttemptNotSubmitted   = errors.New("hasil belum tersedia karena percobaan belum dikirim")
 	ErrInvalidAnswer         = errors.New("jawaban yang dikirim tidak valid untuk asesmen ini")
+	ErrAssessmentFrozen      = errors.New("asesmen tidak dapat diubah karena sudah memiliki percobaan peserta yang aktif atau terkirim; buat asesmen baru untuk mengubah soal atau pengaturan penilaian")
 )
 
 // CompletionEvaluator re-evaluates course completion policies inside an open transaction.
@@ -205,7 +206,10 @@ type AttemptResultView struct {
 	Passed        bool
 	StartedAt     time.Time
 	SubmittedAt   time.Time
-	Reviews       []AnswerReview
+	// AnswerKeyHidden is true while the learner still has attempts left;
+	// correct answers are withheld so review cannot be used to ace a retake.
+	AnswerKeyHidden bool
+	Reviews         []AnswerReview
 }
 
 // GradedAnswer stores a single question's server-computed grade.
@@ -511,12 +515,34 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var courseID int64
-		if err := tx.QueryRow(ctx, `SELECT course_id FROM assessments WHERE id = $1 FOR UPDATE`, assessmentID).Scan(&courseID); err != nil {
+		var (
+			courseID       int64
+			curRequired    bool
+			curTimeLimit   int
+			curMaxAttempts int
+			curPassing     float64
+		)
+		if err := tx.QueryRow(ctx, `
+			SELECT course_id, is_required, time_limit_minutes, max_attempts, passing_score::float8
+			FROM assessments WHERE id = $1 FOR UPDATE
+		`, assessmentID).Scan(&courseID, &curRequired, &curTimeLimit, &curMaxAttempts, &curPassing); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
 			return fmt.Errorf("lock assessment for update: %w", err)
+		}
+
+		// Grading-affecting settings freeze once attempts exist; title,
+		// description, module, and publish state may still change (including
+		// unpublishing to stop new attempts).
+		gradingChanged := clean.IsRequired != curRequired ||
+			clean.TimeLimitMinutes != curTimeLimit ||
+			clean.MaxAttempts != curMaxAttempts ||
+			math.Abs(clean.PassingScore-curPassing) > 1e-9
+		if gradingChanged {
+			if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
+				return err
+			}
 		}
 
 		if err := validateModuleBelongsToCourseTx(ctx, tx, courseID, clean.ModuleID); err != nil {
@@ -595,6 +621,9 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 			}
 			return fmt.Errorf("lock assessment for question insert: %w", err)
 		}
+		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
+			return err
+		}
 
 		const insQ = `
 			INSERT INTO questions (assessment_id, question_type, prompt, points, sort_order)
@@ -645,6 +674,10 @@ func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64,
 			return fmt.Errorf("lock question for delete: %w", err)
 		}
 
+		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
+			return err
+		}
+
 		if isPublished {
 			var qCount int
 			if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM questions WHERE assessment_id = $1`, assessmentID).Scan(&qCount); err != nil {
@@ -672,6 +705,32 @@ func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64,
 		})
 	})
 	return assessmentID, err
+}
+
+// ensureAssessmentMutableTx rejects question/grading changes once an
+// assessment has a live attempt (in_progress and not yet expired) or any
+// submitted attempt. Grading and answer review read the current questions
+// and passing score without a per-attempt snapshot, so changing them would
+// alter in-flight grading and rewrite submitted history. Callers must hold
+// the assessment row lock (FOR UPDATE): attempt insertion takes a key-share
+// lock via its foreign key, so a concurrent StartAttempt either commits
+// first (and is seen here) or waits and starts under the new settings.
+func ensureAssessmentMutableTx(ctx context.Context, tx pgx.Tx, assessmentID int64) error {
+	var frozen bool
+	const q = `
+		SELECT EXISTS (
+			SELECT 1 FROM assessment_attempts
+			WHERE assessment_id = $1
+			  AND (status = 'submitted' OR (status = 'in_progress' AND expires_at > NOW()))
+		)
+	`
+	if err := tx.QueryRow(ctx, q, assessmentID).Scan(&frozen); err != nil {
+		return fmt.Errorf("check assessment attempts for freeze: %w", err)
+	}
+	if frozen {
+		return ErrAssessmentFrozen
+	}
+	return nil
 }
 
 // ListResultsForManage returns all participant attempts on assessmentID for instructors and admins.
@@ -1207,11 +1266,17 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 		passed      *bool
 		submittedAt *time.Time
 	)
+	var (
+		maxAttempts  int
+		attemptsUsed int
+	)
 	const q = `
 		SELECT aa.id, aa.assessment_id, e.course_id, c.title, a.title,
 		       aa.attempt_number, a.passing_score::float8, aa.status,
 		       aa.score::float8, aa.max_score::float8, aa.percentage::float8, aa.passed,
-		       aa.started_at, aa.submitted_at, e.user_id
+		       aa.started_at, aa.submitted_at, e.user_id, a.max_attempts,
+		       (SELECT COUNT(*)::int FROM assessment_attempts used
+		        WHERE used.assessment_id = aa.assessment_id AND used.enrollment_id = aa.enrollment_id)
 		FROM assessment_attempts aa
 		JOIN assessments a ON a.id = aa.assessment_id
 		JOIN enrollments e ON e.id = aa.enrollment_id
@@ -1222,7 +1287,7 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 		&res.AttemptID, &res.AssessmentID, &res.CourseID, &res.CourseTitle, &res.Title,
 		&res.AttemptNumber, &res.PassingScore, &status,
 		&score, &maxScore, &percentage, &passed,
-		&res.StartedAt, &submittedAt, &ownerUserID,
+		&res.StartedAt, &submittedAt, &ownerUserID, &maxAttempts, &attemptsUsed,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AttemptResultView{}, ErrNotFound
@@ -1236,6 +1301,10 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 	if status != "submitted" || score == nil || maxScore == nil || percentage == nil || passed == nil || submittedAt == nil {
 		return AttemptResultView{}, ErrAttemptNotSubmitted
 	}
+
+	// Withhold the answer key while a retake is still available, so the
+	// review cannot be used to memorize correct answers for the next try.
+	res.AnswerKeyHidden = attemptsUsed < maxAttempts
 
 	res.Score = *score
 	res.MaxScore = *maxScore
@@ -1270,6 +1339,9 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 			&r.IsCorrect, &r.SelectedOptionID, &r.SelectedText, &r.CorrectOptionText,
 		); err != nil {
 			return AttemptResultView{}, fmt.Errorf("scan answer review: %w", err)
+		}
+		if res.AnswerKeyHidden {
+			r.CorrectOptionText = ""
 		}
 		res.Reviews = append(res.Reviews, r)
 	}
