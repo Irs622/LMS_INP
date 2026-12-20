@@ -22,7 +22,11 @@ func (s *Service) ListLearnerAssessments(ctx context.Context, enrollmentID, cour
 		       COALESCE(MAX(aa.id) FILTER (WHERE aa.status = 'in_progress' AND aa.expires_at > NOW()), 0)::bigint AS in_progress_id
 		FROM assessments a
 		LEFT JOIN assessment_attempts aa ON aa.assessment_id = a.id AND aa.enrollment_id = $1
-		WHERE a.course_id = $2 AND a.is_published = TRUE
+		WHERE a.course_id = $2
+		  AND (a.is_published = TRUE OR EXISTS (
+		      SELECT 1 FROM assessment_attempts ip
+		      WHERE ip.assessment_id = a.id AND ip.enrollment_id = $1
+		        AND ip.status = 'in_progress' AND ip.expires_at > NOW()))
 		GROUP BY a.id
 		ORDER BY a.created_at ASC, a.id ASC
 	`
@@ -74,6 +78,12 @@ func (s *Service) GetOverviewForLearner(ctx context.Context, userID, courseID, a
 		return LearnerAssessmentOverview{}, fmt.Errorf("check enrollment for assessment overview: %w", err)
 	}
 
+	// Auto-submit any expired attempt of this learner first so history
+	// shows the graded result instead of a stale "expired".
+	if err := s.finalizeExpiredFor(ctx, enrollmentID, assessmentID); err != nil {
+		return LearnerAssessmentOverview{}, err
+	}
+
 	const aQ = `
 		SELECT a.id, a.course_id, a.module_id, COALESCE(cm.title, ''), a.title, a.description,
 		       a.is_required, a.time_limit_minutes, a.max_attempts, a.passing_score::float8,
@@ -82,10 +92,14 @@ func (s *Service) GetOverviewForLearner(ctx context.Context, userID, courseID, a
 		       0, a.created_at, a.updated_at
 		FROM assessments a
 		LEFT JOIN course_modules cm ON cm.id = a.module_id
-		WHERE a.id = $1 AND a.course_id = $2 AND a.is_published = TRUE
+		WHERE a.id = $1 AND a.course_id = $2
+		  AND (a.is_published = TRUE OR EXISTS (
+		      SELECT 1 FROM assessment_attempts ip
+		      WHERE ip.assessment_id = a.id AND ip.enrollment_id = $3
+		        AND ip.status = 'in_progress' AND ip.expires_at > NOW()))
 	`
 	var a Assessment
-	if err := s.pool.QueryRow(ctx, aQ, assessmentID, courseID).Scan(
+	if err := s.pool.QueryRow(ctx, aQ, assessmentID, courseID, enrollmentID).Scan(
 		&a.ID, &a.CourseID, &a.ModuleID, &a.ModuleTitle, &a.Title, &a.Description,
 		&a.IsRequired, &a.TimeLimitMinutes, &a.MaxAttempts, &a.PassingScore,
 		&a.IsPublished, &a.QuestionCount, &a.AttemptCount, &a.CreatedAt, &a.UpdatedAt,
@@ -189,6 +203,7 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 			SELECT time_limit_minutes, max_attempts, is_published
 			FROM assessments
 			WHERE id = $1 AND course_id = $2
+			FOR SHARE
 		`
 		if err := tx.QueryRow(ctx, assessQ, assessmentID, courseID).Scan(&timeLimit, &maxAttempts, &isPublished); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -204,17 +219,40 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 			return err
 		}
 
-		// Expire any stale in_progress attempts before checking active resume or max_attempts.
-		if _, err := tx.Exec(ctx, `
-			UPDATE assessment_attempts
-			SET status = 'expired'
-			WHERE assessment_id = $1 AND enrollment_id = $2 AND status = 'in_progress' AND expires_at <= NOW()
-		`, assessmentID, enrollmentID); err != nil {
-			return fmt.Errorf("expire stale attempts: %w", err)
+		// Auto-submit stale attempts from their drafts before checking
+		// active resume or max_attempts, so expiry never loses answers.
+		staleRows, err := tx.Query(ctx, `
+			SELECT id FROM assessment_attempts
+			WHERE assessment_id = $1 AND enrollment_id = $2
+			  AND ((status = 'in_progress' AND expires_at <= NOW()) OR status = 'expired')
+			  AND NOT EXISTS (SELECT 1 FROM assessment_answers ans WHERE ans.attempt_id = assessment_attempts.id)
+			ORDER BY id ASC
+			FOR UPDATE
+		`, assessmentID, enrollmentID)
+		if err != nil {
+			return fmt.Errorf("list stale attempts: %w", err)
+		}
+		var staleIDs []int64
+		for staleRows.Next() {
+			var id int64
+			if err := staleRows.Scan(&id); err != nil {
+				staleRows.Close()
+				return fmt.Errorf("scan stale attempt: %w", err)
+			}
+			staleIDs = append(staleIDs, id)
+		}
+		staleRows.Close()
+		if err := staleRows.Err(); err != nil {
+			return err
+		}
+		for _, staleID := range staleIDs {
+			if _, err := s.finalizeExpiredTx(ctx, tx, staleID, assessmentID, enrollmentID, userID, ip); err != nil {
+				return err
+			}
 		}
 
 		// Resume active attempt if one exists.
-		err := tx.QueryRow(ctx, `
+		err = tx.QueryRow(ctx, `
 			SELECT id
 			FROM assessment_attempts
 			WHERE assessment_id = $1 AND enrollment_id = $2 AND status = 'in_progress'
@@ -297,14 +335,14 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 	if ownerUserID != userID || (enrollStatus != "active" && enrollStatus != "completed") || !audienceAllowed {
 		return LearnerAttemptView{}, ErrForbidden
 	}
-	if status == "in_progress" && isExpired {
-		_, _ = s.pool.Exec(ctx, `UPDATE assessment_attempts SET status = 'expired' WHERE id = $1 AND status = 'in_progress'`, attemptID)
+	if (status == "in_progress" && isExpired) || status == "expired" {
+		// Server-side auto-submit from the autosaved draft.
+		if _, err := s.finalizeExpiredAttempt(ctx, attemptID, ""); err != nil {
+			return LearnerAttemptView{}, err
+		}
 		return LearnerAttemptView{}, ErrAttemptExpired
 	}
 	if status != "in_progress" {
-		if status == "expired" {
-			return LearnerAttemptView{}, ErrAttemptExpired
-		}
 		return LearnerAttemptView{}, ErrAttemptClosed
 	}
 
@@ -397,9 +435,9 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 // SubmitAttempt locks enrollment -> attempt, persists expiration if overdue, or grades answers on the server and triggers completion evaluation.
 func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, selected map[int64]int64, ip string) (courseID int64, err error) {
 	var expired, passed bool
+	var enrollmentID int64
 
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var enrollmentID int64
 		if err := tx.QueryRow(ctx, `SELECT enrollment_id FROM assessment_attempts WHERE id = $1`, attemptID).Scan(&enrollmentID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
@@ -446,84 +484,24 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 			return fmt.Errorf("lock attempt for submit: %w", err)
 		}
 
-		if status != "in_progress" {
-			if status == "expired" {
-				return ErrAttemptExpired
+		if status == "expired" || (status == "in_progress" && isExpired) {
+			// Late submit: only the autosaved draft counts, graded now.
+			var ferr error
+			passed, ferr = s.finalizeExpiredTx(ctx, tx, attemptID, assessmentID, enrollmentID, userID, ip)
+			if ferr != nil {
+				return ferr
 			}
+			expired = true
+			return nil
+		}
+		if status != "in_progress" {
 			return ErrAttemptClosed
 		}
 
-		if isExpired {
-			if _, err := tx.Exec(ctx, `UPDATE assessment_attempts SET status = 'expired' WHERE id = $1`, attemptID); err != nil {
-				return fmt.Errorf("mark attempt expired: %w", err)
-			}
-			expired = true
-			return nil // commit expired status before returning ErrAttemptExpired
-		}
-
-		var passingScore float64
-		if err := tx.QueryRow(ctx, `SELECT passing_score::float8 FROM assessments WHERE id = $1`, assessmentID).Scan(&passingScore); err != nil {
-			return fmt.Errorf("load passing score: %w", err)
-		}
-
-		questions, err := loadQuestionsWithKeys(ctx, tx, assessmentID)
-		if err != nil {
-			return err
-		}
-
-		outcome, err := GradeAnswers(questions, selected, passingScore)
-		if err != nil {
-			return err
-		}
-
-		const insAnsQ = `
-			INSERT INTO assessment_answers (attempt_id, question_id, selected_option_id, is_correct, points_awarded)
-			VALUES ($1, $2, $3, $4, $5)
-		`
-		for _, ans := range outcome.Answers {
-			if _, err := tx.Exec(ctx, insAnsQ, attemptID, ans.QuestionID, ans.SelectedOptionID, ans.IsCorrect, ans.PointsAwarded); err != nil {
-				return fmt.Errorf("insert assessment answer: %w", err)
-			}
-		}
-
-		if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
-			return fmt.Errorf("delete draft answers: %w", err)
-		}
-
-		const updAttQ = `
-			UPDATE assessment_attempts
-			SET status = 'submitted',
-			    score = $1,
-			    max_score = $2,
-			    percentage = $3,
-			    passed = $4,
-			    submitted_at = NOW()
-			WHERE id = $5
-		`
-		if _, err := tx.Exec(ctx, updAttQ, outcome.Score, outcome.MaxScore, outcome.Percentage, outcome.Passed, attemptID); err != nil {
-			return fmt.Errorf("update submitted attempt: %w", err)
-		}
-
-		if err := audit.Write(ctx, tx, audit.Entry{
-			ActorUserID: &userID,
-			Action:      "assessment.attempt_submitted",
-			EntityType:  "assessment_attempt",
-			EntityID:    &attemptID,
-			Metadata: map[string]any{
-				"assessment_id": assessmentID,
-				"percentage":    outcome.Percentage,
-				"passed":        outcome.Passed,
-			},
-			IPAddress: ip,
-		}); err != nil {
-			return err
-		}
-
-		passed = outcome.Passed
-		if outcome.Passed && s.completionEval != nil {
-			if err := s.completionEval.EvaluateCompletionTx(ctx, tx, enrollmentID, ip); err != nil {
-				return err
-			}
+		var gerr error
+		passed, gerr = s.gradeAndStoreTx(ctx, tx, attemptID, assessmentID, enrollmentID, userID, selected, ip, false)
+		if gerr != nil {
+			return gerr
 		}
 		return nil
 	})
@@ -534,7 +512,7 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 		return courseID, ErrAttemptExpired
 	}
 	if passed && s.completionEval != nil {
-		s.completionEval.AfterCompletionCommit(ctx)
+		s.completionEval.AfterCompletionCommit(ctx, enrollmentID)
 	}
 	return courseID, nil
 }
@@ -596,18 +574,16 @@ func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64,
 			}
 			return fmt.Errorf("lock attempt for autosave: %w", err)
 		}
-		if status != "in_progress" {
-			if status == "expired" {
-				return ErrAttemptExpired
-			}
-			return ErrAttemptClosed
-		}
-		if isExpired {
-			if _, err := tx.Exec(ctx, `UPDATE assessment_attempts SET status = 'expired' WHERE id = $1`, attemptID); err != nil {
-				return fmt.Errorf("mark attempt expired: %w", err)
+		if status == "expired" || (status == "in_progress" && isExpired) {
+			// Grade the previously autosaved draft; the late payload is ignored.
+			if _, err := s.finalizeExpiredTx(ctx, tx, attemptID, assessmentID, enrollmentID, userID, ""); err != nil {
+				return err
 			}
 			expired = true
-			return nil // commit expired status before returning ErrAttemptExpired
+			return nil
+		}
+		if status != "in_progress" {
+			return ErrAttemptClosed
 		}
 
 		// Every selected question/option must belong to this assessment.
@@ -667,6 +643,8 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 		maxAttempts     int
 		attemptsUsed    int
 		audienceAllowed bool
+		enrollStatus    string
+		attemptExpired  bool
 	)
 	q := `
 		SELECT aa.id, aa.assessment_id, e.course_id, c.title, a.title,
@@ -675,7 +653,7 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 		       aa.started_at, aa.submitted_at, e.user_id, a.max_attempts,
 		       (SELECT COUNT(*)::int FROM assessment_attempts used
 		        WHERE used.assessment_id = aa.assessment_id AND used.enrollment_id = aa.enrollment_id),
-		       ` + web.AudienceAccessSQL("c", "u") + `
+		       ` + web.AudienceAccessSQL("c", "u") + `, e.status, (NOW() > aa.expires_at)
 		FROM assessment_attempts aa
 		JOIN assessments a ON a.id = aa.assessment_id
 		JOIN enrollments e ON e.id = aa.enrollment_id
@@ -687,7 +665,7 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 		&res.AttemptID, &res.AssessmentID, &res.CourseID, &res.CourseTitle, &res.Title,
 		&res.AttemptNumber, &res.PassingScore, &status,
 		&score, &maxScore, &percentage, &passed,
-		&res.StartedAt, &submittedAt, &ownerUserID, &maxAttempts, &attemptsUsed, &audienceAllowed,
+		&res.StartedAt, &submittedAt, &ownerUserID, &maxAttempts, &attemptsUsed, &audienceAllowed, &enrollStatus, &attemptExpired,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AttemptResultView{}, ErrNotFound
@@ -695,8 +673,14 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 	if err != nil {
 		return AttemptResultView{}, fmt.Errorf("load attempt result: %w", err)
 	}
-	if ownerUserID != userID || !audienceAllowed {
+	if ownerUserID != userID || !audienceAllowed || (enrollStatus != "active" && enrollStatus != "completed") {
 		return AttemptResultView{}, ErrForbidden
+	}
+	if status == "expired" || (status == "in_progress" && attemptExpired) {
+		if _, err := s.finalizeExpiredAttempt(ctx, attemptID, ""); err != nil {
+			return AttemptResultView{}, err
+		}
+		return s.GetAttemptResult(ctx, userID, attemptID)
 	}
 	if status != "submitted" || score == nil || maxScore == nil || percentage == nil || passed == nil || submittedAt == nil {
 		return AttemptResultView{}, ErrAttemptNotSubmitted
@@ -741,9 +725,250 @@ func (s *Service) GetAttemptResult(ctx context.Context, userID, attemptID int64)
 			return AttemptResultView{}, fmt.Errorf("scan answer review: %w", err)
 		}
 		if res.AnswerKeyHidden {
+			// No per-question verdict either: for true/false IsCorrect is
+			// the key itself, and points awarded are an oracle across
+			// retakes. Only the learner's own answer stays visible.
 			r.CorrectOptionText = ""
+			r.IsCorrect = false
+			r.PointsAwarded = 0
 		}
 		res.Reviews = append(res.Reviews, r)
 	}
 	return res, rows.Err()
+}
+
+// gradeAndStoreTx grades selected answers and stores them as the attempt's
+// submitted result. Caller must hold enrollment -> attempt locks and have
+// verified ownership/status. auto marks a server-side auto-submit at expiry:
+// submitted_at is pinned to expires_at and the audit action differs.
+func (s *Service) gradeAndStoreTx(ctx context.Context, tx pgx.Tx, attemptID, assessmentID, enrollmentID, userID int64, selected map[int64]int64, ip string, auto bool) (bool, error) {
+	var passingScore float64
+	if err := tx.QueryRow(ctx, `SELECT passing_score::float8 FROM assessments WHERE id = $1`, assessmentID).Scan(&passingScore); err != nil {
+		return false, fmt.Errorf("load passing score: %w", err)
+	}
+	questions, err := loadQuestionsWithKeys(ctx, tx, assessmentID)
+	if err != nil {
+		return false, err
+	}
+	// Drafts may reference questions/options deleted before the freeze
+	// rules existed; drop unknown selections instead of failing grading.
+	if auto {
+		valid := make(map[int64]map[int64]bool, len(questions))
+		for _, q := range questions {
+			opts := make(map[int64]bool, len(q.Options))
+			for _, o := range q.Options {
+				opts[o.ID] = true
+			}
+			valid[q.ID] = opts
+		}
+		for qID, optID := range selected {
+			if !valid[qID][optID] {
+				delete(selected, qID)
+			}
+		}
+	}
+	outcome, err := GradeAnswers(questions, selected, passingScore)
+	if err != nil {
+		return false, err
+	}
+	const insAnsQ = `
+		INSERT INTO assessment_answers (attempt_id, question_id, selected_option_id, is_correct, points_awarded)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (attempt_id, question_id) DO NOTHING
+	`
+	for _, ans := range outcome.Answers {
+		if _, err := tx.Exec(ctx, insAnsQ, attemptID, ans.QuestionID, ans.SelectedOptionID, ans.IsCorrect, ans.PointsAwarded); err != nil {
+			return false, fmt.Errorf("insert assessment answer: %w", err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
+		return false, fmt.Errorf("delete draft answers: %w", err)
+	}
+	submittedAt := "NOW()"
+	action := "assessment.attempt_submitted"
+	if auto {
+		submittedAt = "expires_at"
+		action = "assessment.attempt_auto_submitted"
+	}
+	updAttQ := `
+		UPDATE assessment_attempts
+		SET status = 'submitted', score = $1, max_score = $2, percentage = $3,
+		    passed = $4, submitted_at = ` + submittedAt + `
+		WHERE id = $5
+	`
+	if _, err := tx.Exec(ctx, updAttQ, outcome.Score, outcome.MaxScore, outcome.Percentage, outcome.Passed, attemptID); err != nil {
+		return false, fmt.Errorf("update submitted attempt: %w", err)
+	}
+	if err := audit.Write(ctx, tx, audit.Entry{
+		ActorUserID: &userID,
+		Action:      action,
+		EntityType:  "assessment_attempt",
+		EntityID:    &attemptID,
+		Metadata:    map[string]any{"assessment_id": assessmentID, "percentage": outcome.Percentage, "passed": outcome.Passed},
+		IPAddress:   ip,
+	}); err != nil {
+		return false, err
+	}
+	if outcome.Passed && s.completionEval != nil {
+		if err := s.completionEval.EvaluateCompletionTx(ctx, tx, enrollmentID, ip); err != nil {
+			return false, err
+		}
+	}
+	return outcome.Passed, nil
+}
+
+// finalizeExpiredTx auto-submits an expired attempt from its autosaved
+// draft. Caller holds enrollment -> attempt locks; status must be
+// in_progress past expiry or legacy 'expired' without graded answers.
+func (s *Service) finalizeExpiredTx(ctx context.Context, tx pgx.Tx, attemptID, assessmentID, enrollmentID, userID int64, ip string) (bool, error) {
+	selected := make(map[int64]int64)
+	rows, err := tx.Query(ctx, `SELECT question_id, selected_option_id FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID)
+	if err != nil {
+		return false, fmt.Errorf("load draft for auto-submit: %w", err)
+	}
+	for rows.Next() {
+		var qID, optID int64
+		if err := rows.Scan(&qID, &optID); err != nil {
+			rows.Close()
+			return false, fmt.Errorf("scan draft for auto-submit: %w", err)
+		}
+		selected[qID] = optID
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	return s.gradeAndStoreTx(ctx, tx, attemptID, assessmentID, enrollmentID, userID, selected, ip, true)
+}
+
+// finalizeExpiredAttempt auto-submits one attempt in its own transaction
+// after re-checking ownership and expiry under lock. Returns false when the
+// attempt was not (or no longer) expired-ungraded.
+func (s *Service) finalizeExpiredAttempt(ctx context.Context, attemptID int64, ip string) (bool, error) {
+	finalized := false
+	passed := false
+	var enrollmentID int64
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT enrollment_id FROM assessment_attempts WHERE id = $1`, attemptID).Scan(&enrollmentID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lookup attempt enrollment: %w", err)
+		}
+		var userID int64
+		if err := tx.QueryRow(ctx, `SELECT user_id FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&userID); err != nil {
+			return fmt.Errorf("lock enrollment for auto-submit: %w", err)
+		}
+		var assessmentID int64
+		var status string
+		var isExpired bool
+		var hasAnswers bool
+		const lockQ = `
+			SELECT assessment_id, status, (NOW() > expires_at),
+			       EXISTS (SELECT 1 FROM assessment_answers WHERE attempt_id = $1)
+			FROM assessment_attempts WHERE id = $1 FOR UPDATE
+		`
+		if err := tx.QueryRow(ctx, lockQ, attemptID).Scan(&assessmentID, &status, &isExpired, &hasAnswers); err != nil {
+			return fmt.Errorf("lock attempt for auto-submit: %w", err)
+		}
+		if hasAnswers || !((status == "in_progress" && isExpired) || status == "expired") {
+			return nil
+		}
+		var err error
+		passed, err = s.finalizeExpiredTx(ctx, tx, attemptID, assessmentID, enrollmentID, userID, ip)
+		if err != nil {
+			return err
+		}
+		finalized = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	if finalized && passed && s.completionEval != nil {
+		s.completionEval.AfterCompletionCommit(ctx, enrollmentID)
+	}
+	return finalized, nil
+}
+
+// finalizeExpiredFor auto-submits expired attempts of one enrollment on one
+// assessment (overview lazy path).
+func (s *Service) finalizeExpiredFor(ctx context.Context, enrollmentID, assessmentID int64) error {
+	rows, err := s.pool.Query(ctx, `
+		SELECT aa.id FROM assessment_attempts aa
+		WHERE aa.enrollment_id = $1 AND aa.assessment_id = $2
+		  AND ((aa.status = 'in_progress' AND aa.expires_at <= NOW()) OR aa.status = 'expired')
+		  AND NOT EXISTS (SELECT 1 FROM assessment_answers ans WHERE ans.attempt_id = aa.id)
+		ORDER BY aa.id ASC
+	`, enrollmentID, assessmentID)
+	if err != nil {
+		return fmt.Errorf("list expired attempts for overview: %w", err)
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := s.finalizeExpiredAttempt(ctx, id, ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// FinalizeExpiredAttempts auto-submits up to limit expired attempts from
+// their drafts and cleans drafts of already-submitted attempts. It is the
+// background safety net for learners who never return after expiry; the
+// same finalization also happens lazily on overview/start/taking/result.
+func (s *Service) FinalizeExpiredAttempts(ctx context.Context, limit int) (int, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT aa.id FROM assessment_attempts aa
+		WHERE ((aa.status = 'in_progress' AND aa.expires_at <= NOW()) OR aa.status = 'expired')
+		  AND NOT EXISTS (SELECT 1 FROM assessment_answers ans WHERE ans.attempt_id = aa.id)
+		ORDER BY aa.expires_at ASC, aa.id ASC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return 0, fmt.Errorf("list expired attempts: %w", err)
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	finalized := 0
+	for _, id := range ids {
+		done, err := s.finalizeExpiredAttempt(ctx, id, "")
+		if err != nil {
+			return finalized, err
+		}
+		if done {
+			finalized++
+		}
+	}
+	// Drafts of submitted attempts are dead weight (legacy rows).
+	if _, err := s.pool.Exec(ctx, `
+		DELETE FROM assessment_answer_drafts d
+		USING assessment_attempts aa
+		WHERE aa.id = d.attempt_id AND aa.status = 'submitted'
+	`); err != nil {
+		return finalized, fmt.Errorf("clean submitted drafts: %w", err)
+	}
+	return finalized, nil
 }

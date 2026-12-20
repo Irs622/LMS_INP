@@ -98,8 +98,9 @@ type SaveLessonInput struct {
 
 // Service manages lessons and non-public lesson materials.
 type Service struct {
-	pool  *pgxpool.Pool
-	store *storage.LocalStore
+	pool       *pgxpool.Pool
+	store      *storage.LocalStore
+	recomputer CompletionRecomputer
 }
 
 // NewService constructs a lesson Service.
@@ -257,7 +258,15 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 	}
 
 	var lessonID int64
+	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `SELECT course_id FROM course_modules WHERE id = $1 FOR SHARE`, moduleID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock module for lesson create: %w", err)
+		}
 		const q = `
 			INSERT INTO lessons (module_id, title, content_type, body_markdown, video_url, external_url, sort_order, is_mandatory, is_published)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -272,15 +281,23 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 			}
 			return fmt.Errorf("insert lesson: %w", err)
 		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson.created",
 			EntityType:  "lesson",
 			EntityID:    &lessonID,
-			Metadata:    map[string]any{"module_id": moduleID, "title": clean.Title},
+			Metadata:    map[string]any{"module_id": moduleID, "course_id": courseID},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		var rerr error
+		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+		return rerr
 	})
+	if err == nil {
+		s.afterRecompute(ctx, newlyCompleted)
+	}
 	return lessonID, err
 }
 
@@ -291,43 +308,62 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 		return err
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newlyCompleted []int64
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `
+			SELECT cm.course_id FROM lessons l
+			JOIN course_modules cm ON cm.id = l.module_id
+			WHERE l.id = $1 FOR UPDATE OF l, cm
+		`, lessonID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock lesson for update: %w", err)
+		}
 		const q = `
 			UPDATE lessons
 			SET title = $1, content_type = $2, body_markdown = $3, video_url = $4, external_url = $5,
 			    sort_order = $6, is_mandatory = $7, is_published = $8, updated_at = NOW()
 			WHERE id = $9
 		`
-		tag, err := tx.Exec(ctx, q,
+		if _, err := tx.Exec(ctx, q,
 			clean.Title, clean.ContentType, clean.BodyMarkdown, clean.VideoURL, clean.ExternalURL,
 			clean.SortOrder, clean.IsMandatory, clean.IsPublished, lessonID,
-		)
-		if err != nil {
+		); err != nil {
 			return fmt.Errorf("update lesson: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson.updated",
 			EntityType:  "lesson",
 			EntityID:    &lessonID,
-			Metadata:    map[string]any{"title": clean.Title},
+			Metadata:    map[string]any{"course_id": courseID, "is_mandatory": clean.IsMandatory, "is_published": clean.IsPublished},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		var rerr error
+		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+		return rerr
 	})
+	if err == nil {
+		s.afterRecompute(ctx, newlyCompleted)
+	}
+	return err
 }
 
 // DeleteLesson removes a lesson and its disk materials unless referenced by learner progress.
 func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip string) (courseID int64, err error) {
 	var storageKeys []string
+	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
 			SELECT cm.course_id
 			FROM lessons l
 			JOIN course_modules cm ON cm.id = l.module_id
 			WHERE l.id = $1
+			FOR UPDATE OF l, cm
 		`, lessonID).Scan(&courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
@@ -359,18 +395,24 @@ func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip 
 			return fmt.Errorf("delete lesson: %w", err)
 		}
 
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson.deleted",
 			EntityType:  "lesson",
 			EntityID:    &lessonID,
 			Metadata:    map[string]any{"course_id": courseID},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		var rerr error
+		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+		return rerr
 	})
 	if err != nil {
 		return 0, err
 	}
+	s.afterRecompute(ctx, newlyCompleted)
 	for _, k := range storageKeys {
 		deleteOrLog(s.store, k)
 	}
@@ -697,5 +739,30 @@ func validateLessonInput(in SaveLessonInput) (SaveLessonInput, error) {
 func deleteOrLog(store *storage.LocalStore, key string) {
 	if err := store.Delete(key); err != nil {
 		slog.Error("cleanup storage file failed; file orphaned", "storage_key", key, "error", err)
+	}
+}
+
+// CompletionRecomputer re-evaluates enrollment completion after policy or
+// content changes (progress.Service). Optional: nil disables recompute.
+type CompletionRecomputer interface {
+	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
+	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
+}
+
+// SetCompletionRecomputer wires the progress service after construction
+// (avoids an import cycle / construction-order problem in main).
+func (s *Service) SetCompletionRecomputer(r CompletionRecomputer) { s.recomputer = r }
+
+func (s *Service) recomputeTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, error) {
+	if s.recomputer == nil {
+		return nil, nil
+	}
+	newly, _, err := s.recomputer.RecomputeCourseTx(ctx, tx, courseID, ip)
+	return newly, err
+}
+
+func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
+	if s.recomputer != nil && len(newly) > 0 {
+		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
 }

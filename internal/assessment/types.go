@@ -26,6 +26,7 @@ var (
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
 	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
+	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
 }
 
 // Assessment represents an assessments row with summary counts for management views.

@@ -21,11 +21,14 @@ func ValidateQuestionInput(in SaveQuestionInput) (SaveQuestionInput, error) {
 	if err := validate.MaxLen("teks pertanyaan", out.Prompt, 2000); err != nil {
 		return out, fmt.Errorf("%w: %s", ErrValidation, err.Error())
 	}
-	if math.IsNaN(out.Points) || math.IsInf(out.Points, 0) || out.Points <= 0 {
-		return out, fmt.Errorf("%w: poin soal harus lebih dari 0", ErrValidation)
+	if math.IsNaN(out.Points) || math.IsInf(out.Points, 0) || out.Points <= 0 || out.Points > 1000 {
+		return out, fmt.Errorf("%w: poin soal harus lebih dari 0 dan maksimal 1000", ErrValidation)
 	}
 	if out.SortOrder <= 0 {
 		out.SortOrder = 1
+	}
+	if out.SortOrder > 10000 {
+		return out, fmt.Errorf("%w: urutan soal maksimal 10000", ErrValidation)
 	}
 
 	switch out.QuestionType {

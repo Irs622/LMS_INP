@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/module"
@@ -22,14 +23,18 @@ type Handler struct {
 	svc       *Service
 	courseSvc *course.Service
 	moduleSvc *module.Service
+	// autosaveLimiter caps draft autosaves per user+attempt (normal client:
+	// every 15s plus debounced changes, so 120/min is generous).
+	autosaveLimiter *web.RateLimiter
 }
 
 // NewHandler constructs an assessment Handler.
 func NewHandler(svc *Service, courseSvc *course.Service, moduleSvc *module.Service) *Handler {
 	return &Handler{
-		svc:       svc,
-		courseSvc: courseSvc,
-		moduleSvc: moduleSvc,
+		svc:             svc,
+		courseSvc:       courseSvc,
+		moduleSvc:       moduleSvc,
+		autosaveLimiter: web.NewRateLimiter(120, time.Minute),
 	}
 }
 
@@ -420,7 +425,14 @@ func (h *Handler) submitAttempt(w http.ResponseWriter, r *http.Request) {
 func parseSelectedAnswers(r *http.Request) (map[int64]int64, error) {
 	_ = r.ParseForm()
 	selected := make(map[int64]int64)
+	answerFields := 0
 	for key, vals := range r.PostForm {
+		if strings.HasPrefix(key, "q_") {
+			answerFields++
+			if answerFields > 200 {
+				return nil, ErrInvalidAnswer
+			}
+		}
 		if !strings.HasPrefix(key, "q_") || len(vals) == 0 {
 			continue
 		}
@@ -449,6 +461,12 @@ func (h *Handler) autosaveAttempt(w http.ResponseWriter, r *http.Request) {
 	attemptID, err := strconv.ParseInt(chi.URLParam(r, "attemptID"), 10, 64)
 	if err != nil || attemptID <= 0 {
 		http.Error(w, "ID percobaan tidak valid.", http.StatusBadRequest)
+		return
+	}
+	key := fmt.Sprintf("autosave:%d:%d", p.UserID, attemptID)
+	if !h.autosaveLimiter.TryAcquire(key) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.autosaveLimiter.RetryAfter(key).Seconds())+1))
+		http.Error(w, "Terlalu banyak autosave; coba lagi sebentar lagi.", http.StatusTooManyRequests)
 		return
 	}
 	selected, parseErr := parseSelectedAnswers(r)

@@ -41,8 +41,9 @@ type FileDeleter interface {
 
 // Service manages course modules.
 type Service struct {
-	pool  *pgxpool.Pool
-	store FileDeleter
+	pool       *pgxpool.Pool
+	store      FileDeleter
+	recomputer CompletionRecomputer
 }
 
 // NewService constructs a module Service.
@@ -120,6 +121,13 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, title, de
 
 	var moduleID int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var lockedCourse int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM courses WHERE id = $1 FOR SHARE`, courseID).Scan(&lockedCourse); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock course for module create: %w", err)
+		}
 		const q = `
 			INSERT INTO course_modules (course_id, title, description, sort_order, is_published)
 			VALUES ($1, $2, $3, $4, $5)
@@ -136,7 +144,7 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, title, de
 			Action:      "module.created",
 			EntityType:  "course_module",
 			EntityID:    &moduleID,
-			Metadata:    map[string]any{"course_id": courseID, "title": cleanTitle},
+			Metadata:    map[string]any{"course_id": courseID},
 			IPAddress:   ip,
 		})
 	})
@@ -159,35 +167,55 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 		return fmt.Errorf("%w: urutan modul harus lebih dari 0", ErrValidation)
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newlyCompleted []int64
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `SELECT course_id FROM course_modules WHERE id = $1 FOR UPDATE`, moduleID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock module for update: %w", err)
+		}
 		const q = `
 			UPDATE course_modules
 			SET title = $1, description = $2, sort_order = $3, is_published = $4, updated_at = NOW()
 			WHERE id = $5
 		`
-		tag, err := tx.Exec(ctx, q, cleanTitle, strings.TrimSpace(description), sortOrder, isPublished, moduleID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, q, cleanTitle, strings.TrimSpace(description), sortOrder, isPublished, moduleID); err != nil {
 			return fmt.Errorf("update module: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "module.updated",
 			EntityType:  "course_module",
 			EntityID:    &moduleID,
-			Metadata:    map[string]any{"title": cleanTitle},
+			Metadata:    map[string]any{"course_id": courseID, "is_published": isPublished},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		var rerr error
+		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+		return rerr
 	})
+	if err == nil {
+		s.afterRecompute(ctx, newlyCompleted)
+	}
+	return err
 }
 
 // Delete removes a module and its physical material files unless its lessons already have recorded learner progress.
 func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string) (int64, error) {
 	var courseID int64
 	var storageKeys []string
+	var newlyCompleted []int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT course_id FROM course_modules WHERE id = $1 FOR UPDATE`, moduleID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock module for delete: %w", err)
+		}
 		rows, err := tx.Query(ctx, `
 			SELECT lm.storage_key
 			FROM lesson_materials lm
@@ -220,18 +248,24 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 			}
 			return fmt.Errorf("delete module: %w", err)
 		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "module.deleted",
 			EntityType:  "course_module",
 			EntityID:    &moduleID,
 			Metadata:    map[string]any{"course_id": courseID},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		var rerr error
+		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+		return rerr
 	})
 	if err != nil {
 		return 0, err
 	}
+	s.afterRecompute(ctx, newlyCompleted)
 	if s.store != nil {
 		for _, k := range storageKeys {
 			deleteOrLog(s.store, k)
@@ -246,5 +280,30 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 func deleteOrLog(store FileDeleter, key string) {
 	if err := store.Delete(key); err != nil {
 		slog.Error("cleanup storage file failed; file orphaned", "storage_key", key, "error", err)
+	}
+}
+
+// CompletionRecomputer re-evaluates enrollment completion after policy or
+// content changes (progress.Service). Optional: nil disables recompute.
+type CompletionRecomputer interface {
+	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
+	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
+}
+
+// SetCompletionRecomputer wires the progress service after construction
+// (avoids an import cycle / construction-order problem in main).
+func (s *Service) SetCompletionRecomputer(r CompletionRecomputer) { s.recomputer = r }
+
+func (s *Service) recomputeTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, error) {
+	if s.recomputer == nil {
+		return nil, nil
+	}
+	newly, _, err := s.recomputer.RecomputeCourseTx(ctx, tx, courseID, ip)
+	return newly, err
+}
+
+func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
+	if s.recomputer != nil && len(newly) > 0 {
+		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
 }

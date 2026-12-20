@@ -156,8 +156,11 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 	}
 
 	var oldKey string
+	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(thumbnail_storage_key, '') FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&oldKey); err != nil {
+		var oldStatus string
+		var oldReqLessons, oldReqAssess, oldReqAttend bool
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(thumbnail_storage_key, ''), status, require_mandatory_lessons, require_assessments, require_attendance FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&oldKey, &oldStatus, &oldReqLessons, &oldReqAssess, &oldReqAttend); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -195,13 +198,23 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 			return err
 		}
 		if thumb != nil {
-			return audit.Write(ctx, tx, audit.Entry{
+			if err := audit.Write(ctx, tx, audit.Entry{
 				ActorUserID: &actorID,
 				Action:      "course.thumbnail_updated",
 				EntityType:  "course",
 				EntityID:    &courseID,
 				IPAddress:   ip,
-			})
+			}); err != nil {
+				return err
+			}
+		}
+		if oldStatus != parsed.Status || oldReqLessons != parsed.RequireMandatoryLessons ||
+			oldReqAssess != parsed.RequireAssessments || oldReqAttend != parsed.RequireAttendance {
+			var rerr error
+			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+			if rerr != nil {
+				return rerr
+			}
 		}
 		return nil
 	})
@@ -214,6 +227,7 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 		return err
 	}
 
+	s.afterRecompute(ctx, newlyCompleted)
 	if thumb != nil && oldKey != "" && oldKey != newKey {
 		if delErr := s.store.Delete(oldKey); delErr != nil {
 			slog.Error("cleanup replaced thumbnail failed; file orphaned", "course_id", courseID, "storage_key", oldKey, "error", delErr)
@@ -228,23 +242,39 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, courseID int64, new
 		return fmt.Errorf("%w: status kursus tidak valid", ErrValidation)
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE courses SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, courseID)
-		if err != nil {
+	var newlyCompleted []int64
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var curStatus string
+		if err := tx.QueryRow(ctx, `SELECT status FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&curStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock course for status update: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE courses SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, courseID); err != nil {
 			return fmt.Errorf("update course status: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "course.status_changed",
 			EntityType:  "course",
 			EntityID:    &courseID,
 			Metadata:    map[string]any{"status": newStatus},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		if curStatus != newStatus {
+			var rerr error
+			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+			return rerr
+		}
+		return nil
 	})
+	if err == nil {
+		s.afterRecompute(ctx, newlyCompleted)
+	}
+	return err
 }
 
 func scanCourses(rows pgx.Rows) ([]Course, error) {

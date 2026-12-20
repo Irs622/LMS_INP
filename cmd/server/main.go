@@ -73,6 +73,9 @@ func main() {
 	enrollmentSvc := enrollment.NewService(pool)
 	certSvc := certificate.NewService(pool, store, cfg.BaseURL, cfg.Location)
 	progressSvc := progress.NewService(pool, certSvc)
+	courseSvc.SetCompletionRecomputer(progressSvc)
+	moduleSvc.SetCompletionRecomputer(progressSvc)
+	lessonSvc.SetCompletionRecomputer(progressSvc)
 	assessmentSvc := assessment.NewService(pool, progressSvc)
 	scheduleSvc := schedule.NewService(pool, cfg.Location, progressSvc)
 	reportSvc := report.NewService(pool, cfg.Location)
@@ -103,6 +106,7 @@ func main() {
 	go runSessionCleanupLoop(ctx, authSvc, logger)
 	go runRateLimiterCleanupLoop(ctx, rateLimiter, registrationLimiter)
 	go runCertificatePDFWorker(ctx, certSvc, logger)
+	go runAssessmentExpiryLoop(ctx, assessmentSvc, logger)
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:            logger,
@@ -231,6 +235,28 @@ func runCertificatePDFWorker(ctx context.Context, certSvc *certificate.Service, 
 			return
 		case <-ticker.C:
 			run()
+		}
+	}
+}
+
+// runAssessmentExpiryLoop auto-submits expired attempts from their drafts
+// so learners who never return still get graded at the deadline.
+func runAssessmentExpiryLoop(ctx context.Context, svc *assessment.Service, logger *slog.Logger) {
+	ticker := time.NewTicker(1 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			cleanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			finalized, err := svc.FinalizeExpiredAttempts(cleanCtx, 50)
+			cancel()
+			if err != nil {
+				logger.Warn("finalize expired attempts failed", "error", err)
+			} else if finalized > 0 {
+				logger.Info("auto-submitted expired attempts", "count", finalized)
+			}
 		}
 	}
 }

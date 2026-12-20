@@ -2,6 +2,7 @@ package course
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"inpartner-lms/internal/audit"
@@ -65,6 +66,20 @@ func (s *Service) ListEligibleInstructors(ctx context.Context) ([]InstructorInfo
 // AssignInstructor assigns an active instructor to a course idempotently.
 func (s *Service) AssignInstructor(ctx context.Context, actorID, courseID, userID int64, ip string) error {
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var lockedCourse int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&lockedCourse); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock course for instructor assign: %w", err)
+		}
+		var lockedUser int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR SHARE`, userID).Scan(&lockedUser); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("%w: pengguna harus aktif dan memiliki role Instruktur", ErrValidation)
+			}
+			return fmt.Errorf("lock instructor user: %w", err)
+		}
 		var eligible bool
 		const checkQ = `
 			SELECT EXISTS (
@@ -108,6 +123,13 @@ func (s *Service) AssignInstructor(ctx context.Context, actorID, courseID, userI
 // RemoveInstructor unassigns an instructor from a course.
 func (s *Service) RemoveInstructor(ctx context.Context, actorID, courseID, userID int64, ip string) error {
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var lockedCourse int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&lockedCourse); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock course for instructor remove: %w", err)
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM course_instructors WHERE course_id = $1 AND user_id = $2`, courseID, userID); err != nil {
 			return fmt.Errorf("remove instructor: %w", err)
 		}

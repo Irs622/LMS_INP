@@ -141,8 +141,9 @@ type EnrollmentStatusChecker interface {
 
 // Service manages courses, visibility rules, completion policies, thumbnails, and instructor assignments.
 type Service struct {
-	pool  *pgxpool.Pool
-	store *storage.LocalStore
+	pool       *pgxpool.Pool
+	store      *storage.LocalStore
+	recomputer CompletionRecomputer
 }
 
 // NewService constructs a course Service.
@@ -172,4 +173,29 @@ func (s *Service) GetByID(ctx context.Context, id int64) (Course, error) {
 		return Course{}, fmt.Errorf("get course by id: %w", err)
 	}
 	return c, nil
+}
+
+// CompletionRecomputer re-evaluates enrollment completion after policy or
+// content changes (progress.Service). Optional: nil disables recompute.
+type CompletionRecomputer interface {
+	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
+	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
+}
+
+// SetCompletionRecomputer wires the progress service after construction
+// (avoids an import cycle / construction-order problem in main).
+func (s *Service) SetCompletionRecomputer(r CompletionRecomputer) { s.recomputer = r }
+
+func (s *Service) recomputeTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, error) {
+	if s.recomputer == nil {
+		return nil, nil
+	}
+	newly, _, err := s.recomputer.RecomputeCourseTx(ctx, tx, courseID, ip)
+	return newly, err
+}
+
+func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
+	if s.recomputer != nil && len(newly) > 0 {
+		s.recomputer.AfterCompletionCommit(ctx, newly...)
+	}
 }

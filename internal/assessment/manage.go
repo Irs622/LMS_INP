@@ -131,7 +131,8 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 		return err
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newlyCompleted []int64
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var (
 			courseID       int64
 			curRequired    bool
@@ -187,15 +188,24 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 			return fmt.Errorf("update assessment: %w", err)
 		}
 
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.updated",
 			EntityType:  "assessment",
 			EntityID:    &assessmentID,
-			Metadata:    map[string]any{"title": clean.Title, "is_published": clean.IsPublished},
+			Metadata:    map[string]any{"is_published": clean.IsPublished, "is_required": clean.IsRequired},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		// Required/published changes can complete (or drift) enrollments.
+		newlyCompleted, err = s.recomputeTx(ctx, tx, courseID, ip)
+		return err
 	})
+	if err == nil && s.completionEval != nil && len(newlyCompleted) > 0 {
+		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
+	}
+	return err
 }
 
 // Delete deletes an assessment unless learner attempts already exist.
@@ -240,6 +250,13 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 		}
 		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
 			return err
+		}
+		var questionCount int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM questions WHERE assessment_id = $1`, assessmentID).Scan(&questionCount); err != nil {
+			return fmt.Errorf("count questions: %w", err)
+		}
+		if questionCount >= 200 {
+			return fmt.Errorf("%w: maksimal 200 soal per asesmen", ErrValidation)
 		}
 
 		const insQ = `
@@ -325,8 +342,8 @@ func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64,
 }
 
 // ensureAssessmentMutableTx rejects question/grading changes once an
-// assessment has a live attempt (in_progress and not yet expired) or any
-// submitted attempt. Grading and answer review read the current questions
+// assessment has any attempt (submitted, in progress, or expired awaiting
+// auto-submit). Grading and answer review read the current questions
 // and passing score without a per-attempt snapshot, so changing them would
 // alter in-flight grading and rewrite submitted history. Callers must hold
 // the assessment row lock (FOR UPDATE): attempt insertion takes a key-share
@@ -338,7 +355,6 @@ func ensureAssessmentMutableTx(ctx context.Context, tx pgx.Tx, assessmentID int6
 		SELECT EXISTS (
 			SELECT 1 FROM assessment_attempts
 			WHERE assessment_id = $1
-			  AND (status = 'submitted' OR (status = 'in_progress' AND expires_at > NOW()))
 		)
 	`
 	if err := tx.QueryRow(ctx, q, assessmentID).Scan(&frozen); err != nil {
