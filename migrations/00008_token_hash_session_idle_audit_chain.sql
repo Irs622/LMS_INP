@@ -22,6 +22,7 @@ UPDATE audit_logs
 SET entry_hash = encode(sha256(convert_to('legacy:' || id::text, 'UTF8')), 'hex')
 WHERE entry_hash = '';
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION audit_logs_block_update() RETURNS trigger AS $$
 BEGIN
     -- Allow only the FK-driven actor nullification on user deletion.
@@ -39,6 +40,7 @@ BEGIN
     RAISE EXCEPTION 'audit_logs is append-only';
 END;
 $$ LANGUAGE plpgsql;
+-- +goose StatementEnd
 
 CREATE TRIGGER trg_audit_logs_append_only
 BEFORE UPDATE ON audit_logs

@@ -13,7 +13,7 @@ ALTER TABLE assessments ADD CONSTRAINT fk_assessments_module_course
 
 ALTER TABLE assessments ADD CONSTRAINT uq_assessments_id_course UNIQUE (id, course_id);
 ALTER TABLE enrollments ADD CONSTRAINT uq_enrollments_id_course UNIQUE (id, course_id);
-ALTER TABLE training_schedules ADD CONSTRAINT uq_training_schedules_id_course UNIQUE (id, course_id);
+-- training_schedules already has UNIQUE (id, course_id) from 00001.
 
 ALTER TABLE assessment_attempts ADD COLUMN course_id BIGINT;
 UPDATE assessment_attempts aa SET course_id = a.course_id
@@ -40,7 +40,6 @@ ALTER TABLE schedule_attendances DROP COLUMN course_id;
 ALTER TABLE assessment_attempts DROP CONSTRAINT fk_attempts_enrollment_course;
 ALTER TABLE assessment_attempts DROP CONSTRAINT fk_attempts_assessment_course;
 ALTER TABLE assessment_attempts DROP COLUMN course_id;
-ALTER TABLE training_schedules DROP CONSTRAINT uq_training_schedules_id_course;
 ALTER TABLE enrollments DROP CONSTRAINT uq_enrollments_id_course;
 ALTER TABLE assessments DROP CONSTRAINT uq_assessments_id_course;
 ALTER TABLE assessments DROP CONSTRAINT fk_assessments_module_course;
