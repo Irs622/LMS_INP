@@ -206,7 +206,6 @@ templ catalogPageBody(vm CatalogVM) {
 					hx-get="/courses"
 					hx-target="#catalog-results"
 					hx-swap="innerHTML"
-					hx-push-url="true"
 					hx-indicator="#catalog-loading"
 					hx-sync="#catalog-results:replace"
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
@@ -258,7 +257,7 @@ templ catalogPageBody(vm CatalogVM) {
 						</span>
 					</div>
 
-					<button type="submit" class="btn btn-primary min-h-[44px] px-5 shrink-0 sm:sr-only">
+					<button type="submit" hx-push-url="true" class="btn btn-primary min-h-[44px] px-5 shrink-0 sm:sr-only">
 						Cari kursus
 					</button>
 				</form>
@@ -324,7 +323,6 @@ templ CatalogResultsPartial(vm CatalogVM) {
 						hx-trigger="change"
 						hx-target="#catalog-results"
 						hx-swap="innerHTML"
-						hx-push-url="true"
 						hx-indicator="#catalog-loading"
 						hx-sync="#catalog-results:replace"
 						hx-include="#catalog-filter-form, #catalog-results input[name='audience']"

@@ -174,7 +174,7 @@ func LandingLayout(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<main id=\"main-content\" tabindex=\"-1\" class=\"flex-1 w-full bg-white min-w-0\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<main id=\"main-content\" tabindex=\"-1\" class=\"flex-1 w-full bg-white min-w-0\"><div class=\"inp-htmx-banner-wrap max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -285,7 +285,7 @@ func CatalogLayout(title string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<main id=\"main-content\" tabindex=\"-1\" class=\"inp-page-enter flex-1 w-full bg-inp-sky-50 min-w-0\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<main id=\"main-content\" tabindex=\"-1\" class=\"inp-page-enter flex-1 w-full bg-inp-sky-50 min-w-0\"><div class=\"inp-htmx-banner-wrap max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -7,7 +7,7 @@ templ HomePage(showcase LandingShowcase) {
 		<!-- Section 1: Hero: one responsive image (srcset), static below
 		     the copy on mobile and full-bleed behind it on desktop. -->
 		<section id="beranda" class="relative overflow-hidden bg-gradient-to-r from-inp-sky-100 via-inp-sky-50 to-inp-sky-100 border-b border-inp-border lg:min-h-[calc(100svh-5rem)] lg:max-h-[900px] lg:flex lg:items-center">
-			<div class="relative z-10 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24">
+			<div class="relative z-10 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-12 pb-8 sm:pt-16 lg:py-24">
 				<div class="inp-hero-stagger relative z-10 max-w-[640px]">
 					<h1 class="text-4xl sm:text-5xl lg:text-[68px] font-bold tracking-tight text-inp-ink leading-[1.12]">
 						Dari ruang kelas
@@ -37,20 +37,20 @@ templ HomePage(showcase LandingShowcase) {
 						}
 					</div>
 				</div>
-				<div class="mt-8 lg:mt-0 lg:absolute lg:inset-y-0 lg:left-1/2 lg:-translate-x-1/2 lg:w-screen lg:pointer-events-none">
-					<img
-						src={ AssetURL("/static/img/hero-workshop-1280.jpg") }
-						srcset={ AssetURL("/static/img/hero-workshop-768.jpg") + " 768w, " + AssetURL("/static/img/hero-workshop-1280.jpg") + " 1280w, " + AssetURL("/static/img/hero-workshop.jpg") + " 1536w" }
-						sizes="(max-width: 1023px) 100vw, 1392px"
-						alt="Tiga peserta lokakarya mendiskusikan hasil kerja di depan laptop"
-						width="1536"
-						height="864"
-						fetchpriority="high"
-						decoding="async"
-						class="inp-hero-img w-full aspect-video lg:aspect-auto lg:h-full object-cover object-right rounded-xl lg:rounded-none border border-inp-border lg:border-0"
-					/>
-					<div class="hidden lg:block absolute inset-0 bg-gradient-to-r from-inp-sky-100/95 via-inp-sky-100/45 via-45% to-transparent" aria-hidden="true"></div>
-				</div>
+			</div>
+		<div class="px-4 sm:px-8 pb-12 lg:p-0 lg:absolute lg:inset-0 lg:pointer-events-none">
+				<img
+					src={ AssetURL("/static/img/hero-workshop-1280.jpg") }
+					srcset={ AssetURL("/static/img/hero-workshop-768.jpg") + " 768w, " + AssetURL("/static/img/hero-workshop-1280.jpg") + " 1280w, " + AssetURL("/static/img/hero-workshop.jpg") + " 1536w" }
+					sizes="(max-width: 1023px) 100vw, 1392px"
+					alt="Tiga peserta lokakarya mendiskusikan hasil kerja di depan laptop"
+					width="1536"
+					height="864"
+					fetchpriority="high"
+					decoding="async"
+					class="inp-hero-img w-full aspect-video lg:aspect-auto lg:h-full object-cover object-right rounded-xl lg:rounded-none border border-inp-border lg:border-0"
+				/>
+				<div class="hidden lg:block absolute inset-0 bg-gradient-to-r from-inp-sky-100/95 via-inp-sky-100/45 via-45% to-transparent" aria-hidden="true"></div>
 			</div>
 		</section>
 

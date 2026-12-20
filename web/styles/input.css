@@ -815,6 +815,10 @@
   }
 
   /* --- Alerts & banners slide in instead of popping --- */
+  /* The banner wrapper only takes space while the banner shows. */
+  .inp-htmx-banner-wrap:has(> #global-htmx-error:not(.hidden)) {
+    padding-top: 1rem;
+  }
   .alert,
   #global-htmx-error:not(.hidden) {
     animation: inp-fade-up var(--inp-dur-slow) var(--inp-ease-out) both;
