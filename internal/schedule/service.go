@@ -20,6 +20,7 @@ var (
 	ErrNotFound   = errors.New("jadwal pelatihan tidak ditemukan")
 	ErrInUse      = errors.New("jadwal tidak dapat dihapus karena sudah terhubung dengan data enrollment atau absensi")
 	ErrValidation = errors.New("data jadwal pelatihan tidak valid")
+	ErrCancelled  = errors.New("absensi tidak dapat dicatat pada jadwal yang sudah dibatalkan")
 )
 
 // Schedule represents a training_schedules row joined with course & instructor display info.
@@ -361,17 +362,33 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 	cleanNotes := strings.TrimSpace(notes)
 
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var scheduleCourseID int64
-		if err := tx.QueryRow(ctx, `SELECT course_id FROM training_schedules WHERE id = $1`, scheduleID).Scan(&scheduleCourseID); err != nil {
+		var (
+			scheduleCourseID int64
+			scheduleStatus   string
+			scheduleStartsAt time.Time
+		)
+		// Lock the schedule row so a concurrent status change (e.g. cancel)
+		// cannot slip between this validation and the attendance upsert.
+		if err := tx.QueryRow(ctx, `SELECT course_id, status, starts_at FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&scheduleCourseID, &scheduleStatus, &scheduleStartsAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
 			return fmt.Errorf("lookup schedule course: %w", err)
 		}
+		if scheduleStatus == "cancelled" {
+			return ErrCancelled
+		}
+		// Attendance can be recorded while a schedule is scheduled/ongoing
+		// once it has started, and corrected after it is completed; it can
+		// never be recorded for a schedule that has not started yet.
+		if scheduleStartsAt.After(time.Now()) {
+			return fmt.Errorf("%w: absensi belum dapat dicatat untuk jadwal yang belum dimulai", ErrValidation)
+		}
 
 		var enrollCourseID int64
 		var enrollStatus string
-		if err := tx.QueryRow(ctx, `SELECT course_id, status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&enrollCourseID, &enrollStatus); err != nil {
+		var enrollScheduleID *int64
+		if err := tx.QueryRow(ctx, `SELECT course_id, status, schedule_id FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&enrollCourseID, &enrollStatus, &enrollScheduleID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("%w: enrollment peserta tidak ditemukan", ErrValidation)
 			}
@@ -379,6 +396,12 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		}
 		if enrollCourseID != scheduleCourseID || (enrollStatus != "active" && enrollStatus != "completed") {
 			return fmt.Errorf("%w: peserta tidak terdaftar aktif pada kursus jadwal ini", ErrValidation)
+		}
+		// An enrollment bound to a specific schedule may only be marked on
+		// that schedule. A course-level enrollment (schedule_id NULL) may be
+		// marked on any schedule of the course, matching ListAttendanceForSchedule.
+		if enrollScheduleID != nil && *enrollScheduleID != scheduleID {
+			return fmt.Errorf("%w: peserta terdaftar pada jadwal lain untuk kursus ini", ErrValidation)
 		}
 
 		const upsertQ = `
@@ -406,7 +429,12 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			return err
 		}
 
-		if status == "present" && s.completionEval != nil {
+		// Re-evaluate completion on every marking, including corrections
+		// away from "present" after the schedule completed. Evaluation only
+		// ever completes an eligible active enrollment; it never downgrades
+		// a completed enrollment or revokes an issued certificate, so a
+		// correction cannot silently undo a completion already granted.
+		if s.completionEval != nil {
 			if err := s.completionEval.EvaluateCompletionTx(ctx, tx, enrollmentID, ip); err != nil {
 				return err
 			}
@@ -416,7 +444,7 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 	if err != nil {
 		return err
 	}
-	if status == "present" && s.completionEval != nil {
+	if s.completionEval != nil {
 		s.completionEval.AfterCompletionCommit(ctx)
 	}
 	return nil

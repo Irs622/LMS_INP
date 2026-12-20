@@ -279,7 +279,7 @@ func mapErrorStatus(err error) int {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrInUse):
+	case errors.Is(err, ErrInUse), errors.Is(err, ErrCancelled):
 		return http.StatusConflict
 	case errors.Is(err, ErrValidation):
 		return http.StatusUnprocessableEntity
