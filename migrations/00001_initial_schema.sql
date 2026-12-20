@@ -453,6 +453,23 @@ CREATE TABLE system_settings (
 -- +goose StatementEnd
 
 -- +goose Down
+-- Destructive-down guard: this Down destroys data that cannot be
+-- reconstructed. It refuses to run while such data exists unless the
+-- operator has explicitly acknowledged the loss for THIS migration:
+--   INSERT INTO system_settings (key, value, description)
+--   VALUES ('allow_destructive_migration_down', '00001', 'operator ack')
+--   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+-- The acknowledgement row is consumed (deleted) by the Down. Prefer
+-- rolling forward or restoring a verified backup over crossing this.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM system_settings
+                   WHERE key = 'allow_destructive_migration_down' AND value = '00001') THEN
+        RAISE EXCEPTION 'refusing down 00001: drops all 23 LMS tables and all data. Restore a backup instead, or acknowledge via system_settings allow_destructive_migration_down=00001';
+    END IF;
+END $$;
+-- +goose StatementEnd
 -- +goose StatementBegin
 
 DROP TABLE IF EXISTS system_settings;

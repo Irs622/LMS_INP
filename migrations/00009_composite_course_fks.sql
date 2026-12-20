@@ -34,6 +34,10 @@ ALTER TABLE schedule_attendances ADD CONSTRAINT fk_attendances_enrollment_course
     FOREIGN KEY (enrollment_id, course_id) REFERENCES enrollments (id, course_id) ON DELETE CASCADE;
 
 -- +goose Down
+-- Reversible: composite FKs are replaced by the original single-column FK.
+-- Data valid under the composite FKs is valid under the weaker FK, so this
+-- cannot fail on existing rows; cross-course integrity is then enforced by
+-- the application only (the pre-00009 state).
 ALTER TABLE schedule_attendances DROP CONSTRAINT fk_attendances_enrollment_course;
 ALTER TABLE schedule_attendances DROP CONSTRAINT fk_attendances_schedule_course;
 ALTER TABLE schedule_attendances DROP COLUMN course_id;

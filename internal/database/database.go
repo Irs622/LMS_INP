@@ -87,6 +87,38 @@ func hasSQLState(err error, code string) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == code
 }
 
+// SchemaVersion returns the current Goose schema version (0 = none applied).
+func SchemaVersion(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	goose.SetBaseFS(migrations.FS)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return 0, fmt.Errorf("set goose dialect: %w", err)
+	}
+	return goose.GetDBVersionContext(ctx, db)
+}
+
+// MigrateDownTo rolls the schema back to exactly target (goose DownTo).
+// The caller must have validated the move with CheckMigrateDownTo against
+// the live SchemaVersion; this re-checks immediately before running so a
+// schema that moved since the check cannot be rolled past the target.
+func MigrateDownTo(ctx context.Context, pool *pgxpool.Pool, appEnv, override string, target int64) error {
+	current, err := SchemaVersion(ctx, pool)
+	if err != nil {
+		return fmt.Errorf("read schema version: %w", err)
+	}
+	if err := CheckMigrateDownTo(appEnv, override, current, target); err != nil {
+		return err
+	}
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	goose.SetBaseFS(migrations.FS)
+	if err := goose.SetDialect("postgres"); err != nil {
+		return fmt.Errorf("set goose dialect: %w", err)
+	}
+	return goose.DownToContext(ctx, db, ".", target)
+}
+
 // Migrate executes Goose embedded SQL migrations ("up", "down", or "status").
 func Migrate(ctx context.Context, pool *pgxpool.Pool, direction string) error {
 	db := stdlib.OpenDBFromPool(pool)

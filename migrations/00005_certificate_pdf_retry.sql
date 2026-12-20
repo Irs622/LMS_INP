@@ -17,6 +17,22 @@ CREATE INDEX idx_certificates_pdf_retry_due
     WHERE status = 'active' AND pdf_status IN ('pending', 'failed');
 
 -- +goose Down
+-- Destructive-down guard: refuses while unrecoverable data exists unless
+-- the operator acknowledged this exact migration in system_settings
+-- (allow_destructive_migration_down='00005'); the ack row is consumed.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF (EXISTS (SELECT 1 FROM certificates WHERE pdf_attempt_count > 0 OR pdf_next_retry_at IS NOT NULL OR pdf_claim_token <> ''))
+       AND NOT EXISTS (SELECT 1 FROM system_settings
+                       WHERE key = 'allow_destructive_migration_down' AND value = '00005') THEN
+        RAISE EXCEPTION 'refusing down 00005: certificate PDF retry/lease state would be destroyed. Acknowledge via system_settings allow_destructive_migration_down=00005 (row is consumed), or roll forward / restore a backup instead.';
+    END IF;
+    DELETE FROM system_settings
+    WHERE key = 'allow_destructive_migration_down' AND value = '00005';
+END $$;
+-- +goose StatementEnd
+
 DROP INDEX IF EXISTS idx_certificates_pdf_retry_due;
 
 ALTER TABLE certificates

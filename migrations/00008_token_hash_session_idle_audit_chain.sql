@@ -47,16 +47,34 @@ BEFORE UPDATE ON audit_logs
 FOR EACH ROW EXECUTE FUNCTION audit_logs_block_update();
 
 -- +goose Down
+-- Destructive-down guard: refuses while unrecoverable data exists unless
+-- the operator acknowledged this exact migration in system_settings
+-- (allow_destructive_migration_down='00008'); the ack row is consumed.
 -- IRREVERSIBLE for certificate tokens: plaintext cannot be recovered from
 -- hashes. Down restores a verification_token column filled with fresh
--- random tokens (old printed links stop working); prefer rolling forward.
+-- random tokens, so every previously issued verification link/QR stops
+-- working; the audit hash chain and append-only trigger are also dropped.
+-- Prefer rolling forward.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF (EXISTS (SELECT 1 FROM certificates) OR EXISTS (SELECT 1 FROM audit_logs))
+       AND NOT EXISTS (SELECT 1 FROM system_settings
+                       WHERE key = 'allow_destructive_migration_down' AND value = '00008') THEN
+        RAISE EXCEPTION 'refusing down 00008: certificate verification links would break (plaintext unrecoverable) and the audit hash chain would be dropped. Acknowledge via system_settings allow_destructive_migration_down=00008 (row is consumed), or roll forward / restore a backup instead.';
+    END IF;
+    DELETE FROM system_settings
+    WHERE key = 'allow_destructive_migration_down' AND value = '00008';
+END $$;
+-- +goose StatementEnd
+
 DROP TRIGGER IF EXISTS trg_audit_logs_append_only ON audit_logs;
 DROP FUNCTION IF EXISTS audit_logs_block_update();
 ALTER TABLE audit_logs DROP COLUMN entry_hash;
 ALTER TABLE audit_logs DROP COLUMN prev_hash;
 ALTER TABLE sessions DROP COLUMN last_seen_at;
 ALTER TABLE certificates ADD COLUMN verification_token TEXT;
-UPDATE certificates SET verification_token = encode(sha256(convert_to(random()::text || id::text, 'UTF8')), 'hex');
+UPDATE certificates SET verification_token = encode(sha256(convert_to(random()::text || clock_timestamp()::text || id::text, 'UTF8')), 'hex');
 ALTER TABLE certificates ALTER COLUMN verification_token SET NOT NULL;
 ALTER TABLE certificates ADD CONSTRAINT uq_certificates_verification_token UNIQUE (verification_token);
 ALTER TABLE certificates DROP CONSTRAINT uq_certificates_verification_token_hash;

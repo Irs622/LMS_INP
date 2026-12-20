@@ -20,6 +20,22 @@ ON CONFLICT (key) DO NOTHING;
 -- +goose StatementEnd
 
 -- +goose Down
+-- Destructive-down guard: refuses while unrecoverable data exists unless
+-- the operator acknowledged this exact migration in system_settings
+-- (allow_destructive_migration_down='00002'); the ack row is consumed.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF (EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM user_roles))
+       AND NOT EXISTS (SELECT 1 FROM system_settings
+                       WHERE key = 'allow_destructive_migration_down' AND value = '00002') THEN
+        RAISE EXCEPTION 'refusing down 00002: deletes seeded roles/settings while users exist. Acknowledge via system_settings allow_destructive_migration_down=00002 (row is consumed), or roll forward / restore a backup instead.';
+    END IF;
+    DELETE FROM system_settings
+    WHERE key = 'allow_destructive_migration_down' AND value = '00002';
+END $$;
+-- +goose StatementEnd
+
 -- +goose StatementBegin
 
 DELETE FROM system_settings

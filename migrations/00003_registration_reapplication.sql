@@ -17,6 +17,22 @@ ALTER TABLE registration_requests
     );
 
 -- +goose Down
+-- Destructive-down guard: refuses while unrecoverable data exists unless
+-- the operator acknowledged this exact migration in system_settings
+-- (allow_destructive_migration_down='00003'); the ack row is consumed.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF (EXISTS (SELECT 1 FROM registration_requests WHERE is_reapplication))
+       AND NOT EXISTS (SELECT 1 FROM system_settings
+                       WHERE key = 'allow_destructive_migration_down' AND value = '00003') THEN
+        RAISE EXCEPTION 'refusing down 00003: pending reapplication data (incl. staged password hashes) would be destroyed. Acknowledge via system_settings allow_destructive_migration_down=00003 (row is consumed), or roll forward / restore a backup instead.';
+    END IF;
+    DELETE FROM system_settings
+    WHERE key = 'allow_destructive_migration_down' AND value = '00003';
+END $$;
+-- +goose StatementEnd
+
 ALTER TABLE registration_requests
     DROP CONSTRAINT chk_registration_requests_pending_reapplication;
 

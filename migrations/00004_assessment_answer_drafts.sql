@@ -16,4 +16,20 @@ CREATE TABLE assessment_answer_drafts (
 );
 
 -- +goose Down
+-- Destructive-down guard: refuses while unrecoverable data exists unless
+-- the operator acknowledged this exact migration in system_settings
+-- (allow_destructive_migration_down='00004'); the ack row is consumed.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF (EXISTS (SELECT 1 FROM assessment_answer_drafts))
+       AND NOT EXISTS (SELECT 1 FROM system_settings
+                       WHERE key = 'allow_destructive_migration_down' AND value = '00004') THEN
+        RAISE EXCEPTION 'refusing down 00004: autosaved assessment drafts would be destroyed. Acknowledge via system_settings allow_destructive_migration_down=00004 (row is consumed), or roll forward / restore a backup instead.';
+    END IF;
+    DELETE FROM system_settings
+    WHERE key = 'allow_destructive_migration_down' AND value = '00004';
+END $$;
+-- +goose StatementEnd
+
 DROP TABLE IF EXISTS assessment_answer_drafts;
