@@ -4,45 +4,131 @@
   if (!nodes.length && !form) return;
 
   var submitting = false;
-  var dirty = false;
+  // Autosave state machine. revision bumps on every answer change;
+  // savedRevision is the newest revision the server acknowledged. A
+  // single in-flight request is enforced: overlapping saves could land
+  // out of order and an older payload would overwrite newer answers
+  // (the server replaces the whole draft set per save).
+  var revision = 0;
+  var savedRevision = 0;
+  var inFlight = false;
+  var inFlightRevision = 0;
+  var abortInFlight = null;
   var saveTimer = null;
+  var retryTimer = null;
   var statusEl = form ? form.querySelector("[data-autosave-status]") : null;
 
   function setStatus(text) {
     if (statusEl) statusEl.textContent = text;
   }
 
+  function isDirty() {
+    return revision > savedRevision;
+  }
+
   function autosave() {
-    if (!form || submitting || !dirty) return;
+    if (!form || submitting || inFlight || !isDirty()) return;
     var url = form.getAttribute("data-autosave-url");
     if (!url || typeof fetch !== "function") return;
-    dirty = false;
+    inFlight = true;
+    inFlightRevision = revision;
     setStatus("Menyimpan jawaban…");
+    var controller =
+      typeof AbortController === "function" ? new AbortController() : null;
+    abortInFlight = controller
+      ? function () {
+          controller.abort();
+        }
+      : null;
     fetch(url, {
       method: "POST",
       body: new FormData(form),
       credentials: "same-origin",
+      keepalive: true,
+      signal: controller ? controller.signal : undefined,
       headers: { "X-Requested-With": "fetch" }
-    }).then(function (res) {
-      if (res.ok) {
-        setStatus("Jawaban tersimpan otomatis.");
-      } else if (res.status === 410) {
-        setStatus("Waktu pengerjaan telah habis.");
-      } else {
-        dirty = true;
+    })
+      .then(function (res) {
+        inFlight = false;
+        abortInFlight = null;
+        if (res.ok) {
+          if (inFlightRevision > savedRevision) {
+            savedRevision = inFlightRevision;
+          }
+          if (isDirty()) {
+            // Answers changed while saving: persist the newer set now
+            // instead of waiting for the next debounce/interval.
+            autosave();
+          } else {
+            setStatus("Jawaban tersimpan otomatis.");
+          }
+        } else if (res.status === 410) {
+          setStatus("Waktu pengerjaan telah habis.");
+        } else {
+          setStatus("Gagal menyimpan otomatis. Periksa koneksi Anda.");
+          scheduleRetry();
+        }
+      })
+      .catch(function () {
+        inFlight = false;
+        abortInFlight = null;
+        // Intentional abort from flushAutosave (beacon carries the
+        // newer answers) or a real submit: not a save failure.
+        if (submitting || !isDirty()) return;
         setStatus("Gagal menyimpan otomatis. Periksa koneksi Anda.");
-      }
-    }).catch(function () {
-      dirty = true;
-      setStatus("Gagal menyimpan otomatis. Periksa koneksi Anda.");
-    });
+        scheduleRetry();
+      });
+  }
+
+  function scheduleRetry() {
+    if (retryTimer || submitting) return;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      autosave();
+    }, 5000);
   }
 
   function scheduleAutosave() {
-    dirty = true;
+    revision += 1;
     setStatus("Jawaban belum tersimpan…");
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(autosave, 800);
+  }
+
+  // Last-chance flush when the page is being hidden or unloaded
+  // (mobile tab kill, navigation): sendBeacon survives unload. If a
+  // save is in flight with an older revision, abort it first so it
+  // cannot land after the beacon and overwrite the newer answers.
+  function flushAutosave() {
+    if (!form || submitting || !isDirty()) return;
+    var url = form.getAttribute("data-autosave-url");
+    if (!url) return;
+    if (inFlight && inFlightRevision >= revision) return;
+    if (inFlight && abortInFlight) abortInFlight();
+    inFlight = false;
+    abortInFlight = null;
+    var sent = false;
+    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+      sent = navigator.sendBeacon(url, new FormData(form));
+    }
+    if (!sent && typeof fetch === "function") {
+      // keepalive fetch usually survives unload, but only a queued
+      // beacon counts as saved: on visibility-hidden the page may come
+      // back, and a failed fetch must still retry.
+      fetch(url, {
+        method: "POST",
+        body: new FormData(form),
+        credentials: "same-origin",
+        keepalive: true,
+        headers: { "X-Requested-With": "fetch" }
+      })
+        .then(function (res) {
+          if (res.ok) savedRevision = revision;
+        })
+        .catch(function () {});
+      return;
+    }
+    if (sent) savedRevision = revision;
   }
 
   if (form) {
@@ -50,6 +136,8 @@
     setInterval(autosave, 15000);
     form.addEventListener("submit", function () {
       submitting = true;
+      if (saveTimer) clearTimeout(saveTimer);
+      if (retryTimer) clearTimeout(retryTimer);
     });
     var leave = form.querySelector("[data-leave-confirm]");
     if (leave) {
@@ -57,15 +145,21 @@
         if (!window.confirm("Keluar dari pengerjaan? Jawaban yang sudah dipilih tersimpan otomatis dan percobaan tetap berjalan sampai batas waktu.")) {
           ev.preventDefault();
         } else {
+          flushAutosave();
           submitting = true;
         }
       });
     }
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") flushAutosave();
+    });
+    window.addEventListener("pagehide", flushAutosave);
     window.addEventListener("beforeunload", function (ev) {
-      // Warn only when there are unsaved changes: answers already
-      // autosaved (or never touched) leave nothing to lose, and a
-      // warning on every leave trains users to ignore it.
-      if (!submitting && dirty) {
+      // Flush first; warn only when answers are still unsaved after
+      // that (e.g. no sendBeacon/fetch), so a warning on every leave
+      // does not train users to ignore it.
+      flushAutosave();
+      if (!submitting && isDirty()) {
         ev.preventDefault();
         ev.returnValue = "";
       }

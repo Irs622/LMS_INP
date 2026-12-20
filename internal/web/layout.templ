@@ -85,13 +85,17 @@ templ siteHead(title string, loadLandingJS bool) {
 	<head>
 		<meta charset="utf-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-		<meta name="htmx-config" content='{"includeIndicatorStyles":false}'/>
+		<!-- historyCacheSize 0: HTMX must never snapshot authenticated pages
+		     into sessionStorage (Back after logout on a shared computer
+		     would resurrect them). refreshOnHistoryMiss makes Back ask
+		     the server, which re-checks the session. -->
+		<meta name="htmx-config" content='{"includeIndicatorStyles":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'/>
 		<meta name="description" content={ "Portal pembelajaran " + BrandingFromContext(ctx).OrgName + ": katalog kursus, jadwal pelatihan, asesmen, dan sertifikat digital yang dapat diverifikasi." }/>
 		<meta property="og:type" content="website"/>
 		<meta property="og:site_name" content={ BrandingFromContext(ctx).AppName }/>
 		<meta property="og:title" content={ title + " | " + BrandingFromContext(ctx).AppName }/>
 		<meta property="og:description" content={ "Belajar bersama praktisi " + BrandingFromContext(ctx).OrgName + " lewat kursus terstruktur, studi kasus, dan sertifikat digital." }/>
-		<meta property="og:image" content={ AssetURL("/static/img/hero-workshop.jpg") }/>
+		<meta property="og:image" content={ AbsoluteAssetURL(ctx, "/static/img/hero-workshop.jpg") }/>
 		<meta name="twitter:card" content="summary_large_image"/>
 		<title>{ title } | { BrandingFromContext(ctx).AppName }</title>
 		<link rel="icon" type="image/svg+xml" href={ AssetURL("/static/img/logo-mark.svg") }/>
@@ -600,6 +604,22 @@ templ workspaceShell(title string, p *Principal) {
 					</div>
 				</div>
 			</header>
+
+			<noscript>
+				<details class={ "bg-white border-b border-inp-border", templ.KV("lg:hidden", !SidebarCollapsedFromContext(ctx)) }>
+					<summary class="min-h-[44px] px-4 flex items-center text-sm font-bold text-inp-ink cursor-pointer">Menu ruang kerja</summary>
+					<div class="max-h-[70vh] overflow-y-auto border-t border-inp-border flex flex-col">
+						@workspaceSidebarContent(p, false)
+						<div class="px-3 py-3 border-t border-inp-border flex flex-col gap-1">
+							<a href="/profile" class="min-h-[44px] px-3 rounded-lg flex items-center text-sm font-semibold text-inp-body hover:bg-inp-sky-50">Profil &amp; Keamanan</a>
+							<form method="post" action="/logout">
+								<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
+								<button type="submit" class="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-semibold text-inp-danger hover:bg-inp-danger-bg">Keluar</button>
+							</form>
+						</div>
+					</div>
+				</details>
+			</noscript>
 
 			<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 min-w-0">
 				@globalHTMXErrorBanner()

@@ -837,7 +837,7 @@ templ AdminCoursesPage(vm AdminListVM) {
 templ AdminCoursesTablePartial(vm AdminListVM) {
 	<div class="flex flex-col gap-4">
 		if vm.Flash != "" {
-			<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+			<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 		}
 
 		<div class="inp-surface overflow-hidden">
@@ -845,10 +845,10 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th>Kursus</th>
-							<th>Akses &amp; Enrollment</th>
-							<th>Status</th>
-							<th>Aksi</th>
+							<th scope="col">Kursus</th>
+							<th scope="col">Akses &amp; Enrollment</th>
+							<th scope="col">Status</th>
+							<th scope="col">Aksi</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -912,7 +912,7 @@ templ CreateCoursePage(in SaveInput, errMsg string) {
 				<a href="/admin/courses" class="btn btn-outline min-h-[44px]">Kembali</a>
 			</section>
 			if errMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
 			<div class="inp-surface p-5 sm:p-6">
 				<form method="post" action="/admin/courses" class="flex flex-col gap-4">
@@ -944,10 +944,10 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 			</section>
 
 			if flash != "" {
-				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 			if errMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
 
 			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

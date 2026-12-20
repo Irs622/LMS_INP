@@ -178,7 +178,10 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusInternalServerError
 		}
 		if web.IsHTMX(r) {
-			http.Error(w, err.Error(), status)
+			// Swap in the table partial carrying the alert, like reject:
+			// plain-text http.Error is dropped by HTMX and only the
+			// generic connection banner would show.
+			h.renderTableErrorAfterAction(w, r, status, err.Error())
 			return
 		}
 		web.Render(w, r, status, web.ErrorPage("Gagal Menyetujui Registrasi", err.Error(), "/admin/registrations"))

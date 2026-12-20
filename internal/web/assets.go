@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
@@ -89,6 +90,16 @@ func AssetURL(assetPath string) string {
 		return assetPath + "?v=" + v
 	}
 	return assetPath
+}
+
+// AbsoluteAssetURL is AssetURL prefixed with the configured public
+// base URL for consumers that require absolute URLs (og:image). With
+// no base configured it falls back to the root-relative URL.
+func AbsoluteAssetURL(ctx context.Context, assetPath string) string {
+	if base := BaseURLFromContext(ctx); base != "" {
+		return base + AssetURL(assetPath)
+	}
+	return AssetURL(assetPath)
 }
 
 // StaticHandler serves /static/* from the preloaded embed tree.

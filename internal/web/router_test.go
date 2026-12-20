@@ -722,3 +722,51 @@ func TestHealthzDeepReport(t *testing.T) {
 		t.Fatalf("storage fail: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// Batch 3 (analisis ketiga): HTMX must not snapshot authenticated pages
+// into sessionStorage, og:image must be absolute, authenticated HTML is
+// no-store, and the workspace has a no-JS mobile navigation fallback.
+func TestHistoryCacheOffOgAbsoluteAndNoScriptWorkspace(t *testing.T) {
+	resolver := stubSessionResolver{principal: &Principal{
+		UserID: 7, FullName: "Pengguna Uji", Email: "uji@example.test",
+		Status: "active", Category: "internal", Roles: []string{RoleLearner},
+	}}
+	h := NewRouter(Dependencies{
+		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
+		SessionCookieName: "inpartner_session",
+		DB:                stubPinger{},
+		SessionResolver:   resolver,
+		BaseURL:           "https://lms.inpartner.co.id/",
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	for _, want := range []string{
+		`"historyCacheSize":0`,
+		`"refreshOnHistoryMiss":true`,
+		`property="og:image" content="https://lms.inpartner.co.id/static/img/hero-workshop.jpg?v=`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("landing missing %q", want)
+		}
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/dashboard", nil)
+	req.AddCookie(&http.Cookie{Name: "inpartner_session", Value: "tok"})
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /dashboard: got %d", rec.Code)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "private, no-store" {
+		t.Errorf("authenticated Cache-Control = %q, want private, no-store", cc)
+	}
+	body = rec.Body.String()
+	for _, want := range []string{"<noscript>", "Menu ruang kerja", `href="/my-courses"`, `action="/logout"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("dashboard no-JS fallback missing %q", want)
+		}
+	}
+}

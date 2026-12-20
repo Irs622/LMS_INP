@@ -76,7 +76,7 @@ templ AdminSchedulesPage(vm AdminSchedulesVM) {
 			</section>
 
 			if vm.Flash != "" {
-				<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 
 			<form
@@ -130,11 +130,11 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th>Jadwal &amp; Kursus</th>
-							<th>Waktu &amp; Metode</th>
-							<th>Kuota</th>
-							<th>Status</th>
-							<th>Aksi</th>
+							<th scope="col">Jadwal &amp; Kursus</th>
+							<th scope="col">Waktu &amp; Metode</th>
+							<th scope="col">Kuota</th>
+							<th scope="col">Status</th>
+							<th scope="col">Aksi</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -225,7 +225,7 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 			</section>
 
 			if errMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
 
 			<div class="inp-surface p-5 sm:p-6">
@@ -335,7 +335,7 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 			</section>
 
 			if flash != "" {
-				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 
 			<div class="inp-surface overflow-hidden">
@@ -343,9 +343,9 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 					<table class="table table-zebra text-sm">
 						<thead>
 							<tr>
-								<th>Peserta</th>
-								<th>Status Saat Ini</th>
-								<th>Catat Kehadiran</th>
+								<th scope="col">Peserta</th>
+								<th scope="col">Status Saat Ini</th>
+								<th scope="col">Catat Kehadiran</th>
 							</tr>
 						</thead>
 						<tbody>

@@ -190,6 +190,13 @@ func Render(w http.ResponseWriter, r *http.Request, status int, c templ.Componen
 	}
 	// The same URL renders a fragment for HTMX and a full page for
 	// plain/history-restore requests; caches must key on both headers.
+	if PrincipalFromContext(r.Context()) != nil {
+		// Authenticated HTML must never be stored: browser history /
+		// bfcache on a shared computer would otherwise resurrect it
+		// after logout (the HTMX history cache is disabled client-side
+		// for the same reason).
+		w.Header().Set("Cache-Control", "private, no-store")
+	}
 	w.Header().Add("Vary", "HX-Request")
 	w.Header().Add("Vary", "HX-History-Restore-Request")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

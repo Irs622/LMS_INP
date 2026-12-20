@@ -72,10 +72,10 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 			</section>
 
 			if vm.Flash != "" {
-				<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 			if vm.ErrorMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ vm.ErrorMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ vm.ErrorMsg }</span></div>
 			}
 
 			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
@@ -162,11 +162,11 @@ templ EnrollmentsTablePartial(vm AdminEnrollmentsVM) {
 			<table class="table table-zebra text-sm">
 				<thead>
 					<tr>
-						<th>Peserta</th>
-						<th>Kursus &amp; Jadwal</th>
-						<th>Tanggal Daftar</th>
-						<th>Status</th>
-						<th>Aksi</th>
+						<th scope="col">Peserta</th>
+						<th scope="col">Kursus &amp; Jadwal</th>
+						<th scope="col">Tanggal Daftar</th>
+						<th scope="col">Status</th>
+						<th scope="col">Aksi</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -297,13 +297,13 @@ templ InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, 
 					<table class="table table-zebra text-sm">
 						<thead>
 							<tr>
-								<th>Nama Peserta</th>
-								<th>Email</th>
-								<th>Kategori</th>
-								<th>Progres Materi</th>
-								<th>Asesmen</th>
-								<th>Status</th>
-								<th>Tanggal Daftar</th>
+								<th scope="col">Nama Peserta</th>
+								<th scope="col">Email</th>
+								<th scope="col">Kategori</th>
+								<th scope="col">Progres Materi</th>
+								<th scope="col">Asesmen</th>
+								<th scope="col">Status</th>
+								<th scope="col">Tanggal Daftar</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -419,7 +419,7 @@ templ LearningPlayerPage(vm PlayerVM) {
 			</section>
 
 			if vm.Flash != "" {
-				<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 
 			<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">

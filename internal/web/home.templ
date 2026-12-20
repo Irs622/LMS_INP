@@ -85,7 +85,7 @@ templ HomePage(showcase LandingShowcase) {
 					<div role="group" aria-label="Filter kategori kursus" class="flex items-center gap-6">
 						<a
 							href="/courses"
-							aria-pressed="true"
+							aria-current="true"
 							data-course-filter="all"
 							class="inline-flex items-center min-h-[48px] px-1 border-b-2 border-inp-blue text-sm font-bold text-inp-blue transition-colors"
 						>
@@ -93,7 +93,6 @@ templ HomePage(showcase LandingShowcase) {
 						</a>
 						<a
 							href="/courses?audience=public"
-							aria-pressed="false"
 							data-course-filter="public"
 							class="inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-inp-muted hover:text-inp-ink transition-colors"
 						>
@@ -102,7 +101,6 @@ templ HomePage(showcase LandingShowcase) {
 						if showcase.HasInternal {
 							<a
 								href="/courses?audience=internal"
-								aria-pressed="false"
 								data-course-filter="internal"
 								class="inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-inp-muted hover:text-inp-ink transition-colors"
 							>
@@ -256,7 +254,11 @@ templ HomePage(showcase LandingShowcase) {
 					<div class="lg:col-span-5 bg-inp-sky-100 flex flex-col">
 						<img
 							data-case-img
-							src={ AssetURL("/static/img/course-ai.jpg") }
+							data-case-images={ AssetURL("/static/img/course-ai-800.jpg") + "|" + AssetURL("/static/img/course-meal-800.jpg") + "|" + AssetURL("/static/img/course-finance-800.jpg") }
+							data-case-srcsets={ AssetURL("/static/img/course-ai-400.jpg") + " 400w, " + AssetURL("/static/img/course-ai-800.jpg") + " 800w, " + AssetURL("/static/img/course-ai.jpg") + " 960w|" + AssetURL("/static/img/course-meal-400.jpg") + " 400w, " + AssetURL("/static/img/course-meal-800.jpg") + " 800w, " + AssetURL("/static/img/course-meal.jpg") + " 960w|" + AssetURL("/static/img/course-finance-400.jpg") + " 400w, " + AssetURL("/static/img/course-finance-800.jpg") + " 800w, " + AssetURL("/static/img/course-finance.jpg") + " 960w" }
+							src={ AssetURL("/static/img/course-ai-800.jpg") }
+							srcset={ AssetURL("/static/img/course-ai-400.jpg") + " 400w, " + AssetURL("/static/img/course-ai-800.jpg") + " 800w, " + AssetURL("/static/img/course-ai.jpg") + " 960w" }
+							sizes="(max-width: 1023px) 100vw, 560px"
 							alt="Ilustrasi studi kasus AI"
 							width="960"
 							height="414"

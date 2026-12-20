@@ -116,7 +116,13 @@
         activeFilter = tab.getAttribute("data-course-filter") || "all";
         filterTabs.forEach(function (t) {
           var active = t === tab;
-          t.setAttribute("aria-pressed", active ? "true" : "false");
+          // Filter tabs are links (no-JS fallback), so aria-current --
+          // not aria-pressed, which is invalid on <a> -- marks the active one.
+          if (active) {
+            t.setAttribute("aria-current", "true");
+          } else {
+            t.removeAttribute("aria-current");
+          }
           t.classList.toggle("border-inp-blue", active);
           t.classList.toggle("text-inp-blue", active);
           t.classList.toggle("border-transparent", !active);
@@ -134,7 +140,6 @@
   // 2. Case Study Interactive Practice (#latihan)
   var cases = [
     {
-      image: "/static/img/course-ai.jpg",
       imageAlt: "Ilustrasi studi kasus AI",
       title: "Tenggat dalam ringkasan rapat",
       desc: "Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.",
@@ -150,7 +155,6 @@
       explanationWrong: "Kurang tepat. Mengisi atau mengirim tanggal yang belum terverifikasi berisiko memicu kekeliruan jadwal kerja tim. Pilihan terbaik adalah menandai tenggat untuk dikonfirmasi."
     },
     {
-      image: "/static/img/course-meal.jpg",
       imageAlt: "Ilustrasi studi kasus Evaluasi program",
       title: "Jumlah peserta tidak mencerminkan hasil",
       desc: "Laporan bulanan mitra menunjukkan 120 orang menghadiri pelatihan lapangan, tetapi tidak menjelaskan apakah peserta benar-benar menerapkan prosedur baru di lokasi.",
@@ -166,7 +170,6 @@
       explanationWrong: "Kurang tepat. Daftar hadir baru mengukur keterlibatan awal. Tambahkan indikator penerapan praktik dan verifikasi lapangan agar evaluasi bermakna."
     },
     {
-      image: "/static/img/course-finance.jpg",
       imageAlt: "Ilustrasi studi kasus Keuangan",
       title: "Deviasi anggaran pos logistik",
       desc: "Pada pertengahan kuartal, realisasi biaya logistik proyek mencapai 22% di atas rencana bulanan tanpa catatan persetujuan perubahan ruang lingkup.",
@@ -253,7 +256,13 @@
       });
 
       if (caseImg) {
-        caseImg.src = item.image;
+        // Versioned, responsive URLs rendered by the server into data
+        // attributes: hardcoding /static/img/*.jpg here would download
+        // the full-size original a second time under an unversioned URL.
+        var images = (caseImg.getAttribute("data-case-images") || "").split("|");
+        var srcsets = (caseImg.getAttribute("data-case-srcsets") || "").split("|");
+        if (images[idx]) caseImg.src = images[idx];
+        if (srcsets[idx]) caseImg.srcset = srcsets[idx];
         caseImg.alt = item.imageAlt;
       }
       if (caseTitle) caseTitle.textContent = item.title;

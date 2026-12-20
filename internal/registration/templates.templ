@@ -286,10 +286,10 @@ templ AdminRegistrationsPage(vm AdminListVM) {
 templ RegistrationsTablePartial(vm AdminListVM) {
 	<div class="flex flex-col gap-4">
 		if vm.Flash != "" {
-			<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+			<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 		}
 		if vm.ErrorMsg != "" {
-			<div class="alert alert-error text-sm"><span>{ vm.ErrorMsg }</span></div>
+			<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ vm.ErrorMsg }</span></div>
 		}
 
 		<div class="inp-surface overflow-hidden">
@@ -297,11 +297,11 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th>Pendaftar</th>
-							<th>Instansi &amp; Kontak</th>
-							<th>Catatan</th>
-							<th>Status</th>
-							<th>Tinjauan / Aksi</th>
+							<th scope="col">Pendaftar</th>
+							<th scope="col">Instansi &amp; Kontak</th>
+							<th scope="col">Catatan</th>
+							<th scope="col">Status</th>
+							<th scope="col">Tinjauan / Aksi</th>
 						</tr>
 					</thead>
 					<tbody>

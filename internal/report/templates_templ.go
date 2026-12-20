@@ -403,7 +403,7 @@ func AdminReportBodyPartial(vm AdminReportVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" class=\"btn btn-outline btn-success btn-xs\">Unduh CSV Sesuai Filter</a></div><div class=\"inp-surface overflow-hidden\"><div class=\"px-5 py-4 border-b border-inp-border\"><h2 class=\"font-bold text-base text-inp-ink\">Ringkasan per Kursus</h2></div><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th>Kursus</th><th>Enrollment</th><th>Selesai</th><th>Asesmen (Lulus/Total)</th><th>Sertifikat Aktif</th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" class=\"btn btn-outline btn-success btn-xs\">Unduh CSV Sesuai Filter</a></div><div class=\"inp-surface overflow-hidden\"><div class=\"px-5 py-4 border-b border-inp-border\"><h2 class=\"font-bold text-base text-inp-ink\">Ringkasan per Kursus</h2></div><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th scope=\"col\">Kursus</th><th scope=\"col\">Enrollment</th><th scope=\"col\">Selesai</th><th scope=\"col\">Asesmen (Lulus/Total)</th><th scope=\"col\">Sertifikat Aktif</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -511,7 +511,7 @@ func AdminReportBodyPartial(vm AdminReportVM) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, ")</h2></div><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th>Peserta</th><th>Kursus</th><th>Status</th><th>Tgl Daftar / Selesai</th><th>Sertifikat</th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, ")</h2></div><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-sm\"><thead><tr><th scope=\"col\">Peserta</th><th scope=\"col\">Kursus</th><th scope=\"col\">Status</th><th scope=\"col\">Tgl Daftar / Selesai</th><th scope=\"col\">Sertifikat</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1075,7 +1075,7 @@ func AuditLogsTablePartial(vm AuditLogsVM) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<div class=\"flex flex-col gap-4\"><div class=\"inp-surface overflow-hidden\"><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-xs\"><thead><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Entitas</th><th>Metadata</th><th>IP</th></tr></thead> <tbody>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<div class=\"flex flex-col gap-4\"><div class=\"inp-surface overflow-hidden\"><div class=\"overflow-x-auto\"><table class=\"table table-zebra text-xs\"><thead><tr><th scope=\"col\">Waktu</th><th scope=\"col\">Aktor</th><th scope=\"col\">Aksi</th><th scope=\"col\">Entitas</th><th scope=\"col\">Metadata</th><th scope=\"col\">IP</th></tr></thead> <tbody>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1362,14 +1362,14 @@ func SettingsPage(items []SystemSetting, flash, errMsg string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if flash != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<div class=\"alert alert-success text-sm\"><span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 113, "<div class=\"alert alert-success text-sm\" role=\"status\"><span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var75 string
 				templ_7745c5c3_Var75, templ_7745c5c3_Err = templ.JoinStringErrs(flash)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/report/templates.templ`, Line: 462, Col: 58}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/report/templates.templ`, Line: 462, Col: 72}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var75))
 				if templ_7745c5c3_Err != nil {
@@ -1381,14 +1381,14 @@ func SettingsPage(items []SystemSetting, flash, errMsg string) templ.Component {
 				}
 			}
 			if errMsg != "" {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "<div class=\"alert alert-error text-sm\"><span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 115, "<div class=\"alert alert-error text-sm\" role=\"alert\" tabindex=\"-1\" data-focus-after-swap><span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var76 string
 				templ_7745c5c3_Var76, templ_7745c5c3_Err = templ.JoinStringErrs(errMsg)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/report/templates.templ`, Line: 465, Col: 57}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/report/templates.templ`, Line: 465, Col: 106}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var76))
 				if templ_7745c5c3_Err != nil {
