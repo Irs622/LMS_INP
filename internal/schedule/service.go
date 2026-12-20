@@ -11,6 +11,7 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -113,10 +114,7 @@ func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, s
 	if status != "scheduled" && status != "ongoing" && status != "completed" && status != "cancelled" {
 		status = "all"
 	}
-	searchLike := ""
-	if trimmed := strings.TrimSpace(search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(search)
 
 	const countQ = `
 		SELECT COUNT(*)::int
@@ -374,6 +372,9 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		return fmt.Errorf("%w: status kehadiran harus present, absent, atau excused", ErrValidation)
 	}
 	cleanNotes := strings.TrimSpace(notes)
+	if err := validate.MaxLen("catatan kehadiran", cleanNotes, 1000); err != nil {
+		return fmt.Errorf("%w: %s", ErrValidation, err.Error())
+	}
 
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var (
@@ -507,13 +508,30 @@ func (s *Service) parseAndValidate(in SaveInput) (title, loc string, startsAt, e
 	title = strings.TrimSpace(in.Title)
 	loc = strings.TrimSpace(in.LocationOrLink)
 
-	if in.CourseID <= 0 {
+	if in.CourseID < 0 {
+		err = fmt.Errorf("%w: kursus yang dipilih tidak valid", ErrValidation)
+		return
+	}
+	if in.CourseID == 0 {
 		err = fmt.Errorf("%w: kursus wajib dipilih", ErrValidation)
+		return
+	}
+	if in.InstructorID != nil && *in.InstructorID <= 0 {
+		err = fmt.Errorf("%w: instruktur yang dipilih tidak valid", ErrValidation)
 		return
 	}
 	if title == "" {
 		err = fmt.Errorf("%w: judul jadwal wajib diisi", ErrValidation)
 		return
+	}
+	for _, chk := range []error{
+		validate.MaxLen("judul jadwal", title, 200),
+		validate.MaxLen("lokasi atau tautan", loc, 500),
+	} {
+		if chk != nil {
+			err = fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+			return
+		}
 	}
 	if in.DeliveryMode != "online" && in.DeliveryMode != "onsite" && in.DeliveryMode != "hybrid" {
 		err = fmt.Errorf("%w: metode pelaksanaan tidak valid", ErrValidation)

@@ -16,6 +16,7 @@ import (
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/storage"
+	"inpartner-lms/internal/validate"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -518,10 +519,7 @@ func (s *Service) ListAdmin(ctx context.Context, statusFilter, pdfStatusFilter, 
 	if pdfStatus != "pending" && pdfStatus != "generated" && pdfStatus != "failed" {
 		pdfStatus = "all"
 	}
-	searchLike := ""
-	if trimmed := strings.TrimSpace(search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(search)
 
 	const countQ = `
 		SELECT COUNT(*)::int

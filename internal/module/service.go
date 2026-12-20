@@ -9,6 +9,7 @@ import (
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/validate"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -91,11 +92,26 @@ func (s *Service) GetByID(ctx context.Context, id int64) (Module, error) {
 	return m, nil
 }
 
+func checkModuleLengths(title, description string) error {
+	for _, chk := range []error{
+		validate.MaxLen("judul modul", title, 200),
+		validate.MaxLen("deskripsi modul", strings.TrimSpace(description), 5000),
+	} {
+		if chk != nil {
+			return fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+		}
+	}
+	return nil
+}
+
 // Create inserts a new module into courseID.
 func (s *Service) Create(ctx context.Context, actorID, courseID int64, title, description string, sortOrder int, isPublished bool, ip string) (int64, error) {
 	cleanTitle := strings.TrimSpace(title)
 	if cleanTitle == "" {
 		return 0, fmt.Errorf("%w: judul modul wajib diisi", ErrValidation)
+	}
+	if err := checkModuleLengths(cleanTitle, description); err != nil {
+		return 0, err
 	}
 	if sortOrder <= 0 {
 		sortOrder = 1
@@ -134,6 +150,9 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 	cleanTitle := strings.TrimSpace(title)
 	if cleanTitle == "" {
 		return fmt.Errorf("%w: judul modul wajib diisi", ErrValidation)
+	}
+	if err := checkModuleLengths(cleanTitle, description); err != nil {
+		return err
 	}
 	if sortOrder <= 0 {
 		return fmt.Errorf("%w: urutan modul harus lebih dari 0", ErrValidation)

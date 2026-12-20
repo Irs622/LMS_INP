@@ -12,6 +12,7 @@ import (
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/lesson"
 	"inpartner-lms/internal/schedule"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/go-chi/chi/v5"
@@ -126,13 +127,17 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) enrollByAdmin(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	_ = r.ParseForm()
-	userID, _ := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
-	courseID, _ := strconv.ParseInt(r.FormValue("course_id"), 10, 64)
-	var scheduleID *int64
-	if rawSched := strings.TrimSpace(r.FormValue("schedule_id")); rawSched != "" {
-		if id, err := strconv.ParseInt(rawSched, 10, 64); err == nil && id > 0 {
-			scheduleID = &id
+	userID, errUser := strconv.ParseInt(strings.TrimSpace(r.FormValue("user_id")), 10, 64)
+	courseID, errCourse := strconv.ParseInt(strings.TrimSpace(r.FormValue("course_id")), 10, 64)
+	scheduleID, errSched := validate.OptionalID(r.FormValue("schedule_id"))
+	if errUser != nil || userID <= 0 || errCourse != nil || courseID <= 0 || errSched != nil {
+		msg := "Peserta, kursus, atau jadwal yang dipilih tidak valid."
+		if web.IsHTMX(r) {
+			http.Error(w, msg, http.StatusUnprocessableEntity)
+			return
 		}
+		web.Render(w, r, http.StatusUnprocessableEntity, web.ErrorPage("Gagal Mendaftarkan Peserta", msg, "/admin/enrollments"))
+		return
 	}
 
 	if _, err := h.svc.Enroll(r.Context(), p.UserID, userID, courseID, scheduleID, false, web.ClientIP(r)); err != nil {
@@ -171,11 +176,10 @@ func (h *Handler) selfEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
-	var scheduleID *int64
-	if rawSched := strings.TrimSpace(r.FormValue("schedule_id")); rawSched != "" {
-		if id, parseErr := strconv.ParseInt(rawSched, 10, 64); parseErr == nil && id > 0 {
-			scheduleID = &id
-		}
+	scheduleID, errSched := validate.OptionalID(r.FormValue("schedule_id"))
+	if errSched != nil {
+		web.Render(w, r, http.StatusUnprocessableEntity, web.ErrorPage("Gagal Mendaftar Kursus", "Jadwal yang dipilih tidak valid.", "/courses"))
+		return
 	}
 
 	if _, err := h.svc.Enroll(r.Context(), p.UserID, p.UserID, courseID, scheduleID, true, web.ClientIP(r)); err != nil {

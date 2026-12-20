@@ -14,6 +14,7 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -779,10 +780,7 @@ func (s *Service) ListAuditLogs(ctx context.Context, actionFilter, entityFilter,
 	}
 	act := strings.TrimSpace(actionFilter)
 	ent := strings.TrimSpace(entityFilter)
-	searchLike := ""
-	if trimmed := strings.TrimSpace(search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(search)
 
 	const countQ = `
 		SELECT COUNT(*)::int

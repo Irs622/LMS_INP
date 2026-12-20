@@ -23,7 +23,7 @@ var (
 	ErrInvalidCredentials = errors.New("email atau kata sandi tidak valid")
 	ErrAccountInactive    = errors.New("akun Anda belum aktif atau masih menunggu persetujuan administrator")
 	ErrAccountSuspended   = errors.New("akun Anda sedang ditangguhkan; silakan hubungi administrator")
-	ErrWeakPassword       = errors.New("kata sandi baru minimal 8 karakter")
+	ErrWeakPassword       = errors.New("kata sandi baru harus 8 hingga 128 karakter")
 	ErrSamePassword       = errors.New("kata sandi baru harus berbeda dengan kata sandi saat ini")
 )
 
@@ -257,7 +257,7 @@ func (s *Service) Logout(ctx context.Context, sessionID, userID int64, ip string
 
 // ChangePassword verifies currentPassword, updates the hash, clears must_change_password, and revokes all other sessions.
 func (s *Service) ChangePassword(ctx context.Context, userID, currentSessionID int64, currentPassword, newPassword, ip string) error {
-	if len(newPassword) < 8 {
+	if len(newPassword) < 8 || len(newPassword) > 128 {
 		return ErrWeakPassword
 	}
 	if currentPassword == newPassword {

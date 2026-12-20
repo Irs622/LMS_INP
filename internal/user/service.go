@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/mail"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/role"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -101,10 +101,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]UserItem, int, erro
 		status = "all"
 	}
 
-	searchLike := ""
-	if trimmed := strings.TrimSpace(f.Search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(f.Search)
 
 	const countQ = `
 		SELECT COUNT(*)::int
@@ -191,9 +188,22 @@ func (s *Service) GetByID(ctx context.Context, id int64) (UserItem, error) {
 	return u, nil
 }
 
+// checkProfileLengths caps profile field lengths shared by create/update.
+func checkProfileLengths(fullName, phone, orgName string) error {
+	for _, chk := range []error{
+		validate.MaxLen("nama lengkap", fullName, 150),
+		validate.MaxLen("nomor telepon", phone, 32),
+		validate.MaxLen("nama instansi", orgName, 200),
+	} {
+		if chk != nil {
+			return fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+		}
+	}
+	return nil
+}
+
 // CreateInternal creates an active internal user with must_change_password=true and explicit roles.
 func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSuperAdmin bool, in CreateInternalInput, ip string) (int64, error) {
-	email := strings.ToLower(strings.TrimSpace(in.Email))
 	fullName := strings.TrimSpace(in.FullName)
 	phone := strings.TrimSpace(in.Phone)
 	orgName := strings.TrimSpace(in.OrganizationName)
@@ -204,8 +214,15 @@ func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSupe
 	if fullName == "" {
 		return 0, fmt.Errorf("%w: nama lengkap wajib diisi", ErrValidation)
 	}
-	if _, err := mail.ParseAddress(email); err != nil || !strings.Contains(email, ".") {
+	email, err := validate.Email(in.Email)
+	if err != nil {
 		return 0, fmt.Errorf("%w: format email tidak valid", ErrValidation)
+	}
+	if err := checkProfileLengths(fullName, phone, orgName); err != nil {
+		return 0, err
+	}
+	if err := validate.MaxLen("kata sandi sementara", in.TempPassword, 128); err != nil {
+		return 0, fmt.Errorf("%w: kata sandi sementara maksimal 128 karakter", ErrValidation)
 	}
 	if len(in.TempPassword) < 8 {
 		return 0, fmt.Errorf("%w: kata sandi sementara minimal 8 karakter", ErrValidation)
@@ -266,6 +283,9 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 	}
 	if len(in.Roles) == 0 {
 		return fmt.Errorf("%w: minimal satu role wajib dipilih", ErrValidation)
+	}
+	if err := checkProfileLengths(fullName, phone, orgName); err != nil {
+		return err
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -456,6 +476,9 @@ func (s *Service) UpdateOwnProfile(ctx context.Context, userID int64, fullName, 
 	cleanOrg := strings.TrimSpace(orgName)
 	if cleanName == "" {
 		return fmt.Errorf("%w: nama lengkap wajib diisi", ErrValidation)
+	}
+	if err := checkProfileLengths(cleanName, cleanPhone, cleanOrg); err != nil {
+		return err
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {

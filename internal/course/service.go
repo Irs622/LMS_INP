@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -15,6 +16,7 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/storage"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -172,10 +174,7 @@ func (s *Service) ListCatalog(ctx context.Context, viewerCategory, search string
 	}
 
 	includeInternal := viewerCategory == "internal"
-	searchLike := ""
-	if trimmed := strings.TrimSpace(search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(search)
 
 	const countQ = `
 		SELECT COUNT(*)::int
@@ -381,10 +380,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 	}
 
 	includeInternal := viewerCategory == "internal"
-	searchLike := ""
-	if trimmed := strings.TrimSpace(f.Search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(f.Search)
 	topicFilter := strings.TrimSpace(f.Topic)
 
 	audienceFilter := ""
@@ -705,10 +701,7 @@ func (s *Service) ListAdmin(ctx context.Context, f ListFilter) ([]Course, int, e
 	if audience != "all" && audience != "internal_only" {
 		audience = "any"
 	}
-	searchLike := ""
-	if trimmed := strings.TrimSpace(f.Search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(f.Search)
 
 	const countQ = `
 		SELECT COUNT(*)::int
@@ -1192,6 +1185,17 @@ func normalizeAndValidate(in SaveInput) (SaveInput, *float64, error) {
 	if out.Title == "" {
 		return out, nil, fmt.Errorf("%w: judul kursus wajib diisi", ErrValidation)
 	}
+	for _, chk := range []error{
+		validate.MaxLen("kode kursus", out.Code, 50),
+		validate.MaxLen("slug kursus", out.Slug, 100),
+		validate.MaxLen("judul kursus", out.Title, 200),
+		validate.MaxLen("ringkasan kursus", out.Summary, 500),
+		validate.MaxLen("deskripsi kursus", out.Description, 10000),
+	} {
+		if chk != nil {
+			return out, nil, fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+		}
+	}
 	if out.Status != "draft" && out.Status != "published" && out.Status != "archived" {
 		return out, nil, fmt.Errorf("%w: status kursus tidak valid", ErrValidation)
 	}
@@ -1206,7 +1210,7 @@ func normalizeAndValidate(in SaveInput) (SaveInput, *float64, error) {
 	scoreStr := strings.TrimSpace(in.MinAssessmentScoreStr)
 	if scoreStr != "" {
 		val, err := strconv.ParseFloat(scoreStr, 64)
-		if err != nil || val < 0 || val > 100 {
+		if err != nil || math.IsNaN(val) || math.IsInf(val, 0) || val < 0 || val > 100 {
 			return out, nil, fmt.Errorf("%w: nilai minimum kelulusan harus antara 0 hingga 100", ErrValidation)
 		}
 		minScore = &val

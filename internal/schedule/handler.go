@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"inpartner-lms/internal/course"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/go-chi/chi/v5"
@@ -235,15 +236,21 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 }
 
 func readScheduleInput(r *http.Request, defaultCourseID int64) SaveInput {
-	courseID, _ := strconv.ParseInt(r.FormValue("course_id"), 10, 64)
-	if courseID == 0 {
-		courseID = defaultCourseID
-	}
-	var instID *int64
-	if rawInst := strings.TrimSpace(r.FormValue("instructor_id")); rawInst != "" {
-		if id, err := strconv.ParseInt(rawInst, 10, 64); err == nil && id > 0 {
-			instID = &id
+	// Invalid IDs become sentinels the service rejects, instead of silently
+	// meaning "not selected" / falling back to the default course.
+	courseID := defaultCourseID
+	if rawCourse := strings.TrimSpace(r.FormValue("course_id")); rawCourse != "" {
+		parsed, err := strconv.ParseInt(rawCourse, 10, 64)
+		if err != nil || parsed <= 0 {
+			courseID = -1
+		} else {
+			courseID = parsed
 		}
+	}
+	instID, err := validate.OptionalID(r.FormValue("instructor_id"))
+	if err != nil {
+		invalid := int64(-1)
+		instID = &invalid
 	}
 	return SaveInput{
 		CourseID:       courseID,

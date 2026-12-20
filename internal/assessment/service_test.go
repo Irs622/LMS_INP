@@ -130,3 +130,22 @@ func TestGradeAnswers(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateAssessmentInputPassingScoreZero(t *testing.T) {
+	base := SaveAssessmentInput{Title: "Kuis", TimeLimitMinutes: 30, MaxAttempts: 3, PassingScore: 0}
+	required := base
+	required.IsRequired = true
+	if _, err := validateAssessmentInput(required); !errors.Is(err, ErrValidation) {
+		t.Errorf("required passing 0: err = %v, want ErrValidation", err)
+	}
+	// Practice/optional assessments may keep passing_score 0.
+	if _, err := validateAssessmentInput(base); err != nil {
+		t.Errorf("optional passing 0: err = %v, want nil", err)
+	}
+	invalidModule := base
+	neg := int64(-1)
+	invalidModule.ModuleID = &neg
+	if _, err := validateAssessmentInput(invalidModule); !errors.Is(err, ErrValidation) {
+		t.Errorf("invalid module: err = %v, want ErrValidation", err)
+	}
+}

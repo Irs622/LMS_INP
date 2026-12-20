@@ -9,6 +9,7 @@ import (
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -381,10 +382,7 @@ func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, s
 	if status != "active" && status != "completed" && status != "dropped" {
 		status = "all"
 	}
-	searchLike := ""
-	if trimmed := strings.TrimSpace(search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(search)
 
 	const countQ = `
 		SELECT COUNT(*)::int

@@ -11,6 +11,7 @@ import (
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/module"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/go-chi/chi/v5"
@@ -482,11 +483,12 @@ func (h *Handler) attemptResult(w http.ResponseWriter, r *http.Request) {
 }
 
 func readAssessmentInput(r *http.Request) SaveAssessmentInput {
-	var modID *int64
-	if rawMod := strings.TrimSpace(r.FormValue("module_id")); rawMod != "" {
-		if id, err := strconv.ParseInt(rawMod, 10, 64); err == nil && id > 0 {
-			modID = &id
-		}
+	// Invalid module_id becomes a sentinel the service rejects, instead of
+	// silently meaning "no module selected".
+	modID, err := validate.OptionalID(r.FormValue("module_id"))
+	if err != nil {
+		invalid := int64(-1)
+		modID = &invalid
 	}
 	timeLimit, _ := strconv.Atoi(r.FormValue("time_limit_minutes"))
 	maxAttempts, _ := strconv.Atoi(r.FormValue("max_attempts"))

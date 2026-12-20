@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/mail"
 	"strings"
 	"time"
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -79,7 +79,6 @@ func NewService(pool *pgxpool.Pool) *Service {
 // anyone who merely knows the email from resetting the account credentials.
 func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip string) (int64, error) {
 	fullName := strings.TrimSpace(in.FullName)
-	email := strings.ToLower(strings.TrimSpace(in.Email))
 	phone := strings.TrimSpace(in.Phone)
 	orgName := strings.TrimSpace(in.OrganizationName)
 	notes := strings.TrimSpace(in.ApplicantNotes)
@@ -87,8 +86,20 @@ func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip str
 	if fullName == "" {
 		return 0, fmt.Errorf("%w: nama lengkap wajib diisi", ErrValidation)
 	}
-	if _, err := mail.ParseAddress(email); err != nil || !strings.Contains(email, ".") {
+	email, err := validate.Email(in.Email)
+	if err != nil {
 		return 0, fmt.Errorf("%w: format email tidak valid", ErrValidation)
+	}
+	for _, chk := range []error{
+		validate.MaxLen("nama lengkap", fullName, 150),
+		validate.MaxLen("nomor telepon", phone, 32),
+		validate.MaxLen("nama instansi", orgName, 200),
+		validate.MaxLen("catatan pemohon", notes, 2000),
+		validate.MaxLen("kata sandi", in.Password, 128),
+	} {
+		if chk != nil {
+			return 0, fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+		}
 	}
 	if len(in.Password) < 8 {
 		return 0, fmt.Errorf("%w: kata sandi minimal 8 karakter", ErrValidation)
@@ -211,10 +222,7 @@ func (s *Service) ListRequests(ctx context.Context, statusFilter, search string,
 		statusNorm = "pending"
 	}
 
-	searchLike := ""
-	if trimmed := strings.TrimSpace(search); trimmed != "" {
-		searchLike = "%" + strings.ToLower(trimmed) + "%"
-	}
+	searchLike := validate.LikePattern(search)
 
 	const countQ = `
 		SELECT COUNT(*)::int
@@ -271,6 +279,9 @@ func (s *Service) ListRequests(ctx context.Context, statusFilter, search string,
 // Approve atomically marks a pending request approved, activates the user, and assigns the learner role.
 func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, notes, ip string) error {
 	cleanNotes := strings.TrimSpace(notes)
+	if err := validate.MaxLen("catatan peninjauan", cleanNotes, 2000); err != nil {
+		return fmt.Errorf("%w: %s", ErrValidation, err.Error())
+	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var userID int64
@@ -374,6 +385,9 @@ func (s *Service) Reject(ctx context.Context, requestID, reviewerID int64, notes
 	cleanNotes := strings.TrimSpace(notes)
 	if cleanNotes == "" {
 		return ErrReviewNotesRequired
+	}
+	if err := validate.MaxLen("catatan peninjauan", cleanNotes, 2000); err != nil {
+		return fmt.Errorf("%w: %s", ErrValidation, err.Error())
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {

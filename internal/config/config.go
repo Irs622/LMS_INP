@@ -12,6 +12,8 @@ import (
 	_ "time/tzdata" // embed zoneinfo so APP_TIMEZONE works on minimal VPS images
 	"unicode"
 
+	"inpartner-lms/internal/validate"
+
 	"github.com/joho/godotenv"
 )
 
@@ -259,13 +261,20 @@ func (c Config) SeedAccounts() ([]SeedAccount, error) {
 	if err := validateSeedPassword("SEED_ADMIN", c.SeedAdminPassword, c.IsProduction()); err != nil {
 		return nil, err
 	}
+	adminEmail, err := validate.Email(c.SeedAdminEmail)
+	if err != nil {
+		return nil, errors.New("SEED_ADMIN_EMAIL format is invalid")
+	}
+	if err := validate.MaxLen("SEED_ADMIN_NAME", c.SeedAdminName, 150); err != nil {
+		return nil, err
+	}
 
 	accounts := []SeedAccount{
 		{
 			Role:             "super_admin",
 			Category:         "internal",
 			OrganizationName: "PT Inpartner Optima Integra",
-			Email:            c.SeedAdminEmail,
+			Email:            adminEmail,
 			FullName:         c.SeedAdminName,
 			Password:         c.SeedAdminPassword,
 		},
@@ -331,6 +340,17 @@ func (c Config) SeedAccounts() ([]SeedAccount, error) {
 			return nil, fmt.Errorf("%s_EMAIL, %s_NAME, and %s_PASSWORD must all be set together", opt.prefix, opt.prefix, opt.prefix)
 		}
 		if err := validateSeedPassword(opt.prefix, opt.password, c.IsProduction()); err != nil {
+			return nil, err
+		}
+		optEmail, err := validate.Email(opt.email)
+		if err != nil {
+			return nil, fmt.Errorf("%s_EMAIL format is invalid", opt.prefix)
+		}
+		opt.email = optEmail
+		if err := validate.MaxLen(opt.prefix+"_NAME", opt.name, 150); err != nil {
+			return nil, err
+		}
+		if err := validate.MaxLen(opt.prefix+"_ORG", opt.org, 200); err != nil {
 			return nil, err
 		}
 		accounts = append(accounts, SeedAccount{

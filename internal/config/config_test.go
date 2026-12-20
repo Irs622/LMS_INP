@@ -313,3 +313,23 @@ func TestLoadFromEnv_AppTimezone(t *testing.T) {
 		t.Fatal("expected error for invalid APP_TIMEZONE")
 	}
 }
+
+func TestSeedAccountsRejectsDisplayNameEmail(t *testing.T) {
+	cfg := Config{
+		AppEnv:            "development",
+		SeedAdminEmail:    "Admin <admin@example.com>",
+		SeedAdminName:     "Admin",
+		SeedAdminPassword: "password123",
+	}
+	if _, err := cfg.SeedAccounts(); err == nil {
+		t.Fatal("SeedAccounts accepted display-name email, want error")
+	}
+	cfg.SeedAdminEmail = "Admin@Example.COM"
+	accounts, err := cfg.SeedAccounts()
+	if err != nil {
+		t.Fatalf("SeedAccounts valid email: %v", err)
+	}
+	if len(accounts) == 0 || accounts[0].Email != "admin@example.com" {
+		t.Errorf("accounts = %+v, want normalized admin email", accounts)
+	}
+}

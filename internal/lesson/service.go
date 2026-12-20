@@ -18,6 +18,7 @@ import (
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/module"
 	"inpartner-lms/internal/storage"
+	"inpartner-lms/internal/validate"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -659,6 +660,16 @@ func validateLessonInput(in SaveLessonInput) (SaveLessonInput, error) {
 
 	if out.Title == "" {
 		return out, fmt.Errorf("%w: judul pelajaran wajib diisi", ErrValidation)
+	}
+	for _, chk := range []error{
+		validate.MaxLen("judul pelajaran", out.Title, 200),
+		validate.MaxLen("isi pelajaran", out.BodyMarkdown, 100000),
+		validate.MaxLen("URL video", out.VideoURL, 2048),
+		validate.MaxLen("URL eksternal", out.ExternalURL, 2048),
+	} {
+		if chk != nil {
+			return out, fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+		}
 	}
 	switch out.ContentType {
 	case "article", "video_embed", "document", "link", "mixed":

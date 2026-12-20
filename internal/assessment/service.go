@@ -11,6 +11,7 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/enrollment"
+	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
@@ -244,6 +245,9 @@ func ValidateQuestionInput(in SaveQuestionInput) (SaveQuestionInput, error) {
 	if out.Prompt == "" {
 		return out, fmt.Errorf("%w: teks pertanyaan wajib diisi", ErrValidation)
 	}
+	if err := validate.MaxLen("teks pertanyaan", out.Prompt, 2000); err != nil {
+		return out, fmt.Errorf("%w: %s", ErrValidation, err.Error())
+	}
 	if math.IsNaN(out.Points) || math.IsInf(out.Points, 0) || out.Points <= 0 {
 		return out, fmt.Errorf("%w: poin soal harus lebih dari 0", ErrValidation)
 	}
@@ -259,6 +263,9 @@ func ValidateQuestionInput(in SaveQuestionInput) (SaveQuestionInput, error) {
 			txt := strings.TrimSpace(opt.Text)
 			if txt == "" {
 				continue
+			}
+			if err := validate.MaxLen("pilihan jawaban", txt, 500); err != nil {
+				return out, fmt.Errorf("%w: %s", ErrValidation, err.Error())
 			}
 			cleanOpts = append(cleanOpts, OptionInput{Text: txt, IsCorrect: opt.IsCorrect})
 			if opt.IsCorrect {
@@ -1618,7 +1625,7 @@ func validateAssessmentInput(in SaveAssessmentInput) (SaveAssessmentInput, error
 	out.Title = strings.TrimSpace(in.Title)
 	out.Description = strings.TrimSpace(in.Description)
 	if out.ModuleID != nil && *out.ModuleID <= 0 {
-		out.ModuleID = nil
+		return out, fmt.Errorf("%w: modul yang dipilih tidak valid", ErrValidation)
 	}
 
 	if out.Title == "" {
@@ -1632,6 +1639,21 @@ func validateAssessmentInput(in SaveAssessmentInput) (SaveAssessmentInput, error
 	}
 	if math.IsNaN(out.PassingScore) || math.IsInf(out.PassingScore, 0) || out.PassingScore < 0 || out.PassingScore > 100 {
 		return out, fmt.Errorf("%w: nilai minimum kelulusan harus antara 0 hingga 100", ErrValidation)
+	}
+	// A required assessment with passing_score 0 would pass even a blank
+	// submission, which is meaningless as a completion requirement. Zero
+	// stays allowed for optional/practice assessments (is_required=false),
+	// matching the database CHECK (0..100).
+	if out.IsRequired && out.PassingScore == 0 {
+		return out, fmt.Errorf("%w: nilai minimum kelulusan asesmen wajib harus lebih dari 0", ErrValidation)
+	}
+	for _, chk := range []error{
+		validate.MaxLen("judul asesmen", out.Title, 200),
+		validate.MaxLen("deskripsi asesmen", out.Description, 5000),
+	} {
+		if chk != nil {
+			return out, fmt.Errorf("%w: %s", ErrValidation, chk.Error())
+		}
 	}
 	return out, nil
 }
