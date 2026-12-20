@@ -34,7 +34,7 @@ func TestGenerateCertificatePDF(t *testing.T) {
 		IssuedAt:          time.Date(2026, time.December, 18, 9, 0, 0, 0, time.UTC),
 		SignatoryName:     "Direktur PT Inpartner Optima Integra",
 		SignatoryTitle:    "Direktur",
-		VerifyURL:         "https://lms.inpartner.id/verify/0123456789abcdef0123456789abcdef",
+		VerifyURL:         "https://lms.inpartner.co.id/verify/0123456789abcdef0123456789abcdef",
 	})
 	if err != nil {
 		t.Fatalf("GenerateCertificatePDF: %v", err)
@@ -50,6 +50,26 @@ func TestGenerateCertificatePDF(t *testing.T) {
 	}
 	if !bytes.Contains(pdfBytes, []byte("Siti Rahmawati")) || !bytes.Contains(pdfBytes, []byte("INP/CERT/2026/00001")) {
 		t.Fatalf("expected recipient and certificate number inside PDF stream")
+	}
+}
+
+func TestGenerateCertificatePDFFallbackVerifyURL(t *testing.T) {
+	pdfBytes, err := GenerateCertificatePDF(PDFData{
+		OrgName:           "PT Inpartner Optima Integra",
+		CertificateNumber: "INP/CERT/2026/00002",
+		RecipientName:     "Budi Santoso",
+		CourseTitle:       "Dasar Manajemen Risiko",
+		IssuedAt:          time.Date(2026, time.December, 18, 9, 0, 0, 0, time.UTC),
+		VerifyURL:         "",
+	})
+	if err != nil {
+		t.Fatalf("GenerateCertificatePDF fallback: %v", err)
+	}
+	if !bytes.Contains(pdfBytes, []byte("https://lms.inpartner.co.id/verify")) {
+		t.Fatalf("expected fallback verify URL https://lms.inpartner.co.id/verify in PDF stream")
+	}
+	if bytes.Contains(pdfBytes, []byte("lms.inpartner.id")) {
+		t.Fatalf("unexpected legacy domain lms.inpartner.id in PDF stream")
 	}
 }
 

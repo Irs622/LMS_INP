@@ -97,7 +97,7 @@ func GenerateCertificatePDF(data PDFData) ([]byte, error) {
 	}
 	verifyURL := strings.TrimSpace(data.VerifyURL)
 	if verifyURL == "" {
-		verifyURL = "https://lms.inpartner.id/verify"
+		verifyURL = "https://lms.inpartner.co.id/verify"
 	}
 
 	qr, err := qrcode.New(verifyURL, qrcode.Medium)
