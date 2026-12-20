@@ -17,9 +17,10 @@ import (
 )
 
 var (
-	ErrNotFound   = errors.New("modul tidak ditemukan")
-	ErrInUse      = errors.New("modul tidak dapat dihapus karena pelajarannya sudah memiliki riwayat progres peserta")
-	ErrValidation = errors.New("data modul tidak valid")
+	ErrNotFound        = errors.New("modul tidak ditemukan")
+	ErrInUse           = errors.New("modul tidak dapat dihapus karena pelajarannya sudah memiliki riwayat progres peserta")
+	ErrValidation      = errors.New("data modul tidak valid")
+	ErrForbiddenManage = errors.New("Anda tidak ditugaskan pada kursus ini")
 )
 
 // Module represents a course_modules row.
@@ -139,6 +140,9 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, title, de
 			}
 			return fmt.Errorf("insert module: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "module.created",
@@ -183,6 +187,9 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 		`
 		if _, err := tx.Exec(ctx, q, cleanTitle, strings.TrimSpace(description), sortOrder, isPublished, moduleID); err != nil {
 			return fmt.Errorf("update module: %w", err)
+		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -248,6 +255,9 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 			}
 			return fmt.Errorf("delete module: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "module.deleted",
@@ -306,4 +316,28 @@ func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
 	if s.recomputer != nil && len(newly) > 0 {
 		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
+}
+
+// ensureCanManageTx re-checks course management rights inside the mutation
+// transaction (closing the handler check-then-act race with instructor
+// removal): admins always pass; instructor-role actors must still be
+// assigned to the course. Actors without a manage role are direct internal
+// callers whose authorization is the caller's responsibility.
+func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
+	var isAdmin, isInstructor, assigned bool
+	err := tx.QueryRow(ctx, `
+		SELECT
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin')),
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code = 'instructor'),
+		  EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $2 AND user_id = $1)
+	`, actorID, courseID).Scan(&isAdmin, &isInstructor, &assigned)
+	if err != nil {
+		return fmt.Errorf("recheck course management rights: %w", err)
+	}
+	if isInstructor && !isAdmin && !assigned {
+		return ErrForbiddenManage
+	}
+	return nil
 }

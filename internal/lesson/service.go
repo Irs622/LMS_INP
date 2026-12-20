@@ -26,11 +26,12 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("pelajaran atau materi tidak ditemukan")
-	ErrInUse        = errors.New("pelajaran tidak dapat dihapus karena sudah memiliki progres peserta")
-	ErrValidation   = errors.New("data pelajaran tidak valid")
-	ErrInvalidFile  = errors.New("tipe file tidak diizinkan atau isi file tidak cocok dengan ekstensinya")
-	ErrFileTooLarge = errors.New("ukuran file melebihi batas maksimum yang diizinkan")
+	ErrNotFound        = errors.New("pelajaran atau materi tidak ditemukan")
+	ErrInUse           = errors.New("pelajaran tidak dapat dihapus karena sudah memiliki progres peserta")
+	ErrValidation      = errors.New("data pelajaran tidak valid")
+	ErrForbiddenManage = errors.New("Anda tidak ditugaskan pada kursus ini")
+	ErrInvalidFile     = errors.New("tipe file tidak diizinkan atau isi file tidak cocok dengan ekstensinya")
+	ErrFileTooLarge    = errors.New("ukuran file melebihi batas maksimum yang diizinkan")
 )
 
 // EnrollmentChecker verifies whether userID has an active or completed enrollment in courseID.
@@ -281,6 +282,9 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 			}
 			return fmt.Errorf("insert lesson: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson.created",
@@ -332,6 +336,9 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 			clean.SortOrder, clean.IsMandatory, clean.IsPublished, lessonID,
 		); err != nil {
 			return fmt.Errorf("update lesson: %w", err)
+		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -395,6 +402,9 @@ func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip 
 			return fmt.Errorf("delete lesson: %w", err)
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson.deleted",
@@ -516,6 +526,9 @@ func (s *Service) DeleteMaterial(ctx context.Context, actorID, materialID int64,
 			return fmt.Errorf("delete material: %w", err)
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson_material.deleted",
@@ -765,4 +778,28 @@ func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
 	if s.recomputer != nil && len(newly) > 0 {
 		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
+}
+
+// ensureCanManageTx re-checks course management rights inside the mutation
+// transaction (closing the handler check-then-act race with instructor
+// removal): admins always pass; instructor-role actors must still be
+// assigned to the course. Actors without a manage role are direct internal
+// callers whose authorization is the caller's responsibility.
+func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
+	var isAdmin, isInstructor, assigned bool
+	err := tx.QueryRow(ctx, `
+		SELECT
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin')),
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code = 'instructor'),
+		  EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $2 AND user_id = $1)
+	`, actorID, courseID).Scan(&isAdmin, &isInstructor, &assigned)
+	if err != nil {
+		return fmt.Errorf("recheck course management rights: %w", err)
+	}
+	if isInstructor && !isAdmin && !assigned {
+		return ErrForbiddenManage
+	}
+	return nil
 }

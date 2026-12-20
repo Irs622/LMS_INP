@@ -19,9 +19,10 @@ import (
 )
 
 var (
-	ErrNotFound   = errors.New("jadwal pelatihan tidak ditemukan")
-	ErrValidation = errors.New("data jadwal pelatihan tidak valid")
-	ErrCancelled  = errors.New("absensi tidak dapat dicatat pada jadwal yang sudah dibatalkan")
+	ErrNotFound        = errors.New("jadwal pelatihan tidak ditemukan")
+	ErrValidation      = errors.New("data jadwal pelatihan tidak valid")
+	ErrForbiddenManage = errors.New("Anda tidak ditugaskan pada kursus ini")
+	ErrCancelled       = errors.New("absensi tidak dapat dicatat pada jadwal yang sudah dibatalkan")
 )
 
 // Schedule represents a training_schedules row joined with course & instructor display info.
@@ -381,6 +382,9 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 			}
 			return fmt.Errorf("insert schedule: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, in.CourseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.created",
@@ -437,6 +441,9 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 		if _, err := tx.Exec(ctx, q, in.InstructorID, title, in.DeliveryMode, loc, startsAt, endsAt, capacity, in.Status, scheduleID); err != nil {
 			return fmt.Errorf("update schedule: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, curCourseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.updated",
@@ -455,7 +462,8 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, n
 	}
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var curStatus string
-		if err := tx.QueryRow(ctx, `SELECT status FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curStatus); err != nil {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `SELECT status, course_id FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curStatus, &courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -466,6 +474,9 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, n
 		}
 		if _, err := tx.Exec(ctx, `UPDATE training_schedules SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, scheduleID); err != nil {
 			return fmt.Errorf("update schedule status: %w", err)
+		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
 		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -587,6 +598,9 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			return fmt.Errorf("upsert schedule attendance: %w", err)
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, scheduleCourseID); err != nil {
+			return err
+		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.attendance_marked",
@@ -747,4 +761,28 @@ func parseDateTimeLocal(raw string, loc *time.Location) (time.Time, error) {
 		}
 	}
 	return time.Time{}, errors.New("invalid datetime")
+}
+
+// ensureCanManageTx re-checks course management rights inside the mutation
+// transaction (closing the handler check-then-act race with instructor
+// removal): admins always pass; instructor-role actors must still be
+// assigned to the course. Actors without a manage role are direct internal
+// callers whose authorization is the caller's responsibility.
+func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
+	var isAdmin, isInstructor, assigned bool
+	err := tx.QueryRow(ctx, `
+		SELECT
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin')),
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code = 'instructor'),
+		  EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $2 AND user_id = $1)
+	`, actorID, courseID).Scan(&isAdmin, &isInstructor, &assigned)
+	if err != nil {
+		return fmt.Errorf("recheck course management rights: %w", err)
+	}
+	if isInstructor && !isAdmin && !assigned {
+		return ErrForbiddenManage
+	}
+	return nil
 }

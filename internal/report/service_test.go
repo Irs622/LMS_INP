@@ -25,6 +25,12 @@ func TestSanitizeCSVCell(t *testing.T) {
 		{"\tcmd", "'\tcmd"},
 		{"\rcmd", "'\rcmd"},
 		{" =CMD()", "' =CMD()"},
+		{" \t=CMD()", "' \t=CMD()"},
+		{"\n=CMD()", "'\n=CMD()"},
+		{"\v+CMD()", "'\v+CMD()"},
+		{"\f@CMD()", "'\f@CMD()"},
+		{"\u00a0=CMD()", "'\u00a0=CMD()"},
+		{" Budi", " Budi"},
 	}
 
 	for _, tc := range cases {
@@ -197,5 +203,30 @@ func TestGetSiteBrandingFallsBackOnDBError(t *testing.T) {
 	}
 	if svc.brandingExpiry.After(time.Now().Add(10 * time.Second)) {
 		t.Fatalf("fallback must be negative-cached briefly, expiry %v", svc.brandingExpiry)
+	}
+}
+
+func TestUpdateSettingsLengthLimits(t *testing.T) {
+	svc := &Service{}
+	err := svc.UpdateSettings(context.Background(), 1, map[string]string{
+		"org_name": strings.Repeat("a", 151),
+	}, "127.0.0.1")
+	if !errors.Is(err, ErrValidation) {
+		t.Fatalf("overlong org_name err = %v, want ErrValidation", err)
+	}
+	err = svc.UpdateSettings(context.Background(), 1, map[string]string{
+		"app_name": "Baris\nBaru",
+	}, "127.0.0.1")
+	if !errors.Is(err, ErrValidation) {
+		t.Fatalf("newline app_name err = %v, want ErrValidation", err)
+	}
+}
+
+func TestNormalizeEnrollStatusRejectsUnknown(t *testing.T) {
+	if _, err := normalizeEnrollStatus("bogus"); !errors.Is(err, ErrValidation) {
+		t.Fatalf("unknown status err = %v, want ErrValidation (not widened to all)", err)
+	}
+	if got, err := normalizeEnrollStatus(""); err != nil || got != "all" {
+		t.Fatalf("empty status = %q, %v; want all", got, err)
 	}
 }

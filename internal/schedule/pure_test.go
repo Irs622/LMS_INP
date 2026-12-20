@@ -165,3 +165,25 @@ func TestMapErrorStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestValidScheduleTransition(t *testing.T) {
+	valid := [][2]string{
+		{"scheduled", "scheduled"}, {"scheduled", "ongoing"}, {"scheduled", "completed"},
+		{"scheduled", "cancelled"}, {"ongoing", "completed"}, {"ongoing", "cancelled"},
+		{"completed", "completed"}, {"cancelled", "cancelled"},
+	}
+	for _, tc := range valid {
+		if !validScheduleTransition(tc[0], tc[1]) {
+			t.Errorf("%s -> %s should be valid", tc[0], tc[1])
+		}
+	}
+	invalid := [][2]string{
+		{"completed", "scheduled"}, {"completed", "cancelled"}, {"cancelled", "scheduled"},
+		{"cancelled", "ongoing"}, {"ongoing", "scheduled"},
+	}
+	for _, tc := range invalid {
+		if validScheduleTransition(tc[0], tc[1]) {
+			t.Errorf("%s -> %s should be invalid (terminal states)", tc[0], tc[1])
+		}
+	}
+}

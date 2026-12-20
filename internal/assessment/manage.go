@@ -112,6 +112,9 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, in SaveAs
 			return fmt.Errorf("insert assessment: %w", err)
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.created",
@@ -188,6 +191,9 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 			return fmt.Errorf("update assessment: %w", err)
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.updated",
@@ -220,6 +226,9 @@ func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip st
 			}
 			return fmt.Errorf("delete assessment: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.deleted",
@@ -241,8 +250,8 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 
 	var questionID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var exists int64
-		if err := tx.QueryRow(ctx, `SELECT id FROM assessments WHERE id = $1 FOR UPDATE`, assessmentID).Scan(&exists); err != nil {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `SELECT course_id FROM assessments WHERE id = $1 FOR UPDATE`, assessmentID).Scan(&courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -278,6 +287,9 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 			}
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.question_added",
@@ -294,14 +306,15 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64, ip string) (assessmentID int64, err error) {
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var isPublished bool
+		var courseID int64
 		const lockQ = `
-			SELECT q.assessment_id, a.is_published
+			SELECT q.assessment_id, a.is_published, a.course_id
 			FROM questions q
 			JOIN assessments a ON a.id = q.assessment_id
 			WHERE q.id = $1
 			FOR UPDATE OF a
 		`
-		if err := tx.QueryRow(ctx, lockQ, questionID).Scan(&assessmentID, &isPublished); err != nil {
+		if err := tx.QueryRow(ctx, lockQ, questionID).Scan(&assessmentID, &isPublished, &courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -329,6 +342,9 @@ func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64,
 			return fmt.Errorf("delete question: %w", err)
 		}
 
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.question_deleted",
@@ -402,4 +418,28 @@ func (s *Service) ListResultsForManage(ctx context.Context, assessmentID int64) 
 		list = append(list, r)
 	}
 	return a, list, rows.Err()
+}
+
+// ensureCanManageTx re-checks course management rights inside the mutation
+// transaction (closing the handler check-then-act race with instructor
+// removal): admins always pass; instructor-role actors must still be
+// assigned to the course. Actors without a manage role are direct internal
+// callers whose authorization is the caller's responsibility.
+func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
+	var isAdmin, isInstructor, assigned bool
+	err := tx.QueryRow(ctx, `
+		SELECT
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin')),
+		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		          WHERE ur.user_id = $1 AND r.code = 'instructor'),
+		  EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $2 AND user_id = $1)
+	`, actorID, courseID).Scan(&isAdmin, &isInstructor, &assigned)
+	if err != nil {
+		return fmt.Errorf("recheck course management rights: %w", err)
+	}
+	if isInstructor && !isAdmin && !assigned {
+		return ErrForbidden
+	}
+	return nil
 }

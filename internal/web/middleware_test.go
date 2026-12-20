@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -362,5 +364,41 @@ func TestRenderBuffersComponentErrors(t *testing.T) {
 	}
 	if strings.Contains(rec.Body.String(), "partial-secret-html") {
 		t.Fatalf("partial HTML leaked: %s", rec.Body.String())
+	}
+}
+
+func TestRateLimiterTryAcquireAtomic(t *testing.T) {
+	limiter := NewRateLimiter(10, time.Minute)
+	var wg sync.WaitGroup
+	var allowed int64
+	for i := 0; i < 100; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if limiter.TryAcquire("k") {
+				atomic.AddInt64(&allowed, 1)
+			}
+		}()
+	}
+	wg.Wait()
+	if allowed != 10 {
+		t.Fatalf("TryAcquire allowed %d concurrent, want exactly 10", allowed)
+	}
+	if limiter.RetryAfter("k") <= 0 {
+		t.Fatalf("RetryAfter must be positive when limited")
+	}
+}
+
+func TestRedactSensitivePath(t *testing.T) {
+	cases := map[string]string{
+		"/verify/abc123":                     "/verify/[redacted]",
+		"/api/v1/certificates/verify/abc123": "/api/v1/certificates/verify/[redacted]",
+		"/verify":                            "/verify",
+		"/courses/ai-dasar":                  "/courses/ai-dasar",
+	}
+	for in, want := range cases {
+		if got := RedactSensitivePath(in); got != want {
+			t.Errorf("RedactSensitivePath(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
