@@ -343,14 +343,17 @@ func TestPhase4_CatalogVisibilityAndThumbnail(t *testing.T) {
 		t.Fatalf("GET thumbnail: %v", err)
 	}
 	_ = thumbResp.Body.Close()
-	if thumbResp.StatusCode != http.StatusOK || thumbResp.Header.Get("Content-Type") != "image/png" || thumbResp.Header.Get("X-Content-Type-Options") != "nosniff" {
+	// Uploads are normalized to JPEG (EXIF stripped/oriented).
+	if thumbResp.StatusCode != http.StatusOK || thumbResp.Header.Get("Content-Type") != "image/jpeg" || thumbResp.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("unexpected thumbnail response: code=%d ct=%s nosniff=%s", thumbResp.StatusCode, thumbResp.Header.Get("Content-Type"), thumbResp.Header.Get("X-Content-Type-Options"))
 	}
 
 	extClient := loginUser(t, env, "ext_user", "Pass12345!")
 	_, stPubIntExt, _ := getWithCSRF(t, extClient, env.server.URL+"/courses/"+pubIntSlug)
-	if stPubIntExt != http.StatusForbidden {
-		t.Fatalf("expected internal_only course for external user -> 403, got %d", stPubIntExt)
+	// External users get the same 404 as anonymous: internal_only
+	// slugs must be indistinguishable from nonexistent ones.
+	if stPubIntExt != http.StatusNotFound {
+		t.Fatalf("expected internal_only course for external user -> 404, got %d", stPubIntExt)
 	}
 
 	intClient := loginUser(t, env, "int_user", "Pass12345!")

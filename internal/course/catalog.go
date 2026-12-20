@@ -271,7 +271,13 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 	// page already showed.
 	var snap time.Time
 	if hasCursor {
-		keysetClause = catalogKeysetClause(sortBy)
+		// The typed tautologies pin parameter types for the cursor
+		// fields this sort does not compare (e.g. $10 lessons under
+		// recommended): pgx/PostgreSQL cannot infer the type of an
+		// unreferenced parameter and the query fails with 42P18.
+		keysetClause = "(" + catalogKeysetClause(sortBy) + ")" +
+			" AND $8::timestamptz IS NOT NULL AND $10::int >= 0" +
+			" AND $11::int >= 0 AND $12::text IS NOT NULL"
 		// Snapshot continuation: only courses as they stood when the
 		// first page was served, and never a card already served.
 		// $13 = snap, $14 = seen ids (appended with the cursor args).

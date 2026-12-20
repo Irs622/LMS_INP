@@ -229,7 +229,7 @@ func TestThumbnailSrcSetHonestWidths(t *testing.T) {
 		not  []string
 	}{
 		{"thumbnails/a.w500.jpg", []string{"w=400 400w", " 500w"}, []string{"800w", "1200w"}},
-		{"thumbnails/a.w300.jpg", []string{" 300w"}, []string{"400w", "800w"}},
+		{"thumbnails/a.w300.jpg", []string{"200w", " 300w"}, []string{"400w", "800w"}},
 		{"thumbnails/a.w1600.jpg", []string{"400w", "800w", "1200w"}, []string{"1600w"}},
 		{"thumbnails/a.w900.webp", []string{" 900w"}, []string{"400w", "800w", "1200w"}},
 		{"thumbnails/legacy.jpg", []string{"400w", "800w", "1200w"}, nil},

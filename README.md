@@ -32,7 +32,7 @@ make test                  # unit test saja (tanpa database; integration test ot
 make dev                   # generate Templ, kompilasi aset, dan jalankan server
 ```
 
-Aplikasi berjalan pada alamat default `http://127.0.0.1:8080` (health check tersedia di `GET /healthz`).
+Aplikasi berjalan pada alamat default `http://127.0.0.1:8080` (health check **dalam** tersedia di `GET /healthz`: `status:ok` hanya bila database, kesesuaian versi skema binary, transaksi tulis rollback, dan storage tulis semuanya sehat; selain itu `503 degraded`). Di production `APP_ADDR` wajib loopback — aplikasi hanya boleh terekspos lewat reverse proxy lokal.
 
 ### API Internal & Dokumentasi OpenAPI
 
@@ -76,6 +76,8 @@ make test-integration      # seluruh unit + integration test (wajib TEST_DATABAS
 make migrate-status        # cek status migrasi Goose
 make migrate-down          # rollback satu langkah migrasi (production: guard token, lihat docs/deployment.md)
 make lint                  # gofmt-check + staticcheck + govulncheck + shellcheck + npm audit + vet
+make frontend-check        # sintaks + perilaku JS (history purge, error partial, autosave) + cek a11y statis
+make generated-check       # file hasil generate (templ/CSS/HTMX) tidak drift dari sumbernya
 ```
 
 ## Progres Pengembangan
@@ -89,9 +91,10 @@ make lint                  # gofmt-check + staticcheck + govulncheck + shellchec
 - **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Skrip & runbook selesai, **belum go-live** (konfigurasi Nginx + TLS & rate limiting, unit systemd hardened + backup timer harian, skrip backup terenkripsi offsite, restore, restore-drill, atomic release deploy, rollback, dan runbook [docs/deployment.md](docs/deployment.md); eksekusi `restore-drill.sh` pada VPS target adalah gate wajib sebelum Go-Live sesuai ADR-002 — sampai drill itu lulus di VPS target, production belum boleh dinyatakan siap).
 - **Batch 1–5 — Perbaikan bug & tech debt (Desember 2026):** keamanan registrasi/rate-limit/body-limit, integritas pembelajaran, kebenaran data (autosave asesmen, `APP_TIMEZONE`), fondasi test & operasi aman, dan penutupan sisa temuan (error handler jujur, thumbnail atomik, retry PDF sertifikat ter-claim & terbatas, redaksi PII audit, CSRF token diturunkan, CSP ketat, refactor pemecahan service).
 - **API internal + perbaikan analisis-2 Batch 1–4 (Desember 2026):** API JSON read-only `/api/v1` + OpenAPI (ADR-011), penutupan temuan analisis menyeluruh kedua (link jadwal tidak bocor, completion tidak vakum, review asesmen aman saat retake, kontrak JSON API, operasi backup AEAD/restore/rollback terikat target, frontend HTMX/gzip/thumbnail/keyset snapshot, CI lint/audit + Dependabot, composite FK `00009`–`00010`, audit append-only trigger UPDATE+DELETE, re-auth & otorisasi service-level). **Migration `00003`–`00010` wajib dijalankan sampai versi terakhir sebelum binary terbaru melayani traffic** (lihat docs/deployment.md untuk kebenaran down per versi; `00008` ireversibel untuk token verifikasi lama).
+- **Perbaikan analisis-3 (Desember 2026):** rantai audit hash v2 + `migrate verify-audit` (migration `00011`), completion tidak lagi lewat jadwal batal/kursus terarsip, operasi backup/restore/rollback terikat kompatibilitas binary↔skema dan kepemilikan storage, snapshot HTMX history dimatikan (halaman terautentikasi tidak disimpan di `sessionStorage`; HTML terautentikasi `private, no-store`), error partial HTMX ter-swap dengan fokus/`aria-busy`, autosave asesmen terserialisasi + beacon flush, cursor katalog bertanda tangan dengan snapshot waktu database, thumbnail dinormalisasi (orientasi EXIF diterapkan, metadata dibuang, gambar beranimasi ditolak, deskriptor `srcset` jujur), dan gate CI JS/a11y/generated-diff. Token verifikasi sertifikat hanya ditampilkan sekali saat dibuat/dibuat ulang (yang disimpan hanya hash-nya). **Migration `00003`–`00011` wajib dijalankan sampai versi terakhir sebelum binary terbaru melayani traffic.**
 
 ## Continuous Integration (GitHub Actions)
 
 Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan otomatis pada `push` dan `pull_request` ke `main` untuk memverifikasi:
-- Sintaks seluruh skrip operasional (`make verify-scripts`), `gofmt -l` bersih, `go vet ./...`, `staticcheck` + `govulncheck` (versi tool dipin di Makefile), `shellcheck -S warning` pada `deploy/scripts/*.sh`, `npm audit --audit-level=high` untuk dependensi build CSS, dan cross-compile 4 binary statis Linux (`make build-linux`). GitHub Actions dipin per commit SHA; Dependabot memantau gomod, npm, dan github-actions mingguan.
+- Sintaks seluruh skrip operasional (`make verify-scripts`), `gofmt -l` bersih, `go vet ./...`, `staticcheck` + `govulncheck` (versi tool dipin di Makefile), `shellcheck -S warning` pada `deploy/scripts/*.sh`, `npm audit --audit-level=high` untuk dependensi build CSS, cek perilaku JS + a11y statis (`make frontend-check`), cek drift file hasil generate templ/CSS/HTMX (`make generated-check`), dan cross-compile 4 binary statis Linux (`make build-linux`). GitHub Actions dipin per commit SHA; Dependabot memantau gomod, npm, dan github-actions mingguan.
 - Migrasi Goose, seeding idempoten, seluruh unit test & integration test (`go test -race -count=1 -p 1 ./...`) terhadap service **PostgreSQL 16** dengan database ephemeral `inpartner_lms_ci_test` (`DATABASE_URL` untuk migrasi/seed dan `TEST_DATABASE_URL` untuk integration test menunjuk database yang sama, sehingga suite integrasi benar-benar berjalan di CI), serta simulasi penuh `deploy/scripts/restore-drill.sh`.

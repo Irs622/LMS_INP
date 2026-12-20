@@ -27,7 +27,10 @@ import (
 // under a derived key. No schema change is needed because the variant
 // key derives deterministically from the original storage key, which
 // is random per upload.
-var thumbnailWidths = []int{400, 800, 1200}
+// 200w exists for the landing showcase rows (96px display): without it
+// the row downloaded the 400w file and the detail panel the 800w file
+// of the same image.
+var thumbnailWidths = []int{200, 400, 800, 1200}
 
 const (
 	maxThumbnailDimension = 8000
