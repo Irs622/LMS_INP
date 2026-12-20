@@ -5,17 +5,23 @@ set -euo pipefail
 # Usage:
 #   deploy-release.sh <version> <artifact_dir> [--skip-backup]
 #
-# Flow: full pre-deploy snapshot (DB + storage, NOT --db-only) -> install
-# release -> migrate up -> switch symlink -> restart -> health check.
-# A failed health check does NOT auto-rollback anything, and in particular
-# never auto-rolls-back the schema; the error message names the previous
-# version and the manual rollback command.
+# Flow (serialized by the shared ops flock):
+#   full pre-deploy snapshot (DB + storage, NOT --db-only) -> verify its
+#   metadata (mode=full, has_storage=true, sidecar) -> install release
+#   (server, migrate, seed, ops + VERSION file) -> STOP app -> migrate up
+#   -> switch symlink -> start app -> health check that must report the
+#   NEW version identity, not just any "ok".
+# Migrations never run while the old binary serves traffic. If migrate
+# fails, the old release is restarted untouched. A failed health check
+# does NOT auto-rollback anything, and in particular never auto-rolls-back
+# the schema; the error names the previous version, schema versions, and
+# the exact manual rollback command.
 #
 # Path overrides (tests / non-standard layouts):
 #   INPARTNER_APP_ROOT, INPARTNER_ENV_FILE, INPARTNER_BACKUP_ENV,
 #   INPARTNER_SERVICE_NAME, INPARTNER_HEALTH_URL,
 #   INPARTNER_HEALTH_ATTEMPTS, INPARTNER_HEALTH_INTERVAL,
-#   INPARTNER_PRE_DEPLOY_BACKUP_DIR
+#   INPARTNER_PRE_DEPLOY_BACKUP_DIR, INPARTNER_OPS_BIN
 
 if [[ $# -lt 2 ]]; then
   echo "Usage: $0 <version> <artifact_dir> [--skip-backup]" >&2
@@ -45,6 +51,7 @@ RELEASES_DIR="${APP_ROOT}/releases"
 RELEASE_DIR="${RELEASES_DIR}/${VERSION}"
 CURRENT_LINK="${APP_ROOT}/current"
 PREV_FILE="${APP_ROOT}/.previous_release"
+PREV_SCHEMA_FILE="${APP_ROOT}/.previous_schema"
 ENV_FILE="${INPARTNER_ENV_FILE:-/etc/inpartner-lms/env}"
 BACKUP_ENV="${INPARTNER_BACKUP_ENV:-/etc/inpartner-lms/backup.env}"
 SERVICE_NAME="${INPARTNER_SERVICE_NAME:-inpartner-lms.service}"
@@ -57,13 +64,13 @@ if [[ ! -x "${BACKUP_SCRIPT}" && -x "${SCRIPT_DIR}/backup.sh" ]]; then
   BACKUP_SCRIPT="${SCRIPT_DIR}/backup.sh"
 fi
 
-if [[ -z "${VERSION}" || "${VERSION}" == *"/"* || "${VERSION}" == *".."* ]]; then
+if [[ -z "${VERSION}" || "${VERSION}" == *"/"* || "${VERSION}" == *".."* || "${VERSION}" == *" "* ]]; then
   echo "ERROR: invalid version string: ${VERSION}" >&2
   exit 1
 fi
-for bin in server migrate seed; do
+for bin in server migrate seed ops; do
   if [[ ! -f "${ARTIFACT_DIR}/${bin}" ]]; then
-    echo "ERROR: missing artifact binary: ${ARTIFACT_DIR}/${bin}" >&2
+    echo "ERROR: missing artifact binary: ${ARTIFACT_DIR}/${bin} (build the full release: make build-linux)" >&2
     exit 1
   fi
 done
@@ -76,18 +83,72 @@ if [[ -e "${RELEASE_DIR}" ]]; then
   exit 1
 fi
 
+mkdir -p "${APP_ROOT}" "${RELEASES_DIR}"
+ops_acquire_lock "${APP_ROOT}/.ops.lock" "${INPARTNER_OPS_LOCK_WAIT:-30}" || exit 1
+
 PREV_VERSION="none"
 if [[ -L "${CURRENT_LINK}" ]]; then
   PREV_VERSION="$(basename "$(readlink "${CURRENT_LINK}")")"
 fi
+if [[ "${PREV_VERSION}" == "${VERSION}" ]]; then
+  echo "ERROR: ${VERSION} is already the current release; refusing to redeploy over itself." >&2
+  exit 1
+fi
 echo "[deploy] Deploying ${VERSION} (previous version: ${PREV_VERSION})."
 
+APP_ENV_VARS=(
+  APP_ADDR APP_BASE_URL APP_ENV APP_TIMEZONE APP_VERSION DATABASE_URL LOG_LEVEL
+  SESSION_COOKIE_NAME SESSION_TTL_HOURS SESSION_IDLE_TIMEOUT_MINUTES
+  API_DOCS_ENABLED STORAGE_DIR TRUSTED_PROXIES
+)
+
+schema_version_of() {
+  # $1 = migrate binary; prints version or "unknown". Env loaded by caller.
+  local out=""
+  out="$("$1" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)" || true
+  if [[ "${out}" =~ ^[0-9]+$ ]]; then
+    printf '%s' "${out}"
+  else
+    printf 'unknown'
+  fi
+}
+
 # Full snapshot first: if the backup (including its offsite policy) fails,
-# nothing about the release has changed yet.
+# nothing about the release has changed yet. Its metadata is then verified:
+# a snapshot that is not mode=full with storage does not authorize deploy.
+PRE_DEPLOY_BACKUP_FILE=""
 if [[ "${SKIP_BACKUP}" != "true" ]]; then
   if [[ -r "${BACKUP_ENV}" && -x "${BACKUP_SCRIPT}" ]]; then
     echo "[deploy] Taking FULL pre-deploy snapshot (database + storage)..."
-    "${BACKUP_SCRIPT}" --output-dir "${PRE_DEPLOY_BACKUP_DIR}" --env-file "${BACKUP_ENV}"
+    backup_out="$(INPARTNER_OPS_LOCK_HELD=1 "${BACKUP_SCRIPT}" --output-dir "${PRE_DEPLOY_BACKUP_DIR}" --env-file "${BACKUP_ENV}")"
+    printf '%s\n' "${backup_out}"
+    PRE_DEPLOY_BACKUP_FILE="$(printf '%s\n' "${backup_out}" | sed -n 's/^BACKUP_FILE=//p' | tail -n 1)"
+    if [[ -z "${PRE_DEPLOY_BACKUP_FILE}" || ! -f "${PRE_DEPLOY_BACKUP_FILE}" ]]; then
+      echo "ERROR: pre-deploy backup did not report a usable BACKUP_FILE; deploy aborted, nothing changed." >&2
+      exit 1
+    fi
+    ops_verify_sidecar "${PRE_DEPLOY_BACKUP_FILE}" || {
+      echo "ERROR: pre-deploy backup checksum verification failed; deploy aborted, nothing changed." >&2
+      exit 1
+    }
+    # Verify metadata inside the encrypted archive with the backup passphrase.
+    load_env_file "${BACKUP_ENV}" BACKUP_ENCRYPTION_PASSPHRASE_FILE
+    OPS_BIN="$(ops_require_binary ops "${SCRIPT_DIR}")" || exit 1
+    if [[ -z "${BACKUP_ENCRYPTION_PASSPHRASE_FILE:-}" || ! -r "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" ]]; then
+      echo "ERROR: cannot verify pre-deploy backup metadata: BACKUP_ENCRYPTION_PASSPHRASE_FILE unreadable; deploy aborted." >&2
+      exit 1
+    fi
+    verify_out="$("${OPS_BIN}" verify-archive \
+      --passphrase-file "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" \
+      --in "${PRE_DEPLOY_BACKUP_FILE}")"
+    for expect in "METADATA_MODE=full" "METADATA_HAS_STORAGE=true"; do
+      if ! printf '%s\n' "${verify_out}" | grep -Fxq "${expect}"; then
+        echo "ERROR: pre-deploy backup metadata check failed (expected ${expect}); deploy aborted, nothing changed." >&2
+        printf '%s\n' "${verify_out}" >&2
+        exit 1
+      fi
+    done
+    echo "[deploy] Pre-deploy snapshot verified: ${PRE_DEPLOY_BACKUP_FILE} (mode=full, has_storage=true)."
   else
     echo "ERROR: pre-deploy backup config missing (${BACKUP_ENV} / ${BACKUP_SCRIPT}); pass --skip-backup only if a full backup was taken manually." >&2
     exit 1
@@ -98,54 +159,72 @@ fi
 
 echo "[deploy] Installing binaries to ${RELEASE_DIR}..."
 mkdir -p "${RELEASE_DIR}"
-install -m 0750 "${ARTIFACT_DIR}/server" "${RELEASE_DIR}/server"
-install -m 0750 "${ARTIFACT_DIR}/migrate" "${RELEASE_DIR}/migrate"
-install -m 0750 "${ARTIFACT_DIR}/seed" "${RELEASE_DIR}/seed"
+for bin in server migrate seed ops; do
+  install -m 0750 "${ARTIFACT_DIR}/${bin}" "${RELEASE_DIR}/${bin}"
+done
+printf '%s\n' "${VERSION}" > "${RELEASE_DIR}/VERSION"
+chmod 0640 "${RELEASE_DIR}/VERSION"
 chown -R inpartner:inpartner "${RELEASE_DIR}" 2>/dev/null || true
 
-echo "[deploy] Running Goose migrations (migrate up)..."
-# Safe env parsing with an allowlist: seed passwords etc. are not exported
-# into the migrate process.
-load_env_file "${ENV_FILE}" \
-  APP_ADDR APP_BASE_URL APP_ENV APP_TIMEZONE DATABASE_URL LOG_LEVEL \
-  SESSION_COOKIE_NAME SESSION_TTL_HOURS STORAGE_DIR TRUSTED_PROXIES
+load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
+SCHEMA_BEFORE="unknown"
+if [[ "${PREV_VERSION}" != "none" && -x "${CURRENT_LINK}/migrate" ]]; then
+  SCHEMA_BEFORE="$(schema_version_of "${CURRENT_LINK}/migrate")"
+fi
+echo "[deploy] Schema version before deploy: ${SCHEMA_BEFORE}"
+
+# Stop the app before migrating: the old binary must not serve traffic
+# against a half-migrated schema.
+SERVICE_WAS_ACTIVE=false
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
+  SERVICE_WAS_ACTIVE=true
+  echo "[deploy] Stopping ${SERVICE_NAME} for migration..."
+  systemctl stop "${SERVICE_NAME}"
+fi
+
+echo "[deploy] Running Goose migrations (migrate up) with the app stopped..."
 if ! "${RELEASE_DIR}/migrate" up; then
   echo "ERROR: migrate up failed for ${VERSION}." >&2
   echo "       The current symlink still points at ${PREV_VERSION}; the new release was NOT activated." >&2
   echo "       Check migration status before retrying; schema is never auto-rolled-back by this script." >&2
+  if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then
+    echo "[deploy] Restarting previous release ${PREV_VERSION}..." >&2
+    systemctl start "${SERVICE_NAME}" || true
+  fi
   exit 1
 fi
+SCHEMA_AFTER="$(schema_version_of "${RELEASE_DIR}/migrate")"
+echo "[deploy] Schema version after migrate up: ${SCHEMA_AFTER}"
 
 if [[ "${PREV_VERSION}" != "none" ]]; then
   printf '%s\n' "${PREV_VERSION}" > "${PREV_FILE}"
+  printf '%s\n' "${SCHEMA_BEFORE}" > "${PREV_SCHEMA_FILE}"
 fi
 
 echo "[deploy] Switching current symlink -> ${RELEASE_DIR}"
 ln -sfn "${RELEASE_DIR}" "${CURRENT_LINK}"
 
-echo "[deploy] Restarting ${SERVICE_NAME}..."
+echo "[deploy] Starting ${SERVICE_NAME}..."
 systemctl restart "${SERVICE_NAME}"
 
-echo "[deploy] Waiting for health check at ${HEALTH_URL}..."
-attempt=1
-while [[ "${attempt}" -le "${HEALTH_ATTEMPTS}" ]]; do
-  if body="$(curl -fsS --max-time 3 "${HEALTH_URL}" 2>/dev/null)" && [[ "${body}" == *'"status":"ok"'* ]]; then
-    echo "[deploy] Release ${VERSION} is healthy and live."
-    exit 0
-  fi
-  attempt=$((attempt + 1))
-  if [[ "${attempt}" -le "${HEALTH_ATTEMPTS}" ]]; then
-    sleep "${HEALTH_INTERVAL}"
-  fi
-done
+echo "[deploy] Waiting for health check at ${HEALTH_URL} (must report version ${VERSION})..."
+if body="$(ops_health_check "${HEALTH_URL}" "${VERSION}" "${HEALTH_ATTEMPTS}" "${HEALTH_INTERVAL}")"; then
+  echo "[deploy] Release ${VERSION} is healthy and live: ${body}"
+  echo "[deploy] Schema ${SCHEMA_BEFORE} -> ${SCHEMA_AFTER}; previous release ${PREV_VERSION} recorded."
+  exit 0
+fi
 
 echo "ERROR: health check failed after deploying ${VERSION} and restarting ${SERVICE_NAME}." >&2
+echo "       (Health requires status ok AND version=${VERSION}; an old binary still answering also fails this check.)" >&2
 journalctl -u "${SERVICE_NAME}" -n 30 --no-pager >&2 || true
-echo "       Previous version: ${PREV_VERSION}" >&2
+echo "       Previous version: ${PREV_VERSION} (schema before: ${SCHEMA_BEFORE}, after: ${SCHEMA_AFTER})" >&2
 echo "       The schema was migrated up and is NOT automatically rolled back." >&2
 echo "       Roll back the application manually with:" >&2
 echo "         ${APP_ROOT}/scripts/rollback.sh ${PREV_VERSION}" >&2
-echo "       Only add --migrate-down (with --confirm-schema-rollback ${PREV_VERSION}" >&2
-echo "       and --backup-file <verified pre-deploy snapshot in ${PRE_DEPLOY_BACKUP_DIR}>)" >&2
-echo "       if the schema itself must go back one step; down migrations can be destructive." >&2
+if [[ "${SCHEMA_BEFORE}" != "unknown" && "${SCHEMA_AFTER}" != "unknown" && "${SCHEMA_BEFORE}" != "${SCHEMA_AFTER}" ]]; then
+  echo "       Only if the schema itself must go back, add exactly:" >&2
+  echo "         --migrate-down --schema-from ${SCHEMA_AFTER} --schema-to ${SCHEMA_BEFORE} \\" >&2
+  echo "         --confirm-schema-rollback ${PREV_VERSION}:${SCHEMA_AFTER}->${SCHEMA_BEFORE} \\" >&2
+  echo "         --backup-file ${PRE_DEPLOY_BACKUP_FILE:-<verified pre-deploy snapshot>}" >&2
+fi
 exit 1

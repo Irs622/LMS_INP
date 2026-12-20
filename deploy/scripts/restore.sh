@@ -4,28 +4,44 @@ set -euo pipefail
 # INPARTNER LMS — Encrypted Backup Verification & Restore Script
 # Usage:
 #   restore.sh --archive <file.tar.enc> --passphrase-file <key> \
-#     --database-url <dsn> --confirm-target <database_name> \
+#     --database-url <dsn> \
+#     --confirm-target <host:port/dbname> [--confirm-storage <abs path>] \
 #     [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] \
-#     [--pre-restore-backup-dir <dir>] [--dry-run]
+#     [--service-name <unit>] [--pre-restore-backup-dir <dir>] [--dry-run]
 #
 # Safety guards:
-# - The parsed target host/port/database (never the password), storage dir
-#   and archive are printed before anything destructive happens.
-# - Confirmation must name the target database exactly:
-#   --confirm-target <database_name>. The legacy bare --confirm is accepted
-#   ONLY for scratch drill databases (*_drill_*) and *_test databases, so
-#   restore-drill.sh / CI keep working unchanged.
-# - The archive is fully verified (outer + inner checksums,
-#   pg_restore --list, tar -tzf) and archive/storage consistency is checked
-#   BEFORE the target database is touched.
-# - An automatic pre-restore backup of the current target (pg_dump +
-#   storage tar, with checksums) is taken before pg_restore; if that safety
-#   backup fails, the restore is aborted. Its location is printed and is
-#   named in every later error message.
-# - --dry-run validates archive, target, confirmation and plan, and changes
-#   nothing (decryption happens only into a temp staging dir).
+# - Confirmation binds the ACTUAL target: host, port, database AND (when
+#   storage is restored) the absolute storage path. Query parameters that
+#   could retarget the DSN are refused, never silently dropped. The legacy
+#   bare --confirm is accepted ONLY for scratch *_drill_* / *_test DBs.
+# - The application service must be stopped before a non-scratch restore:
+#   the script stops it (when permitted) and verifies it is inactive;
+#   if it is still active, the restore aborts before touching anything.
+# - The archive is fully verified BEFORE the target is touched: mandatory
+#   outer .sha256 sidecar, AEAD authentication (legacy CBC archives warn
+#   loudly), inner SHA256SUMS covering every file, metadata consistency,
+#   pg_restore --list, and safe tar extraction (allowlist, no links, no
+#   path escape) via the release `ops` binary.
+# - Storage is extracted to a staging directory next to the target and its
+#   manifest hash is checked against the archive metadata before the DB is
+#   touched; the swap is two renames on the same filesystem after the DB
+#   restore succeeds, so DB/storage never end up half-swapped by a tar error.
+# - pg_restore runs --single-transaction --exit-on-error: a failed restore
+#   rolls the database back instead of leaving it half-restored.
+# - An automatic ENCRYPTED pre-restore backup of the current target
+#   (same AEAD format + sidecar) is taken first; if it fails, restore aborts.
+# - Secrets never in argv: PG* env for pg tools, passphrase via file.
+# - --dry-run validates archive, target, confirmation and plan; changes nothing.
 
 umask 077
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ ! -r "${SCRIPT_DIR}/env-lib.sh" ]]; then
+  echo "ERROR: env-lib.sh not found next to restore.sh (${SCRIPT_DIR})" >&2
+  exit 1
+fi
+# shellcheck disable=SC1091
+source "${SCRIPT_DIR}/env-lib.sh"
 
 ARCHIVE=""
 PASSPHRASE_FILE=""
@@ -35,65 +51,33 @@ MIGRATE_BIN=""
 DB_ONLY=false
 CONFIRMED=false
 CONFIRM_TARGET=""
+CONFIRM_STORAGE=""
 PRE_RESTORE_BACKUP_BASE=""
 DRY_RUN=false
+SERVICE_NAME="${INPARTNER_SERVICE_NAME:-inpartner-lms.service}"
+APP_ROOT="${INPARTNER_APP_ROOT:-/opt/inpartner-lms}"
 
 usage() {
-  echo "Usage: $0 --archive <file.tar.enc> --passphrase-file <key> --database-url <dsn> --confirm-target <database_name> [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] [--pre-restore-backup-dir <dir>] [--dry-run]"
+  echo "Usage: $0 --archive <file.tar.enc> --passphrase-file <key> --database-url <dsn> --confirm-target <host:port/dbname> [--confirm-storage <abs path>] [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] [--service-name <unit>] [--pre-restore-backup-dir <dir>] [--dry-run]"
   echo "       Legacy --confirm alone is accepted only for *_drill_* / *_test databases."
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --archive)
-      ARCHIVE="${2:-}"
-      shift 2
-      ;;
-    --passphrase-file)
-      PASSPHRASE_FILE="${2:-}"
-      shift 2
-      ;;
-    --database-url)
-      TARGET_DB_URL="${2:-}"
-      shift 2
-      ;;
-    --storage-dir)
-      TARGET_STORAGE_DIR="${2:-}"
-      shift 2
-      ;;
-    --migrate-bin)
-      MIGRATE_BIN="${2:-}"
-      shift 2
-      ;;
-    --confirm-target)
-      CONFIRM_TARGET="${2:-}"
-      shift 2
-      ;;
-    --pre-restore-backup-dir)
-      PRE_RESTORE_BACKUP_BASE="${2:-}"
-      shift 2
-      ;;
-    --db-only)
-      DB_ONLY=true
-      shift
-      ;;
-    --confirm)
-      CONFIRMED=true
-      shift
-      ;;
-    --dry-run)
-      DRY_RUN=true
-      shift
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "ERROR: unknown argument: $1" >&2
-      usage >&2
-      exit 1
-      ;;
+    --archive) ARCHIVE="${2:-}"; shift 2 ;;
+    --passphrase-file) PASSPHRASE_FILE="${2:-}"; shift 2 ;;
+    --database-url) TARGET_DB_URL="${2:-}"; shift 2 ;;
+    --storage-dir) TARGET_STORAGE_DIR="${2:-}"; shift 2 ;;
+    --migrate-bin) MIGRATE_BIN="${2:-}"; shift 2 ;;
+    --confirm-target) CONFIRM_TARGET="${2:-}"; shift 2 ;;
+    --confirm-storage) CONFIRM_STORAGE="${2:-}"; shift 2 ;;
+    --pre-restore-backup-dir) PRE_RESTORE_BACKUP_BASE="${2:-}"; shift 2 ;;
+    --service-name) SERVICE_NAME="${2:-}"; shift 2 ;;
+    --db-only) DB_ONLY=true; shift ;;
+    --confirm) CONFIRMED=true; shift ;;
+    --dry-run) DRY_RUN=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 1 ;;
   esac
 done
 
@@ -110,104 +94,71 @@ if [[ -z "${TARGET_DB_URL}" ]]; then
   exit 1
 fi
 
-# --- Parse target DSN (postgres:// URL form) without leaking the password. ---
-url_decode() {
-  local s="$1" out="" i=0 ch hex
-  while [[ ${i} -lt ${#s} ]]; do
-    ch="${s:${i}:1}"
-    if [[ "${ch}" == "%" && "${s:$((i + 1)):2}" =~ ^[0-9A-Fa-f]{2}$ ]]; then
-      hex="${s:$((i + 1)):2}"
-      # shellcheck disable=SC2059
-      out+="$(printf "\\x${hex}")"
-      i=$((i + 3))
-    else
-      out+="${ch}"
-      i=$((i + 1))
-    fi
-  done
-  printf '%s' "${out}"
-}
+# Parse + bind the actual target (credentials to PG* env, never argv).
+ops_parse_database_url "${TARGET_DB_URL}" || exit 1
+# Kept only in this process's memory to hand to the migrate binary via its
+# environment (never argv); pg tools use the PG* variables instead.
+RESTORE_DSN="${TARGET_DB_URL}"
+unset TARGET_DB_URL
+TARGET_ID="$(ops_target_id)"
 
-parse_target() {
-  local dsn="$1"
-  local no_query="${dsn%%\?*}"
-  if [[ "${no_query}" != *"://"* ]]; then
-    echo "ERROR: --database-url must be a postgres:// URL so the target database can be confirmed exactly; keyword DSNs are refused." >&2
-    exit 1
-  fi
-  local rest="${no_query#*://}"
-  if [[ "${rest}" != */* ]]; then
-    echo "ERROR: --database-url has no database name in its path: refusing to guess the target." >&2
-    exit 1
-  fi
-  local authority="${rest%%/*}"
-  local db_path="${rest#*/}"
-  TARGET_DB_NAME="$(url_decode "${db_path}")"
-  if [[ -z "${TARGET_DB_NAME}" || "${TARGET_DB_NAME}" == */* ]]; then
-    echo "ERROR: could not parse a single database name from --database-url path." >&2
-    exit 1
-  fi
-  local hostport="${authority##*@}"
-  TARGET_DB_HOST="(local socket)"
-  TARGET_DB_PORT="5432"
-  if [[ -n "${hostport}" ]]; then
-    if [[ "${hostport}" == \[*\]* ]]; then
-      TARGET_DB_HOST="${hostport%%]*}]"
-      local after_bracket="${hostport#*]}"
-      if [[ "${after_bracket}" == :* ]]; then
-        TARGET_DB_PORT="${after_bracket#:}"
-      fi
-    elif [[ "${hostport}" == *:* ]]; then
-      TARGET_DB_HOST="${hostport%%:*}"
-      TARGET_DB_PORT="${hostport##*:}"
-    else
-      TARGET_DB_HOST="${hostport}"
-    fi
-  fi
-  TARGET_DB_HOST="$(url_decode "${TARGET_DB_HOST}")"
-}
-
-TARGET_DB_NAME=""
-TARGET_DB_HOST=""
-TARGET_DB_PORT=""
-parse_target "${TARGET_DB_URL}"
+# Canonicalize storage target for confirmation binding.
+STORAGE_ABS=""
+if [[ -n "${TARGET_STORAGE_DIR}" ]]; then
+  case "${TARGET_STORAGE_DIR}" in
+    /*) STORAGE_ABS="${TARGET_STORAGE_DIR%/}" ;;
+    *) STORAGE_ABS="$(pwd)/${TARGET_STORAGE_DIR%/}" ;;
+  esac
+fi
 
 if [[ -z "${PRE_RESTORE_BACKUP_BASE}" ]]; then
   PRE_RESTORE_BACKUP_BASE="$(dirname "${ARCHIVE}")/pre-restore"
 fi
 
 echo "[restore] Target summary (nothing has been changed yet):"
-echo "[restore]   archive:        ${ARCHIVE}"
-echo "[restore]   target host:    ${TARGET_DB_HOST}"
-echo "[restore]   target port:    ${TARGET_DB_PORT}"
-echo "[restore]   target database: ${TARGET_DB_NAME}"
-echo "[restore]   storage dir:    ${TARGET_STORAGE_DIR:-<none>}"
-echo "[restore]   db-only:        ${DB_ONLY}"
-echo "[restore]   dry-run:        ${DRY_RUN}"
+echo "[restore]   archive:         ${ARCHIVE}"
+echo "[restore]   target:          ${TARGET_ID}"
+echo "[restore]   target user:     ${OPS_DB_USER:-<default>}"
+echo "[restore]   storage dir:     ${STORAGE_ABS:-<none>}"
+echo "[restore]   service:         ${SERVICE_NAME}"
+echo "[restore]   db-only:         ${DB_ONLY}"
+echo "[restore]   dry-run:         ${DRY_RUN}"
 echo "[restore]   pre-restore backup base: ${PRE_RESTORE_BACKUP_BASE}"
 
-# --- Confirmation: exact target name, except scratch drill/test DBs. ---
 is_scratch_db=false
-case "${TARGET_DB_NAME}" in
+case "${OPS_DB_NAME}" in
   *_drill_*|*_test) is_scratch_db=true ;;
 esac
 
 if [[ -n "${CONFIRM_TARGET}" ]]; then
-  if [[ "${CONFIRM_TARGET}" != "${TARGET_DB_NAME}" ]]; then
-    echo "ERROR: --confirm-target '${CONFIRM_TARGET}' does not match target database '${TARGET_DB_NAME}'. Refusing to restore." >&2
+  if [[ "${CONFIRM_TARGET}" != "${TARGET_ID}" && "${CONFIRM_TARGET}" != "${OPS_DB_NAME}" ]]; then
+    echo "ERROR: --confirm-target '${CONFIRM_TARGET}' does not match target '${TARGET_ID}'. Refusing to restore." >&2
+    exit 1
+  fi
+  if [[ "${CONFIRM_TARGET}" == "${OPS_DB_NAME}" && "${is_scratch_db}" != "true" ]]; then
+    echo "ERROR: --confirm-target must bind host and port for non-scratch databases." >&2
+    echo "       Re-run with --confirm-target ${TARGET_ID} after verifying the summary above." >&2
     exit 1
   fi
 elif [[ "${CONFIRMED}" == "true" && "${is_scratch_db}" == "true" ]]; then
-  echo "[restore] Legacy --confirm accepted for scratch/test database '${TARGET_DB_NAME}'."
+  echo "[restore] Legacy --confirm accepted for scratch/test database '${OPS_DB_NAME}'."
 elif [[ "${CONFIRMED}" == "true" ]]; then
-  echo "ERROR: bare --confirm is not enough for database '${TARGET_DB_NAME}'." >&2
-  echo "       Re-run with --confirm-target ${TARGET_DB_NAME} after verifying host ${TARGET_DB_HOST}:${TARGET_DB_PORT} above." >&2
-  echo "       (Bare --confirm is accepted only for *_drill_* / *_test scratch databases.)" >&2
+  echo "ERROR: bare --confirm is not enough for target '${TARGET_ID}'." >&2
+  echo "       Re-run with --confirm-target ${TARGET_ID} --confirm-storage ${STORAGE_ABS:-<storage-dir>} after verifying the summary above." >&2
   exit 1
 else
-  echo "ERROR: destructive restore requires --confirm-target ${TARGET_DB_NAME}" >&2
+  echo "ERROR: destructive restore requires --confirm-target ${TARGET_ID}" >&2
   echo "       (or bare --confirm for *_drill_* / *_test scratch databases only)." >&2
   exit 1
+fi
+
+# Storage confirmation binds the absolute path whenever storage will be
+# replaced on a non-scratch target.
+if [[ "${DB_ONLY}" != "true" && -n "${STORAGE_ABS}" && "${is_scratch_db}" != "true" ]]; then
+  if [[ "${CONFIRM_STORAGE}" != "${STORAGE_ABS}" ]]; then
+    echo "ERROR: storage restore requires --confirm-storage ${STORAGE_ABS} (exact absolute path that will be replaced)." >&2
+    exit 1
+  fi
 fi
 
 require_cmd() {
@@ -216,221 +167,254 @@ require_cmd() {
     exit 1
   fi
 }
-
-verify_checksum_file() {
-  local dir="$1"
-  local file="$2"
-  if command -v sha256sum >/dev/null 2>&1; then
-    (cd "${dir}" && sha256sum -c "${file}")
-  elif command -v shasum >/dev/null 2>&1; then
-    (cd "${dir}" && shasum -a 256 -c "${file}")
-  else
-    echo "ERROR: neither sha256sum nor shasum is installed" >&2
-    exit 1
-  fi
-}
-
-hash_files() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$@"
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "$@"
-  else
-    echo "ERROR: neither sha256sum nor shasum is installed" >&2
-    exit 1
-  fi
-}
-
-require_cmd openssl
 require_cmd tar
 require_cmd pg_restore
 require_cmd pg_dump
 require_cmd psql
+require_cmd flock
+OPS_BIN="$(ops_require_binary ops "${SCRIPT_DIR}")" || exit 1
 
 # --- Verify the archive completely BEFORE touching the target. ---
-if [[ -f "${ARCHIVE}.sha256" ]]; then
-  echo "[restore] Verifying outer archive checksum..."
-  verify_checksum_file "$(dirname "${ARCHIVE}")" "$(basename "${ARCHIVE}.sha256")"
-else
-  echo "[restore] WARN: no outer checksum file ${ARCHIVE}.sha256; relying on inner SHA256SUMS only." >&2
-fi
+echo "[restore] Verifying mandatory outer archive checksum..."
+ops_verify_sidecar "${ARCHIVE}" || exit 1
 
 WORK_DIR="$(mktemp -d)"
+STAGING_STORAGE=""
 cleanup() {
   rm -rf "${WORK_DIR}"
+  if [[ -n "${STAGING_STORAGE}" && -d "${STAGING_STORAGE}" ]]; then
+    rm -rf "${STAGING_STORAGE}"
+  fi
 }
 trap cleanup EXIT
 
-echo "[restore] Decrypting and extracting backup into staging directory..."
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -salt \
-  -pass "file:${PASSPHRASE_FILE}" \
-  -in "${ARCHIVE}" | tar -C "${WORK_DIR}" -xf -
+echo "[restore] Decrypting (AEAD) and safely extracting backup into staging..."
+extract_out="$("${OPS_BIN}" extract-archive \
+  --passphrase-file "${PASSPHRASE_FILE}" \
+  --in "${ARCHIVE}" --dest "${WORK_DIR}/archive")"
+printf '%s\n' "${extract_out}" | sed 's/^/[restore]   /'
+ARCHIVE_DIR="${WORK_DIR}/archive"
+meta_get() { printf '%s\n' "${extract_out}" | sed -n "s/^METADATA_$1=//p" | tail -n 1; }
+META_MODE="$(meta_get MODE)"
+META_HAS_STORAGE="$(meta_get HAS_STORAGE)"
+META_MANIFEST="$(meta_get STORAGE_MANIFEST_SHA256)"
+META_SCHEMA="$(meta_get SCHEMA_VERSION)"
 
-if [[ ! -f "${WORK_DIR}/SHA256SUMS" ]]; then
-  echo "ERROR: backup archive missing SHA256SUMS manifest" >&2
-  exit 1
-fi
-
-echo "[restore] Verifying inner artifact checksums..."
-verify_checksum_file "${WORK_DIR}" "SHA256SUMS"
-
-if [[ ! -f "${WORK_DIR}/db.dump" ]]; then
+if [[ ! -f "${ARCHIVE_DIR}/db.dump" ]]; then
   echo "ERROR: backup archive missing db.dump" >&2
   exit 1
 fi
-
 echo "[restore] Validating db.dump with pg_restore --list..."
-if ! pg_restore --list "${WORK_DIR}/db.dump" >/dev/null; then
+if ! pg_restore --list "${ARCHIVE_DIR}/db.dump" >/dev/null; then
   echo "ERROR: pg_restore --list failed: db.dump in archive is not a valid custom-format dump. Target untouched." >&2
   exit 1
 fi
 
 ARCHIVE_HAS_STORAGE=false
-if [[ -f "${WORK_DIR}/storage.tar.gz" ]]; then
-  ARCHIVE_HAS_STORAGE=true
-  echo "[restore] Validating storage.tar.gz with tar -tzf..."
-  if ! tar -tzf "${WORK_DIR}/storage.tar.gz" >/dev/null; then
-    echo "ERROR: storage.tar.gz in archive is not a valid gzip tar. Target untouched." >&2
+[[ -f "${ARCHIVE_DIR}/storage.tar.gz" ]] && ARCHIVE_HAS_STORAGE=true
+if [[ -n "${META_HAS_STORAGE}" && "${META_HAS_STORAGE}" != "${ARCHIVE_HAS_STORAGE}" ]]; then
+  echo "ERROR: archive metadata has_storage=${META_HAS_STORAGE} contradicts archive contents (storage.tar.gz present=${ARCHIVE_HAS_STORAGE}). Target untouched." >&2
+  exit 1
+fi
+if [[ "${META_MODE}" == "full" && "${ARCHIVE_HAS_STORAGE}" != "true" ]]; then
+  echo "ERROR: archive metadata says mode=full but no storage.tar.gz is present. Target untouched." >&2
+  exit 1
+fi
+
+if [[ "${DB_ONLY}" != "true" ]]; then
+  if [[ "${ARCHIVE_HAS_STORAGE}" == "true" && -z "${STORAGE_ABS}" ]]; then
+    echo "ERROR: archive contains storage files but no --storage-dir was given." >&2
+    echo "       Pass --storage-dir <dir> --confirm-storage <dir>, or --db-only to deliberately skip storage. Target untouched." >&2
+    exit 1
+  fi
+  if [[ "${ARCHIVE_HAS_STORAGE}" != "true" && -n "${STORAGE_ABS}" ]]; then
+    echo "ERROR: --storage-dir was given but the archive contains no storage files." >&2
+    echo "       Refusing to wipe/replace ${STORAGE_ABS} from an archive without storage; pass --db-only if this is intended. Target untouched." >&2
     exit 1
   fi
 fi
 
-if [[ "${DB_ONLY}" != "true" ]]; then
-  if [[ "${ARCHIVE_HAS_STORAGE}" == "true" && -z "${TARGET_STORAGE_DIR}" ]]; then
-    echo "ERROR: archive contains storage files but no --storage-dir was given." >&2
-    echo "       Pass --storage-dir <dir> to restore them, or --db-only to deliberately skip storage. Target untouched." >&2
-    exit 1
-  fi
-  if [[ "${ARCHIVE_HAS_STORAGE}" != "true" && -n "${TARGET_STORAGE_DIR}" ]]; then
-    echo "ERROR: --storage-dir was given but the archive contains no storage files." >&2
-    echo "       Refusing to wipe/replace ${TARGET_STORAGE_DIR} from an archive without storage; pass --db-only if this is intended. Target untouched." >&2
-    exit 1
+# Extract storage to staging (same filesystem as target) and verify its
+# manifest BEFORE the database is touched.
+if [[ "${DB_ONLY}" != "true" && "${ARCHIVE_HAS_STORAGE}" == "true" ]]; then
+  STAGING_STORAGE="${STORAGE_ABS}.restore-staging.$$"
+  rm -rf "${STAGING_STORAGE}"
+  echo "[restore] Extracting storage to staging ${STAGING_STORAGE} (safe extraction, no links)..."
+  "${OPS_BIN}" extract-storage --in "${ARCHIVE_DIR}/storage.tar.gz" --dest "${STAGING_STORAGE}"
+  if [[ -n "${META_MANIFEST}" && "${META_MANIFEST}" != "none" ]]; then
+    staging_manifest="$("${OPS_BIN}" manifest --dir "${STAGING_STORAGE}" | sed -n 's/^MANIFEST_SHA256=//p')"
+    if [[ "${staging_manifest}" != "${META_MANIFEST}" ]]; then
+      echo "ERROR: staged storage manifest ${staging_manifest} != archive metadata ${META_MANIFEST}. Target untouched." >&2
+      exit 1
+    fi
+    echo "[restore] Staged storage manifest verified."
   fi
 fi
 
 echo "[restore] Plan:"
-echo "[restore]   1. Automatic pre-restore backup of '${TARGET_DB_NAME}' (+ storage if present) under ${PRE_RESTORE_BACKUP_BASE}/"
-echo "[restore]   2. pg_restore --clean into ${TARGET_DB_HOST}:${TARGET_DB_PORT}/${TARGET_DB_NAME}"
+echo "[restore]   1. Stop ${SERVICE_NAME} and verify inactive (non-scratch targets)"
+echo "[restore]   2. Encrypted pre-restore backup of '${TARGET_ID}' under ${PRE_RESTORE_BACKUP_BASE}/"
+echo "[restore]   3. pg_restore --single-transaction --clean into ${TARGET_ID}"
 if [[ "${DB_ONLY}" == "true" ]]; then
-  echo "[restore]   3. Storage: skipped (--db-only)"
+  echo "[restore]   4. Storage: skipped (--db-only)"
 elif [[ "${ARCHIVE_HAS_STORAGE}" == "true" ]]; then
-  echo "[restore]   3. Replace storage dir ${TARGET_STORAGE_DIR} from archive (old dir moved aside)"
+  echo "[restore]   4. Swap staged storage into ${STORAGE_ABS} (old dir moved aside)"
 else
-  echo "[restore]   3. Storage: archive has none, nothing to restore"
+  echo "[restore]   4. Storage: archive has none, nothing to restore"
 fi
-echo "[restore]   4. Sanity check roles count (+ migrate status if --migrate-bin given)"
+echo "[restore]   5. Sanity check roles count (+ migrate status if --migrate-bin given)"
+echo "[restore]   Archive schema_version=${META_SCHEMA:-unknown} mode=${META_MODE:-unknown}"
 
 if [[ "${DRY_RUN}" == "true" ]]; then
   echo "[restore] DRY-RUN OK: archive, target, confirmation and plan validated; nothing was changed."
   exit 0
 fi
 
-# --- Automatic pre-restore safety backup. Failure aborts the restore. ---
-TS="$(date -u +%Y%m%dT%H%M%SZ)"
-PRE_RESTORE_DIR="${PRE_RESTORE_BACKUP_BASE%/}/${TARGET_DB_NAME}-${TS}-$$"
-echo "[restore] Taking automatic pre-restore backup into ${PRE_RESTORE_DIR} ..."
-if ! mkdir -p "${PRE_RESTORE_DIR}"; then
-  echo "ERROR: cannot create pre-restore backup dir ${PRE_RESTORE_DIR}; restore ABORTED, target untouched." >&2
-  exit 1
+# Serialize with deploy/rollback/backup.
+if [[ -d "${APP_ROOT}" ]]; then
+  ops_acquire_lock "${APP_ROOT}/.ops.lock" "${INPARTNER_OPS_LOCK_WAIT:-30}" || exit 1
 fi
-chmod 700 "${PRE_RESTORE_DIR}" || true
+
+# --- Force the application to stop (non-scratch targets). ---
+SERVICE_WAS_ACTIVE=false
+if [[ "${is_scratch_db}" != "true" ]] && command -v systemctl >/dev/null 2>&1; then
+  if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
+    SERVICE_WAS_ACTIVE=true
+    echo "[restore] Stopping ${SERVICE_NAME} before restore..."
+    systemctl stop "${SERVICE_NAME}" 2>/dev/null || true
+    for _ in 1 2 3 4 5; do
+      systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null || break
+      sleep 1
+    done
+    if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
+      echo "ERROR: ${SERVICE_NAME} is still active and could not be stopped. Restore ABORTED before touching the target." >&2
+      echo "       Stop it as root (sudo systemctl stop ${SERVICE_NAME}) and re-run." >&2
+      exit 1
+    fi
+  fi
+  echo "[restore] ${SERVICE_NAME} is inactive."
+fi
+
+restart_service_note() {
+  if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then
+    echo "       Start the application again when ready: sudo systemctl start ${SERVICE_NAME}" >&2
+  fi
+}
+
+# --- Automatic ENCRYPTED pre-restore safety backup. Failure aborts. ---
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "${PRE_RESTORE_BACKUP_BASE}"
+PRE_NAME="pre-restore-${OPS_DB_NAME}-${TS}.tar.enc"
+PRE_ARCHIVE="${PRE_RESTORE_BACKUP_BASE%/}/${PRE_NAME}"
+echo "[restore] Taking encrypted pre-restore backup into ${PRE_ARCHIVE} ..."
+PRE_WORK="${WORK_DIR}/pre-restore"
+mkdir -p "${PRE_WORK}"
 
 pre_restore_fail() {
-  echo "ERROR: pre-restore safety backup FAILED ($1); restore ABORTED before pg_restore. Target database '${TARGET_DB_NAME}' was not restored over." >&2
-  echo "       Partial safety backup (if any) is in: ${PRE_RESTORE_DIR}" >&2
+  echo "ERROR: pre-restore safety backup FAILED ($1); restore ABORTED before pg_restore. Target '${TARGET_ID}' was not restored over." >&2
   echo "       The target database must exist (empty is fine) so it can be dumped first; fix the cause and re-run." >&2
+  restart_service_note
   exit 1
 }
 
-if ! pg_dump \
-    --format=custom \
-    --compress=6 \
-    --no-owner \
-    --no-privileges \
-    --file="${PRE_RESTORE_DIR}/db.dump" \
-    "${TARGET_DB_URL}"; then
-  pre_restore_fail "pg_dump of target database"
-fi
+pg_dump --format=custom --compress=6 --no-owner --no-privileges \
+  --file="${PRE_WORK}/db.dump" || pre_restore_fail "pg_dump of target database"
 
 PRE_HAS_STORAGE=false
-if [[ -n "${TARGET_STORAGE_DIR}" && -d "${TARGET_STORAGE_DIR}" ]]; then
-  if ! tar -C "${TARGET_STORAGE_DIR}" -czf "${PRE_RESTORE_DIR}/storage.tar.gz" .; then
-    pre_restore_fail "tar of target storage dir"
-  fi
+PRE_MANIFEST="none"
+PRE_FILES=0
+if [[ -n "${STORAGE_ABS}" && -d "${STORAGE_ABS}" ]]; then
+  tar -C "${STORAGE_ABS}" -czf "${PRE_WORK}/storage.tar.gz" . \
+    || pre_restore_fail "tar of target storage dir"
   PRE_HAS_STORAGE=true
-elif [[ -n "${TARGET_STORAGE_DIR}" ]]; then
-  echo "[restore] Target storage dir ${TARGET_STORAGE_DIR} does not exist yet; no storage to safety-backup."
+  pre_manifest_out="$("${OPS_BIN}" manifest --dir "${STORAGE_ABS}")"
+  PRE_MANIFEST="$(printf '%s\n' "${pre_manifest_out}" | sed -n 's/^MANIFEST_SHA256=//p')"
+  PRE_FILES="$(printf '%s\n' "${pre_manifest_out}" | sed -n 's/^FILES=//p')"
+elif [[ -n "${STORAGE_ABS}" ]]; then
+  echo "[restore] Target storage dir ${STORAGE_ABS} does not exist yet; no storage to safety-backup."
 fi
 
-cat > "${PRE_RESTORE_DIR}/metadata.txt" <<EOF
+cat > "${PRE_WORK}/metadata.txt" <<EOF
 timestamp_utc=${TS}
-target_host=${TARGET_DB_HOST}
-target_port=${TARGET_DB_PORT}
-target_database=${TARGET_DB_NAME}
-target_storage_dir=${TARGET_STORAGE_DIR}
+mode=pre-restore
 has_storage=${PRE_HAS_STORAGE}
-source_archive=${ARCHIVE}
+storage_files=${PRE_FILES}
+storage_manifest_sha256=${PRE_MANIFEST}
+target=${TARGET_ID}
+target_storage_dir=${STORAGE_ABS}
+source_archive=$(basename "${ARCHIVE}")
+encryption=aes-256-gcm-pbkdf2-sha256
 EOF
-
-if ! (
-  cd "${PRE_RESTORE_DIR}"
+(
+  cd "${PRE_WORK}"
   if [[ "${PRE_HAS_STORAGE}" == "true" ]]; then
-    hash_files db.dump storage.tar.gz metadata.txt > SHA256SUMS
+    sha256sum db.dump storage.tar.gz metadata.txt > SHA256SUMS 2>/dev/null \
+      || shasum -a 256 db.dump storage.tar.gz metadata.txt > SHA256SUMS
   else
-    hash_files db.dump metadata.txt > SHA256SUMS
+    sha256sum db.dump metadata.txt > SHA256SUMS 2>/dev/null \
+      || shasum -a 256 db.dump metadata.txt > SHA256SUMS
   fi
-); then
-  pre_restore_fail "checksum of safety backup"
-fi
-chmod 600 "${PRE_RESTORE_DIR}/db.dump" "${PRE_RESTORE_DIR}/metadata.txt" "${PRE_RESTORE_DIR}/SHA256SUMS" || true
-if [[ "${PRE_HAS_STORAGE}" == "true" ]]; then
-  chmod 600 "${PRE_RESTORE_DIR}/storage.tar.gz" || true
-fi
+) || pre_restore_fail "checksum of safety backup"
 
-echo "[restore] Pre-restore safety backup ready: ${PRE_RESTORE_DIR}"
-echo "PRE_RESTORE_BACKUP_DIR=${PRE_RESTORE_DIR}"
+tar -C "${PRE_WORK}" -cf - . | "${OPS_BIN}" encrypt \
+  --passphrase-file "${PASSPHRASE_FILE}" \
+  --in /dev/stdin --out "${PRE_ARCHIVE}.tmp.$$" \
+  || pre_restore_fail "encrypt safety backup"
+mv "${PRE_ARCHIVE}.tmp.$$" "${PRE_ARCHIVE}"
+printf '%s  %s\n' "$(ops_sha256_file "${PRE_ARCHIVE}")" "${PRE_NAME}" > "${PRE_ARCHIVE}.sha256"
+chmod 600 "${PRE_ARCHIVE}" "${PRE_ARCHIVE}.sha256"
+"${OPS_BIN}" verify-archive --passphrase-file "${PASSPHRASE_FILE}" --in "${PRE_ARCHIVE}" >/dev/null \
+  || pre_restore_fail "verify safety backup"
+echo "[restore] Encrypted pre-restore safety backup ready: ${PRE_ARCHIVE}"
+echo "PRE_RESTORE_BACKUP_FILE=${PRE_ARCHIVE}"
 
 fail_after_backup() {
   echo "ERROR: $1" >&2
-  echo "       Pre-restore safety backup is preserved at: ${PRE_RESTORE_DIR}" >&2
-  echo "       To undo: pg_restore --clean --if-exists --no-owner --no-privileges --dbname=<target-dsn> ${PRE_RESTORE_DIR}/db.dump" >&2
-  if [[ "${PRE_HAS_STORAGE}" == "true" ]]; then
-    echo "       and extract ${PRE_RESTORE_DIR}/storage.tar.gz back into the storage dir." >&2
-  fi
+  echo "       Encrypted pre-restore safety backup is preserved at: ${PRE_ARCHIVE}" >&2
+  echo "       To undo, restore that archive with this script (same passphrase file)." >&2
+  restart_service_note
   exit 1
 }
 
-echo "[restore] Restoring PostgreSQL database..."
+echo "[restore] Restoring PostgreSQL database (single transaction)..."
 if ! pg_restore \
+    --single-transaction \
     --clean \
     --if-exists \
     --no-owner \
     --no-privileges \
     --exit-on-error \
-    --dbname="${TARGET_DB_URL}" \
-    "${WORK_DIR}/db.dump"; then
-  fail_after_backup "pg_restore into '${TARGET_DB_NAME}' failed."
+    --dbname="${OPS_DB_NAME}" \
+    "${ARCHIVE_DIR}/db.dump"; then
+  fail_after_backup "pg_restore into '${TARGET_ID}' failed (transaction rolled back)."
 fi
 
-if [[ "${DB_ONLY}" != "true" && -n "${TARGET_STORAGE_DIR}" && -f "${WORK_DIR}/storage.tar.gz" ]]; then
-  echo "[restore] Restoring storage files to ${TARGET_STORAGE_DIR}..."
-  if [[ -d "${TARGET_STORAGE_DIR}" ]]; then
-    if ! mv "${TARGET_STORAGE_DIR}" "${TARGET_STORAGE_DIR}.pre-restore.${TS}"; then
-      fail_after_backup "could not move existing storage dir ${TARGET_STORAGE_DIR} aside."
+# Storage swap: renames only, staging already verified.
+if [[ "${DB_ONLY}" != "true" && "${ARCHIVE_HAS_STORAGE}" == "true" ]]; then
+  echo "[restore] Swapping staged storage into ${STORAGE_ABS}..."
+  mkdir -p "$(dirname "${STORAGE_ABS}")"
+  OLD_STORAGE=""
+  if [[ -d "${STORAGE_ABS}" ]]; then
+    OLD_STORAGE="${STORAGE_ABS}.pre-restore.${TS}"
+    if ! mv "${STORAGE_ABS}" "${OLD_STORAGE}"; then
+      fail_after_backup "could not move existing storage dir ${STORAGE_ABS} aside (database already restored; staged storage kept at ${STAGING_STORAGE})."
     fi
-    echo "[restore] Previous storage dir kept at ${TARGET_STORAGE_DIR}.pre-restore.${TS}"
+    echo "[restore] Previous storage dir kept at ${OLD_STORAGE}"
   fi
-  if ! mkdir -p "${TARGET_STORAGE_DIR}"; then
-    fail_after_backup "could not create storage dir ${TARGET_STORAGE_DIR}."
+  if ! mv "${STAGING_STORAGE}" "${STORAGE_ABS}"; then
+    # Try to put the old storage back so DB/storage stay paired with the
+    # pre-restore state as far as possible, and say exactly what happened.
+    if [[ -n "${OLD_STORAGE}" && -d "${OLD_STORAGE}" ]]; then
+      mv "${OLD_STORAGE}" "${STORAGE_ABS}" || true
+    fi
+    fail_after_backup "could not move staged storage into ${STORAGE_ABS} (database already restored; staged storage at ${STAGING_STORAGE})."
   fi
-  chmod 750 "${TARGET_STORAGE_DIR}" || true
-  if ! tar -C "${TARGET_STORAGE_DIR}" -xzf "${WORK_DIR}/storage.tar.gz"; then
-    fail_after_backup "extracting storage.tar.gz into ${TARGET_STORAGE_DIR} failed."
-  fi
+  STAGING_STORAGE=""
+  chmod 750 "${STORAGE_ABS}" || true
 fi
 
 echo "[restore] Verifying restored database schema..."
-if ! role_count="$(psql "${TARGET_DB_URL}" -v ON_ERROR_STOP=1 -tAc "SELECT COUNT(*) FROM roles;" | tr -d '[:space:]')"; then
+if ! role_count="$(psql -v ON_ERROR_STOP=1 -tAc "SELECT COUNT(*) FROM roles;" | tr -d '[:space:]')"; then
   fail_after_backup "sanity check query (roles count) failed."
 fi
 if [[ -z "${role_count}" || ! "${role_count}" =~ ^[0-9]+$ || "${role_count}" -lt 1 ]]; then
@@ -439,10 +423,12 @@ fi
 
 if [[ -n "${MIGRATE_BIN}" ]]; then
   echo "[restore] Checking Goose migration status..."
-  if ! DATABASE_URL="${TARGET_DB_URL}" "${MIGRATE_BIN}" status; then
+  # Hand the DSN to the migrate binary via its environment, never argv.
+  if ! DATABASE_URL="${RESTORE_DSN}" "${MIGRATE_BIN}" status >/dev/null; then
     fail_after_backup "migrate status check failed."
   fi
 fi
 
 echo "[restore] Restore completed successfully (roles=${role_count})."
-echo "[restore] Pre-restore safety backup kept at: ${PRE_RESTORE_DIR} (delete manually after verification)."
+echo "[restore] Encrypted pre-restore safety backup kept at: ${PRE_ARCHIVE} (delete manually after verification)."
+restart_service_note

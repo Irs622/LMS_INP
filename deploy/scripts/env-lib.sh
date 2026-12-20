@@ -34,9 +34,9 @@
 # Variables this project is known to use. Keep APP_TIMEZONE here: the app
 # reads it (default Asia/Jakarta) even though older env examples omit it.
 ENV_LIB_KNOWN_VARS=(
-  APP_ADDR APP_BASE_URL APP_ENV APP_TIMEZONE
-  DATABASE_URL STORAGE_DIR LOG_LEVEL
-  SESSION_COOKIE_NAME SESSION_TTL_HOURS TRUSTED_PROXIES
+  APP_ADDR APP_BASE_URL APP_ENV APP_TIMEZONE APP_VERSION APP_VERSION_FILE
+  DATABASE_URL STORAGE_DIR LOG_LEVEL API_DOCS_ENABLED
+  SESSION_COOKIE_NAME SESSION_TTL_HOURS SESSION_IDLE_TIMEOUT_MINUTES TRUSTED_PROXIES
   SEED_ADMIN SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
   SEED_EXTERNAL_LEARNER SEED_EXTERNAL_LEARNER_EMAIL SEED_EXTERNAL_LEARNER_NAME
   SEED_EXTERNAL_LEARNER_ORG SEED_EXTERNAL_LEARNER_PASSWORD
@@ -45,9 +45,16 @@ ENV_LIB_KNOWN_VARS=(
   SEED_LEARNING_ADMIN SEED_LEARNING_ADMIN_EMAIL SEED_LEARNING_ADMIN_NAME
   SEED_LEARNING_ADMIN_PASSWORD
   BACKUP_LOCAL_DIR BACKUP_RETENTION_DAYS BACKUP_ENCRYPTION_PASSPHRASE_FILE
-  BACKUP_REQUIRE_OFFSITE BACKUP_FAILURE_MARKER
-  OFFSITE_TOOL OFFSITE_REMOTE AWS_ENDPOINT_URL
+  BACKUP_REQUIRE_OFFSITE BACKUP_FAILURE_MARKER BACKUP_MAX_AGE_HOURS
+  OFFSITE_TOOL OFFSITE_REMOTE OFFSITE_RETENTION_DAYS
+  AWS_ENDPOINT_URL AWS_REGION AWS_DEFAULT_REGION AWS_PROFILE
+  AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+  AWS_SHARED_CREDENTIALS_FILE AWS_CONFIG_FILE
+  RCLONE_CONFIG RCLONE_CACHE_DIR
   ALERT_WEBHOOK_URL ALLOW_PRODUCTION_MIGRATE_DOWN
+  MONITOR_DISK_PATHS MONITOR_DISK_MAX_PCT MONITOR_TLS_CERT_FILE
+  MONITOR_TLS_MIN_DAYS MONITOR_SERVICE_NAME MONITOR_STATE_FILE
+  DRILL_LOGIN_EMAIL DRILL_LOGIN_PASSWORD
 )
 
 _env_lib_contains() {
@@ -162,4 +169,320 @@ load_env_file() {
     fi
     export "${key}=${val}"
   done < "${file}"
+}
+
+# --- Shared ops helpers -------------------------------------------------------
+# Everything below is used by backup/restore/rollback/deploy/drill/monitor.
+# Design rules: secrets never appear in argv (visible in `ps`) or logs;
+# database tools receive credentials via PG* environment variables, the
+# alert webhook URL via curl's stdin config, and passphrases via files.
+
+# ops_sanitize_token <string>: keep only JSON/log-safe characters.
+ops_sanitize_token() {
+  printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_'
+}
+
+# ops_url_decode <string>: percent-decode (DSN userinfo/host/db parts).
+ops_url_decode() {
+  local s="$1" out="" i=0 ch hex
+  while [[ ${i} -lt ${#s} ]]; do
+    ch="${s:${i}:1}"
+    if [[ "${ch}" == "%" && "${s:$((i + 1)):2}" =~ ^[0-9A-Fa-f]{2}$ ]]; then
+      hex="${s:$((i + 1)):2}"
+      # shellcheck disable=SC2059
+      out+="$(printf "\\x${hex}")"
+      i=$((i + 3))
+    else
+      out+="${ch}"
+      i=$((i + 1))
+    fi
+  done
+  printf '%s' "${out}"
+}
+
+# ops_parse_database_url <dsn>
+# Parses a postgres:// URL into PG* variables (exported) plus
+# OPS_DB_HOST / OPS_DB_PORT / OPS_DB_NAME / OPS_DB_USER for display and
+# confirmation binding. The password goes only into PGPASSWORD (process
+# environment), never argv. Query parameters are NOT silently dropped:
+# sslmode/connect_timeout/application_name are honored; anything that could
+# retarget the connection (host/port/dbname/user/password/...) or is unknown
+# is refused, so the confirmed target is the actual target.
+ops_parse_database_url() {
+  local dsn="$1"
+  if [[ "${dsn}" == *'#'* ]]; then
+    echo "ERROR: database URL must not contain a fragment" >&2
+    return 1
+  fi
+  local query=""
+  local no_query="${dsn}"
+  if [[ "${dsn}" == *'?'* ]]; then
+    query="${dsn#*\?}"
+    no_query="${dsn%%\?*}"
+  fi
+  case "${no_query}" in
+    postgres://*|postgresql://*) ;;
+    *)
+      echo "ERROR: database URL must be a postgres:// URL so the target can be confirmed exactly; keyword DSNs are refused." >&2
+      return 1
+      ;;
+  esac
+  local rest="${no_query#*://}"
+  if [[ "${rest}" != */* ]]; then
+    echo "ERROR: database URL has no database name in its path: refusing to guess the target." >&2
+    return 1
+  fi
+  local authority="${rest%%/*}"
+  local db_path="${rest#*/}"
+  OPS_DB_NAME="$(ops_url_decode "${db_path}")"
+  if [[ -z "${OPS_DB_NAME}" || "${OPS_DB_NAME}" == */* ]]; then
+    echo "ERROR: could not parse a single database name from database URL path." >&2
+    return 1
+  fi
+  local userinfo="" hostport="${authority}"
+  if [[ "${authority}" == *@* ]]; then
+    userinfo="${authority%@*}"
+    hostport="${authority##*@}"
+  fi
+  OPS_DB_USER=""
+  local password=""
+  if [[ -n "${userinfo}" ]]; then
+    if [[ "${userinfo}" == *:* ]]; then
+      OPS_DB_USER="$(ops_url_decode "${userinfo%%:*}")"
+      password="$(ops_url_decode "${userinfo#*:}")"
+    else
+      OPS_DB_USER="$(ops_url_decode "${userinfo}")"
+    fi
+  fi
+  OPS_DB_HOST=""
+  OPS_DB_PORT="5432"
+  if [[ -n "${hostport}" ]]; then
+    if [[ "${hostport}" == \[*\]* ]]; then
+      OPS_DB_HOST="${hostport%%]*}]"
+      local after_bracket="${hostport#*]}"
+      if [[ "${after_bracket}" == :* ]]; then
+        OPS_DB_PORT="${after_bracket#:}"
+      elif [[ -n "${after_bracket}" ]]; then
+        echo "ERROR: malformed host:port in database URL" >&2
+        return 1
+      fi
+    elif [[ "${hostport}" == *:* ]]; then
+      OPS_DB_HOST="${hostport%%:*}"
+      OPS_DB_PORT="${hostport##*:}"
+    else
+      OPS_DB_HOST="${hostport}"
+    fi
+  fi
+  OPS_DB_HOST="$(ops_url_decode "${OPS_DB_HOST}")"
+  if [[ ! "${OPS_DB_PORT}" =~ ^[0-9]+$ ]]; then
+    echo "ERROR: non-numeric port in database URL" >&2
+    return 1
+  fi
+
+  # Query parameters: honor a small safe set, refuse the rest loudly.
+  PGSSLMODE=""
+  PGCONNECT_TIMEOUT=""
+  PGAPPNAME=""
+  if [[ -n "${query}" ]]; then
+    local pair key val
+    local IFS='&'
+    # shellcheck disable=SC2206
+    local -a pairs=(${query})
+    unset IFS
+    for pair in "${pairs[@]}"; do
+      [[ -z "${pair}" ]] && continue
+      key="$(ops_url_decode "${pair%%=*}")"
+      val=""
+      if [[ "${pair}" == *=* ]]; then
+        val="$(ops_url_decode "${pair#*=}")"
+      fi
+      case "${key}" in
+        sslmode) PGSSLMODE="${val}" ;;
+        connect_timeout) PGCONNECT_TIMEOUT="${val}" ;;
+        application_name) PGAPPNAME="${val}" ;;
+        *)
+          echo "ERROR: unsupported database URL query parameter '${key}': refusing to silently ignore it (it could retarget the connection). Supported: sslmode, connect_timeout, application_name." >&2
+          return 1
+          ;;
+      esac
+    done
+  fi
+
+  export PGDATABASE="${OPS_DB_NAME}"
+  if [[ -n "${OPS_DB_HOST}" ]]; then
+    # A percent-encoded socket directory (host=%2Fvar%2Frun%2Fpostgresql)
+    # decodes to a path; libpq treats a leading / as a Unix socket dir.
+    export PGHOST="${OPS_DB_HOST}"
+  else
+    unset PGHOST || true
+  fi
+  export PGPORT="${OPS_DB_PORT}"
+  if [[ -n "${OPS_DB_USER}" ]]; then export PGUSER="${OPS_DB_USER}"; else unset PGUSER || true; fi
+  if [[ -n "${password}" ]]; then export PGPASSWORD="${password}"; else unset PGPASSWORD || true; fi
+  if [[ -n "${PGSSLMODE}" ]]; then export PGSSLMODE; else unset PGSSLMODE || true; fi
+  if [[ -n "${PGCONNECT_TIMEOUT}" ]]; then export PGCONNECT_TIMEOUT; else unset PGCONNECT_TIMEOUT || true; fi
+  if [[ -n "${PGAPPNAME}" ]]; then export PGAPPNAME; else unset PGAPPNAME || true; fi
+  export OPS_DB_HOST OPS_DB_PORT OPS_DB_NAME OPS_DB_USER
+  return 0
+}
+
+# ops_target_id: "host:port/dbname" identity used for confirmations.
+# A socket target is rendered as socket:<dir>:port/dbname.
+ops_target_id() {
+  local host="${OPS_DB_HOST:-}"
+  if [[ -z "${host}" ]]; then
+    host="(local-socket)"
+  fi
+  printf '%s:%s/%s' "${host}" "${OPS_DB_PORT:-5432}" "${OPS_DB_NAME:-}"
+}
+
+# ops_find_binary <name> <script_dir>: locate a release binary (ops/migrate/
+# server). Search order: $INPARTNER_OPS_BIN (ops only), <app_root>/current,
+# sibling of the scripts dir, repo bin/, PATH. Prints path or returns 1.
+ops_find_binary() {
+  local name="$1" script_dir="${2:-}"
+  local app_root="${INPARTNER_APP_ROOT:-/opt/inpartner-lms}"
+  if [[ "${name}" == "ops" && -n "${INPARTNER_OPS_BIN:-}" && -x "${INPARTNER_OPS_BIN}" ]]; then
+    printf '%s' "${INPARTNER_OPS_BIN}"
+    return 0
+  fi
+  local candidate
+  for candidate in \
+    "${app_root}/current/${name}" \
+    "${script_dir}/../current/${name}" \
+    "${script_dir}/${name}" \
+    "${script_dir}/../../bin/${name}" \
+    "${script_dir}/../../bin/linux-amd64/${name}"; do
+    if [[ -n "${script_dir}" && -x "${candidate}" ]]; then
+      printf '%s' "${candidate}"
+      return 0
+    fi
+  done
+  if command -v "inpartner-${name}" >/dev/null 2>&1; then
+    command -v "inpartner-${name}"
+    return 0
+  fi
+  return 1
+}
+
+# ops_require_binary <name> <script_dir>: like ops_find_binary but exits the
+# calling script with a clear message. Sets OPS_BIN_<NAME upper>.
+ops_require_binary() {
+  local name="$1" script_dir="${2:-}"
+  local found=""
+  if ! found="$(ops_find_binary "${name}" "${script_dir}")"; then
+    echo "ERROR: required release binary '${name}' not found (looked in ${INPARTNER_APP_ROOT:-/opt/inpartner-lms}/current, next to the scripts, and repo bin/). Build/install the full release (server, migrate, seed, ops) first; see docs/deployment.md." >&2
+    return 1
+  fi
+  printf '%s' "${found}"
+}
+
+# ops_acquire_lock <lockfile> [wait_seconds]
+# Takes an exclusive flock held until process exit. Returns 1 with a clear
+# message if another ops process holds it beyond the wait.
+OPS_LOCK_FD=""
+ops_acquire_lock() {
+  local lockfile="$1" wait_s="${2:-30}"
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "ERROR: flock is required for ops locking but not installed (util-linux)." >&2
+    return 1
+  fi
+  mkdir -p "$(dirname "${lockfile}")" 2>/dev/null || true
+  exec {OPS_LOCK_FD}>"${lockfile}" || {
+    echo "ERROR: cannot open ops lock file ${lockfile}" >&2
+    return 1
+  }
+  if ! flock -w "${wait_s}" "${OPS_LOCK_FD}"; then
+    echo "ERROR: another ops process holds ${lockfile}; refusing to run concurrently (waited ${wait_s}s)." >&2
+    return 1
+  fi
+  printf '%s pid=%s since=%s\n' "$(basename "$0")" "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >&"${OPS_LOCK_FD}" || true
+  return 0
+}
+
+# ops_send_webhook <event> <stage> <exit_code>
+# POSTs a generic JSON alert to $ALERT_WEBHOOK_URL. The URL (which usually
+# embeds a secret token) is passed via curl's stdin config, never argv, and
+# the payload contains no secrets/paths. Returns 0 if delivered or not
+# configured; 1 if configured but delivery failed.
+ops_send_webhook() {
+  local event="$1" stage="$2" rc="$3"
+  if [[ -z "${ALERT_WEBHOOK_URL:-}" ]]; then
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "WARN: ALERT_WEBHOOK_URL is set but curl is not installed; alert not sent" >&2
+    return 1
+  fi
+  local payload
+  payload="{\"event\":\"$(ops_sanitize_token "${event}")\",\"service\":\"inpartner-lms\",\"hostname\":\"$(ops_sanitize_token "$(hostname 2>/dev/null || echo unknown)")\",\"timestamp_utc\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"stage\":\"$(ops_sanitize_token "${stage}")\",\"exit_code\":${rc}}"
+  # Escape for curl config syntax: backslash and double quote.
+  local esc_url="${ALERT_WEBHOOK_URL//\\/\\\\}"
+  esc_url="${esc_url//\"/\\\"}"
+  local esc_payload="${payload//\\/\\\\}"
+  esc_payload="${esc_payload//\"/\\\"}"
+  if printf 'url = "%s"\nrequest = "POST"\nheader = "Content-Type: application/json"\ndata = "%s"\nmax-time = 10\nfail\nsilent\nshow-error\n' \
+      "${esc_url}" "${esc_payload}" | curl --config - >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "WARN: failed to send alert webhook (original error is unchanged)" >&2
+  return 1
+}
+
+# ops_health_check <url> <expected_version_or_empty> <attempts> <interval>
+# Succeeds only when /healthz answers status ok AND, when an expected
+# version is given, the body's version matches it exactly (proving the new
+# release is the one serving). Prints the body on success.
+ops_health_check() {
+  local url="$1" expected="$2" attempts="$3" interval="$4"
+  local attempt=1 body=""
+  while [[ "${attempt}" -le "${attempts}" ]]; do
+    if body="$(curl -fsS --max-time 3 "${url}" 2>/dev/null)" \
+        && [[ "${body}" == *'"status":"ok"'* ]]; then
+      if [[ -z "${expected}" || "${body}" == *"\"version\":\"${expected}\""* ]]; then
+        printf '%s' "${body}"
+        return 0
+      fi
+      echo "[health] answering but version mismatch (expected ${expected}): ${body}" >&2
+    fi
+    attempt=$((attempt + 1))
+    if [[ "${attempt}" -le "${attempts}" ]]; then
+      sleep "${interval}"
+    fi
+  done
+  return 1
+}
+
+# ops_sha256_file <file>: print hex digest.
+ops_sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    echo "ERROR: neither sha256sum nor shasum is installed" >&2
+    return 1
+  fi
+}
+
+# ops_verify_sidecar <archive>: the .sha256 sidecar is MANDATORY (checksum
+# wajib); verify it. Returns 1 with message on any problem.
+ops_verify_sidecar() {
+  local archive="$1"
+  if [[ ! -f "${archive}.sha256" ]]; then
+    echo "ERROR: mandatory checksum sidecar ${archive}.sha256 is missing; refusing to trust the archive." >&2
+    return 1
+  fi
+  local expected actual
+  expected="$(awk 'NR==1{print $1}' "${archive}.sha256")"
+  if [[ ! "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    echo "ERROR: checksum sidecar ${archive}.sha256 is malformed." >&2
+    return 1
+  fi
+  actual="$(ops_sha256_file "${archive}")" || return 1
+  if [[ "${actual,,}" != "${expected,,}" ]]; then
+    echo "ERROR: archive checksum verification FAILED for ${archive}." >&2
+    return 1
+  fi
+  return 0
 }
