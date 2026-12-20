@@ -512,7 +512,7 @@ templ TakeAttemptPage(v LearnerAttemptView, errMsg string) {
 				<div class="alert alert-error text-sm" role="alert"><span>{ errMsg }</span></div>
 			}
 
-			<form method="post" action={ templ.SafeURL(fmt.Sprintf("/learn/attempts/%d/submit", v.AttemptID)) } class="flex flex-col gap-4">
+			<form method="post" action={ templ.SafeURL(fmt.Sprintf("/learn/attempts/%d/submit", v.AttemptID)) } class="flex flex-col gap-4" data-attempt-form data-autosave-url={ fmt.Sprintf("/learn/attempts/%d/autosave", v.AttemptID) }>
 				<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 				for _, q := range v.Questions {
 					<div class="inp-surface p-5 flex flex-col gap-3">
@@ -523,15 +523,16 @@ templ TakeAttemptPage(v LearnerAttemptView, errMsg string) {
 						<div class="flex flex-col gap-2">
 							for _, opt := range q.Options {
 								<label class="label cursor-pointer justify-start gap-3 min-h-[44px] border border-[#D8E7F4] rounded-md px-3.5 py-2.5 hover:bg-[#DFF1FE]/60 hover:border-[#095CC3] transition-colors">
-									<input type="radio" name={ fmt.Sprintf("q_%d", q.ID) } value={ fmt.Sprintf("%d", opt.ID) } class="radio radio-primary radio-sm"/>
+									<input type="radio" name={ fmt.Sprintf("q_%d", q.ID) } value={ fmt.Sprintf("%d", opt.ID) } checked?={ q.SelectedOptionID == opt.ID } class="radio radio-primary radio-sm"/>
 									<span class="text-sm text-[#0C2949] whitespace-normal">{ opt.OptionText }</span>
 								</label>
 							}
 						</div>
 					</div>
 				}
-				<div class="flex flex-wrap justify-end gap-3 pt-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", v.CourseID, v.AssessmentID)) } class="btn btn-ghost min-h-[44px]">Batal</a>
+				<div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+					<span data-autosave-status class="text-xs text-[#506981] mr-auto" role="status" aria-live="polite">Jawaban tersimpan otomatis.</span>
+					<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", v.CourseID, v.AssessmentID)) } class="btn btn-ghost min-h-[44px]" data-leave-confirm>Batal</a>
 					<button type="submit" class="btn btn-primary min-h-[44px]">Kirim Jawaban</button>
 				</div>
 			</form>

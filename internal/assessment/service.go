@@ -162,6 +162,9 @@ type LearnerQuestion struct {
 	Points       float64
 	SortOrder    int
 	Options      []LearnerOption
+	// SelectedOptionID is the learner's autosaved draft choice (0 = none),
+	// restored when the attempt page is reloaded.
+	SelectedOptionID int64
 }
 
 // LearnerAttemptView provides everything needed to render an active quiz attempt without leaking answer keys.
@@ -1096,6 +1099,31 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 		return LearnerAttemptView{}, err
 	}
 
+	// Restore autosaved draft answers so a reload or accidental navigation
+	// does not lose the learner's progress.
+	const draftSQL = `
+		SELECT question_id, selected_option_id
+		FROM assessment_answer_drafts
+		WHERE attempt_id = $1
+	`
+	dRows, err := s.pool.Query(ctx, draftSQL, attemptID)
+	if err != nil {
+		return LearnerAttemptView{}, fmt.Errorf("query draft answers: %w", err)
+	}
+	defer dRows.Close()
+	for dRows.Next() {
+		var qID, optID int64
+		if err := dRows.Scan(&qID, &optID); err != nil {
+			return LearnerAttemptView{}, fmt.Errorf("scan draft answer: %w", err)
+		}
+		if idx, ok := qIdx[qID]; ok {
+			view.Questions[idx].SelectedOptionID = optID
+		}
+	}
+	if err := dRows.Err(); err != nil {
+		return LearnerAttemptView{}, err
+	}
+
 	if len(qIDs) > 0 {
 		const oRowsSQL = `
 			SELECT id, question_id, option_text, sort_order
@@ -1221,6 +1249,10 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 			}
 		}
 
+		if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
+			return fmt.Errorf("delete draft answers: %w", err)
+		}
+
 		const updAttQ = `
 			UPDATE assessment_attempts
 			SET status = 'submitted',
@@ -1268,6 +1300,118 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 		s.completionEval.AfterCompletionCommit(ctx)
 	}
 	return courseID, nil
+}
+
+// SaveDraftAnswers replaces the autosaved draft answers of an in-progress
+// attempt owned by userID. Drafts are ungraded and never expose answer keys;
+// they exist only so a reload, crash, or accidental navigation does not lose
+// progress. The server stays the deadline authority: saving after expires_at
+// marks the attempt expired and returns ErrAttemptExpired, exactly like a
+// late submit. The full selected set replaces the previous draft set, so the
+// client always sends its complete current state.
+func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64, selected map[int64]int64) error {
+	var expired bool
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var enrollmentID int64
+		if err := tx.QueryRow(ctx, `SELECT enrollment_id FROM assessment_attempts WHERE id = $1`, attemptID).Scan(&enrollmentID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lookup attempt enrollment: %w", err)
+		}
+
+		// Canonical lock order: enrollments -> assessment_attempts (as Submit).
+		var (
+			ownerUserID     int64
+			courseID        int64
+			enrollStatus    string
+			audienceAllowed bool
+		)
+		lockEnrollQ := `
+			SELECT e.user_id, e.course_id, e.status, ` + web.AudienceAccessSQL("c", "u") + `
+			FROM enrollments e
+			JOIN courses c ON c.id = e.course_id
+			JOIN users u ON u.id = e.user_id
+			WHERE e.id = $1
+			FOR UPDATE OF e
+		`
+		if err := tx.QueryRow(ctx, lockEnrollQ, enrollmentID).Scan(&ownerUserID, &courseID, &enrollStatus, &audienceAllowed); err != nil {
+			return fmt.Errorf("lock enrollment for autosave: %w", err)
+		}
+		if ownerUserID != userID || (enrollStatus != "active" && enrollStatus != "completed") || !audienceAllowed {
+			return ErrForbidden
+		}
+
+		var (
+			assessmentID int64
+			status       string
+			isExpired    bool
+		)
+		const lockAttQ = `
+			SELECT assessment_id, status, (NOW() > expires_at) AS is_expired
+			FROM assessment_attempts
+			WHERE id = $1
+			FOR UPDATE
+		`
+		if err := tx.QueryRow(ctx, lockAttQ, attemptID).Scan(&assessmentID, &status, &isExpired); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock attempt for autosave: %w", err)
+		}
+		if status != "in_progress" {
+			if status == "expired" {
+				return ErrAttemptExpired
+			}
+			return ErrAttemptClosed
+		}
+		if isExpired {
+			if _, err := tx.Exec(ctx, `UPDATE assessment_attempts SET status = 'expired' WHERE id = $1`, attemptID); err != nil {
+				return fmt.Errorf("mark attempt expired: %w", err)
+			}
+			expired = true
+			return nil // commit expired status before returning ErrAttemptExpired
+		}
+
+		// Every selected question/option must belong to this assessment.
+		for qID, optID := range selected {
+			var ok bool
+			const validQ = `
+				SELECT EXISTS (
+					SELECT 1 FROM questions q
+					JOIN question_options o ON o.question_id = q.id
+					WHERE q.id = $1 AND q.assessment_id = $2 AND o.id = $3
+				)
+			`
+			if err := tx.QueryRow(ctx, validQ, qID, assessmentID, optID).Scan(&ok); err != nil {
+				return fmt.Errorf("validate draft answer: %w", err)
+			}
+			if !ok {
+				return ErrInvalidAnswer
+			}
+		}
+
+		if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
+			return fmt.Errorf("clear draft answers: %w", err)
+		}
+		const insDraftQ = `
+			INSERT INTO assessment_answer_drafts (attempt_id, question_id, selected_option_id)
+			VALUES ($1, $2, $3)
+		`
+		for qID, optID := range selected {
+			if _, err := tx.Exec(ctx, insDraftQ, attemptID, qID, optID); err != nil {
+				return fmt.Errorf("insert draft answer: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if expired {
+		return ErrAttemptExpired
+	}
+	return nil
 }
 
 // GetAttemptResult returns the graded summary and answer review for a submitted attempt owned by userID.

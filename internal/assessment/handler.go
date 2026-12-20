@@ -53,6 +53,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		lrn.Post("/learn/courses/{courseID}/assessments/{assessmentID}/start", h.startAttempt)
 		lrn.Get("/learn/attempts/{attemptID}", h.takeAttempt)
 		lrn.Post("/learn/attempts/{attemptID}/submit", h.submitAttempt)
+		lrn.Post("/learn/attempts/{attemptID}/autosave", h.autosaveAttempt)
 		lrn.Get("/learn/attempts/{attemptID}/result", h.attemptResult)
 	})
 }
@@ -394,27 +395,10 @@ func (h *Handler) submitAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = r.ParseForm()
-	selected := make(map[int64]int64)
-	for key, vals := range r.PostForm {
-		if !strings.HasPrefix(key, "q_") || len(vals) == 0 {
-			continue
-		}
-		if len(vals) > 1 {
-			web.Render(w, r, http.StatusUnprocessableEntity, web.ErrorPage("Gagal Mengirim Jawaban", ErrInvalidAnswer.Error(), "/my-courses"))
-			return
-		}
-		rawOpt := strings.TrimSpace(vals[0])
-		if rawOpt == "" {
-			continue
-		}
-		qID, err1 := strconv.ParseInt(strings.TrimPrefix(key, "q_"), 10, 64)
-		optID, err2 := strconv.ParseInt(rawOpt, 10, 64)
-		if err1 != nil || err2 != nil || qID <= 0 || optID <= 0 {
-			web.Render(w, r, http.StatusUnprocessableEntity, web.ErrorPage("Gagal Mengirim Jawaban", ErrInvalidAnswer.Error(), "/my-courses"))
-			return
-		}
-		selected[qID] = optID
+	selected, parseErr := parseSelectedAnswers(r)
+	if parseErr != nil {
+		web.Render(w, r, http.StatusUnprocessableEntity, web.ErrorPage("Gagal Mengirim Jawaban", ErrInvalidAnswer.Error(), "/my-courses"))
+		return
 	}
 
 	courseID, err := h.svc.SubmitAttempt(r.Context(), p.UserID, attemptID, selected, web.ClientIP(r))
@@ -428,6 +412,56 @@ func (h *Handler) submitAttempt(w http.ResponseWriter, r *http.Request) {
 	}
 
 	web.Redirect(w, r, fmt.Sprintf("/learn/attempts/%d/result", attemptID))
+}
+
+// parseSelectedAnswers reads q_<questionID>=<optionID> form fields. It is
+// shared by submit and autosave so both accept exactly the same shape.
+func parseSelectedAnswers(r *http.Request) (map[int64]int64, error) {
+	_ = r.ParseForm()
+	selected := make(map[int64]int64)
+	for key, vals := range r.PostForm {
+		if !strings.HasPrefix(key, "q_") || len(vals) == 0 {
+			continue
+		}
+		if len(vals) > 1 {
+			return nil, ErrInvalidAnswer
+		}
+		rawOpt := strings.TrimSpace(vals[0])
+		if rawOpt == "" {
+			continue
+		}
+		qID, err1 := strconv.ParseInt(strings.TrimPrefix(key, "q_"), 10, 64)
+		optID, err2 := strconv.ParseInt(rawOpt, 10, 64)
+		if err1 != nil || err2 != nil || qID <= 0 || optID <= 0 {
+			return nil, ErrInvalidAnswer
+		}
+		selected[qID] = optID
+	}
+	return selected, nil
+}
+
+// autosaveAttempt stores the learner's current answers as ungraded drafts.
+// CSRF is enforced by the global middleware (the fetch sends the form's
+// csrf_token field); the service enforces ownership, audience, and deadline.
+func (h *Handler) autosaveAttempt(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	attemptID, err := strconv.ParseInt(chi.URLParam(r, "attemptID"), 10, 64)
+	if err != nil || attemptID <= 0 {
+		http.Error(w, "ID percobaan tidak valid.", http.StatusBadRequest)
+		return
+	}
+	selected, parseErr := parseSelectedAnswers(r)
+	if parseErr != nil {
+		http.Error(w, ErrInvalidAnswer.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	if err := h.svc.SaveDraftAnswers(r.Context(), p.UserID, attemptID, selected); err != nil {
+		http.Error(w, err.Error(), mapErrorStatus(err))
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("tersimpan"))
 }
 
 func (h *Handler) attemptResult(w http.ResponseWriter, r *http.Request) {
