@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"inpartner-lms/internal/audit"
 	"inpartner-lms/migrations"
 
 	"github.com/jackc/pgx/v5"
@@ -44,10 +45,26 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 }
 
 // WithTx runs fn inside a database transaction, rolling back on error or panic.
+//
+// The audit chain advisory lock is acquired FIRST, before fn takes any row
+// lock. This establishes one global lock order (chain lock -> row locks)
+// for every transaction: previously a learner transaction could hold an
+// enrollment row lock and then wait for the chain lock inside audit.Write,
+// while an admin recompute transaction held the chain lock (from its first
+// audit write) and waited for that enrollment row — a deadlock surfaced as
+// intermittent 500s during routine admin operations. Serializing write
+// transactions on the chain lock is acceptable at this scale (transactions
+// are short; hashing/PDF/file work happens outside them) and audit.Write
+// re-acquiring the lock inside the transaction is re-entrant. Never nest
+// WithTx: the inner transaction would wait on the outer one's chain lock.
 func WithTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
+	}
+	if err := audit.AcquireChainLock(ctx, tx); err != nil {
+		_ = tx.Rollback(context.Background())
+		return err
 	}
 
 	defer func() {
@@ -131,6 +148,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, direction string) error {
 
 	switch direction {
 	case "up":
+		if err := PreflightMigrations(ctx, pool); err != nil {
+			return err
+		}
 		return goose.UpContext(ctx, db, ".")
 	case "down":
 		return goose.DownContext(ctx, db, ".")

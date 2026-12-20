@@ -215,7 +215,11 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 }
 
 // Delete deletes an assessment unless learner attempts already exist.
+// Deleting a required assessment can complete enrollments (one fewer
+// requirement) or drift completed ones, so completion is recomputed in
+// the same transaction — previously this trigger was missing entirely.
 func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip string) (courseID int64, err error) {
+	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `DELETE FROM assessments WHERE id = $1 RETURNING course_id`, assessmentID).Scan(&courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -229,15 +233,22 @@ func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip st
 		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.deleted",
 			EntityType:  "assessment",
 			EntityID:    &assessmentID,
 			Metadata:    map[string]any{"course_id": courseID},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		newlyCompleted, err = s.recomputeTx(ctx, tx, courseID, ip)
+		return err
 	})
+	if err == nil && s.completionEval != nil && len(newlyCompleted) > 0 {
+		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
+	}
 	return courseID, err
 }
 

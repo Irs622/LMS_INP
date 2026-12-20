@@ -29,6 +29,11 @@ func (r *recordingEvaluator) EvaluateCompletionTx(ctx context.Context, tx pgx.Tx
 	return nil
 }
 
+func (r *recordingEvaluator) RecomputeEnrollmentsTx(ctx context.Context, tx pgx.Tx, enrollmentIDs []int64, ip string) ([]int64, error) {
+	r.calls += len(enrollmentIDs)
+	return nil, nil
+}
+
 func (r *recordingEvaluator) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64) {}
 
 func TestMarkAttendance_ValidationAndCorrection(t *testing.T) {

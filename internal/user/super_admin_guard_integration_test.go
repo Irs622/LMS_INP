@@ -77,7 +77,7 @@ func setupTwoSuperAdmins(t *testing.T) (*pgxpool.Pool, context.Context, int64, i
 	a := createActiveSuperAdmin(t, ctx, pool, "sa_guard_a_"+suffix+"@example.test")
 	b := createActiveSuperAdmin(t, ctx, pool, "sa_guard_b_"+suffix+"@example.test")
 	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE actor_user_id IN ($1, $2) OR (entity_type = 'user' AND entity_id IN ($1, $2))`, a, b)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(ctx, `DELETE FROM sessions WHERE user_id IN ($1, $2)`, a, b)
 		_, _ = pool.Exec(ctx, `DELETE FROM user_roles WHERE user_id IN ($1, $2)`, a, b)
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE id IN ($1, $2)`, a, b)

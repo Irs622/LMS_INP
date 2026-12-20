@@ -269,7 +269,7 @@ func TestPhase3_AuthenticationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Authenticate: %v", err)
 	}
-	if _, err := env.pool.Exec(ctx, `UPDATE sessions SET expires_at = NOW() - INTERVAL '1 minute' WHERE user_id = (SELECT id FROM users WHERE email = $1)`, activeEmail); err != nil {
+	if _, err := env.pool.Exec(ctx, `UPDATE sessions SET created_at = NOW() - INTERVAL '2 hours', expires_at = NOW() - INTERVAL '1 minute' WHERE user_id = (SELECT id FROM users WHERE email = $1)`, activeEmail); err != nil {
 		t.Fatalf("expire session: %v", err)
 	}
 	p, err := env.authSvc.ResolveSession(ctx, rawTok)

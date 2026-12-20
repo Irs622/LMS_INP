@@ -8,11 +8,12 @@ import (
 	"strconv"
 	"time"
 
+	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 )
 
-const usage = "usage: migrate <up|down|down-to <version>|status|version>"
+const usage = "usage: migrate <up|down|down-to <version>|status|version|verify-audit>"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -22,7 +23,7 @@ func main() {
 	direction := os.Args[1]
 	var downToTarget int64
 	switch direction {
-	case "up", "down", "status", "version":
+	case "up", "down", "status", "version", "verify-audit":
 		if len(os.Args) != 2 {
 			fmt.Fprintln(os.Stderr, usage)
 			os.Exit(2)
@@ -74,6 +75,22 @@ func main() {
 	defer pool.Close()
 
 	switch direction {
+	case "verify-audit":
+		rep, err := audit.VerifyChain(ctx, pool)
+		if err != nil {
+			logger.Error("audit chain verification failed", "error", err)
+			os.Exit(1)
+		}
+		fmt.Printf("AUDIT_CHAIN total=%d v2=%d v1=%d legacy=%d broken_id=%d\n",
+			rep.Total, rep.V2, rep.V1, rep.Legacy, rep.BrokenID)
+		if rep.BrokenID != 0 {
+			logger.Error("audit chain broken", "row_id", rep.BrokenID, "reason", rep.Reason)
+			os.Exit(1)
+		}
+		if rep.Legacy > 0 {
+			logger.Warn("audit chain contains legacy marker rows not bound to content; migration 00011 rebinds them", "legacy", rep.Legacy)
+		}
+		return
 	case "version":
 		// Machine-readable for deploy/rollback/backup scripts.
 		v, err := database.SchemaVersion(ctx, pool)

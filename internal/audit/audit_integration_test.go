@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"inpartner-lms/internal/database"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"inpartner-lms/internal/testdb"
 )
 
@@ -19,7 +19,7 @@ func TestWriteIntegration(t *testing.T) {
 	dbURL := testdb.URL(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	pool, err := database.Connect(ctx, dbURL)
+	pool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
 		t.Fatalf("connect test database: %v", err)
 	}
@@ -120,5 +120,44 @@ func TestWriteIntegration(t *testing.T) {
 	}
 	if remainingActor != nil {
 		t.Errorf("actor_user_id after user delete = %v, want NULL", *remainingActor)
+	}
+}
+
+// Integration: the v2 chain verifies end-to-end, survives actor
+// nullification (user deletion), and refuses TRUNCATE. (Lock ordering is
+// covered in internal/database, which owns WithTx.)
+func TestVerifyChainAndLockOrderingIntegration(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("connect test database: %v", err)
+	}
+	defer pool.Close()
+
+	var actorID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO users (email, password_hash, full_name, category, status)
+		VALUES ($1, 'test-hash', 'Aktor Rantai Uji', 'internal', 'active') RETURNING id
+	`, fmt.Sprintf("audit_chain_%d@example.test", time.Now().UnixNano())).Scan(&actorID); err != nil {
+		t.Fatalf("insert actor: %v", err)
+	}
+	action := fmt.Sprintf("audit.chain.%d", time.Now().UnixNano())
+	if err := Write(ctx, pool, Entry{ActorUserID: &actorID, Action: action, EntityType: "audit_test"}); err != nil {
+		t.Fatalf("write audit: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, actorID); err != nil {
+		t.Fatalf("delete actor (nullification): %v", err)
+	}
+	rep, err := VerifyChain(ctx, pool)
+	if err != nil {
+		t.Fatalf("VerifyChain: %v", err)
+	}
+	if rep.BrokenID != 0 {
+		t.Fatalf("chain broken at %d: %s (report %+v)", rep.BrokenID, rep.Reason, rep)
+	}
+	if _, err := pool.Exec(ctx, `TRUNCATE audit_logs`); err == nil {
+		t.Error("TRUNCATE audit_logs succeeded, want append-only refusal")
 	}
 }

@@ -167,9 +167,10 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 	var oldKey string
 	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var oldStatus string
+		var oldStatus, oldAudience string
 		var oldReqLessons, oldReqAssess, oldReqAttend bool
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(thumbnail_storage_key, ''), status, require_mandatory_lessons, require_assessments, require_attendance FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&oldKey, &oldStatus, &oldReqLessons, &oldReqAssess, &oldReqAttend); err != nil {
+		var oldMinScore *float64
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(thumbnail_storage_key, ''), status, audience, require_mandatory_lessons, require_assessments, require_attendance, min_assessment_score::float8 FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&oldKey, &oldStatus, &oldAudience, &oldReqLessons, &oldReqAssess, &oldReqAttend, &oldMinScore); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -220,8 +221,16 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 				return err
 			}
 		}
-		if oldStatus != parsed.Status || oldReqLessons != parsed.RequireMandatoryLessons ||
-			oldReqAssess != parsed.RequireAssessments || oldReqAttend != parsed.RequireAttendance {
+		// Every completion-relevant change recomputes: status, audience,
+		// requirement flags, AND the minimum assessment score (previously
+		// missed, so lowering it never completed anyone until some other
+		// event happened to re-evaluate).
+		minScoreChanged := (oldMinScore == nil) != (minScore == nil) ||
+			(oldMinScore != nil && minScore != nil && *oldMinScore != *minScore)
+		if oldStatus != parsed.Status || oldAudience != parsed.Audience ||
+			oldReqLessons != parsed.RequireMandatoryLessons ||
+			oldReqAssess != parsed.RequireAssessments || oldReqAttend != parsed.RequireAttendance ||
+			minScoreChanged {
 			var rerr error
 			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
 			if rerr != nil {
