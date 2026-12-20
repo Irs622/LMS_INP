@@ -2,7 +2,6 @@ package schedule
 
 import (
 	"fmt"
-	"net/url"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
@@ -33,8 +32,8 @@ func (vm AdminSchedulesVM) TotalPages() int {
 }
 
 func (vm AdminSchedulesVM) PageURL(page int) string {
-	return fmt.Sprintf("/admin/schedules?q=%s&course_id=%d&status=%s&page=%d",
-		url.QueryEscape(vm.Search), vm.CourseFilter, url.QueryEscape(vm.StatusFilter), page)
+	return web.PageURL("/admin/schedules", page,
+		"q", vm.Search, "course_id", fmt.Sprint(vm.CourseFilter), "status", vm.StatusFilter)
 }
 
 func deliveryLabel(m string) string {

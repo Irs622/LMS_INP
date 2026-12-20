@@ -16,6 +16,11 @@ type AdminListVM struct {
 	ErrorMsg     string
 }
 
+func (v AdminListVM) PageURL(page int) string {
+	return web.PageURL("/admin/registrations", page,
+		"status", v.StatusFilter, "q", v.Search)
+}
+
 func (v AdminListVM) TotalPages() int {
 	if v.Total <= 0 || v.PageSize <= 0 {
 		return 1
@@ -415,8 +420,8 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 				<div class="join">
 					if vm.Page > 1 {
 						<a
-							href={ templ.SafeURL(fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page-1)) }
-							hx-get={ fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page-1) }
+							href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
+							hx-get={ vm.PageURL(vm.Page - 1) }
 							hx-target="#registrations-table"
 							hx-swap="innerHTML"
 							class="join-item btn btn-xs"
@@ -424,8 +429,8 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 					}
 					if vm.Page < vm.TotalPages() {
 						<a
-							href={ templ.SafeURL(fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page+1)) }
-							hx-get={ fmt.Sprintf("/admin/registrations?status=%s&q=%s&page=%d", vm.StatusFilter, vm.Search, vm.Page+1) }
+							href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
+							hx-get={ vm.PageURL(vm.Page + 1) }
 							hx-target="#registrations-table"
 							hx-swap="innerHTML"
 							class="join-item btn btn-xs"

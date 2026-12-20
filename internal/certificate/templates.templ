@@ -2,7 +2,6 @@ package certificate
 
 import (
 	"fmt"
-	"net/url"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
@@ -33,8 +32,8 @@ func (vm AdminCertificatesVM) TotalPages() int {
 }
 
 func (vm AdminCertificatesVM) PageURL(page int) string {
-	return fmt.Sprintf("/admin/certificates?q=%s&status=%s&pdf_status=%s&page=%d",
-		url.QueryEscape(vm.Search), url.QueryEscape(vm.StatusFilter), url.QueryEscape(vm.PDFStatusFilter), page)
+	return web.PageURL("/admin/certificates", page,
+		"q", vm.Search, "status", vm.StatusFilter, "pdf_status", vm.PDFStatusFilter)
 }
 
 func certStatusLabel(s string) string {

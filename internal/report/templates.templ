@@ -2,7 +2,6 @@ package report
 
 import (
 	"fmt"
-	"net/url"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
@@ -31,9 +30,9 @@ func (vm AdminReportVM) TotalPages() int {
 }
 
 func (vm AdminReportVM) QuerySuffix(page int) string {
-	return fmt.Sprintf("course_id=%d&status=%s&from=%s&to=%s&page=%d",
-		vm.Filter.CourseID, url.QueryEscape(vm.Filter.Status),
-		url.QueryEscape(vm.Filter.FromDate), url.QueryEscape(vm.Filter.ToDate), page)
+	return web.QueryString(page,
+		"course_id", fmt.Sprint(vm.Filter.CourseID), "status", vm.Filter.Status,
+		"from", vm.Filter.FromDate, "to", vm.Filter.ToDate)
 }
 
 func (vm AdminReportVM) ExportURL() string {
@@ -62,8 +61,8 @@ func (vm AuditLogsVM) TotalPages() int {
 }
 
 func (vm AuditLogsVM) PageURL(page int) string {
-	return fmt.Sprintf("/admin/audit-logs?q=%s&action=%s&entity=%s&page=%d",
-		url.QueryEscape(vm.Search), url.QueryEscape(vm.ActionFilter), url.QueryEscape(vm.EntityFilter), page)
+	return web.PageURL("/admin/audit-logs", page,
+		"q", vm.Search, "action", vm.ActionFilter, "entity", vm.EntityFilter)
 }
 
 func settingLabel(key string) string {

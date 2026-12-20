@@ -28,6 +28,11 @@ type AdminListVM struct {
 	ErrorMsg string
 }
 
+func (v AdminListVM) PageURL(page int) string {
+	return web.PageURL("/admin/users", page,
+		"q", v.Filter.Search, "category", v.Filter.Category, "status", v.Filter.Status)
+}
+
 func (v AdminListVM) TotalPages() int {
 	if v.Total <= 0 || v.Filter.PageSize <= 0 {
 		return 1
@@ -410,8 +415,8 @@ templ UsersTablePartial(vm AdminListVM) {
 				<div class="join">
 					if vm.Filter.Page > 1 {
 						<a
-							href={ templ.SafeURL(fmt.Sprintf("/admin/users?q=%s&category=%s&status=%s&page=%d", vm.Filter.Search, vm.Filter.Category, vm.Filter.Status, vm.Filter.Page-1)) }
-							hx-get={ fmt.Sprintf("/admin/users?q=%s&category=%s&status=%s&page=%d", vm.Filter.Search, vm.Filter.Category, vm.Filter.Status, vm.Filter.Page-1) }
+							href={ templ.SafeURL(vm.PageURL(vm.Filter.Page - 1)) }
+							hx-get={ vm.PageURL(vm.Filter.Page - 1) }
 							hx-target="#users-table"
 							hx-swap="innerHTML"
 							class="join-item btn btn-xs"
@@ -419,8 +424,8 @@ templ UsersTablePartial(vm AdminListVM) {
 					}
 					if vm.Filter.Page < vm.TotalPages() {
 						<a
-							href={ templ.SafeURL(fmt.Sprintf("/admin/users?q=%s&category=%s&status=%s&page=%d", vm.Filter.Search, vm.Filter.Category, vm.Filter.Status, vm.Filter.Page+1)) }
-							hx-get={ fmt.Sprintf("/admin/users?q=%s&category=%s&status=%s&page=%d", vm.Filter.Search, vm.Filter.Category, vm.Filter.Status, vm.Filter.Page+1) }
+							href={ templ.SafeURL(vm.PageURL(vm.Filter.Page + 1)) }
+							hx-get={ vm.PageURL(vm.Filter.Page + 1) }
 							hx-target="#users-table"
 							hx-swap="innerHTML"
 							class="join-item btn btn-xs"
