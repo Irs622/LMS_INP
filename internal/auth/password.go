@@ -20,6 +20,19 @@ const (
 	argonSaltLen          = 16
 	argonKeyLen    uint32 = 32
 	maxConcurrent         = 4 // bounds memory usage (~256 MiB max) on a 4 GB VPS
+
+	// Accepted ranges for parameters decoded from a stored PHC hash. Anything
+	// outside is rejected before Argon2 runs, so a tampered hash row cannot
+	// force a huge allocation (OOM) or CPU burn at login. The bounds leave
+	// generous headroom over the parameters HashPassword itself produces.
+	minArgonMemoryKiB uint32 = 8 * 1024   // 8 MiB
+	maxArgonMemoryKiB uint32 = 128 * 1024 // 128 MiB (2x current)
+	maxArgonTime      uint32 = 5
+	maxArgonThreads   uint32 = 4
+	minArgonSaltLen          = 8
+	maxArgonSaltLen          = 64
+	minArgonKeyLen           = 16
+	maxArgonKeyLen           = 64
 )
 
 // ErrInvalidPasswordHash indicates a malformed stored PHC password hash.
@@ -99,11 +112,13 @@ func decodeArgon2idHash(encoded string) (memory, timeCost uint32, threads uint8,
 	}
 
 	var memVal, timeVal, threadVal uint64
+	seen := map[string]bool{}
 	for _, kv := range strings.Split(parts[3], ",") {
 		pair := strings.SplitN(kv, "=", 2)
-		if len(pair) != 2 {
+		if len(pair) != 2 || seen[pair[0]] {
 			return 0, 0, 0, nil, nil, ErrInvalidPasswordHash
 		}
+		seen[pair[0]] = true
 		v, parseErr := strconv.ParseUint(pair[1], 10, 32)
 		if parseErr != nil {
 			return 0, 0, 0, nil, nil, ErrInvalidPasswordHash
@@ -119,17 +134,19 @@ func decodeArgon2idHash(encoded string) (memory, timeCost uint32, threads uint8,
 			return 0, 0, 0, nil, nil, ErrInvalidPasswordHash
 		}
 	}
-	if memVal == 0 || timeVal == 0 || threadVal == 0 || threadVal > 255 {
+	if memVal < uint64(minArgonMemoryKiB) || memVal > uint64(maxArgonMemoryKiB) ||
+		timeVal == 0 || timeVal > uint64(maxArgonTime) ||
+		threadVal == 0 || threadVal > uint64(maxArgonThreads) {
 		return 0, 0, 0, nil, nil, ErrInvalidPasswordHash
 	}
 
 	salt, err = base64.RawStdEncoding.DecodeString(parts[4])
-	if err != nil || len(salt) == 0 {
+	if err != nil || len(salt) < minArgonSaltLen || len(salt) > maxArgonSaltLen {
 		return 0, 0, 0, nil, nil, ErrInvalidPasswordHash
 	}
 
 	hash, err = base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil || len(hash) == 0 {
+	if err != nil || len(hash) < minArgonKeyLen || len(hash) > maxArgonKeyLen {
 		return 0, 0, 0, nil, nil, ErrInvalidPasswordHash
 	}
 
