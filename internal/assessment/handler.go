@@ -26,15 +26,19 @@ type Handler struct {
 	// autosaveLimiter caps draft autosaves per user+attempt (normal client:
 	// every 15s plus debounced changes, so 120/min is generous).
 	autosaveLimiter *web.RateLimiter
+	// autosaveUserLimiter caps autosaves per user across ALL attempts, so
+	// rotating attempt IDs cannot bypass the per-attempt limiter.
+	autosaveUserLimiter *web.RateLimiter
 }
 
 // NewHandler constructs an assessment Handler.
 func NewHandler(svc *Service, courseSvc *course.Service, moduleSvc *module.Service) *Handler {
 	return &Handler{
-		svc:             svc,
-		courseSvc:       courseSvc,
-		moduleSvc:       moduleSvc,
-		autosaveLimiter: web.NewRateLimiter(120, time.Minute),
+		svc:                 svc,
+		courseSvc:           courseSvc,
+		moduleSvc:           moduleSvc,
+		autosaveLimiter:     web.NewRateLimiter(120, time.Minute),
+		autosaveUserLimiter: web.NewRateLimiter(240, time.Minute),
 	}
 }
 
@@ -464,7 +468,8 @@ func (h *Handler) autosaveAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := fmt.Sprintf("autosave:%d:%d", p.UserID, attemptID)
-	if !h.autosaveLimiter.TryAcquire(key) {
+	userKey := fmt.Sprintf("autosave-user:%d", p.UserID)
+	if !h.autosaveUserLimiter.TryAcquire(userKey) || !h.autosaveLimiter.TryAcquire(key) {
 		w.Header().Set("Retry-After", strconv.Itoa(int(h.autosaveLimiter.RetryAfter(key).Seconds())+1))
 		http.Error(w, "Terlalu banyak autosave; coba lagi sebentar lagi.", http.StatusTooManyRequests)
 		return
@@ -475,7 +480,13 @@ func (h *Handler) autosaveAttempt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.SaveDraftAnswers(r.Context(), p.UserID, attemptID, selected); err != nil {
-		http.Error(w, err.Error(), mapErrorStatus(err))
+		status := mapErrorStatus(err)
+		msg := err.Error()
+		if status >= 500 {
+			slog.Error("autosave failed", "user_id", p.UserID, "attempt_id", attemptID, "error", err)
+			msg = "Gagal menyimpan jawaban. Silakan coba lagi."
+		}
+		http.Error(w, msg, status)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

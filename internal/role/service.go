@@ -134,8 +134,24 @@ func (s *Service) AssignRolesTx(
 	hadSuperAdmin := slices.Contains(currentCodes, web.RoleSuperAdmin)
 	willHaveSuperAdmin := slices.Contains(cleanCodes, web.RoleSuperAdmin)
 
+	// The caller-supplied bool is never trusted as proof: a false value
+	// restricts (early reject), a true value is verified against the
+	// actor's actual active roles inside this transaction.
 	if (hadSuperAdmin || willHaveSuperAdmin) && !actorIsSuperAdmin {
 		return ErrSuperAdminRequired
+	}
+	if hadSuperAdmin || willHaveSuperAdmin {
+		actorCodes, err := loadUserRolesTx(ctx, tx, actorID)
+		if err != nil {
+			return err
+		}
+		var actorActive bool
+		if err := tx.QueryRow(ctx, `SELECT status = 'active' FROM users WHERE id = $1`, actorID).Scan(&actorActive); err != nil {
+			return ErrSuperAdminRequired
+		}
+		if !actorActive || !slices.Contains(actorCodes, web.RoleSuperAdmin) {
+			return ErrSuperAdminRequired
+		}
 	}
 
 	if hadSuperAdmin && !willHaveSuperAdmin {
@@ -176,14 +192,31 @@ func (s *Service) AssignRolesTx(
 		return ErrInvalidRole
 	}
 
+	// Revoking the instructor role must not leave stale course
+	// assignments behind: an ex-instructor kept internal-only course
+	// access and meeting links through course_instructors /
+	// training_schedules.instructor_id. Remove both in the same tx.
+	removedAssignments := int64(0)
+	if slices.Contains(currentCodes, web.RoleInstructor) && !slices.Contains(cleanCodes, web.RoleInstructor) {
+		tag, err := tx.Exec(ctx, `DELETE FROM course_instructors WHERE user_id = $1`, targetUserID)
+		if err != nil {
+			return fmt.Errorf("clear stale course instructor assignments: %w", err)
+		}
+		removedAssignments = tag.RowsAffected()
+		if _, err := tx.Exec(ctx, `UPDATE training_schedules SET instructor_id = NULL, updated_at = NOW() WHERE instructor_id = $1`, targetUserID); err != nil {
+			return fmt.Errorf("clear stale schedule instructor: %w", err)
+		}
+	}
+
 	if err := audit.Write(ctx, tx, audit.Entry{
 		ActorUserID: &actorID,
 		Action:      "role.assigned",
 		EntityType:  "user",
 		EntityID:    &targetUserID,
 		Metadata: map[string]any{
-			"previous_roles": currentCodes,
-			"new_roles":      cleanCodes,
+			"previous_roles":             currentCodes,
+			"new_roles":                  cleanCodes,
+			"removed_course_assignments": removedAssignments,
 		},
 		IPAddress: ip,
 	}); err != nil {

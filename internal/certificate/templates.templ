@@ -492,7 +492,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 	}
 }
 
-templ MyCertificatesPage(items []Certificate) {
+templ MyCertificatesPage(items []Certificate, flash string) {
 	@web.BaseLayout("Sertifikat Saya") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -502,6 +502,10 @@ templ MyCertificatesPage(items []Certificate) {
 				</div>
 				<a href="/my-courses" class="btn btn-outline min-h-[44px]">Kursus Saya</a>
 			</section>
+
+			if flash != "" {
+				<div class="alert alert-success text-sm break-all" role="status">{ flash }</div>
+			}
 
 			if len(items) == 0 {
 				<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
@@ -528,6 +532,12 @@ templ MyCertificatesPage(items []Certificate) {
 							}
 							<div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-inp-border mt-auto">
 								<a href={ templ.SafeURL("/verify?number=" + c.CertificateNumber) } class="btn btn-outline btn-xs min-h-[44px]">Halaman Verifikasi</a>
+							if c.Status == "active" {
+								<form method="post" action={ templ.SafeURL(fmt.Sprintf("/certificates/%d/regenerate-token", c.ID)) } hx-boost="true" hx-confirm="Buat tautan verifikasi baru? Tautan lama tidak akan berlaku lagi.">
+									<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+									<button type="submit" class="btn btn-outline btn-xs min-h-[44px]">Tautan Verifikasi Baru</button>
+								</form>
+							}
 								if c.Status == "active" {
 									if c.PDFStatus == "generated" || c.PDFStatus == "pending" {
 										<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", c.ID)) } class="btn btn-primary btn-xs min-h-[44px]">Unduh PDF</a>

@@ -121,6 +121,17 @@ func TestSafeVideoEmbedURLAndSafeURL(t *testing.T) {
 	if got := SafeVideoEmbedURL("https://vimeo.com/987654"); got != "https://player.vimeo.com/video/987654" {
 		t.Fatalf("unexpected vimeo embed: %q", got)
 	}
+	for _, bad := range []string{
+		"https://www.youtube.com/watch?v=abc123?autoplay=1",
+		"https://youtu.be/abc%2f..%2fsecret",
+		"https://www.youtube.com/embed/abc123/extra",
+		"https://vimeo.com/123abc",
+		"https://vimeo.com/../../etc",
+	} {
+		if got := SafeVideoEmbedURL(bad); got != "" {
+			t.Errorf("SafeVideoEmbedURL(%q) = %q, want rejected", bad, got)
+		}
+	}
 	if got := SafeVideoEmbedURL("javascript:alert(1)"); got != "" {
 		t.Fatalf("expected javascript: URL to be rejected, got %q", got)
 	}

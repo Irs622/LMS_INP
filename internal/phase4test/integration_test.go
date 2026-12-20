@@ -331,8 +331,10 @@ func TestPhase4_CatalogVisibilityAndThumbnail(t *testing.T) {
 		t.Fatalf("expected public course -> 200, got %d", stPubAll)
 	}
 	_, stPubIntAnon, _ := getWithCSRF(t, anonClient, env.server.URL+"/courses/"+pubIntSlug)
-	if stPubIntAnon != http.StatusForbidden {
-		t.Fatalf("expected internal_only course for anon -> 403, got %d", stPubIntAnon)
+	// Forbidden internal_only slugs answer 404 (same as unknown slug) so
+	// anonymous visitors cannot probe which slugs exist.
+	if stPubIntAnon != http.StatusNotFound {
+		t.Fatalf("expected internal_only course for anon -> 404, got %d", stPubIntAnon)
 	}
 
 	// Serve thumbnail check

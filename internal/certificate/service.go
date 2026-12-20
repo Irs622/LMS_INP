@@ -71,6 +71,11 @@ type IssueResult struct {
 	CertificateID int64
 	Outcome       IssueOutcome
 	PDFError      error
+	// VerificationToken is the raw token, set ONLY when this call newly
+	// issued the certificate. Only its hash is stored, so this is the
+	// one moment it can be shown; owners can later regenerate it from
+	// /my-certificates (RegenerateVerificationToken).
+	VerificationToken string
 }
 
 const (
@@ -195,7 +200,7 @@ func pdfIssuedDate(t time.Time, loc *time.Location) time.Time {
 // An existing certificate is returned as-is: a revoked one is never
 // resurrected by course completion either.
 func (s *Service) IssueOnCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64) (int64, bool, error) {
-	certID, isNew, _, err := s.issueTx(ctx, tx, enrollmentID, nil, "")
+	certID, isNew, _, _, err := s.issueTx(ctx, tx, enrollmentID, nil, "")
 	return certID, isNew, err
 }
 
@@ -211,6 +216,7 @@ func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, 
 		certID     int64
 		isNew      bool
 		certStatus string
+		token      string
 	)
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
@@ -228,7 +234,7 @@ func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, 
 		}
 
 		var issueErr error
-		certID, isNew, certStatus, issueErr = s.issueTx(ctx, tx, enrollmentID, &actorID, ip)
+		certID, isNew, certStatus, token, issueErr = s.issueTx(ctx, tx, enrollmentID, &actorID, ip)
 		return issueErr
 	})
 	if err != nil {
@@ -240,7 +246,7 @@ func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, 
 	if !isNew {
 		return IssueResult{CertificateID: certID, Outcome: IssueOutcomeAlreadyActive}, nil
 	}
-	result := IssueResult{CertificateID: certID, Outcome: IssueOutcomeIssued}
+	result := IssueResult{CertificateID: certID, Outcome: IssueOutcomeIssued, VerificationToken: token}
 	if renderErr := s.RenderPDF(ctx, certID); renderErr != nil {
 		// The certificate is issued; only its PDF failed. Report it
 		// instead of swallowing it — the retry schedule recorded by
@@ -258,15 +264,15 @@ func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, 
 // revoke cannot change the reported status mid-transaction; lock order is
 // enrollment (held by callers) before certificate, matching Revoke which
 // only ever locks the certificate.
-func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, issuedBy *int64, ip string) (int64, bool, string, error) {
+func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, issuedBy *int64, ip string) (int64, bool, string, string, error) {
 	var (
 		existingID     int64
 		existingStatus string
 	)
 	if err := tx.QueryRow(ctx, `SELECT id, status FROM certificates WHERE enrollment_id = $1 FOR UPDATE`, enrollmentID).Scan(&existingID, &existingStatus); err == nil {
-		return existingID, false, existingStatus, nil
+		return existingID, false, existingStatus, "", nil
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, "", fmt.Errorf("check existing certificate: %w", err)
+		return 0, false, "", "", fmt.Errorf("check existing certificate: %w", err)
 	}
 
 	var (
@@ -285,12 +291,12 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 	`
 	if err := tx.QueryRow(ctx, infoQ, enrollmentID).Scan(&userID, &enrollStatus, &recipientName, &recipientOrg, &courseTitle); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, false, "", ErrNotFound
+			return 0, false, "", "", ErrNotFound
 		}
-		return 0, false, "", fmt.Errorf("load certificate snapshot source: %w", err)
+		return 0, false, "", "", fmt.Errorf("load certificate snapshot source: %w", err)
 	}
 	if enrollStatus != "completed" {
-		return 0, false, "", ErrEnrollmentNotCompleted
+		return 0, false, "", "", ErrEnrollmentNotCompleted
 	}
 
 	prefix := loadSettingTx(ctx, tx, "certificate_number_prefix", "INP/CERT")
@@ -298,7 +304,6 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 	sigTitle := loadSettingTx(ctx, tx, "certificate_signatory_title", "Direktur")
 
 	year := time.Now().In(s.Location()).Year()
-	var seq int
 	const seqQ = `
 		INSERT INTO certificate_sequences (year, last_number, updated_at)
 		VALUES ($1, 1, NOW())
@@ -307,41 +312,58 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 		      updated_at = NOW()
 		RETURNING last_number
 	`
-	if err := tx.QueryRow(ctx, seqQ, year).Scan(&seq); err != nil {
-		return 0, false, "", fmt.Errorf("increment certificate sequence: %w", err)
-	}
-
-	certNum := FormatCertificateNumber(prefix, year, seq)
-	token, err := generateVerificationToken()
-	if err != nil {
-		return 0, false, "", err
-	}
-
+	// Certificate-number collisions (prefix changed, sequence reset by
+	// hand, restored data) must never block course completion: ON
+	// CONFLICT DO NOTHING without a target absorbs ANY unique violation
+	// (enrollment, number, token hash) without aborting the transaction,
+	// and we retry with the next sequence number. Only a genuine
+	// existing certificate for this enrollment stops the loop.
 	var certID int64
-	const insQ = `
-		INSERT INTO certificates (
-			enrollment_id, certificate_number, verification_token_hash,
-			recipient_name_snapshot, recipient_org_snapshot, course_title_snapshot,
-			signatory_name_snapshot, signatory_title_snapshot,
-			status, pdf_status, issued_by
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', 'pending', $9)
-		ON CONFLICT (enrollment_id) DO NOTHING
-		RETURNING id
-	`
-	err = tx.QueryRow(ctx, insQ,
-		enrollmentID, certNum, HashVerificationToken(token),
-		recipientName, recipientOrg, courseTitle,
-		sigName, sigTitle, issuedBy,
-	).Scan(&certID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		if err2 := tx.QueryRow(ctx, `SELECT id, status FROM certificates WHERE enrollment_id = $1 FOR UPDATE`, enrollmentID).Scan(&existingID, &existingStatus); err2 != nil {
-			return 0, false, "", fmt.Errorf("reload certificate after conflict: %w", err2)
+	var certNum, token string
+	for attempt := 0; attempt < 100; attempt++ {
+		var seq int
+		if err := tx.QueryRow(ctx, seqQ, year).Scan(&seq); err != nil {
+			return 0, false, "", "", fmt.Errorf("increment certificate sequence: %w", err)
 		}
-		return existingID, false, existingStatus, nil
+		certNum = FormatCertificateNumber(prefix, year, seq)
+		var err error
+		token, err = generateVerificationToken()
+		if err != nil {
+			return 0, false, "", "", err
+		}
+		const insQ = `
+			INSERT INTO certificates (
+				enrollment_id, certificate_number, verification_token_hash,
+				recipient_name_snapshot, recipient_org_snapshot, course_title_snapshot,
+				signatory_name_snapshot, signatory_title_snapshot,
+				status, pdf_status, issued_by
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', 'pending', $9)
+			ON CONFLICT DO NOTHING
+			RETURNING id
+		`
+		err = tx.QueryRow(ctx, insQ,
+			enrollmentID, certNum, HashVerificationToken(token),
+			recipientName, recipientOrg, courseTitle,
+			sigName, sigTitle, issuedBy,
+		).Scan(&certID)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return 0, false, "", "", fmt.Errorf("insert certificate: %w", err)
+		}
+		// Conflict: either this enrollment already has a certificate
+		// (concurrent issuance) or the number/token collided.
+		if err2 := tx.QueryRow(ctx, `SELECT id, status FROM certificates WHERE enrollment_id = $1 FOR UPDATE`, enrollmentID).Scan(&existingID, &existingStatus); err2 == nil {
+			return existingID, false, existingStatus, "", nil
+		} else if !errors.Is(err2, pgx.ErrNoRows) {
+			return 0, false, "", "", fmt.Errorf("reload certificate after conflict: %w", err2)
+		}
+		certID = 0
 	}
-	if err != nil {
-		return 0, false, "", fmt.Errorf("insert certificate: %w", err)
+	if certID == 0 {
+		return 0, false, "", "", fmt.Errorf("insert certificate: certificate number kept colliding after retries")
 	}
 
 	actorPtr := issuedBy
@@ -356,10 +378,60 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 		Metadata:    map[string]any{"enrollment_id": enrollmentID, "certificate_number": certNum},
 		IPAddress:   ip,
 	}); err != nil {
-		return 0, false, "", err
+		return 0, false, "", "", err
 	}
 
-	return certID, true, "active", nil
+	return certID, true, "active", token, nil
+}
+
+// RegenerateVerificationToken replaces the verification token of an active
+// certificate and returns the raw token exactly once (only its hash is
+// stored). The owner or an admin may regenerate; the previous link stops
+// working immediately. This is how an owner learns a usable verification
+// link for a certificate issued automatically on completion, where nobody
+// ever saw the original token.
+func (s *Service) RegenerateVerificationToken(ctx context.Context, actorID, certID int64, ip string) (string, error) {
+	token, err := generateVerificationToken()
+	if err != nil {
+		return "", err
+	}
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var ownerID int64
+		var status string
+		if err := tx.QueryRow(ctx, `
+			SELECT e.user_id, cert.status FROM certificates cert
+			JOIN enrollments e ON e.id = cert.enrollment_id
+			WHERE cert.id = $1 FOR UPDATE OF cert
+		`, certID).Scan(&ownerID, &status); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock certificate for token regeneration: %w", err)
+		}
+		if status != "active" {
+			return ErrAlreadyRevoked
+		}
+		if ownerID != actorID {
+			if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE certificates SET verification_token_hash = $1 WHERE id = $2`,
+			HashVerificationToken(token), certID); err != nil {
+			return fmt.Errorf("regenerate verification token: %w", err)
+		}
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "certificate.verification_token_regenerated",
+			EntityType:  "certificate",
+			EntityID:    &certID,
+			IPAddress:   ip,
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
 }
 
 // pdfClaim is a won render lease: the snapshot fields to render plus the
@@ -695,7 +767,7 @@ func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip,
 	}
 	// Re-authentication is mandatory at the service boundary: a hijacked
 	// admin session alone must not revoke certificates, whoever calls.
-	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword); err != nil {
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
 		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; sertifikat tidak dicabut", ErrValidation)
 	}
 
@@ -806,7 +878,8 @@ func (s *Service) GetByNumberAndRecipient(ctx context.Context, number, recipient
 		FROM certificates cert
 		JOIN enrollments e ON e.id = cert.enrollment_id
 		WHERE cert.certificate_number = $1
-		  AND LOWER(BTRIM(cert.recipient_name_snapshot)) = LOWER($2)
+		  AND LOWER(REGEXP_REPLACE(BTRIM(cert.recipient_name_snapshot), '\s+', ' ', 'g'))
+		      = LOWER(REGEXP_REPLACE(BTRIM($2), '\s+', ' ', 'g'))
 	`
 	var c Certificate
 	err := s.pool.QueryRow(ctx, q, number, recipientName).Scan(

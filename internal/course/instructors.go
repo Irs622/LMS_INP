@@ -16,6 +16,8 @@ func (s *Service) ListInstructors(ctx context.Context, courseID int64) ([]Instru
 		SELECT u.id, u.full_name, u.email
 		FROM course_instructors ci
 		JOIN users u ON u.id = ci.user_id
+		JOIN user_roles ur ON ur.user_id = ci.user_id
+		JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 		WHERE ci.course_id = $1
 		ORDER BY u.full_name ASC
 	`
@@ -150,10 +152,19 @@ func (s *Service) RemoveInstructor(ctx context.Context, actorID, courseID, userI
 	})
 }
 
-// IsInstructorAssigned reports whether userID is assigned to courseID.
+// IsInstructorAssigned reports whether userID is an active instructor
+// (role still held) assigned to courseID. A stale assignment row left by
+// a revoked instructor role grants nothing.
 func (s *Service) IsInstructorAssigned(ctx context.Context, courseID, userID int64) (bool, error) {
 	var assigned bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, userID).Scan(&assigned)
+	err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM course_instructors ci
+			JOIN users u ON u.id = ci.user_id AND u.status = 'active'
+			JOIN user_roles ur ON ur.user_id = ci.user_id
+			JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
+			WHERE ci.course_id = $1 AND ci.user_id = $2
+		)`, courseID, userID).Scan(&assigned)
 	if err != nil {
 		return false, fmt.Errorf("check instructor assignment: %w", err)
 	}
@@ -207,6 +218,8 @@ func (s *Service) ListAssignedCourses(ctx context.Context, instructorID int64) (
 		       c.min_assessment_score::float8, c.require_attendance, c.created_at, c.updated_at
 		FROM courses c
 		JOIN course_instructors ci ON ci.course_id = c.id
+		JOIN user_roles ur ON ur.user_id = ci.user_id
+		JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 		WHERE ci.user_id = $1
 		ORDER BY c.updated_at DESC, c.id DESC
 	`

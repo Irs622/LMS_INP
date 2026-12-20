@@ -500,6 +500,24 @@ func (s *Service) UploadMaterialStream(ctx context.Context, actorID, lessonID in
 		return 0, err
 	}
 
+	// Authorize for THIS lesson's course before spooling up to 50 MiB to
+	// a temp file; the in-transaction recheck below still closes the
+	// race with instructor removal.
+	var courseID int64
+	if err := s.pool.QueryRow(ctx, `
+		SELECT cm.course_id FROM lessons l
+		JOIN course_modules cm ON cm.id = l.module_id
+		WHERE l.id = $1
+	`, lessonID).Scan(&courseID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrNotFound
+		}
+		return 0, fmt.Errorf("lookup lesson course for upload: %w", err)
+	}
+	if err := ensureCanManagePool(ctx, s.pool, actorID, courseID); err != nil {
+		return 0, err
+	}
+
 	tmp, err := os.CreateTemp("", "inpartner-upload-*")
 	if err != nil {
 		return 0, fmt.Errorf("spool upload: %w", err)
@@ -778,7 +796,33 @@ func ValidateSafeURL(raw string) error {
 	return nil
 }
 
+func validYouTubeID(id string) bool {
+	if len(id) < 6 || len(id) > 20 {
+		return false
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func validVimeoID(id string) bool {
+	if id == "" || len(id) > 15 {
+		return false
+	}
+	for _, c := range id {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // SafeVideoEmbedURL converts YouTube or Vimeo URLs to privacy-preserving embed URLs, returning "" if unrecognized.
+// IDs are charset-validated so a crafted URL cannot smuggle path/query
+// fragments into the embed src.
 func SafeVideoEmbedURL(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -792,36 +836,36 @@ func SafeVideoEmbedURL(raw string) string {
 	switch host {
 	case "youtu.be":
 		id := strings.Trim(u.Path, "/")
-		if id != "" && !strings.Contains(id, "/") {
+		if validYouTubeID(id) {
 			return "https://www.youtube-nocookie.com/embed/" + id
 		}
 	case "www.youtube.com", "youtube.com", "m.youtube.com":
 		if u.Path == "/watch" {
-			if vid := u.Query().Get("v"); vid != "" {
+			if vid := u.Query().Get("v"); validYouTubeID(vid) {
 				return "https://www.youtube-nocookie.com/embed/" + vid
 			}
 		}
 		if strings.HasPrefix(u.Path, "/embed/") {
 			id := strings.TrimPrefix(u.Path, "/embed/")
-			if id != "" && !strings.Contains(id, "/") {
+			if validYouTubeID(id) {
 				return "https://www.youtube-nocookie.com/embed/" + id
 			}
 		}
 	case "www.youtube-nocookie.com", "youtube-nocookie.com":
 		if strings.HasPrefix(u.Path, "/embed/") {
 			id := strings.TrimPrefix(u.Path, "/embed/")
-			if id != "" && !strings.Contains(id, "/") {
+			if validYouTubeID(id) {
 				return "https://www.youtube-nocookie.com/embed/" + id
 			}
 		}
 	case "vimeo.com", "www.vimeo.com":
 		id := strings.Trim(u.Path, "/")
-		if id != "" && !strings.Contains(id, "/") {
+		if validVimeoID(id) {
 			return "https://player.vimeo.com/video/" + id
 		}
 	case "player.vimeo.com":
-		if strings.HasPrefix(u.Path, "/video/") {
-			return "https://player.vimeo.com" + u.Path
+		if id := strings.TrimPrefix(u.Path, "/video/"); validVimeoID(id) {
+			return "https://player.vimeo.com/video/" + id
 		}
 	}
 	return ""
@@ -904,7 +948,19 @@ func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
 // admin, or an active instructor still assigned to the course. There is
 // no trusted-internal-caller bypass: a service mutation with an actorID
 // that could not pass the handler check fails here too.
+type manageQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func ensureCanManagePool(ctx context.Context, q manageQuerier, actorID, courseID int64) error {
+	return ensureCanManage(ctx, q, actorID, courseID)
+}
+
 func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
+	return ensureCanManage(ctx, tx, actorID, courseID)
+}
+
+func ensureCanManage(ctx context.Context, tx manageQuerier, actorID, courseID int64) error {
 	var isActive, isAdmin, isInstructor, assigned bool
 	err := tx.QueryRow(ctx, `
 		SELECT

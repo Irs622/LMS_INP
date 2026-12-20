@@ -1,6 +1,9 @@
 package web
 
 import (
+	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -188,4 +191,44 @@ func (l *LoginRateLimiter) pruneLocked(key string, now time.Time) []time.Time {
 	}
 	l.attempts[key] = kept
 	return kept
+}
+
+// PublicRateLimitMiddleware bounds general web traffic per IP so public
+// pages, the catalog, and session resolution cannot be hammered without
+// limit. Authenticated traffic gets a higher ceiling (HTMX partials);
+// anonymous traffic — landing, catalog, login, verify — a lower one.
+// Mutating routes keep their own stricter limiters (login, registration,
+// autosave, re-auth); this is the floor, not the ceiling, for those.
+// Static assets and /healthz are mounted outside this middleware.
+func PublicRateLimitMiddleware() func(http.Handler) http.Handler {
+	anon := NewRateLimiter(240, time.Minute)
+	authed := NewRateLimiter(600, time.Minute)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				next.ServeHTTP(w, r)
+				return
+			}
+			limiter := anon
+			key := "pub:" + ClientIP(r)
+			// Session cookie presence (not validity) selects the higher
+			// bucket; LoadSession runs after this middleware.
+			for _, c := range r.Cookies() {
+				if strings.Contains(c.Name, "session") && c.Value != "" {
+					limiter = authed
+					key = "web:" + ClientIP(r)
+					break
+				}
+			}
+			if !limiter.TryAcquire(key) {
+				w.Header().Set("Retry-After", strconv.Itoa(int(limiter.RetryAfter(key).Seconds())+1))
+				Render(w, r, http.StatusTooManyRequests, ErrorPage(
+					"429: Terlalu Banyak Permintaan",
+					"Terlalu banyak permintaan dari alamat Anda. Silakan tunggu sebentar lalu coba lagi.",
+					"/"))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

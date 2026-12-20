@@ -53,6 +53,8 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 				SELECT STRING_AGG(u.full_name, ', ' ORDER BY u.full_name)
 				FROM course_instructors ci
 				JOIN users u ON u.id = ci.user_id
+				JOIN user_roles ur ON ur.user_id = ci.user_id
+				JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 				WHERE ci.course_id = c.id
 			), '') AS instructors,
 			COALESCE(sched.open_schedules, 0)::int,
@@ -75,7 +77,7 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 			  AND ts.ends_at > NOW()
 		) sched ON TRUE
 		WHERE c.status = 'published'
-		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $3))
+		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci JOIN user_roles ur2 ON ur2.user_id = ci.user_id JOIN roles r2 ON r2.id = ur2.role_id AND r2.code = 'instructor' WHERE ci.course_id = c.id AND ci.user_id = $3))
 		ORDER BY c.updated_at DESC, c.id DESC
 		LIMIT $2
 	`
@@ -202,7 +204,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			SELECT
 				COUNT(*)::int AS total_all,
 				COUNT(*) FILTER (WHERE c.audience = 'all')::int AS total_public,
-				COUNT(*) FILTER (WHERE c.audience = 'internal_only' AND ($1::bool OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5)))::int AS total_internal,
+				COUNT(*) FILTER (WHERE c.audience = 'internal_only' AND ($1::bool OR EXISTS (SELECT 1 FROM course_instructors ci JOIN user_roles ur2 ON ur2.user_id = ci.user_id JOIN roles r2 ON r2.id = ur2.role_id AND r2.code = 'instructor' WHERE ci.course_id = c.id AND ci.user_id = $5)))::int AS total_internal,
 				COUNT(*) FILTER (
 					WHERE $3 = ''
 					   OR ($3 = 'public' AND c.audience = 'all')
@@ -235,7 +237,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				  AND ($3 = '' OR ($3 = 'public' AND c.audience = 'all') OR ($3 = 'internal' AND c.audience = 'internal_only'))
 			) sched ON TRUE
 			WHERE c.status = 'published'
-			  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5))
+			  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci JOIN user_roles ur2 ON ur2.user_id = ci.user_id JOIN roles r2 ON r2.id = ur2.role_id AND r2.code = 'instructor' WHERE ci.course_id = c.id AND ci.user_id = $5))
 			  AND ($2 = '' OR BTRIM(c.code) = $2)
 			  AND (
 				$4 = ''
@@ -246,6 +248,8 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 					SELECT 1
 					FROM course_instructors ci
 					JOIN users u ON u.id = ci.user_id
+					JOIN user_roles ur ON ur.user_id = ci.user_id
+					JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
 				)
 			  )
@@ -310,7 +314,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				  AND ts.ends_at > NOW()
 			) sched ON TRUE
 			WHERE c.status = 'published'
-			  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $7))
+			  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci JOIN user_roles ur2 ON ur2.user_id = ci.user_id JOIN roles r2 ON r2.id = ur2.role_id AND r2.code = 'instructor' WHERE ci.course_id = c.id AND ci.user_id = $7))
 			  AND ($2 = '' OR BTRIM(c.code) = $2)
 			  AND (
 				$3 = ''
@@ -326,6 +330,8 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 					SELECT 1
 					FROM course_instructors ci
 					JOIN users u ON u.id = ci.user_id
+					JOIN user_roles ur ON ur.user_id = ci.user_id
+					JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
 				)
 			  )
@@ -346,6 +352,8 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				SELECT STRING_AGG(u.full_name, ', ' ORDER BY u.full_name)
 				FROM course_instructors ci
 				JOIN users u ON u.id = ci.user_id
+				JOIN user_roles ur ON ur.user_id = ci.user_id
+				JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 				WHERE ci.course_id = p.id
 			), '') AS instructors,
 			p.open_schedules, p.capped_schedules, p.remaining_seats
@@ -471,7 +479,7 @@ func (s *Service) catalogTopics(ctx context.Context, includeInternal bool, viewe
 		FROM courses
 		WHERE status = 'published'
 		  AND BTRIM(code) <> ''
-		  AND ($1::bool OR audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = courses.id AND ci.user_id = $2))
+		  AND ($1::bool OR audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci JOIN user_roles ur2 ON ur2.user_id = ci.user_id JOIN roles r2 ON r2.id = ur2.role_id AND r2.code = 'instructor' WHERE ci.course_id = courses.id AND ci.user_id = $2))
 		ORDER BY BTRIM(code) ASC
 	`
 	rows, err := s.pool.Query(ctx, topicsQ, includeInternal, viewerID)

@@ -276,8 +276,10 @@ func (s *Service) ListForViewer(ctx context.Context, courseID int64, viewer *web
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
 		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count,
 		       ($3::bool
-		        OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = ts.course_id AND ci.user_id = $2)
-		        OR ts.instructor_id = $2) AS privileged,
+		        OR (EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		                    WHERE ur.user_id = $2 AND r.code = 'instructor')
+		            AND (EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = ts.course_id AND ci.user_id = $2)
+		                 OR ts.instructor_id = $2))) AS privileged,
 		       EXISTS (SELECT 1 FROM enrollments en
 		               WHERE en.course_id = ts.course_id AND en.user_id = $2 AND en.status = 'active'
 		                 AND (en.schedule_id IS NULL OR en.schedule_id = ts.id)) AS enrolled_relevant
