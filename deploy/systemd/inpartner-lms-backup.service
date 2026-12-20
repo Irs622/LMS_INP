@@ -1,6 +1,7 @@
 [Unit]
 Description=INPARTNER LMS Encrypted Daily Backup
 After=postgresql.service network-online.target
+OnFailure=inpartner-lms-backup-alert.service
 
 [Service]
 Type=oneshot
@@ -12,6 +13,28 @@ UMask=0077
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
+
+# Sandbox: the backup only reads storage + the passphrase file, writes the
+# local backup dir, and talks to PostgreSQL / the offsite remote / the
+# optional alert webhook. ReadWritePaths must cover BACKUP_LOCAL_DIR
+# (default /var/backups/inpartner-lms); storage is read-only here because
+# restoring is not this unit's job. The "-" prefix keeps the unit startable
+# if an optional path (e.g. rclone config) does not exist yet.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/backups/inpartner-lms
+ReadWritePaths=-/opt/inpartner-lms/.config/rclone
+ReadWritePaths=-/opt/inpartner-lms/.cache/rclone
+ReadOnlyPaths=-/var/lib/inpartner-lms/storage
 
 StandardOutput=journal
 StandardError=journal

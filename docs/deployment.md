@@ -108,7 +108,7 @@ sudo nano /etc/inpartner-lms/env
 Pastikan variabel penting berikut terisi benar:
 - `APP_ENV=production`
 - `APP_BASE_URL=https://lms.inpartner.co.id` (wajib `https://`)
-- `APP_TIMEZONE=Asia/Jakarta` (zona waktu aplikasi untuk jadwal, laporan, dan tanggal sertifikat; default `Asia/Jakarta` bila tidak diisi, nilai tidak valid membuat server menolak boot)
+- `APP_TIMEZONE=Asia/Jakarta` (zona waktu aplikasi untuk jadwal, laporan, dan tanggal sertifikat; default `Asia/Jakarta` bila tidak diisi, nilai tidak valid membuat server menolak boot). **Catatan tertunda:** template `.env.example` dan `deploy/env/production.env.example` **belum** memuat `APP_TIMEZONE` — tambahkan baris ini manual ke `/etc/inpartner-lms/env` sampai kedua template itu diperbarui. `deploy/env/backup.env.example` sudah memuatnya.
 - `DATABASE_URL=postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable`
 - `STORAGE_DIR=/var/lib/inpartner-lms/storage`
 - `TRUSTED_PROXIES=127.0.0.1,::1`
@@ -121,8 +121,10 @@ sudo install -m 0750 -o inpartner -g inpartner /tmp/inpartner-release/{server,mi
 sudo ln -sfn /opt/inpartner-lms/releases/v1.0.0 /opt/inpartner-lms/current
 rm -rf /tmp/inpartner-release
 
-# Jalankan migrasi & seed Super Admin awal (idempoten)
-sudo -u inpartner bash -c 'set -a; source /etc/inpartner-lms/env; set +a; /opt/inpartner-lms/current/migrate up && /opt/inpartner-lms/current/seed'
+# Jalankan migrasi & seed Super Admin awal (idempoten).
+# JANGAN `source` file env sebagai shell code: pakai parser aman env-lib.sh
+# (nilai env diperlakukan sebagai teks literal, tidak pernah dieksekusi).
+sudo -u inpartner bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/env; /opt/inpartner-lms/current/migrate up && /opt/inpartner-lms/current/seed'
 ```
 
 > Setelah login pertama kali sebagai Super Admin, segera ubah kredensial awal sesuai paksaan `must_change_password` dan hapus `SEED_ADMIN_PASSWORD` dari `/etc/inpartner-lms/env`.
@@ -195,15 +197,29 @@ Untuk penyimpanan offsite (contoh Cloudflare R2 / S3-compatible):
 - Isi `OFFSITE_TOOL=rclone` (dengan `rclone config` milik user `inpartner`, misalnya remote `r2`) dan `OFFSITE_REMOTE=r2:inpartner-lms-backups/prod`, **atau**
 - Isi `OFFSITE_TOOL=aws`, `OFFSITE_REMOTE=s3://inpartner-lms-backups/prod`, dan `AWS_ENDPOINT_URL=...` bila non-AWS S3.
 
+**Kebijakan offsite (fail fast, sebelum dump apa pun):**
+- `OFFSITE_TOOL` **wajib dipilih eksplisit** (`rclone`/`aws`/`none`). Template `backup.env.example` sengaja mengosongkannya; kosong/tidak diset = `backup.sh` gagal validasi, bukan diam-diam lokal saja.
+- `OFFSITE_TOOL=none` **ditolak** bila `BACKUP_REQUIRE_OFFSITE=1`/`true` (default template) atau `APP_ENV=production`. Di production backup harus keluar dari host.
+- `rclone`/`aws` tanpa `OFFSITE_REMOTE` juga ditolak sebelum dump.
+- `OFFSITE_TOOL=none` eksplisit hanya untuk backup drill/test lokal yang disengaja (dengan `BACKUP_REQUIRE_OFFSITE=0` dan `APP_ENV` bukan `production`); skrip mencetak peringatan keras.
+
+**Alert kegagalan backup:**
+- Kegagalan di tahap mana pun menulis marker `<BACKUP_LOCAL_DIR>/.last-backup-failed` (timestamp/hostname/stage/exit code, tanpa secret) dan backup sukses berikutnya menghapus marker itu.
+- Bila `ALERT_WEBHOOK_URL` diisi di `backup.env`, `backup.sh` mengirim POST JSON generik (`event`/`service`/`hostname`/`timestamp_utc`/`stage`/`exit_code`, tanpa secret/URL/path kredensial) via `curl`. Kegagalan webhook hanya diperingatkan, tidak menutupi error backup asli.
+- Unit backup punya `OnFailure=inpartner-lms-backup-alert.service`: `backup-alert.sh` log keras ke journal + webhook yang sama, sebagai jaring pengaman untuk kegagalan di luar trap `backup.sh` (OOM, timeout, salah konfigurasi unit).
+
 ### Aktifkan Timer Backup Harian
 
 ```bash
 sudo cp deploy/systemd/inpartner-lms-backup.service /etc/systemd/system/
+sudo cp deploy/systemd/inpartner-lms-backup-alert.service /etc/systemd/system/
 sudo cp deploy/systemd/inpartner-lms-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now inpartner-lms-backup.timer
 sudo systemctl list-timers inpartner-lms-backup.timer
 ```
+
+Unit backup berjalan dengan sandbox systemd (`NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome`, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`): hanya `ReadWritePaths=/var/backups/inpartner-lms` (samakan dengan `BACKUP_LOCAL_DIR` bila diubah) plus config/cache rclone yang bisa ditulis; storage `/var/lib/inpartner-lms/storage` read-only karena restore bukan tugas unit ini. Timer berjalan 02:15 waktu lokal host — samakan timezone VPS dengan `APP_TIMEZONE=Asia/Jakarta`.
 
 Jalankan backup manual pertama untuk verifikasi:
 
@@ -218,8 +234,15 @@ sudo journalctl -u inpartner-lms-backup.service -n 50 --no-pager
 
 Skrip `restore-drill.sh` membuat backup terenkripsi nyata, mendirikan database scratch terisolasi (`inpartner_lms_drill_<timestamp>`), menjalankan `restore.sh`, memverifikasi kecocokan jumlah baris pada seluruh tabel inti (`roles`, `system_settings`, `users`, `courses`, `enrollments`, `assessments`, `certificates`, `audit_logs`) serta jumlah file `STORAGE_DIR`, lalu menghapus database scratch secara otomatis.
 
+Di CI/lingkungan test (`APP_ENV=test`, `BACKUP_REQUIRE_OFFSITE` tidak diset) drill berjalan apa adanya: backup lokal eksplisit `OFFSITE_TOOL=none` dan restore ke database scratch `inpartner_lms_drill_<timestamp>` dengan `--confirm` lama tetap diterima khusus pola scratch itu.
+
+Di **production**, `backup.env` memuat `BACKUP_REQUIRE_OFFSITE=1` sehingga backup lokal drill akan ditolak fail-fast (memang disengaja). Jalankan drill dengan salinan env khusus drill tanpa baris itu — file ini memuat `DATABASE_URL`, jadi `chmod 600` dan hapus setelah selesai:
+
 ```bash
-sudo -u inpartner /opt/inpartner-lms/scripts/restore-drill.sh --env-file /etc/inpartner-lms/backup.env
+sudo install -m 0600 -o inpartner -g inpartner /dev/null /tmp/drill.env
+sudo sh -c 'grep -v "^BACKUP_REQUIRE_OFFSITE=" /etc/inpartner-lms/backup.env > /tmp/drill.env'
+sudo -u inpartner /opt/inpartner-lms/scripts/restore-drill.sh --env-file /tmp/drill.env
+sudo rm -f /tmp/drill.env
 ```
 
 Keluaran yang diharapkan di akhir:
@@ -231,15 +254,30 @@ Untuk restore penuh ke database target saat insiden nyata:
 
 ```bash
 sudo systemctl stop inpartner-lms.service
+# Opsional tapi dianjurkan: validasi dulu tanpa mengubah apa pun
+sudo -u inpartner /opt/inpartner-lms/scripts/restore.sh \
+  --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
+  --passphrase-file /etc/inpartner-lms/backup.key \
+  --database-url "postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable" \
+  --storage-dir /var/lib/inpartner-lms/storage \
+  --confirm-target inpartner_lms --dry-run
+# Restore sungguhan
 sudo -u inpartner /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
   --database-url "postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable" \
   --storage-dir /var/lib/inpartner-lms/storage \
   --migrate-bin /opt/inpartner-lms/current/migrate \
-  --confirm
+  --confirm-target inpartner_lms
 sudo systemctl start inpartner-lms.service
 ```
+
+**Pengaman `restore.sh`:**
+- Target hasil parse (host/port/nama database, **tanpa password**), storage dir, dan arsip dicetak sebelum tindakan destruktif apa pun.
+- Konfirmasi wajib menyebut nama database persis: `--confirm-target <nama_database>`. `--confirm` polos hanya diterima untuk database scratch drill (`*_drill_*`) dan `*_test` (kompatibilitas `restore-drill.sh`/CI); untuk database lain ditolak dengan instruksi flag yang benar.
+- Arsip diverifikasi penuh **sebelum** target disentuh: checksum luar `.sha256` (bila ada), checksum dalam `SHA256SUMS`, `pg_restore --list` untuk `db.dump`, `tar -tzf` untuk `storage.tar.gz`. Arsip berisi storage tanpa `--storage-dir` (dan bukan `--db-only`) ditolak; `--storage-dir` dengan arsip tanpa storage juga ditolak.
+- **Backup pre-restore otomatis:** sebelum `pg_restore`, kondisi target saat ini di-dump (`pg_dump` + tar storage target bila ada, lengkap dengan `SHA256SUMS`) ke `<dir arsip>/pre-restore/<db>-<timestamp>/` (atau `--pre-restore-backup-dir <dir>`). Bila backup pengaman ini gagal, restore **batal** sebelum menimpa apa pun — karena itu database target harus sudah ada (kosong tidak apa-apa). Lokasinya dicetak (`PRE_RESTORE_BACKUP_DIR=...`) dan disebut di setiap pesan error sesudahnya, lengkap dengan perintah undo manual. Hapus manual setelah restore terverifikasi.
+- `--dry-run` memvalidasi arsip, target, konfirmasi, dan rencana tanpa mengubah apa pun (dekripsi hanya ke direktori staging sementara).
 
 ---
 
@@ -253,21 +291,38 @@ sudo /opt/inpartner-lms/scripts/deploy-release.sh v1.0.1 /tmp/inpartner-release
 ```
 
 Skrip `deploy-release.sh` akan otomatis:
-1. Menginstal binary baru ke `/opt/inpartner-lms/releases/v1.0.1/`.
-2. Mengambil snapshot DB pra-deploy (`--db-only`).
-3. Menjalankan `migrate up`.
+1. Mengambil snapshot pra-deploy **penuh** (database + storage, bukan `--db-only`) ke `/var/backups/inpartner-lms/pre-deploy/`. Snapshot tunduk kebijakan offsite yang sama: di production dengan `OFFSITE_TOOL=none` + `BACKUP_REQUIRE_OFFSITE=1`, deploy gagal di tahap ini sebelum apa pun berubah.
+2. Menginstal binary baru ke `/opt/inpartner-lms/releases/v1.0.1/`.
+3. Menjalankan `migrate up` (env dibaca parser aman `env-lib.sh` dengan allowlist; password seed tidak ikut ter-export ke proses migrate).
 4. Mencatat versi sebelumnya ke `/opt/inpartner-lms/.previous_release` dan mengalihkan symlink `current`.
 5. Me-restart `inpartner-lms.service` dan memverifikasi `GET /healthz` mengembalikan `{"status":"ok"}`.
 
+Bila health check gagal, skrip **tidak** melakukan auto-rollback apa pun — terutama skema **tidak** otomatis di-rollback. Pesan error menyebut versi sebelumnya, lokasi snapshot pra-deploy, dan perintah rollback manual yang persis.
+
 ### Rollback Cepat
 
+Rollback **aplikasi** (switch symlink + restart + health check) terpisah jelas dari rollback **skema**. Tanpa `--migrate-down`, skema tidak disentuh sama sekali:
+
 ```bash
-# Kembali ke versi sebelum deploy terakhir:
+# Kembali ke versi sebelum deploy terakhir (aplikasi saja):
 sudo /opt/inpartner-lms/scripts/rollback.sh
 
-# Atau tentukan versi eksplisit, dengan opsi --migrate-down bila skema perlu dikembalikan 1 langkah:
-sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down
+# Atau tentukan versi eksplisit (aplikasi saja):
+sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0
 ```
+
+Rollback skema 1 langkah (`--migrate-down`) hanya bila memang perlu, dan ditolak sebelum apa pun berubah kecuali **ketiganya** terpenuhi:
+
+```bash
+sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down \
+  --confirm-schema-rollback v1.0.0 \
+  --backup-file /var/backups/inpartner-lms/pre-deploy/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc
+```
+
+- `--confirm-schema-rollback <target_version>` harus cocok persis dengan versi tujuan rollback.
+- `--backup-file <path>` harus file backup yang ada dan tidak kosong; sidecar `.sha256` di sebelahnya diverifikasi bila ada, dan **wajib ada** bila `APP_ENV=production`.
+- Peringatan destruktif selalu dicetak: down migration bisa menghapus data (down `00001` menghapus 23 tabel).
+- Di sisi Go, `migrate down` di production ditolak sebelum konek database kecuali env `ALLOW_PRODUCTION_MIGRATE_DOWN=I_UNDERSTAND_SCHEMA_ROLLBACK` diset persis. `rollback.sh` menyetelnya hanya setelah konfirmasi + backup terverifikasi di atas; menjalankan `migrate down` langsung di production tanpa token itu akan ditolak.
 
 ---
 
@@ -276,7 +331,9 @@ sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down
 - [ ] `APP_ENV=production` dan `APP_BASE_URL=https://...` aktif di `/etc/inpartner-lms/env` (`chmod 640`).
 - [ ] Kredensial awal Super Admin telah diganti dan `SEED_ADMIN_PASSWORD` dihapus dari `/etc/inpartner-lms/env`.
 - [ ] HTTPS aktif dengan sertifikat Let's Encrypt valid dan auto-renew (`sudo certbot renew --dry-run` sukses).
-- [ ] `inpartner-lms-backup.timer` aktif dan upload offsite (`rclone`/`aws`) berhasil diverifikasi.
+- [ ] `inpartner-lms-backup.timer` aktif dan upload offsite (`rclone`/`aws`) berhasil diverifikasi; `OFFSITE_TOOL` terisi eksplisit dan `BACKUP_REQUIRE_OFFSITE=1` di `backup.env`.
+- [ ] `inpartner-lms-backup-alert.service` terpasang (OnFailure) dan `ALERT_WEBHOOK_URL` terisi atau keputusan journal-only disadari.
+- [ ] `APP_TIMEZONE=Asia/Jakarta` ada di `/etc/inpartner-lms/env` (template `.env.example`/`production.env.example` belum memuatnya — tertunda).
 - [ ] Kunci `/etc/inpartner-lms/backup.key` tersimpan cadangannya di luar VPS.
 - [ ] `restore-drill.sh` berhasil dijalankan dan menunjukkan `[PASS]`.
 
@@ -294,3 +351,11 @@ sudo journalctl -u inpartner-lms-backup -n 50 --no-pager
 df -h /var/lib/inpartner-lms /var/backups/inpartner-lms
 free -h
 ```
+
+---
+
+## 10. Parser Env Aman & Pengaman Operasi
+
+Semua skrip operasi (`backup.sh`, `deploy-release.sh`, `rollback.sh`, `backup-alert.sh`) membaca file env lewat `deploy/scripts/env-lib.sh` (`load_env_file <file> [VAR...]`), **bukan** `source`. Isi file tidak pernah dieksekusi: nilai mengandung spasi/`$`/backtick/`;`/`$(...)` diperlakukan sebagai teks literal, baris malformed ditolak dengan nomor baris, dan dengan daftar `VAR` hanya variabel allowlist itu yang di-export (tanpa daftar, hanya variabel yang dikenal proyek — termasuk `APP_TIMEZONE` — yang di-export; `PATH=`/`LD_PRELOAD=` liar di file env tidak bisa membajak skrip). Instal semua `deploy/scripts/*.sh` bersama-sama agar `env-lib.sh` selalu ada di sebelah skrip pemanggilnya. `EnvironmentFile=` systemd tetap dipakai unit — itu diparse systemd, bukan shell, dan tidak berubah.
+
+Ringkasan pengaman: konfirmasi target restore persis + backup pre-restore otomatis + `--dry-run` (§7), syarat bertiga rollback skema + guard Go `migrate down` production (§8), offsite wajib production + alert webhook/marker (§6). Test mandiri tanpa root/network/database: `bash deploy/scripts/ops_guard_test.sh` (stub `pg_dump`/`pg_restore`/`psql`/`openssl`/`curl`/`systemctl`).

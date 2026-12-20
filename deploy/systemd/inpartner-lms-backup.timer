@@ -2,6 +2,8 @@
 Description=Run INPARTNER LMS daily encrypted backup
 
 [Timer]
+# 02:15 host-local time. Keep the VPS timezone aligned with APP_TIMEZONE
+# (Asia/Jakarta) so "daily 02:15" means the same thing to operators and app.
 OnCalendar=*-*-* 02:15:00
 RandomizedDelaySec=10m
 Persistent=true

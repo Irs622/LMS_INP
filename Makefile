@@ -43,6 +43,7 @@ build-linux: templ assets
 
 verify-scripts:
 	bash -n deploy/scripts/*.sh
+	bash deploy/scripts/ops_guard_test.sh
 
 restore-drill:
 	./deploy/scripts/restore-drill.sh

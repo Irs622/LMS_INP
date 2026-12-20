@@ -1,0 +1,30 @@
+[Unit]
+Description=INPARTNER LMS Backup Failure Alert
+# Triggered via OnFailure= from inpartner-lms-backup.service; not enabled
+# directly and deliberately has no OnFailure of its own (no alert loops).
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=inpartner
+Group=inpartner
+EnvironmentFile=-/etc/inpartner-lms/backup.env
+ExecStart=/opt/inpartner-lms/scripts/backup-alert.sh
+UMask=0077
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadOnlyPaths=-/var/backups/inpartner-lms
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=inpartner-lms-backup-alert

@@ -17,11 +17,27 @@ func main() {
 		os.Exit(2)
 	}
 	direction := os.Args[1]
+	switch direction {
+	case "up", "down", "status":
+	default:
+		fmt.Fprintln(os.Stderr, "usage: migrate <up|down|status>")
+		os.Exit(2)
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("failed to load configuration", "error", err)
 		os.Exit(1)
+	}
+
+	// Schema rollback guard: refuse production down migrations before
+	// connecting, unless the explicit override token is present.
+	// rollback.sh sets it only after exact confirmation + verified backup.
+	if direction == "down" {
+		if err := database.CheckMigrateDown(cfg.AppEnv, os.Getenv(database.AllowProductionMigrateDownEnv)); err != nil {
+			slog.Error("migrate down refused", "error", err)
+			os.Exit(1)
+		}
 	}
 
 	logger := cfg.NewLogger()
