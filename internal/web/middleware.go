@@ -182,6 +182,10 @@ func Render(w http.ResponseWriter, r *http.Request, status int, c templ.Componen
 		http.Error(w, "500: Kesalahan Sistem", http.StatusInternalServerError)
 		return
 	}
+	// The same URL renders a fragment for HTMX and a full page for
+	// plain/history-restore requests; caches must key on both headers.
+	w.Header().Add("Vary", "HX-Request")
+	w.Header().Add("Vary", "HX-History-Restore-Request")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if _, err := buf.WriteTo(w); err != nil {

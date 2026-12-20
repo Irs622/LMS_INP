@@ -3,13 +3,10 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/netip"
 	"time"
-
-	webassets "inpartner-lms/web"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -142,12 +139,12 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Use(middleware.Recoverer)
 	r.Use(SecurityHeaders(deps.IsProduction))
 	r.Use(RequestTimeout(30*time.Second, 5*time.Minute))
+	r.Use(GzipMiddleware)
 
-	staticSub, err := fs.Sub(webassets.StaticFS, "static")
-	if err != nil {
-		panic("embed static subfs: " + err.Error())
-	}
-	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
+	// Embedded assets are preloaded (and text assets pre-gzipped) in
+	// assets.go; the handler serves ETag/Last-Modified validators and
+	// immutable caching for content-hashed (?v=) URLs.
+	r.Handle("/static/*", StaticHandler())
 	r.Get("/healthz", handleHealthz(deps.DB, deps.Version))
 	r.Head("/healthz", handleHealthz(deps.DB, deps.Version))
 

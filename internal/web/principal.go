@@ -185,9 +185,20 @@ func ClientIP(r *http.Request) string {
 	return strings.TrimSpace(r.RemoteAddr)
 }
 
-// IsHTMX reports whether the request originated from HTMX.
+// IsHistoryRestore reports whether HTMX is restoring a history entry
+// whose cached snapshot missed. HTMX then swaps the response into the
+// whole body, so handlers must answer with the full page, never a
+// partial fragment.
+func IsHistoryRestore(r *http.Request) bool {
+	return strings.EqualFold(r.Header.Get("HX-History-Restore-Request"), "true")
+}
+
+// IsHTMX reports whether the request originated from HTMX and expects a
+// partial fragment. History-restore requests also carry HX-Request but
+// need the full page (see IsHistoryRestore), so they report false here:
+// every partial handler then falls through to its full-page render.
 func IsHTMX(r *http.Request) bool {
-	return strings.EqualFold(r.Header.Get("HX-Request"), "true")
+	return strings.EqualFold(r.Header.Get("HX-Request"), "true") && !IsHistoryRestore(r)
 }
 
 // Redirect issues an HTMX client redirect when HX-Request is present, or HTTP 303 See Other otherwise.
