@@ -410,14 +410,14 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 }
 
 // ResetPasswordByAdmin sets a temporary password, forces change on next login, and revokes active sessions.
-func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actorIsSuperAdmin bool, targetID int64, tempPassword, ip string, actorPassword ...string) error {
-	if len(actorPassword) > 0 {
-		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword[0]); err != nil {
-			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; reset tidak dilakukan", ErrValidation)
-		}
-	}
+func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actorIsSuperAdmin bool, targetID int64, tempPassword, ip, actorPassword string) error {
 	if len(tempPassword) < 8 {
 		return fmt.Errorf("%w: kata sandi sementara minimal 8 karakter", ErrValidation)
+	}
+	// Re-authentication is mandatory at the service boundary: a hijacked
+	// admin session alone must not reset other accounts' passwords.
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword); err != nil {
+		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; reset tidak dilakukan", ErrValidation)
 	}
 
 	target, err := s.GetByID(ctx, targetID)

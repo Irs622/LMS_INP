@@ -29,6 +29,7 @@ var (
 	ErrInstructorConflict = errors.New("instruktur yang ditugaskan pada kursus ini tidak dapat mendaftar sebagai peserta tanpa role Peserta")
 	ErrAlreadyCompleted   = errors.New("status enrollment yang sudah selesai tidak dapat diubah")
 	ErrValidation         = errors.New("data enrollment tidak valid")
+	ErrForbidden          = errors.New("Anda tidak memiliki izin untuk mengubah status enrollment ini")
 )
 
 // EnrollmentRow represents an enrollment joined with user, course, and optional schedule details.
@@ -313,6 +314,9 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
+		}
 		// Read the enrollment identity first so reactivation validation can
 		// take locks in the same order as Enroll (user, then schedule)
 		// before locking the enrollment row itself.
@@ -557,4 +561,27 @@ func scanEnrollmentRows(rows pgx.Rows) ([]EnrollmentRow, error) {
 		items = append(items, r)
 	}
 	return items, rows.Err()
+}
+
+// ensureAdminTx enforces the admin-only rule for enrollment status
+// changes inside the mutation transaction, for every actor (the route
+// guard alone is not the authorization boundary).
+func ensureAdminTx(ctx context.Context, tx pgx.Tx, actorID int64) error {
+	var ok bool
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM users u
+			JOIN user_roles ur ON ur.user_id = u.id
+			JOIN roles r ON r.id = ur.role_id
+			WHERE u.id = $1 AND u.status = 'active'
+			  AND r.code IN ('super_admin', 'learning_admin')
+		)
+	`, actorID).Scan(&ok)
+	if err != nil {
+		return fmt.Errorf("recheck admin rights: %w", err)
+	}
+	if !ok {
+		return ErrForbidden
+	}
+	return nil
 }

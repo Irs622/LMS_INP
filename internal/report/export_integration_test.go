@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/testdb"
 
@@ -36,14 +37,20 @@ func reportTestSuffix() string {
 	return fmt.Sprintf("%d", time.Now().UnixNano())
 }
 
+const reportTestPassword = "ReportTest123!"
+
 func insertReportTestUser(t *testing.T, ctx context.Context, pool *pgxpool.Pool, email string) int64 {
 	t.Helper()
+	hash, err := auth.HashPassword(ctx, reportTestPassword)
+	if err != nil {
+		t.Fatalf("hash report test password: %v", err)
+	}
 	var id int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (email, password_hash, full_name, category, status, organization_name)
-		VALUES ($1, 'test-hash', 'Pengguna Uji Report', 'internal', 'active', 'PT Uji')
+		VALUES ($1, $2, 'Pengguna Uji Report', 'internal', 'active', 'PT Uji')
 		RETURNING id
-	`, email).Scan(&id); err != nil {
+	`, email, hash).Scan(&id); err != nil {
 		t.Fatalf("insert user %s: %v", email, err)
 	}
 	return id
@@ -149,9 +156,7 @@ func TestUpdateSettingsMissingKeyRollsBack(t *testing.T) {
 	t.Cleanup(func() {
 		cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if _, err := pool.Exec(cctx, `DELETE FROM audit_logs WHERE actor_user_id = $1`, actorID); err != nil {
-			t.Errorf("cleanup audit_logs: %v", err)
-		}
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK below.
 		if _, err := pool.Exec(cctx, `DELETE FROM users WHERE id = $1`, actorID); err != nil {
 			t.Errorf("cleanup user: %v", err)
 		}
@@ -199,7 +204,7 @@ func TestUpdateSettingsMissingKeyRollsBack(t *testing.T) {
 	err := svc.UpdateSettings(ctx, actorID, map[string]string{
 		"org_name":                    testOrgName,
 		"certificate_signatory_title": "Jabatan Uji " + suffix,
-	}, "127.0.0.1")
+	}, "127.0.0.1", reportTestPassword)
 	if !errors.Is(err, ErrValidation) {
 		t.Fatalf("UpdateSettings with missing key err = %v, want ErrValidation", err)
 	}

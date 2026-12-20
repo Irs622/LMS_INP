@@ -210,13 +210,13 @@ func TestUpdateSettingsLengthLimits(t *testing.T) {
 	svc := &Service{}
 	err := svc.UpdateSettings(context.Background(), 1, map[string]string{
 		"org_name": strings.Repeat("a", 151),
-	}, "127.0.0.1")
+	}, "127.0.0.1", "")
 	if !errors.Is(err, ErrValidation) {
 		t.Fatalf("overlong org_name err = %v, want ErrValidation", err)
 	}
 	err = svc.UpdateSettings(context.Background(), 1, map[string]string{
 		"app_name": "Baris\nBaru",
-	}, "127.0.0.1")
+	}, "127.0.0.1", "")
 	if !errors.Is(err, ErrValidation) {
 		t.Fatalf("newline app_name err = %v, want ErrValidation", err)
 	}

@@ -91,6 +91,9 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 
 	var courseID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
+		}
 		const q = `
 			INSERT INTO courses (
 				code, slug, title, summary, description, status, audience, enrollment_mode,
@@ -171,6 +174,9 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 				return ErrNotFound
 			}
 			return fmt.Errorf("lock course for update: %w", err)
+		}
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
 		}
 		const q = `
 			UPDATE courses
@@ -256,6 +262,9 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, courseID int64, new
 				return ErrNotFound
 			}
 			return fmt.Errorf("lock course for status update: %w", err)
+		}
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE courses SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, courseID); err != nil {
 			return fmt.Errorf("update course status: %w", err)

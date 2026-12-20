@@ -765,23 +765,25 @@ func parseDateTimeLocal(raw string, loc *time.Location) (time.Time, error) {
 
 // ensureCanManageTx re-checks course management rights inside the mutation
 // transaction (closing the handler check-then-act race with instructor
-// removal): admins always pass; instructor-role actors must still be
-// assigned to the course. Actors without a manage role are direct internal
-// callers whose authorization is the caller's responsibility.
+// removal) for EVERY actor, mirroring course.CanManageCourse: an active
+// admin, or an active instructor still assigned to the course. There is
+// no trusted-internal-caller bypass: a service mutation with an actorID
+// that could not pass the handler check fails here too.
 func ensureCanManageTx(ctx context.Context, tx pgx.Tx, actorID, courseID int64) error {
-	var isAdmin, isInstructor, assigned bool
+	var isActive, isAdmin, isInstructor, assigned bool
 	err := tx.QueryRow(ctx, `
 		SELECT
+		  COALESCE((SELECT status = 'active' FROM users WHERE id = $1), FALSE),
 		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
 		          WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin')),
 		  EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
 		          WHERE ur.user_id = $1 AND r.code = 'instructor'),
 		  EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $2 AND user_id = $1)
-	`, actorID, courseID).Scan(&isAdmin, &isInstructor, &assigned)
+	`, actorID, courseID).Scan(&isActive, &isAdmin, &isInstructor, &assigned)
 	if err != nil {
 		return fmt.Errorf("recheck course management rights: %w", err)
 	}
-	if isInstructor && !isAdmin && !assigned {
+	if !isActive || (!isAdmin && !(isInstructor && assigned)) {
 		return ErrForbiddenManage
 	}
 	return nil

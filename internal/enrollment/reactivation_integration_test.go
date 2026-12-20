@@ -40,6 +40,16 @@ func TestUpdateStatus_ReactivationValidatesEligibility(t *testing.T) {
 		return id
 	}
 	actorID := mkUser("react_actor", "internal")
+	// Service mutations enforce CanManageCourse/admin for every actor
+	// (Batch 4): the fixture actor needs a real admin role.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO user_roles (user_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'learning_admin'
+		ON CONFLICT DO NOTHING
+	`, actorID); err != nil {
+		t.Fatalf("grant actor learning_admin: %v", err)
+	}
+
 	learnerID := mkUser("react_learner", "external")
 	otherID := mkUser("react_other", "internal")
 
@@ -70,7 +80,7 @@ func TestUpdateStatus_ReactivationValidatesEligibility(t *testing.T) {
 		t.Fatalf("insert filler enrollment: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE actor_user_id = $1`, actorID)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(ctx, `DELETE FROM enrollments WHERE course_id = $1`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM training_schedules WHERE course_id = $1`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM courses WHERE id = $1`, courseID)

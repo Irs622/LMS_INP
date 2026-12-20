@@ -36,6 +36,7 @@ var (
 	ErrAlreadyRevoked  = errors.New("sertifikat ini sudah dicabut dan tidak dapat diterbitkan ulang melalui jalur ini")
 	ErrReasonRequired  = errors.New("alasan pencabutan sertifikat wajib diisi")
 	ErrValidation      = errors.New("data sertifikat tidak valid")
+	ErrForbidden       = errors.New("Anda tidak memiliki izin untuk mengelola sertifikat ini")
 	ErrPDFNotAvailable = errors.New("berkas PDF sertifikat belum tersedia")
 	// ErrPDFInProgress means another renderer holds the PDF claim lease.
 	ErrPDFInProgress = errors.New("pembuatan PDF sertifikat sedang berjalan, silakan coba lagi sebentar lagi")
@@ -212,6 +213,9 @@ func (s *Service) IssueManual(ctx context.Context, actorID, enrollmentID int64, 
 		certStatus string
 	)
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var status string
 		if err := tx.QueryRow(ctx, `SELECT status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&status); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -668,6 +672,9 @@ func (s *Service) ProcessPDFForEnrollment(ctx context.Context, enrollmentID int6
 // revoked (ErrAlreadyRevoked) certificates. Writes an audit entry on
 // success.
 func (s *Service) RetryPDF(ctx context.Context, actorID, certID int64, ip string) error {
+	if err := s.ensureAdmin(ctx, actorID); err != nil {
+		return err
+	}
 	if err := s.renderPDF(ctx, certID, true); err != nil {
 		return err
 	}
@@ -681,18 +688,21 @@ func (s *Service) RetryPDF(ctx context.Context, actorID, certID int64, ip string
 }
 
 // Revoke marks an active certificate revoked with a mandatory reason and audit entry (transactions.md §8).
-func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip string, actorPassword ...string) error {
-	if len(actorPassword) > 0 {
-		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword[0]); err != nil {
-			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; sertifikat tidak dicabut", ErrValidation)
-		}
-	}
+func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip, actorPassword string) error {
 	cleanReason := strings.TrimSpace(reason)
 	if cleanReason == "" {
 		return ErrReasonRequired
 	}
+	// Re-authentication is mandatory at the service boundary: a hijacked
+	// admin session alone must not revoke certificates, whoever calls.
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword); err != nil {
+		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; sertifikat tidak dicabut", ErrValidation)
+	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var (
 			status     string
 			certNumber string
@@ -1039,4 +1049,47 @@ func (s *Service) AuditDownload(ctx context.Context, actorID, certID int64, ip s
 		EntityID:    &certID,
 		IPAddress:   ip,
 	})
+}
+
+// ensureAdminTx / ensureAdmin enforce the admin-only rule for manual
+// issuance, PDF retry, and revocation at the service boundary, for
+// every actor — the route guard alone is not the authorization boundary.
+func ensureAdminTx(ctx context.Context, tx pgx.Tx, actorID int64) error {
+	var ok bool
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM users u
+			JOIN user_roles ur ON ur.user_id = u.id
+			JOIN roles r ON r.id = ur.role_id
+			WHERE u.id = $1 AND u.status = 'active'
+			  AND r.code IN ('super_admin', 'learning_admin')
+		)
+	`, actorID).Scan(&ok)
+	if err != nil {
+		return fmt.Errorf("recheck admin rights: %w", err)
+	}
+	if !ok {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func (s *Service) ensureAdmin(ctx context.Context, actorID int64) error {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM users u
+			JOIN user_roles ur ON ur.user_id = u.id
+			JOIN roles r ON r.id = ur.role_id
+			WHERE u.id = $1 AND u.status = 'active'
+			  AND r.code IN ('super_admin', 'learning_admin')
+		)
+	`, actorID).Scan(&ok)
+	if err != nil {
+		return fmt.Errorf("recheck admin rights: %w", err)
+	}
+	if !ok {
+		return ErrForbidden
+	}
+	return nil
 }

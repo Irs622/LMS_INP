@@ -59,7 +59,7 @@ func TestGenerateVerificationToken(t *testing.T) {
 func TestRevokeRequiresReasonBeforeDB(t *testing.T) {
 	svc := NewService(nil, nil, "https://example.test/", time.UTC)
 	for _, reason := range []string{"", "   "} {
-		if err := svc.Revoke(context.Background(), 1, 1, reason, "127.0.0.1"); !errors.Is(err, ErrReasonRequired) {
+		if err := svc.Revoke(context.Background(), 1, 1, reason, "127.0.0.1", ""); !errors.Is(err, ErrReasonRequired) {
 			t.Errorf("Revoke reason %q: err = %v, want ErrReasonRequired", reason, err)
 		}
 	}

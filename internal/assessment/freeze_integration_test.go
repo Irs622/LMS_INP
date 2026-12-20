@@ -40,6 +40,16 @@ func TestAssessmentFreezeAndAnswerKeyHiding(t *testing.T) {
 		return id
 	}
 	actorID := mkUser("freeze_actor")
+	// Service mutations enforce CanManageCourse/admin for every actor
+	// (Batch 4): the fixture actor needs a real admin role.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO user_roles (user_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'learning_admin'
+		ON CONFLICT DO NOTHING
+	`, actorID); err != nil {
+		t.Fatalf("grant actor learning_admin: %v", err)
+	}
+
 	learnerID := mkUser("freeze_learner")
 	var courseID int64
 	if err := pool.QueryRow(ctx, `
@@ -59,7 +69,7 @@ func TestAssessmentFreezeAndAnswerKeyHiding(t *testing.T) {
 		_, _ = pool.Exec(ctx, `DELETE FROM question_options WHERE question_id IN (SELECT id FROM questions WHERE assessment_id IN (SELECT id FROM assessments WHERE course_id = $1))`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM questions WHERE assessment_id IN (SELECT id FROM assessments WHERE course_id = $1)`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM assessments WHERE course_id = $1`, courseID)
-		_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE actor_user_id IN ($1, $2)`, actorID, learnerID)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(ctx, `DELETE FROM enrollments WHERE course_id = $1`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM courses WHERE id = $1`, courseID)
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE id IN ($1, $2)`, actorID, learnerID)

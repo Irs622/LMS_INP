@@ -73,6 +73,9 @@ func (s *Service) AssignInstructor(ctx context.Context, actorID, courseID, userI
 			}
 			return fmt.Errorf("lock course for instructor assign: %w", err)
 		}
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
+		}
 		var lockedUser int64
 		if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR SHARE`, userID).Scan(&lockedUser); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -130,6 +133,9 @@ func (s *Service) RemoveInstructor(ctx context.Context, actorID, courseID, userI
 			}
 			return fmt.Errorf("lock course for instructor remove: %w", err)
 		}
+		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM course_instructors WHERE course_id = $1 AND user_id = $2`, courseID, userID); err != nil {
 			return fmt.Errorf("remove instructor: %w", err)
 		}
@@ -152,6 +158,31 @@ func (s *Service) IsInstructorAssigned(ctx context.Context, courseID, userID int
 		return false, fmt.Errorf("check instructor assignment: %w", err)
 	}
 	return assigned, nil
+}
+
+// ensureAdminTx enforces, inside the mutation transaction and for every
+// actor, the admin-only rule the routes declare for course metadata,
+// status, and instructor assignment: an active super/learning admin.
+// Assigned instructors manage content (module/lesson/assessment/schedule
+// services enforce CanManageCourse there), not the course record itself.
+func ensureAdminTx(ctx context.Context, tx pgx.Tx, actorID int64) error {
+	var ok bool
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM users u
+			JOIN user_roles ur ON ur.user_id = u.id
+			JOIN roles r ON r.id = ur.role_id
+			WHERE u.id = $1 AND u.status = 'active'
+			  AND r.code IN ('super_admin', 'learning_admin')
+		)
+	`, actorID).Scan(&ok)
+	if err != nil {
+		return fmt.Errorf("recheck admin rights: %w", err)
+	}
+	if !ok {
+		return ErrForbidden
+	}
+	return nil
 }
 
 // CanManageCourse returns true when p is an Admin or an Instructor explicitly assigned to courseID.

@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/testdb"
 	"inpartner-lms/internal/web"
@@ -30,6 +31,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+const certTestAdminPassword = "CertTestAdmin123!"
 
 // fakePDFStore records saved files so tests can assert no orphans remain.
 type fakePDFStore struct {
@@ -99,16 +102,36 @@ func setupCertTestEnv(t *testing.T) *certTestEnv {
 	env.svc = NewService(pool, nil, "http://127.0.0.1:8080", time.UTC)
 	env.svc.store = env.store
 	env.adminID = env.insertUser(t, "admin")
+	// Service-level authorization (Batch 4): manual issue/retry/revoke
+	// require an active admin actor and revoke requires re-auth, so the
+	// fixture admin gets the learning_admin role and a real password hash.
+	adminHash, err := auth.HashPassword(ctx, certTestAdminPassword)
+	if err != nil {
+		t.Fatalf("hash cert test admin password: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		UPDATE users SET password_hash = $1, category = 'internal' WHERE id = $2
+	`, adminHash, env.adminID); err != nil {
+		t.Fatalf("set cert test admin password: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO user_roles (user_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'learning_admin'
+		ON CONFLICT DO NOTHING
+	`, env.adminID); err != nil {
+		t.Fatalf("grant cert test admin role: %v", err)
+	}
 
 	t.Cleanup(func() {
 		cCtx, cCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cCancel()
 		pat := prefix + "%"
-		_, _ = pool.Exec(cCtx, `DELETE FROM audit_logs WHERE actor_user_id IN (SELECT id FROM users WHERE email LIKE $1)`, pat)
+		// audit_logs is append-only (migration 00010): rows stay; actor nullifies via FK on user delete.
 		_, _ = pool.Exec(cCtx, `DELETE FROM certificates WHERE enrollment_id IN (
 			SELECT e.id FROM enrollments e JOIN users u ON u.id = e.user_id WHERE u.email LIKE $1)`, pat)
 		_, _ = pool.Exec(cCtx, `DELETE FROM enrollments WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, pat)
 		_, _ = pool.Exec(cCtx, `DELETE FROM courses WHERE code LIKE $1`, strings.ToUpper(pat))
+		_, _ = pool.Exec(cCtx, `DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)`, pat)
 		_, _ = pool.Exec(cCtx, `DELETE FROM users WHERE email LIKE $1`, pat)
 		pool.Close()
 	})
@@ -270,7 +293,7 @@ func TestIssueManualOutcomes(t *testing.T) {
 	}
 
 	// Revoked: refused, mapped to 409, and stays revoked.
-	if err := env.svc.Revoke(ctx, env.adminID, res.CertificateID, "kesalahan data", "127.0.0.1"); err != nil {
+	if err := env.svc.Revoke(ctx, env.adminID, res.CertificateID, "kesalahan data", "127.0.0.1", certTestAdminPassword); err != nil {
 		t.Fatalf("Revoke: %v", err)
 	}
 	res3, err := env.svc.IssueManual(ctx, env.adminID, enrollID, "127.0.0.1")
@@ -470,7 +493,7 @@ func TestRenderPDFVersusRevoke(t *testing.T) {
 	go func() { done <- env.svc.RenderPDF(ctx, certID) }()
 	<-block.entered
 
-	if err := env.svc.Revoke(ctx, env.adminID, certID, "salah peserta", "127.0.0.1"); err != nil {
+	if err := env.svc.Revoke(ctx, env.adminID, certID, "salah peserta", "127.0.0.1", certTestAdminPassword); err != nil {
 		t.Fatalf("Revoke during render: %v", err)
 	}
 	st := env.state(t, certID)

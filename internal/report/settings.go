@@ -41,14 +41,11 @@ var allowedSettingKeys = map[string]bool{
 }
 
 // UpdateSettings validates and updates allowed system_settings keys atomically with audit logging.
-// UpdateSettings requires actor re-authentication when a password is
-// supplied; the web handler always supplies it.
-func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[string]string, ip string, actorPassword ...string) error {
-	if len(actorPassword) > 0 {
-		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword[0]); err != nil {
-			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; pengaturan tidak diubah", ErrValidation)
-		}
-	}
+// Actor re-authentication is mandatory at the service boundary: a
+// hijacked super-admin session alone must not change system settings,
+// whoever the caller is. (Cheap value validation runs first so invalid
+// input is rejected without a password check.)
+func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[string]string, ip, actorPassword string) error {
 	cleaned := make(map[string]string)
 	for k, raw := range values {
 		if !allowedSettingKeys[k] {
@@ -82,6 +79,9 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 	}
 	if len(cleaned) == 0 {
 		return fmt.Errorf("%w: tidak ada pengaturan yang diubah", ErrValidation)
+	}
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword); err != nil {
+		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; pengaturan tidak diubah", ErrValidation)
 	}
 
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
