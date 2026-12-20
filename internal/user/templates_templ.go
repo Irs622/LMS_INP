@@ -1451,7 +1451,7 @@ func EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) templ.Com
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "\"> <label class=\"form-control flex-1 min-w-56\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Kata Sandi Sementara Baru (min. 8 karakter)</span></div><input type=\"password\" name=\"temp_password\" required minlength=\"8\" class=\"input input-bordered input-sm w-full\"></label> <button type=\"submit\" class=\"btn btn-warning btn-sm\">Reset Kata Sandi</button></form></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 137, "\"> <label class=\"form-control flex-1 min-w-56\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Kata Sandi Sementara Baru (min. 8 karakter)</span></div><input type=\"password\" name=\"temp_password\" required minlength=\"8\" class=\"input input-bordered input-sm w-full\"> <label class=\"label\"><span class=\"label-text font-semibold\">Kata sandi Anda (konfirmasi)</span></label> <input type=\"password\" name=\"actor_password\" required autocomplete=\"current-password\" class=\"input input-bordered input-sm w-full\"></label> <button type=\"submit\" class=\"btn btn-warning btn-sm\">Reset Kata Sandi</button></form></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -117,7 +117,7 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, in SaveAs
 			Action:      "assessment.created",
 			EntityType:  "assessment",
 			EntityID:    &id,
-			Metadata:    map[string]any{"course_id": courseID, "title": clean.Title},
+			Metadata:    map[string]any{"course_id": courseID},
 			IPAddress:   ip,
 		})
 	})

@@ -14,7 +14,10 @@ func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]Co
 	if err != nil {
 		return nil, err
 	}
-	status := normalizeEnrollStatus(f.Status)
+	status, err := normalizeEnrollStatus(f.Status)
+	if err != nil {
+		return nil, err
+	}
 
 	const q = `
 		WITH filtered_enrollments AS (
@@ -96,7 +99,10 @@ func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page
 	if err != nil {
 		return nil, 0, err
 	}
-	status := normalizeEnrollStatus(f.Status)
+	status, err := normalizeEnrollStatus(f.Status)
+	if err != nil {
+		return nil, 0, err
+	}
 
 	const countQ = `
 		SELECT COUNT(*)::int
@@ -180,11 +186,15 @@ func (s *Service) GetInstructorCourseReport(ctx context.Context, courseID int64)
 	return rep, nil
 }
 
-func normalizeEnrollStatus(s string) string {
+// normalizeEnrollStatus rejects unknown statuses instead of silently
+// widening the filter to "all".
+func normalizeEnrollStatus(s string) (string, error) {
 	switch strings.TrimSpace(s) {
+	case "", "all":
+		return "all", nil
 	case "active", "completed", "dropped":
-		return strings.TrimSpace(s)
+		return strings.TrimSpace(s), nil
 	default:
-		return "all"
+		return "", fmt.Errorf("%w: status enrollment tidak dikenal", ErrValidation)
 	}
 }

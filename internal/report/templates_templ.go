@@ -1492,12 +1492,12 @@ func SettingsPage(items []SystemSetting, flash, errMsg string) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "</label>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 126, "</label> ")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<div class=\"flex justify-end pt-2\"><button type=\"submit\" class=\"btn btn-primary min-h-[44px]\">Simpan Pengaturan</button></div></form></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<label class=\"form-control w-full\"><div class=\"label pb-1\"><span class=\"label-text font-semibold text-sm text-[#0C2949]\">Kata sandi Anda (konfirmasi)</span></div><input type=\"password\" name=\"actor_password\" required autocomplete=\"current-password\" class=\"input input-bordered w-full\"></label><div class=\"flex justify-end pt-2\"><button type=\"submit\" class=\"btn btn-primary min-h-[44px]\">Simpan Pengaturan</button></div></form></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

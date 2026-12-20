@@ -292,7 +292,7 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tempPass := r.FormValue("temp_password")
-	if err := h.svc.ResetPasswordByAdmin(r.Context(), p.UserID, p.HasRole(web.RoleSuperAdmin), targetID, tempPass, web.ClientIP(r)); err != nil {
+	if err := h.svc.ResetPasswordByAdmin(r.Context(), p.UserID, p.HasRole(web.RoleSuperAdmin), targetID, tempPass, web.ClientIP(r), r.FormValue("actor_password")); err != nil {
 		u, getErr := h.svc.GetByID(r.Context(), targetID)
 		if getErr != nil {
 			web.Render(w, r, mapUserErrorStatus(getErr), web.ErrorPage("Pengguna Tidak Ditemukan", getErr.Error(), "/admin/users"))

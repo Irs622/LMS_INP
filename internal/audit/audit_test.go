@@ -37,7 +37,7 @@ func TestWriteInsertsEntryWithJSONMetadata(t *testing.T) {
 		Action:      "module.created",
 		EntityType:  "course_module",
 		EntityID:    &entityID,
-		Metadata:    map[string]any{"course_id": int64(3), "title": "Modul 1"},
+		Metadata:    map[string]any{"course_id": int64(3), "title": "Modul 1", "email": "a@b.test"},
 		IPAddress:   "127.0.0.1",
 	})
 	if err != nil {
@@ -65,8 +65,12 @@ func TestWriteInsertsEntryWithJSONMetadata(t *testing.T) {
 	if err := json.Unmarshal(q.args[4].([]byte), &meta); err != nil {
 		t.Fatalf("metadata arg is not JSON: %v", err)
 	}
-	if meta["course_id"] != float64(3) || meta["title"] != "Modul 1" {
-		t.Errorf("metadata = %v", meta)
+	// PII keys (title/email) are stripped centrally; IDs stay.
+	if meta["course_id"] != float64(3) || meta["title"] != nil || meta["email"] != nil {
+		t.Errorf("metadata = %v, want course_id only", meta)
+	}
+	if !strings.Contains(q.sql, "entry_hash") || !strings.Contains(q.sql, "pg_advisory_xact_lock") {
+		t.Errorf("sql lacks hash-chain insert: %q", q.sql)
 	}
 	if q.args[5] != "127.0.0.1" {
 		t.Errorf("ip arg = %v", q.args[5])

@@ -134,7 +134,7 @@ func TestReportFilterInvalidDateFailsBeforeQuery(t *testing.T) {
 		t.Fatalf("ListCourseSummaries err = %v, want ErrValidation", err)
 	}
 	var buf bytes.Buffer
-	if err := svc.ExportEnrollmentsCSV(ctx, bad, &buf); !errors.Is(err, ErrValidation) {
+	if _, err := svc.ExportEnrollmentsCSV(ctx, 1, bad, &buf, "127.0.0.1"); !errors.Is(err, ErrValidation) {
 		t.Fatalf("ExportEnrollmentsCSV err = %v, want ErrValidation", err)
 	}
 	if buf.Len() != 0 {

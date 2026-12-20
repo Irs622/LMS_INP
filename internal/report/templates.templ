@@ -480,6 +480,12 @@ templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 							}
 						</label>
 					}
+					<label class="form-control w-full">
+						<div class="label pb-1">
+							<span class="label-text font-semibold text-sm text-[#0C2949]">Kata sandi Anda (konfirmasi)</span>
+						</div>
+						<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
+					</label>
 					<div class="flex justify-end pt-2">
 						<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Pengaturan</button>
 					</div>

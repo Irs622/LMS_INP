@@ -119,6 +119,9 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	const pageSize = 20
 
+	if p := web.PrincipalFromContext(r.Context()); p != nil {
+		h.svc.AuditListView(r.Context(), p.UserID, statusFilter, web.ClientIP(r))
+	}
 	items, total, err := h.svc.ListRequests(r.Context(), statusFilter, search, page, pageSize)
 	if err != nil {
 		slog.Error("list registration requests failed", "error", err)

@@ -172,7 +172,7 @@ func (e *certTestEnv) insertCertificate(t *testing.T, enrollmentID int64, status
 	}
 	q := fmt.Sprintf(`
 		INSERT INTO certificates (
-			enrollment_id, certificate_number, verification_token,
+			enrollment_id, certificate_number, verification_token_hash,
 			recipient_name_snapshot, course_title_snapshot,
 			signatory_name_snapshot, signatory_title_snapshot,
 			status, pdf_status, pdf_storage_key, revoked_at, revocation_reason)
@@ -180,7 +180,7 @@ func (e *certTestEnv) insertCertificate(t *testing.T, enrollmentID int64, status
 		        'Direktur', 'Direktur', $4, $5, $6, %s, $7)
 		RETURNING id`, revokedAt)
 	err := e.pool.QueryRow(context.Background(), q,
-		enrollmentID, number, token, status, pdfStatus, storageKey, reason).Scan(&id)
+		enrollmentID, number, HashVerificationToken(token), status, pdfStatus, storageKey, reason).Scan(&id)
 	if err != nil {
 		t.Fatalf("insert certificate: %v", err)
 	}

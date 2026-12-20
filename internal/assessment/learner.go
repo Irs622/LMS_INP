@@ -277,11 +277,11 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 		}
 
 		const insQ = `
-			INSERT INTO assessment_attempts (assessment_id, enrollment_id, attempt_number, status, started_at, expires_at)
-			VALUES ($1, $2, $3, 'in_progress', NOW(), NOW() + make_interval(mins => $4::int))
+			INSERT INTO assessment_attempts (assessment_id, enrollment_id, course_id, attempt_number, status, started_at, expires_at)
+			VALUES ($1, $2, $3, $4, 'in_progress', NOW(), NOW() + make_interval(mins => $5::int))
 			RETURNING id
 		`
-		if err := tx.QueryRow(ctx, insQ, assessmentID, enrollmentID, lastNum+1, timeLimit).Scan(&attemptID); err != nil {
+		if err := tx.QueryRow(ctx, insQ, assessmentID, enrollmentID, courseID, lastNum+1, timeLimit).Scan(&attemptID); err != nil {
 			return fmt.Errorf("insert assessment attempt: %w", err)
 		}
 

@@ -419,7 +419,16 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 
 	// Public verification valid
 	anonClient := newClient(t)
-	_, verStatus, verBody := getWithCSRF(t, anonClient, env.server.URL+"/verify/"+cert.VerificationToken)
+	csrfAnon, _, _ := getWithCSRF(t, anonClient, env.server.URL+"/verify?number="+url.QueryEscape(cert.CertificateNumber))
+	verResp, err := anonClient.PostForm(env.server.URL+"/verify", url.Values{
+		"csrf_token": {csrfAnon}, "number": {cert.CertificateNumber}, "recipient_name": {"Ahmad Fauzi"},
+	})
+	if err != nil {
+		t.Fatalf("public verify post: %v", err)
+	}
+	verBodyBytes, _ := io.ReadAll(verResp.Body)
+	_ = verResp.Body.Close()
+	verStatus, verBody := verResp.StatusCode, string(verBodyBytes)
 	if verStatus != http.StatusOK || !strings.Contains(verBody, "SAH / VALID") || !strings.Contains(verBody, "Ahmad Fauzi") {
 		t.Fatalf("expected 200 SAH / VALID on public verify, got %d", verStatus)
 	}
@@ -451,6 +460,7 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 	// Revoke without reason -> 422; revoke with reason -> 303 & reflected publicly
 	badRev, err := adminClient.PostForm(fmt.Sprintf("%s/admin/certificates/%d/revoke", env.server.URL, certID), url.Values{
 		"csrf_token":        {csrfAdm},
+		"actor_password":    {"Pass12345!"},
 		"revocation_reason": {"   "},
 	})
 	if err != nil {
@@ -463,6 +473,7 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 
 	okRev, err := adminClient.PostForm(fmt.Sprintf("%s/admin/certificates/%d/revoke", env.server.URL, certID), url.Values{
 		"csrf_token":        {csrfAdm},
+		"actor_password":    {"Pass12345!"},
 		"revocation_reason": {"Kesalahan data peserta"},
 	})
 	if err != nil || okRev.StatusCode != http.StatusSeeOther {
@@ -470,7 +481,15 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 	}
 	_ = okRev.Body.Close()
 
-	_, revVerStatus, revVerBody := getWithCSRF(t, anonClient, env.server.URL+"/verify/"+cert.VerificationToken)
+	revResp, err := anonClient.PostForm(env.server.URL+"/verify", url.Values{
+		"csrf_token": {csrfAnon}, "number": {cert.CertificateNumber}, "recipient_name": {"Ahmad Fauzi"},
+	})
+	if err != nil {
+		t.Fatalf("revoked verify post: %v", err)
+	}
+	revBodyBytes, _ := io.ReadAll(revResp.Body)
+	_ = revResp.Body.Close()
+	revVerStatus, revVerBody := revResp.StatusCode, string(revBodyBytes)
 	if revVerStatus != http.StatusOK || !strings.Contains(revVerBody, "DICABUT (REVOKED)") || !strings.Contains(revVerBody, "Kesalahan data peserta") {
 		t.Fatalf("expected public verify to display DICABUT + reason, got %d", revVerStatus)
 	}

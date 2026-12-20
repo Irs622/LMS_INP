@@ -482,7 +482,7 @@ func (s *Service) UploadMaterial(ctx context.Context, actorID, lessonID int64, t
 			Action:      "lesson_material.uploaded",
 			EntityType:  "lesson_material",
 			EntityID:    &matID,
-			Metadata:    map[string]any{"lesson_id": lessonID, "filename": safeOrig, "size_bytes": sizeBytes},
+			Metadata:    map[string]any{"lesson_id": lessonID, "size_bytes": sizeBytes},
 			IPAddress:   ip,
 		})
 	})

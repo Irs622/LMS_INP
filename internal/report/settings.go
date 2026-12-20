@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
 	"strconv"
 	"strings"
@@ -40,7 +41,14 @@ var allowedSettingKeys = map[string]bool{
 }
 
 // UpdateSettings validates and updates allowed system_settings keys atomically with audit logging.
-func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[string]string, ip string) error {
+// UpdateSettings requires actor re-authentication when a password is
+// supplied; the web handler always supplies it.
+func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[string]string, ip string, actorPassword ...string) error {
+	if len(actorPassword) > 0 {
+		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword[0]); err != nil {
+			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; pengaturan tidak diubah", ErrValidation)
+		}
+	}
 	cleaned := make(map[string]string)
 	for k, raw := range values {
 		if !allowedSettingKeys[k] {
@@ -52,6 +60,16 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 		}
 		if k == "certificate_number_prefix" && !isValidCertPrefix(v) {
 			return fmt.Errorf("%w: prefix nomor sertifikat hanya boleh berisi huruf, angka, '/', '-', atau '_' (1-32 karakter)", ErrValidation)
+		}
+		if strings.ContainsAny(v, "\r\n\t") {
+			return fmt.Errorf("%w: nilai pengaturan %q tidak boleh mengandung baris baru/tab", ErrValidation, k)
+		}
+		maxLen := map[string]int{
+			"org_name": 150, "app_name": 150,
+			"certificate_signatory_name": 150, "certificate_signatory_title": 100,
+		}[k]
+		if maxLen > 0 && len([]rune(v)) > maxLen {
+			return fmt.Errorf("%w: nilai pengaturan %q maksimal %d karakter", ErrValidation, k, maxLen)
 		}
 		if k == "max_upload_size_mb" {
 			mb, err := strconv.Atoi(v)

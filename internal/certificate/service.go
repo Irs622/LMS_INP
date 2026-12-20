@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/storage"
@@ -32,6 +35,7 @@ var (
 	// issuance and PDF retry refuse instead of resurrecting it.
 	ErrAlreadyRevoked  = errors.New("sertifikat ini sudah dicabut dan tidak dapat diterbitkan ulang melalui jalur ini")
 	ErrReasonRequired  = errors.New("alasan pencabutan sertifikat wajib diisi")
+	ErrValidation      = errors.New("data sertifikat tidak valid")
 	ErrPDFNotAvailable = errors.New("berkas PDF sertifikat belum tersedia")
 	// ErrPDFInProgress means another renderer holds the PDF claim lease.
 	ErrPDFInProgress = errors.New("pembuatan PDF sertifikat sedang berjalan, silakan coba lagi sebentar lagi")
@@ -114,7 +118,6 @@ type Certificate struct {
 	UserID                 int64
 	CourseID               int64
 	CertificateNumber      string
-	VerificationToken      string
 	RecipientNameSnapshot  string
 	RecipientOrgSnapshot   string
 	CourseTitleSnapshot    string
@@ -313,7 +316,7 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 	var certID int64
 	const insQ = `
 		INSERT INTO certificates (
-			enrollment_id, certificate_number, verification_token,
+			enrollment_id, certificate_number, verification_token_hash,
 			recipient_name_snapshot, recipient_org_snapshot, course_title_snapshot,
 			signatory_name_snapshot, signatory_title_snapshot,
 			status, pdf_status, issued_by
@@ -323,7 +326,7 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 		RETURNING id
 	`
 	err = tx.QueryRow(ctx, insQ,
-		enrollmentID, certNum, token,
+		enrollmentID, certNum, HashVerificationToken(token),
 		recipientName, recipientOrg, courseTitle,
 		sigName, sigTitle, issuedBy,
 	).Scan(&certID)
@@ -362,7 +365,6 @@ type pdfClaim struct {
 	attempt    int
 	oldKey     string
 	number     string
-	verifyTok  string
 	recipient  string
 	recipientO string
 	course     string
@@ -392,7 +394,9 @@ func (s *Service) renderPDF(ctx context.Context, certID int64, force bool) error
 	}
 
 	orgName := loadSettingPool(ctx, s.pool, "org_name", "PT Inpartner Optima Integra")
-	verifyURL := fmt.Sprintf("%s/verify/%s", s.baseURL, claim.verifyTok)
+	// QR points at the number+name verification form: the raw token is
+	// never stored (only its hash), so it cannot be re-rendered.
+	verifyURL := fmt.Sprintf("%s/verify?number=%s", s.baseURL, url.QueryEscape(claim.number))
 
 	pdfBytes, err := generatePDF(PDFData{
 		OrgName:           orgName,
@@ -473,7 +477,7 @@ func (s *Service) claimPDF(ctx context.Context, certID int64, force bool) (pdfCl
 		  AND ($3 OR (pdf_attempt_count < $5
 		              AND (pdf_next_retry_at IS NULL OR pdf_next_retry_at <= NOW())))
 		RETURNING pdf_attempt_count, COALESCE(pdf_storage_key, ''),
-		          certificate_number, verification_token,
+		          certificate_number,
 		          recipient_name_snapshot, recipient_org_snapshot,
 		          course_title_snapshot, signatory_name_snapshot,
 		          signatory_title_snapshot, issued_at
@@ -482,7 +486,7 @@ func (s *Service) claimPDF(ctx context.Context, certID int64, force bool) (pdfCl
 	err = s.pool.QueryRow(ctx, claimQ, certID, token, force,
 		int(pdfClaimLease.Seconds()), pdfMaxAttempts).Scan(
 		&claim.attempt, &claim.oldKey,
-		&claim.number, &claim.verifyTok,
+		&claim.number,
 		&claim.recipient, &claim.recipientO,
 		&claim.course, &claim.sigName,
 		&claim.sigTitle, &claim.issuedAt,
@@ -677,7 +681,12 @@ func (s *Service) RetryPDF(ctx context.Context, actorID, certID int64, ip string
 }
 
 // Revoke marks an active certificate revoked with a mandatory reason and audit entry (transactions.md §8).
-func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip string) error {
+func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip string, actorPassword ...string) error {
+	if len(actorPassword) > 0 {
+		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword[0]); err != nil {
+			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; sertifikat tidak dicabut", ErrValidation)
+		}
+	}
 	cleanReason := strings.TrimSpace(reason)
 	if cleanReason == "" {
 		return ErrReasonRequired
@@ -722,7 +731,7 @@ func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip 
 			Action:      "certificate.revoked",
 			EntityType:  "certificate",
 			EntityID:    &certID,
-			Metadata:    map[string]any{"certificate_number": certNumber, "reason": cleanReason},
+			Metadata:    map[string]any{"certificate_number": certNumber},
 			IPAddress:   ip,
 		})
 	})
@@ -732,7 +741,7 @@ func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip 
 func (s *Service) GetByID(ctx context.Context, certID int64) (Certificate, error) {
 	const q = `
 		SELECT cert.id, cert.enrollment_id, e.user_id, e.course_id,
-		       cert.certificate_number, cert.verification_token,
+		       cert.certificate_number,
 		       cert.recipient_name_snapshot, cert.recipient_org_snapshot, cert.course_title_snapshot,
 		       cert.signatory_name_snapshot, cert.signatory_title_snapshot,
 		       cert.status, cert.pdf_status, COALESCE(cert.pdf_storage_key, ''), cert.pdf_error,
@@ -744,7 +753,7 @@ func (s *Service) GetByID(ctx context.Context, certID int64) (Certificate, error
 	var c Certificate
 	err := s.pool.QueryRow(ctx, q, certID).Scan(
 		&c.ID, &c.EnrollmentID, &c.UserID, &c.CourseID,
-		&c.CertificateNumber, &c.VerificationToken,
+		&c.CertificateNumber,
 		&c.RecipientNameSnapshot, &c.RecipientOrgSnapshot, &c.CourseTitleSnapshot,
 		&c.SignatoryNameSnapshot, &c.SignatoryTitleSnapshot,
 		&c.Status, &c.PDFStatus, &c.PDFStorageKey, &c.PDFError,
@@ -759,6 +768,54 @@ func (s *Service) GetByID(ctx context.Context, certID int64) (Certificate, error
 	return c, nil
 }
 
+// HashVerificationToken is the at-rest form of a verification token: only
+// the SHA-256 hash is stored, so a database leak does not leak usable
+// verification links. Legacy tokens keep working because migration 00008
+// backfills the hash of each existing token.
+func HashVerificationToken(token string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(token)))
+	return hex.EncodeToString(sum[:])
+}
+
+// GetByNumberAndRecipient verifies by certificate number + exact recipient
+// name (case-insensitive). Number alone would allow enumerating every
+// recipient, since numbers are sequential.
+func (s *Service) GetByNumberAndRecipient(ctx context.Context, number, recipientName string) (Certificate, error) {
+	number = strings.TrimSpace(number)
+	recipientName = strings.TrimSpace(recipientName)
+	if number == "" || recipientName == "" {
+		return Certificate{}, ErrNotFound
+	}
+	const q = `
+		SELECT cert.id, cert.enrollment_id, e.user_id, e.course_id,
+		       cert.certificate_number,
+		       cert.recipient_name_snapshot, cert.recipient_org_snapshot, cert.course_title_snapshot,
+		       cert.signatory_name_snapshot, cert.signatory_title_snapshot,
+		       cert.status, cert.pdf_status, COALESCE(cert.pdf_storage_key, ''), cert.pdf_error,
+		       cert.issued_at, cert.revoked_at, cert.revocation_reason
+		FROM certificates cert
+		JOIN enrollments e ON e.id = cert.enrollment_id
+		WHERE cert.certificate_number = $1
+		  AND LOWER(BTRIM(cert.recipient_name_snapshot)) = LOWER($2)
+	`
+	var c Certificate
+	err := s.pool.QueryRow(ctx, q, number, recipientName).Scan(
+		&c.ID, &c.EnrollmentID, &c.UserID, &c.CourseID,
+		&c.CertificateNumber,
+		&c.RecipientNameSnapshot, &c.RecipientOrgSnapshot, &c.CourseTitleSnapshot,
+		&c.SignatoryNameSnapshot, &c.SignatoryTitleSnapshot,
+		&c.Status, &c.PDFStatus, &c.PDFStorageKey, &c.PDFError,
+		&c.IssuedAt, &c.RevokedAt, &c.RevocationReason,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Certificate{}, ErrNotFound
+	}
+	if err != nil {
+		return Certificate{}, fmt.Errorf("get certificate by number: %w", err)
+	}
+	return c, nil
+}
+
 // GetByVerificationToken fetches a certificate for public verification by token.
 func (s *Service) GetByVerificationToken(ctx context.Context, token string) (Certificate, error) {
 	clean := strings.TrimSpace(token)
@@ -767,19 +824,19 @@ func (s *Service) GetByVerificationToken(ctx context.Context, token string) (Cer
 	}
 	const q = `
 		SELECT cert.id, cert.enrollment_id, e.user_id, e.course_id,
-		       cert.certificate_number, cert.verification_token,
+		       cert.certificate_number,
 		       cert.recipient_name_snapshot, cert.recipient_org_snapshot, cert.course_title_snapshot,
 		       cert.signatory_name_snapshot, cert.signatory_title_snapshot,
 		       cert.status, cert.pdf_status, COALESCE(cert.pdf_storage_key, ''), cert.pdf_error,
 		       cert.issued_at, cert.revoked_at, cert.revocation_reason
 		FROM certificates cert
 		JOIN enrollments e ON e.id = cert.enrollment_id
-		WHERE cert.verification_token = $1
+		WHERE cert.verification_token_hash = $1
 	`
 	var c Certificate
-	err := s.pool.QueryRow(ctx, q, clean).Scan(
+	err := s.pool.QueryRow(ctx, q, HashVerificationToken(clean)).Scan(
 		&c.ID, &c.EnrollmentID, &c.UserID, &c.CourseID,
-		&c.CertificateNumber, &c.VerificationToken,
+		&c.CertificateNumber,
 		&c.RecipientNameSnapshot, &c.RecipientOrgSnapshot, &c.CourseTitleSnapshot,
 		&c.SignatoryNameSnapshot, &c.SignatoryTitleSnapshot,
 		&c.Status, &c.PDFStatus, &c.PDFStorageKey, &c.PDFError,
@@ -798,7 +855,7 @@ func (s *Service) GetByVerificationToken(ctx context.Context, token string) (Cer
 func (s *Service) ListLearnerCertificates(ctx context.Context, userID int64) ([]Certificate, error) {
 	const q = `
 		SELECT cert.id, cert.enrollment_id, e.user_id, e.course_id,
-		       cert.certificate_number, cert.verification_token,
+		       cert.certificate_number,
 		       cert.recipient_name_snapshot, cert.recipient_org_snapshot, cert.course_title_snapshot,
 		       cert.signatory_name_snapshot, cert.signatory_title_snapshot,
 		       cert.status, cert.pdf_status, COALESCE(cert.pdf_storage_key, ''), cert.pdf_error,
@@ -820,7 +877,7 @@ func (s *Service) ListLearnerCertificates(ctx context.Context, userID int64) ([]
 func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Certificate, error) {
 	const q = `
 		SELECT cert.id, cert.enrollment_id, e.user_id, e.course_id,
-		       cert.certificate_number, cert.verification_token,
+		       cert.certificate_number,
 		       cert.recipient_name_snapshot, cert.recipient_org_snapshot, cert.course_title_snapshot,
 		       cert.signatory_name_snapshot, cert.signatory_title_snapshot,
 		       cert.status, cert.pdf_status, COALESCE(cert.pdf_storage_key, ''), cert.pdf_error,
@@ -870,7 +927,7 @@ func (s *Service) ListAdmin(ctx context.Context, statusFilter, pdfStatusFilter, 
 
 	const listQ = `
 		SELECT cert.id, cert.enrollment_id, e.user_id, e.course_id,
-		       cert.certificate_number, cert.verification_token,
+		       cert.certificate_number,
 		       cert.recipient_name_snapshot, cert.recipient_org_snapshot, cert.course_title_snapshot,
 		       cert.signatory_name_snapshot, cert.signatory_title_snapshot,
 		       cert.status, cert.pdf_status, COALESCE(cert.pdf_storage_key, ''), cert.pdf_error,
@@ -936,7 +993,7 @@ func scanCertificates(rows pgx.Rows) ([]Certificate, error) {
 		var c Certificate
 		if err := rows.Scan(
 			&c.ID, &c.EnrollmentID, &c.UserID, &c.CourseID,
-			&c.CertificateNumber, &c.VerificationToken,
+			&c.CertificateNumber,
 			&c.RecipientNameSnapshot, &c.RecipientOrgSnapshot, &c.CourseTitleSnapshot,
 			&c.SignatoryNameSnapshot, &c.SignatoryTitleSnapshot,
 			&c.Status, &c.PDFStatus, &c.PDFStorageKey, &c.PDFError,
@@ -971,4 +1028,15 @@ func generateVerificationToken() (string, error) {
 		return "", fmt.Errorf("generate verification token: %w", err)
 	}
 	return hex.EncodeToString(buf), nil
+}
+
+// AuditDownload records a certificate PDF download (sensitive read).
+func (s *Service) AuditDownload(ctx context.Context, actorID, certID int64, ip string) {
+	_ = audit.Write(ctx, s.pool, audit.Entry{
+		ActorUserID: &actorID,
+		Action:      "certificate.downloaded",
+		EntityType:  "certificate",
+		EntityID:    &certID,
+		IPAddress:   ip,
+	})
 }

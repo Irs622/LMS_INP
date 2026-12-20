@@ -100,7 +100,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 		_ = audit.Write(ctx, s.pool, audit.Entry{
 			Action:     "auth.login_failed",
 			EntityType: "user",
-			Metadata:   map[string]any{"reason": "unknown_email"},
+			Metadata:   map[string]any{"failure_reason": "unknown_email"},
 			IPAddress:  ip,
 		})
 		return "", nil, ErrInvalidCredentials
@@ -119,7 +119,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 			Action:      "auth.login_failed",
 			EntityType:  "user",
 			EntityID:    &userID,
-			Metadata:    map[string]any{"reason": "bad_password"},
+			Metadata:    map[string]any{"failure_reason": "bad_password"},
 			IPAddress:   ip,
 		})
 		return "", nil, ErrInvalidCredentials
@@ -444,4 +444,22 @@ func truncateString(s string, maxLen int) string {
 		return s
 	}
 	return s[:maxLen]
+}
+
+// VerifyActorPassword re-authenticates an actor for sensitive actions
+// (settings change, admin password reset, certificate revoke) so a hijacked
+// session alone is not enough.
+func VerifyActorPassword(ctx context.Context, pool *pgxpool.Pool, actorID int64, password string) error {
+	if strings.TrimSpace(password) == "" {
+		return ErrInvalidCredentials
+	}
+	var hash string
+	if err := pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1 AND status = 'active'`, actorID).Scan(&hash); err != nil {
+		return ErrInvalidCredentials
+	}
+	ok, err := VerifyPassword(ctx, password, hash)
+	if err != nil || !ok {
+		return ErrInvalidCredentials
+	}
+	return nil
 }

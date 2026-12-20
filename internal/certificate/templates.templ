@@ -106,19 +106,32 @@ templ verifyQuickForm(title, subtitle, initialToken string) {
 			<h2 class="text-lg font-bold text-[#0C2949]">{ title }</h2>
 			<p class="mt-1 text-sm text-[#305473] leading-6">{ subtitle }</p>
 		</div>
-		<form method="get" action="/verify" class="flex flex-col gap-3">
-			<label for="verify-token-retry" class="block text-sm font-semibold text-[#0C2949] leading-5">
-				Kode atau token verifikasi
+		<form method="post" action="/verify" class="flex flex-col gap-3">
+			<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+			<label for="verify-number-retry" class="block text-sm font-semibold text-[#0C2949] leading-5">
+				Nomor sertifikat
 			</label>
 			<input
-				id="verify-token-retry"
+				id="verify-number-retry"
 				type="text"
-				name="token"
+				name="number"
 				required
 				autocomplete="off"
 				value={ initialToken }
-				placeholder="Tempelkan kode atau token verifikasi..."
+				placeholder="Contoh: CERT/2026/0001"
 				class="inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+			/>
+			<label for="verify-name-retry" class="block text-sm font-semibold text-[#0C2949] leading-5">
+				Nama penerima
+			</label>
+			<input
+				id="verify-name-retry"
+				type="text"
+				name="recipient_name"
+				required
+				autocomplete="off"
+				placeholder="Nama lengkap penerima sertifikat"
+				class="w-full min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
 			/>
 			<button
 				type="submit"
@@ -177,7 +190,7 @@ templ verifyQRSpecimen() {
 	</svg>
 }
 
-templ VerifyLookupPage(errMsg string) {
+templ VerifyLookupPage(errMsg string, initialNumber string) {
 	@web.CatalogLayout("Verifikasi Sertifikat") {
 		@verifyShell() {
 			@verifyMainBand() {
@@ -199,19 +212,33 @@ templ VerifyLookupPage(errMsg string) {
 							</div>
 						}
 
-						<form method="get" action="/verify" class="mt-7 max-w-[612px]">
-							<label for="verify-token" class="block text-sm font-semibold text-[#0C2949] leading-5">
-								Kode atau token verifikasi
+						<form method="post" action="/verify" class="mt-7 max-w-[612px]">
+							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+							<label for="verify-number" class="block text-sm font-semibold text-[#0C2949] leading-5">
+								Nomor sertifikat
 							</label>
-							<div class="mt-2 flex flex-col sm:flex-row gap-3">
+							<div class="mt-2 flex flex-col gap-3">
 								<input
-									id="verify-token"
+									id="verify-number"
 									type="text"
-									name="token"
+									name="number"
 									required
 									autocomplete="off"
-									placeholder="Tempelkan kode atau token verifikasi..."
+									value={ initialNumber }
+									placeholder="Contoh: CERT/2026/0001"
 									class="inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
+								/>
+								<label for="verify-name" class="block text-sm font-semibold text-[#0C2949] leading-5">
+									Nama penerima (persis seperti tercetak)
+								</label>
+								<input
+									id="verify-name"
+									type="text"
+									name="recipient_name"
+									required
+									autocomplete="off"
+									placeholder="Nama lengkap penerima sertifikat"
+									class="flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-[#7A8FA8] rounded-lg text-sm text-[#0C2949] placeholder:text-[#506981] focus:outline-none focus:border-[#095CC3]"
 								/>
 								<button
 									type="submit"
@@ -222,7 +249,7 @@ templ VerifyLookupPage(errMsg string) {
 								</button>
 							</div>
 							<p class="mt-2.5 text-xs text-[#506981]">
-								Kode verifikasi tercetak di dekat kode QR pada dokumen PDF sertifikat resmi.
+								Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.
 							</p>
 						</form>
 
@@ -230,7 +257,7 @@ templ VerifyLookupPage(errMsg string) {
 							<div>
 								<p class="inp-mono text-xs font-bold text-[#095CC3]">01</p>
 								<p class="mt-1 text-sm font-bold text-[#0C2949]">Salin atau pindai QR</p>
-								<p class="mt-1 text-xs text-[#506981] leading-5">Ambil token verifikasi dari PDF sertifikat atau pindai langsung QR.</p>
+								<p class="mt-1 text-xs text-[#506981] leading-5">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p>
 							</div>
 							<div>
 								<p class="inp-mono text-xs font-bold text-[#095CC3]">02</p>
@@ -317,14 +344,14 @@ templ VerifyResultPage(cert *Certificate, token string) {
 								Sertifikat Tidak Ditemukan
 							</h1>
 							<p class="text-sm sm:text-base text-[#305473] leading-7 max-w-xl">
-								Token verifikasi <span class="inp-mono text-xs bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 rounded text-[#0C2949]">{ token }</span> tidak terdaftar pada sistem { web.BrandingFromContext(ctx).AppName }. Pastikan seluruh karakter disalin dengan benar atau pindai langsung kode QR pada dokumen sertifikat resmi.
+								Nomor sertifikat <span class="inp-mono text-xs bg-[#EFF9FF] border border-[#D8E7F4] px-2 py-0.5 rounded text-[#0C2949]">{ token }</span> tidak ditemukan atau nama penerima tidak cocok pada sistem { web.BrandingFromContext(ctx).AppName }. Pastikan seluruh karakter disalin dengan benar atau pindai langsung kode QR pada dokumen sertifikat resmi.
 							</p>
 							<div>
 								<a href="/verify" class="btn btn-outline min-h-[44px] w-fit">Kembali ke Halaman Verifikasi</a>
 							</div>
 						</div>
 						<div class="lg:col-span-5">
-							@verifyQuickForm("Coba token lain", "Perbaiki penulisan kode verifikasi atau tempel ulang token dari sertifikat.", token)
+							@verifyQuickForm("Coba lagi", "Periksa nomor sertifikat dan nama penerima persis seperti tercetak.", token)
 						</div>
 					</div>
 				} else if cert.Status == "revoked" {
@@ -364,7 +391,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 							</dl>
 						</div>
 						<div class="lg:col-span-5">
-							@verifyQuickForm("Periksa sertifikat lain", "Masukkan kode atau token verifikasi lain untuk memastikan status dokumen.", "")
+							@verifyQuickForm("Periksa sertifikat lain", "Masukkan nomor sertifikat dan nama penerima lain untuk memastikan status dokumen.", "")
 						</div>
 					</div>
 				} else {
@@ -500,7 +527,7 @@ templ MyCertificatesPage(items []Certificate) {
 								<p class="text-xs text-[#991B1B]">Alasan dicabut: { c.RevocationReason }</p>
 							}
 							<div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#D8E7F4] mt-auto">
-								<a href={ templ.SafeURL("/verify/" + c.VerificationToken) } class="btn btn-outline btn-xs min-h-[44px]">Halaman Verifikasi</a>
+								<a href={ templ.SafeURL("/verify?number=" + c.CertificateNumber) } class="btn btn-outline btn-xs min-h-[44px]">Halaman Verifikasi</a>
 								if c.Status == "active" {
 									if c.PDFStatus == "generated" || c.PDFStatus == "pending" {
 										<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", c.ID)) } class="btn btn-primary btn-xs min-h-[44px]">Unduh PDF</a>
@@ -563,7 +590,7 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 										</td>
 										<td>
 											<div class="flex gap-2">
-												<a href={ templ.SafeURL("/verify/" + cert.VerificationToken) } class="btn btn-ghost btn-xs">Verifikasi</a>
+												<a href={ templ.SafeURL("/verify?number=" + cert.CertificateNumber) } class="btn btn-ghost btn-xs">Verifikasi</a>
 												<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-xs">PDF</a>
 											</div>
 										</td>
@@ -701,7 +728,7 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 									<td>
 										<div class="flex flex-col gap-2">
 											<div class="flex flex-wrap gap-1.5">
-												<a href={ templ.SafeURL("/verify/" + cert.VerificationToken) } class="btn btn-ghost btn-xs">Verifikasi</a>
+												<a href={ templ.SafeURL("/verify?number=" + cert.CertificateNumber) } class="btn btn-ghost btn-xs">Verifikasi</a>
 												if cert.PDFStatus == "generated" {
 													<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-xs">Unduh</a>
 												} else if cert.Status == "active" {
@@ -715,6 +742,7 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/certificates/%d/revoke", cert.ID)) } hx-boost="true" hx-confirm={ fmt.Sprintf("Cabut sertifikat %s? Tindakan ini tidak dapat dibatalkan.", cert.CertificateNumber) } class="flex gap-1 items-center">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="text" name="revocation_reason" required placeholder="Alasan pencabutan..." class="input input-bordered input-xs w-36"/>
+											<input type="password" name="actor_password" required placeholder="Kata sandi Anda" autocomplete="current-password" class="input input-bordered input-xs w-36"/>
 													<button type="submit" class="btn btn-error btn-xs">Cabut</button>
 												</form>
 											}

@@ -442,3 +442,14 @@ func (s *Service) Reject(ctx context.Context, requestID, reviewerID int64, notes
 		})
 	})
 }
+
+// AuditListView records an admin viewing the registration queue (PII list).
+func (s *Service) AuditListView(ctx context.Context, actorID int64, statusFilter, ip string) {
+	_ = audit.Write(ctx, s.pool, audit.Entry{
+		ActorUserID: &actorID,
+		Action:      "registration.list_viewed",
+		EntityType:  "registration_request",
+		Metadata:    map[string]any{"status_filter": statusFilter},
+		IPAddress:   ip,
+	})
+}

@@ -102,7 +102,7 @@ func TestExportEnrollmentsCSVExportsAllRows(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := svc.ExportEnrollmentsCSV(ctx, ReportFilter{CourseID: courseID}, &buf); err != nil {
+	if _, err := svc.ExportEnrollmentsCSV(ctx, actorID, ReportFilter{CourseID: courseID}, &buf, "127.0.0.1"); err != nil {
 		t.Fatalf("ExportEnrollmentsCSV: %v", err)
 	}
 	records, err := csv.NewReader(&buf).ReadAll()
@@ -131,7 +131,7 @@ func TestExportEnrollmentsCSVExportsAllRows(t *testing.T) {
 
 	// The filter still applies across chunks: no completed enrollments seeded.
 	buf.Reset()
-	if err := svc.ExportEnrollmentsCSV(ctx, ReportFilter{CourseID: courseID, Status: "completed"}, &buf); err != nil {
+	if _, err := svc.ExportEnrollmentsCSV(ctx, actorID, ReportFilter{CourseID: courseID, Status: "completed"}, &buf, "127.0.0.1"); err != nil {
 		t.Fatalf("ExportEnrollmentsCSV completed: %v", err)
 	}
 	if n := strings.Count(strings.TrimSpace(buf.String()), "\n"); n != 0 {
@@ -242,7 +242,7 @@ func TestReportInvalidDateFilterIntegration(t *testing.T) {
 			t.Fatalf("ListCourseSummaries(%+v) err = %v, want ErrValidation", f, err)
 		}
 		var buf bytes.Buffer
-		if err := svc.ExportEnrollmentsCSV(ctx, f, &buf); !errors.Is(err, ErrValidation) {
+		if _, err := svc.ExportEnrollmentsCSV(ctx, 1, f, &buf, "127.0.0.1"); !errors.Is(err, ErrValidation) {
 			t.Fatalf("ExportEnrollmentsCSV(%+v) err = %v, want ErrValidation", f, err)
 		}
 		if buf.Len() != 0 {

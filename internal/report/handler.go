@@ -145,8 +145,9 @@ func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	// Stream every filtered row; ExportEnrollmentsCSV fetches the first
 	// chunk before writing, so validation/query errors arrive with zero
 	// bytes sent and can still become a proper error response.
+	p := web.PrincipalFromContext(r.Context())
 	out := &countingWriter{w: w}
-	if err := h.svc.ExportEnrollmentsCSV(r.Context(), f, out); err != nil {
+	if _, err := h.svc.ExportEnrollmentsCSV(r.Context(), p.UserID, f, out, web.ClientIP(r)); err != nil {
 		if out.n > 0 {
 			slog.Error("export enrollments csv truncated mid-stream", "bytes_written", out.n, "error", err)
 			return
@@ -210,6 +211,10 @@ func (h *Handler) auditLogs(w http.ResponseWriter, r *http.Request) {
 	if principal := web.PrincipalFromContext(r.Context()); principal != nil {
 		viewerIsSuperAdmin = principal.HasRole(web.RoleSuperAdmin)
 	}
+	if principal := web.PrincipalFromContext(r.Context()); principal != nil {
+		_ = h.svc.AuditEvent(r.Context(), principal.UserID, "audit.logs_viewed", "audit_log",
+			map[string]any{"action_filter": action, "entity_filter": entity}, web.ClientIP(r))
+	}
 	items, total, err := h.svc.ListAuditLogs(r.Context(), viewerIsSuperAdmin, action, entity, search, page, pageSize)
 	if err != nil {
 		slog.Error("list audit logs failed", "error", err)
@@ -262,7 +267,7 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := h.svc.UpdateSettings(r.Context(), p.UserID, values, web.ClientIP(r)); err != nil {
+	if err := h.svc.UpdateSettings(r.Context(), p.UserID, values, web.ClientIP(r), r.FormValue("actor_password")); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, ErrValidation) {
 			status = http.StatusUnprocessableEntity
@@ -293,7 +298,7 @@ func readReportFilter(r *http.Request) (ReportFilter, error) {
 	var courseID int64
 	if raw := strings.TrimSpace(r.URL.Query().Get("course_id")); raw != "" {
 		parsed, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || parsed < 0 {
+		if err != nil || parsed <= 0 {
 			return ReportFilter{}, errors.New("filter kursus tidak valid")
 		}
 		courseID = parsed

@@ -386,7 +386,7 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 			Action:      "schedule.created",
 			EntityType:  "training_schedule",
 			EntityID:    &id,
-			Metadata:    map[string]any{"course_id": in.CourseID, "title": title},
+			Metadata:    map[string]any{"course_id": in.CourseID},
 			IPAddress:   ip,
 		})
 	})
@@ -442,7 +442,7 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 			Action:      "schedule.updated",
 			EntityType:  "training_schedule",
 			EntityID:    &scheduleID,
-			Metadata:    map[string]any{"title": title, "status": in.Status},
+			Metadata:    map[string]any{"status": in.Status},
 			IPAddress:   ip,
 		})
 	})
@@ -574,8 +574,8 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		}
 
 		const upsertQ = `
-			INSERT INTO schedule_attendances (schedule_id, enrollment_id, status, notes, marked_by, marked_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+			INSERT INTO schedule_attendances (schedule_id, enrollment_id, course_id, status, notes, marked_by, marked_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
 			ON CONFLICT (schedule_id, enrollment_id) DO UPDATE
 			  SET status = EXCLUDED.status,
 			      notes = EXCLUDED.notes,
@@ -583,7 +583,7 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			      marked_at = NOW(),
 			      updated_at = NOW()
 		`
-		if _, err := tx.Exec(ctx, upsertQ, scheduleID, enrollmentID, status, cleanNotes, actorID); err != nil {
+		if _, err := tx.Exec(ctx, upsertQ, scheduleID, enrollmentID, scheduleCourseID, status, cleanNotes, actorID); err != nil {
 			return fmt.Errorf("upsert schedule attendance: %w", err)
 		}
 

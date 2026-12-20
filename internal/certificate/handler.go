@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
@@ -20,19 +21,24 @@ import (
 type Handler struct {
 	svc       *Service
 	courseSvc *course.Service
+	// verifyLimiter caps public verification guesses per IP.
+	verifyLimiter *web.RateLimiter
 }
 
 // NewHandler constructs a certificate Handler.
 func NewHandler(svc *Service, courseSvc *course.Service) *Handler {
 	return &Handler{
-		svc:       svc,
-		courseSvc: courseSvc,
+		svc:           svc,
+		courseSvc:     courseSvc,
+		verifyLimiter: web.NewRateLimiter(30, time.Minute),
 	}
 }
 
 // RegisterRoutes mounts public, learner, instructor, and admin certificate routes onto r.
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/verify", h.verifyForm)
+	r.Post("/verify", h.verifySubmit)
+	// Legacy token links (printed QRs) keep working via the stored hash.
 	r.Get("/verify/{token}", h.verifyToken)
 
 	r.Group(func(authGroup chi.Router) {
@@ -60,7 +66,31 @@ func (h *Handler) verifyForm(w http.ResponseWriter, r *http.Request) {
 		web.Redirect(w, r, "/verify/"+url.PathEscape(tok))
 		return
 	}
-	web.Render(w, r, http.StatusOK, VerifyLookupPage(""))
+	web.Render(w, r, http.StatusOK, VerifyLookupPage("", strings.TrimSpace(r.URL.Query().Get("number"))))
+}
+
+func (h *Handler) verifySubmit(w http.ResponseWriter, r *http.Request) {
+	if !h.verifyLimiter.TryAcquire("verify:" + web.ClientIP(r)) {
+		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, VerifyLookupPage("Permintaan tidak valid.", ""))
+		return
+	}
+	number := strings.TrimSpace(r.FormValue("number"))
+	name := strings.TrimSpace(r.FormValue("recipient_name"))
+	cert, err := h.svc.GetByNumberAndRecipient(r.Context(), number, name)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			web.Render(w, r, http.StatusNotFound, VerifyResultPage(nil, number))
+			return
+		}
+		slog.Error("verify certificate by number failed", "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memverifikasi sertifikat.", "/verify"))
+		return
+	}
+	web.Render(w, r, http.StatusOK, VerifyResultPage(&cert, number))
 }
 
 func (h *Handler) verifyToken(w http.ResponseWriter, r *http.Request) {
@@ -147,6 +177,8 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		))
 		return
 	}
+
+	h.svc.AuditDownload(r.Context(), p.UserID, cert.ID, web.ClientIP(r))
 
 	// Synchronous render only when the PDF is pending/failed; RenderPDF's
 	// claim decides whether it is actually due and whether another
@@ -293,7 +325,7 @@ func (h *Handler) revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
-	if err := h.svc.Revoke(r.Context(), p.UserID, certID, r.FormValue("revocation_reason"), web.ClientIP(r)); err != nil {
+	if err := h.svc.Revoke(r.Context(), p.UserID, certID, r.FormValue("revocation_reason"), web.ClientIP(r), r.FormValue("actor_password")); err != nil {
 		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mencabut Sertifikat", err.Error(), "/admin/certificates"))
 		return
 	}
@@ -325,7 +357,7 @@ func mapErrorStatus(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, ErrPDFInProgress):
 		return http.StatusServiceUnavailable
-	case errors.Is(err, ErrEnrollmentNotCompleted), errors.Is(err, ErrReasonRequired):
+	case errors.Is(err, ErrEnrollmentNotCompleted), errors.Is(err, ErrReasonRequired), errors.Is(err, ErrValidation):
 		return http.StatusUnprocessableEntity
 	default:
 		return http.StatusInternalServerError

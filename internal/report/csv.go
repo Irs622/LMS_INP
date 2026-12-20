@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+
+	"inpartner-lms/internal/audit"
 )
 
 // SanitizeCSVCell prevents CSV formula injection by prefixing risky leading characters with a single quote.
@@ -16,16 +19,24 @@ func SanitizeCSVCell(s string) string {
 	if s == "" {
 		return ""
 	}
-	switch s[0] {
-	case '=', '+', '-', '@', '\t', '\r':
-		return "'" + s
-	}
-	trimmed := strings.TrimLeft(s, " ")
-	if len(trimmed) > 0 {
+	// Strip every leading whitespace/control character (space, tab, CR, LF,
+	// VT, FF, unicode spaces) before deciding: spreadsheet apps skip them
+	// and would still evaluate a following formula character.
+	trimmed := strings.TrimLeftFunc(s, unicode.IsSpace)
+	if trimmed != s && len(trimmed) > 0 {
 		switch trimmed[0] {
-		case '=', '+', '-', '@':
+		case '=', '+', '-', '@', '\t', '\r', '\n':
 			return "'" + s
 		}
+		// Leading tab/CR/LF alone is also neutralized.
+		if s[0] == '\t' || s[0] == '\r' || s[0] == '\n' {
+			return "'" + s
+		}
+		return s
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '\t', '\r', '\n':
+		return "'" + s
 	}
 	return s
 }
@@ -110,8 +121,12 @@ func WriteReportCSVIn(w io.Writer, rows []EnrollmentReportRow, loc *time.Locatio
 }
 
 // exportChunkSize bounds how many enrollment rows one export page loads into
-// memory at a time; the export itself has no total row cap.
+// memory at a time.
 const exportChunkSize = 1000
+
+// ExportMaxRows caps one export; larger result sets must narrow the filter.
+// This bounds PII exfiltration volume per request and is audited.
+const ExportMaxRows = 10000
 
 // ExportEnrollmentsCSV streams ALL filtered enrollment report rows as CSV
 // (formula-injection sanitized) using keyset pagination on
@@ -120,12 +135,28 @@ const exportChunkSize = 1000
 // rows past the cursor (skips), and no COUNT(*) runs per chunk. The first
 // chunk is fetched before anything is written, so a validation or query error
 // on chunk 1 leaves w untouched; a later error returns after partial output.
-func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io.Writer) error {
+func (s *Service) ExportEnrollmentsCSV(ctx context.Context, actorID int64, f ReportFilter, w io.Writer, ip string) (int, error) {
 	fromTime, toTime, err := s.parseDateRangeValidated(f.FromDate, f.ToDate)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	status := normalizeEnrollStatus(f.Status)
+	status, err := normalizeEnrollStatus(f.Status)
+	if err != nil {
+		return 0, err
+	}
+	var total int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*)::int FROM enrollments e
+		WHERE ($1::bigint = 0 OR e.course_id = $1)
+		  AND ($2 = 'all' OR e.status = $2)
+		  AND ($3::timestamptz IS NULL OR e.enrolled_at >= $3)
+		  AND ($4::timestamptz IS NULL OR e.enrolled_at < $4)
+	`, f.CourseID, status, fromTime, toTime).Scan(&total); err != nil {
+		return 0, fmt.Errorf("count enrollment export: %w", err)
+	}
+	if total > ExportMaxRows {
+		return 0, fmt.Errorf("%w: ekspor %d baris melebihi batas %d; persempit filter kursus/status/tanggal", ErrValidation, total, ExportMaxRows)
+	}
 	const chunkQ = `
 		SELECT e.id, u.full_name, u.email, u.category, u.organization_name,
 		       c.code, c.title, e.status, e.enrolled_at, e.completed_at,
@@ -143,12 +174,13 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io
 		LIMIT $7
 	`
 	cw := newCSVReportWriter(w, s.Location())
+	exported := 0
 	var cursorTime *time.Time
 	var cursorID int64
 	for first := true; ; first = false {
 		rows, err := s.pool.Query(ctx, chunkQ, f.CourseID, status, fromTime, toTime, cursorTime, cursorID, exportChunkSize)
 		if err != nil {
-			return fmt.Errorf("export enrollment report chunk: %w", err)
+			return exported, fmt.Errorf("export enrollment report chunk: %w", err)
 		}
 		var chunk []EnrollmentReportRow
 		for rows.Next() {
@@ -159,22 +191,23 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io
 				&r.CertificateNumber, &r.CertificateStatus,
 			); err != nil {
 				rows.Close()
-				return fmt.Errorf("scan enrollment export row: %w", err)
+				return exported, fmt.Errorf("scan enrollment export row: %w", err)
 			}
 			chunk = append(chunk, r)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			return fmt.Errorf("export enrollment report chunk: %w", err)
+			return exported, fmt.Errorf("export enrollment report chunk: %w", err)
 		}
 		if first {
 			if err := cw.writeHeader(); err != nil {
-				return err
+				return exported, err
 			}
 		}
 		if err := cw.writeRows(chunk); err != nil {
-			return err
+			return exported, err
 		}
+		exported += len(chunk)
 		if len(chunk) < exportChunkSize {
 			break
 		}
@@ -182,5 +215,17 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io
 		cursorTime = &last.EnrolledAt
 		cursorID = last.EnrollmentID
 	}
-	return cw.flush()
+	if err := cw.flush(); err != nil {
+		return exported, err
+	}
+	if err := audit.Write(ctx, s.pool, audit.Entry{
+		ActorUserID: &actorID,
+		Action:      "report.enrollments_exported",
+		EntityType:  "enrollment_report",
+		Metadata:    map[string]any{"course_id": f.CourseID, "status": status, "rows": exported},
+		IPAddress:   ip,
+	}); err != nil {
+		return exported, err
+	}
+	return exported, nil
 }
