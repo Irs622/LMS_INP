@@ -1,7 +1,7 @@
 PRODUCT REQUIREMENTS DOCUMENT (PRD)
 INPARTNER LEARNING MANAGEMENT SYSTEM (LMS)
 Versi: 1.1
-Status: Terimplementasi (Phase 1–6) dan diperkeras Batch 1–5; belum go-live production — restore drill di VPS target adalah gate terakhir (ADR-002)
+Status: Terimplementasi (Phase 1–6), diperkeras Batch 1–5, API internal read-only (ADR-011), dan perbaikan analisis-2 Batch 1–4; belum go-live production — restore drill di VPS target adalah gate terakhir (ADR-002)
 Organisasi: PT Inpartner Optima Integra
 Produk: INPARTNER LMS
 Platform: Web Application
@@ -915,10 +915,12 @@ Keputusan arsitektur utama: Single-organization modular monolith, satu aplikasi 
 Target akhir: INPARTNER memiliki sistem pengelolaan pembelajaran yang terpusat, terukur, dan dapat dikembangkan secara bertahap sesuai kebutuhan operasional organisasi.
 
 
-Catatan Implementasi v1.1 (Batch 1–5, Desember 2026)
+Catatan Implementasi v1.2 (Batch 1–5 + API internal + perbaikan analisis-2 Batch 1–4, Desember 2026)
+- **API internal read-only** (`/api/v1`, ADR-011): katalog/detail/jadwal kursus (tanpa link meeting untuk non-enrolled), enrollment & progres sendiri, ringkasan laporan admin, verifikasi sertifikat, health publik; autentikasi session cookie web, tanpa endpoint tulis/API key publik. Dokumentasi OpenAPI di `/api/docs` + `/api/openapi.yaml` hanya admin dan nonaktif default di production (`API_DOCS_ENABLED=false`). Kontrak error selalu JSON (termasuk 401/403/404/405/429), kursus `internal_only` tidak dapat dibedakan dari tidak ada bagi yang tidak berhak.
 - Phase 1–6 terimplementasi di kode; Phase 7 (hardening/backup/deploy) berupa skrip dan runbook — eksekusi restore drill di VPS target belum dilakukan dan merupakan gate go-live, bukan klaim production selesai.
 - Asesmen: autosave draft jawaban + auto-submit saat waktu habis; soal/grading dibekukan selama ada attempt berjalan/terkirim; kunci jawaban disembunyikan selama retake masih tersedia.
 - Zona waktu aplikasi eksplisit lewat `APP_TIMEZONE` (default `Asia/Jakarta`).
 - Sertifikat yang dicabut (revoked) tidak diterbitkan ulang otomatis; penerbitan manual atas sertifikat revoked ditolak dengan pesan jelas. Keputusan produk soal jalur terbit ulang belum diambil. PDF yang gagal di-retry otomatis terbatas (maks 5 percobaan, backoff) oleh worker; retry manual admin tersedia.
-- Migration wajib sebelum binary terkait melayani traffic: `00003` (daftar ulang), `00004` (draft jawaban), `00005` (retry PDF sertifikat), `00006` (indeks ekspor CSV), `00007` (CSRF token sesi diturunkan, tidak disimpan). Jalankan semua migration sampai versi terakhir sebelum deploy binary Batch 5.
-- Audit log: metadata baru tidak menyimpan PII redundan; tampilan untuk learning_admin meredaksi PII dan memask IP. Append-only adalah konvensi aplikasi; jaminan level database membutuhkan pemisahan role DB (pekerjaan deployment tersendiri).
+- Migration wajib sebelum binary terkait melayani traffic: `00003` (daftar ulang staged), `00004` (draft jawaban), `00005` (retry PDF sertifikat), `00006` (indeks ekspor CSV), `00007` (CSRF token sesi diturunkan, tidak disimpan), `00008` (hash token verifikasi sertifikat, idle timeout sesi, rantai hash audit + trigger append-only UPDATE), `00009` (composite FK lintas-course asesmen/attempt/absensi), `00010` (composite FK progres/jawaban/draft + trigger append-only DELETE audit). Jalankan semua migration sampai versi terakhir (`00010`) sebelum deploy binary terbaru; kebenaran down per versi ada di docs/deployment.md (`00008` ireversibel untuk link verifikasi lama).
+- Audit log: metadata baru tidak menyimpan PII redundan; tampilan untuk learning_admin meredaksi PII dan memask IP. Append-only ditegakkan trigger database untuk UPDATE (kecuali nullifikasi aktor via FK saat user dihapus) dan DELETE, dilengkapi rantai hash; pemisahan role DB tetap pekerjaan deployment tersendiri untuk pertahanan berlapis.
+- Completion tidak pernah vakum: kursus wajib mengaktifkan minimal satu syarat kelulusan, dan review asesmen tidak menampilkan benar/salah per soal selama retake masih tersedia. Aksi sensitif (pengaturan sistem, reset password admin, pencabutan sertifikat) mewajibkan re-auth kata sandi aktor di level service, dan mutasi pengelolaan kursus memeriksa ulang hak kelola di dalam transaksi untuk semua aktor.

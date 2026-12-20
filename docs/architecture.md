@@ -19,10 +19,10 @@ INPARTNER LMS dibangun sebagai **Modular Monolith** dengan server-side rendering
 ```text
 inp3/
 ├── cmd/
-│   ├── server/
-│   │   └── main.go               # Entrypoint HTTP server, wiring DI, graceful shutdown
-│   └── seed/
-│       └── main.go               # CLI idempoten untuk membuat akun Super Admin awal
+│   ├── server/                   # Entrypoint HTTP server, wiring DI, graceful shutdown
+│   ├── migrate/                  # CLI Goose (up/down/down-to/status/version, guard production)
+│   ├── seed/                     # CLI idempoten akun awal (super admin dst.)
+│   └── ops/                      # Helper arsip backup AEAD untuk script operasi
 ├── internal/
 │   ├── config/                   # Parsing & validasi environment variable
 │   ├── database/                 # Setup pgxpool, helper transaksi, runner Goose
@@ -42,6 +42,11 @@ inp3/
 │   ├── progress/                 # Progres pelajaran & evaluasi syarat kelulusan
 │   ├── certificate/              # Penerbitan otomatis, render PDF/QR, verifikasi publik, pencabutan
 │   ├── report/                   # Metrik dashboard admin, laporan, ekspor CSV
+│   ├── api/                      # API JSON internal read-only /api/v1 + OpenAPI (ADR-011)
+│   ├── opsarchive/               # Format arsip backup AEAD + ekstraksi tar aman
+│   ├── buildinfo/                # Identitas versi rilis untuk /healthz
+│   ├── testdb/                   # Guard TEST_DATABASE_URL berakhiran _test
+│   ├── validate/                 # Helper validasi bersama
 │   └── audit/                    # Penulisan & peninjauan audit_logs (append-only)
 ├── migrations/                   # File migrasi SQL Goose (Up & Down)
 ├── web/
@@ -51,8 +56,9 @@ inp3/
 ├── docs/
 │   ├── decisions.md              # ADR & aturan bisnis yang disepakati
 │   ├── architecture.md           # Dokumen ini
-│   ├── erd.md                    # ERD final & spesifikasi tabel/indeks
-│   └── transactions.md           # Alur transaksi & strategi locking
+│   ├── erd.md                    # ERD final & spesifikasi tabel/indeks (24 tabel)
+│   ├── transactions.md           # Alur transaksi & strategi locking
+│   └── deployment.md             # Runbook production: deploy/backup/restore/rollback/monitor
 ├── deploy/
 │   ├── nginx/                    # Konfigurasi reverse proxy & header keamanan TLS
 │   ├── systemd/                  # Unit file inpartner-lms.service
@@ -71,13 +77,13 @@ inp3/
 
 | Paket | Tanggung Jawab |
 |---|---|
-| `internal/config` | Memuat env (`APP_ENV`, `DATABASE_URL`, `SESSION_SECRET`/cookie config, `STORAGE_DIR`, `BASE_URL`, batas upload) dengan fail-fast saat startup bila konfigurasi wajib kosong/tidak valid. |
+| `internal/config` | Memuat env (`APP_ENV`, `APP_ADDR`, `APP_BASE_URL`, `APP_TIMEZONE`, `DATABASE_URL`, `SESSION_COOKIE_NAME`/`SESSION_TTL_HOURS`/`SESSION_IDLE_TIMEOUT_MINUTES`, `STORAGE_DIR`, `TRUSTED_PROXIES`, `API_DOCS_ENABLED`, `LOG_LEVEL`) dengan fail-fast saat startup bila konfigurasi wajib kosong/tidak valid; di production nama cookie sesi otomatis berprefix `__Host-`. |
 | `internal/database` | Inisialisasi `pgxpool.Pool`, helper `WithTx(ctx, pool, fn)` untuk menjalankan operasi dalam `pgx.Tx` dengan rollback otomatis saat panic/error, serta helper error PostgreSQL (deteksi `23505` unique violation, `23503` FK violation). |
 | `internal/storage` | Abstraksi penyimpanan disk lokal di luar webroot (`Save`, `Open`, `Delete`) dengan sanitasi path, validasi ukuran, validasi *magic bytes*, dan generasi `storage_key` acak. |
-| `internal/audit` | Pencatat `audit_logs` di dalam atau di luar transaksi (`LogTx`, `Log`) serta query daftar audit log berpaginasi/filter untuk admin. |
+| `internal/audit` | Pencatat `audit_logs` berantai hash di dalam/luar transaksi (`Write`) serta query daftar audit log berpaginasi/filter untuk admin; append-only ditegakkan trigger DB (UPDATE kecuali nullifikasi aktor via FK, DELETE selalu ditolak). |
 | `internal/web` | Chi middleware (Request ID, structured `slog`, recoverer, security headers, CSRF, rate limiter, session loader, RBAC guard, `must_change_password` guard), renderer Templ, helper HTMX (`HX-Redirect`, `HX-Trigger`, deteksi `HX-Request`). |
 
-### Modul Bisnis (`internal/` — 14 Modul Sesuai PRD)
+### Modul Bisnis (`internal/` — 14 Modul Sesuai PRD + API Internal)
 
 | Modul | Tanggung Jawab |
 |---|---|
@@ -94,6 +100,7 @@ inp3/
 | `assessment` | CRUD `assessments`, `questions`, `question_options`; memulai `assessment_attempts` dengan batas waktu & `max_attempts`; menerima jawaban, menghitung skor di server, serta menampilkan hasil tanpa membocorkan kunci sebelum submit. |
 | `certificate` | Penerbitan sertifikat otomatis secara idempoten (di dalam transaksi saat syarat terpenuhi), penomoran `certificate_sequences`, render PDF + QR code di luar transaksi, mekanisme retry `pdf_status = 'failed'`, halaman verifikasi publik `/verify/{token}`, dan pencabutan sertifikat. |
 | `report` | Query analitik baca-saja untuk dashboard admin (ringkasan user, enrollment, tingkat penyelesaian, kelulusan kuis, sertifikat terbit) dan ekspor CSV yang aman dari *CSV formula injection*. |
+| `api` | API JSON **internal read-only** `/api/v1` (ADR-011): DTO tanpa email/token/hash, session cookie web, audience `internal_only` ditegakkan, link meeting hanya untuk enrolled/admin, kontrak error selalu JSON; OpenAPI di `internal/api/openapi.yaml`, docs interaktif `/api/docs` khusus admin dan nonaktif default di production. Route API terpisah dari middleware web (tanpa redirect HTML/CSRF form), dengan rate limit + `Retry-After` sendiri. |
 
 ---
 
@@ -205,7 +212,7 @@ flowchart TD
 | Risiko OWASP / Ancaman | Kontrol yang Diterapkan Sejak Awal |
 |---|---|
 | **A01: Broken Access Control / IDOR** | Setiap route terproteksi melewati middleware RBAC (`RequireRole(...)`). Resource-level guard memverifikasi: (a) peserta hanya boleh mengakses course jika memiliki enrollment aktif (`user_id = principal.ID`), (b) instruktur hanya boleh mengelola course yang terdaftar di `course_instructors`, (c) attempt assessment & progres milik `enrollment.user_id == principal.ID`, (d) unduh materi & PDF melewati pengecekan otorisasi server sebelum file dikirim. |
-| **A02: Cryptographic Failures** | Password di-hash menggunakan **Argon2id** (`m=64MB`, `t=2`, `p=2`, salt 16 byte, key 32 byte). Token session & token verifikasi sertifikat menggunakan `crypto/rand` minimal 32 byte. Cookie session ditandai `HttpOnly`, `SameSite=Lax`, dan `Secure` di production; di DB hanya tersimpan hash SHA-256 token session. |
+| **A02: Cryptographic Failures** | Password di-hash menggunakan **Argon2id** (`m=64MB`, `t=2`, `p=2`, salt 16 byte, key 32 byte). Token session & token verifikasi sertifikat menggunakan `crypto/rand` minimal 32 byte. Cookie session ditandai `HttpOnly`, `SameSite=Lax`, `Secure` + prefix `__Host-` di production, dengan idle timeout dan rotasi sesi; di DB hanya tersimpan hash SHA-256 token session **dan** token verifikasi sertifikat (migration `00008`). Backup terenkripsi AES-256-GCM AEAD via binary `ops`. |
 | **A03: Injection (SQL, XSS, CSV)** | Seluruh query menggunakan *parameterized SQL* melalui `pgx` (tanpa string concatenation untuk nilai user). Templ melakukan auto-escaping kontekstual terhadap seluruh nilai HTML. Konten `body_markdown` pelajaran dirender melalui *zero-dependency* Markdown renderer (`internal/web/markdown.go`) yang melakukan escaping HTML ketat dan hanya mengizinkan tautan `http://`/`https://`. Ekspor CSV mengawali sel yang diawali `=`, `+`, `-`, `@`, tab, atau CR dengan tanda kutip tunggal (`'`) untuk mencegah *CSV Formula Injection*. |
 | **A04: Insecure Design (Business Logic)** | Evaluasi skor kuis 100% di server; kunci jawaban (`is_correct`) tidak pernah dimasukkan ke DTO peserta sebelum selesai. Waktu kadaluarsa attempt (`expires_at`), batas `max_attempts`, pencegahan duplikasi enrollment, dan penerbitan sertifikat dijaga oleh constraint DB + row-level lock (`FOR UPDATE`). |
 | **A05: Security Misconfiguration** | Secret tidak disimpan di Git (`.env` di-gitignore). Nginx menambahkan header `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, dan `Content-Security-Policy` ketat (`script-src 'self'` karena HTMX & CSS dilayani secara lokal tanpa CDN eksternal). Error detail internal hanya dicatat ke `slog`, tidak ditampilkan ke browser. |
@@ -223,7 +230,8 @@ flowchart TD
   - Pencarian, filter, paginasi tabel, dan aksi perubahan status menggunakan `hx-get` / `hx-post` dengan target container tabel/fragmen (mis. `#table-container`) sehingga halaman tidak reload penuh.
   - Aksi destruktif (suspend user, tolak registrasi, hapus modul/soal, cabut sertifikat) wajib menampilkan konfirmasi eksplisit (modal konfirmasi atau `hx-confirm` Bahasa Indonesia yang jelas) serta menyertakan token CSRF.
   - Navigasi halaman penuh menggunakan `hx-boost` secara selektif hanya jika aman terhadap state layout/CSRF, atau navigasi MPA standar yang cepat untuk transisi antar-portal (Public / Learner / Instructor / Admin).
-- **Aset Lokal:** `htmx.min.js` disimpan di `web/static/js/htmx.min.js`; Tailwind CSS + daisyUI dikompilasi saat build ke `web/static/css/app.css` dan di-embed ke binary Go (`//go:embed`) atau disajikan langsung oleh Nginx di production.
+- **Aset Lokal:** `htmx.min.js` disimpan di `web/static/js/htmx.min.js`; Tailwind CSS + daisyUI dikompilasi saat build ke `web/static/css/app.css` dan di-embed ke binary Go (`//go:embed`), disajikan dengan URL berversi hash `immutable` + ETag dan gzip (middleware Go maupun Nginx). Thumbnail katalog PNG/JPG memiliki varian resize 400/800/1200w; WebP dibatasi anggaran upload (512 KB/1600px) dan disajikan apa adanya.
+- **HTMX History:** Request `HX-History-Restore-Request` selalu menerima halaman penuh, bukan fragmen; pencarian katalog memakai `hx-replace-url`, filter memakai `hx-push-url`, dan infinite scroll memakai cursor keyset snapshot.
 
 ---
 
@@ -233,9 +241,6 @@ flowchart TD
   - Nginx mendengarkan `:80` (redirect ke HTTPS) dan `:443` (Let's Encrypt TLS), meneruskan request ke Go binary di `127.0.0.1:8080`.
   - PostgreSQL native mendengarkan `127.0.0.1:5432` saja (tidak dibuka ke publik).
   - `inpartner-lms.service` (systemd) menjalankan binary `/opt/inpartner-lms/bin/server` sebagai user non-root `inpartner` dengan `Restart=on-failure`, membaca `/etc/inpartner-lms/env` (`chmod 600`).
-- **Migrasi & Rollback:**
-  - Sebelum deploy binary baru, backup DB diambil; migrasi dijalankan via Goose (`goose up`) dengan prinsip *backward-compatible first*.
-  - Binary disimpan berversi (mis. `/opt/inpartner-lms/releases/<versi>/server` dengan symlink `/opt/inpartner-lms/current`) sehingga rollback aplikasi cukup mengalihkan symlink ke versi sebelumnya, menjalankan `goose down` bila skema perlu dikembalikan, dan `systemctl restart inpartner-lms`.
-- **Backup & Restore:**
-  - Cron/systemd timer harian menjalankan `pg_dump -Fc` terkompresi + sinkronisasi direktori file upload & sertifikat ke offsite object storage (mis. Cloudflare R2 / S3-compatible).
-  - Prosedur instalasi, konfigurasi environment, rollback, dan uji restore periodik akan didokumentasikan dan **wajib diuji** pada Phase 7 sebelum sistem dinyatakan siap production.
+- **Migrasi & Rollback:** Runbook lengkap di [deployment.md](deployment.md). Deploy terserialisasi flock: snapshot pra-deploy penuh terverifikasi → stop aplikasi → `migrate up` (saat ini sampai `00010`) → switch symlink rilis berversi (4 binary: `server`, `migrate`, `seed`, `ops`) → health check wajib melaporkan versi target. Rollback aplikasi ke target eksplisit; rollback skema hanya dengan `--schema-from/--schema-to` + token konfirmasi + backup terverifikasi, dan kebenaran down per versi terdokumentasi (`00008` ireversibel untuk token verifikasi lama).
+- **Backup & Restore:** Timer harian membuat arsip AES-256-GCM AEAD (DB + storage, manifest hash, sidecar wajib, rename atomik, verifikasi dekripsi) lalu upload offsite terverifikasi balik + retensi. Restore mengikat host/port/database/path storage, memakai `pg_restore --single-transaction`, dan didahului backup pre-restore terenkripsi. Gate ADR-002 tetap: `restore-drill.sh --offsite` dengan arsip/passphrase/kredensial production asli **wajib lulus di VPS target** sebelum dinyatakan siap production; drill lokal/CI tidak memenuhinya.
+- **CI:** GitHub Actions (action dipin per SHA, Dependabot gomod/npm/github-actions) menjalankan gofmt-check, vet, staticcheck, govulncheck, shellcheck, npm audit, build Linux, suite test `-race` + PostgreSQL 16, dan restore drill ephemeral.

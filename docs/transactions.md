@@ -186,7 +186,7 @@ Dokumen ini mendefinisikan batas transaksi PostgreSQL, urutan penguncian baris (
          RETURNING last_number;
          ```
        - Format `certificate_number` dari `system_settings` (`certificate_number_prefix`, default `INP/CERT`) → `INP/CERT/2026/00001`.
-       - Generate `verification_token` (32 byte `crypto/rand`, encoded hex 64 karakter).
+       - Generate token verifikasi (32 byte `crypto/rand`, encoded hex 64 karakter); yang disimpan hanya hash SHA-256-nya di `verification_token_hash` (migration `00008`), plaintext hanya pada link/QR terbit.
        - Ambil snapshot `users.full_name`, `users.organization_name`, `courses.title`, serta `certificate_signatory_name` & `certificate_signatory_title` dari `system_settings`.
        - `INSERT INTO certificates (...) VALUES (..., status = 'active', pdf_status = 'pending', ...) ON CONFLICT (enrollment_id) DO NOTHING RETURNING id`
        - `INSERT INTO audit_logs` (`certificate.issued`).
@@ -216,3 +216,11 @@ Dokumen ini mendefinisikan batas transaksi PostgreSQL, urutan penguncian baris (
   - Token valid + `status = 'active'` → tampilkan status **SAH / VALID** beserta snapshot nama, course, nomor sertifikat, dan tanggal terbit.
   - Token valid + `status = 'revoked'` → tampilkan status **DICABUT / REVOKED**, tanggal pencabutan, dan alasan pencabutan resmi (tanpa membocorkan data internal sensitif).
   - Token tidak ditemukan → tampilkan status **TIDAK DITEMUKAN / TIDAK VALID** (HTTP 404 atau pesan aman tanpa info enumerasi).
+
+---
+
+## 9. API Internal Read-Only & Otorisasi Service-Level
+
+- API `/api/v1` (ADR-011) **tidak menulis apa pun**: tidak ada transaksi baru, tidak ada audit write untuk baca biasa (kecuali aksi baca sensitif yang memang diaudit di web, mis. ekspor/unduh), dan seluruh query memakai aturan audience/enrollment yang sama dengan web. Link meeting jadwal hanya keluar untuk enrolled/admin.
+- Mutasi pengelolaan kursus (modul, pelajaran, materi, asesmen, jadwal, absensi) memeriksa ulang hak kelola (`CanManageCourse`: admin aktif, atau instruktur aktif yang masih ditugaskan) **di dalam transaksi mutasi untuk semua aktor**, menutup race check-then-act handler vs pencabutan penugasan instruktur. Mutasi metadata/status kursus, penugasan instruktur, status enrollment, dan penerbitan/retry/pencabutan sertifikat manual memeriksa role admin aktif di level service.
+- Aksi sensitif — perubahan `system_settings`, reset password oleh admin, pencabutan sertifikat — mewajibkan **re-auth kata sandi aktor di level service** (parameter wajib, bukan opsional handler); sesi admin yang dibajak saja tidak cukup.

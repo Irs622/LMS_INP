@@ -98,7 +98,11 @@ Variabel offsite/alert yang diisi di file aplikasi **tidak berpengaruh apa-apa**
 
 Pastikan di `/etc/inpartner-lms/env`: `APP_ENV=production`, `APP_BASE_URL=https://lms.inpartner.co.id`, `APP_TIMEZONE=Asia/Jakarta`, `API_DOCS_ENABLED=false`, `DATABASE_URL=postgres://inpartner:<password>@127.0.0.1:5432/inpartner_lms?sslmode=disable`, `STORAGE_DIR=/var/lib/inpartner-lms/storage`, `TRUSTED_PROXIES=127.0.0.1,::1`. Keduanya `chown root:inpartner`, `chmod 0640`.
 
-**Urutan migration:** jalankan SEMUA migration `00003`–`00009` sampai versi terakhir **sebelum** binary baru melayani traffic (`deploy-release.sh` menghentikan aplikasi selama `migrate up`). Catat `migrate version` sebelum dan sesudah.
+Variabel aplikasi terkini (template `production.env.example` adalah sumber kebenarannya): `APP_ENV`, `APP_ADDR`, `APP_BASE_URL`, `APP_TIMEZONE`, `LOG_LEVEL`, `DATABASE_URL`, `STORAGE_DIR`, `SESSION_COOKIE_NAME`, `SESSION_TTL_HOURS`, `SESSION_IDLE_TIMEOUT_MINUTES`, `TRUSTED_PROXIES`, `API_DOCS_ENABLED`, dan seed awal `SEED_ADMIN_*` (hapus passwordnya setelah login pertama). Variabel operasi di `backup.env`: `BACKUP_*`, `OFFSITE_*`, kredensial `AWS_*`/`RCLONE_*`, `ALERT_WEBHOOK_URL`, `MONITOR_*`, `DRILL_LOGIN_*` (lihat template `backup.env.example`).
+
+**Cookie `__Host-`:** di production aplikasi otomatis memberi prefix `__Host-` pada `SESSION_COOKIE_NAME` (mis. `inpartner_session` menjadi `__Host-inpartner_session`); jangan menulis prefix itu manual di env. Deploy pertama yang memperkenalkan prefix ini membuat semua user **logout sekali** (cookie lama tidak lagi dibaca) — umumkan ke pengguna, ini bukan insiden.
+
+**Urutan migration:** jalankan SEMUA migration `00003`–`00010` sampai versi terakhir **sebelum** binary baru melayani traffic (`deploy-release.sh` menghentikan aplikasi selama `migrate up`). Catat `migrate version` sebelum dan sesudah.
 
 ### Inisialisasi rilis pertama
 
@@ -264,17 +268,18 @@ Urutan: stop → switch symlink → start → health check versi target. `.previ
 
 ```bash
 sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down \
-  --schema-from 9 --schema-to 7 \
-  --confirm-schema-rollback 'v1.0.0:9->7' \
+  --schema-from 10 --schema-to 9 \
+  --confirm-schema-rollback 'v1.0.0:10->9' \
   --backup-file /var/backups/inpartner-lms/pre-deploy/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc
 ```
 
-Syarat semuanya: `--schema-from` cocok dengan versi skema **hidup** (`migrate version`), token konfirmasi persis `<target>:<from>-><to>`, backup dengan sidecar terverifikasi (wajib di semua environment). Urutan: stop aplikasi → `migrate down-to 7` memakai binary rilis **saat ini** → switch symlink → start → health versi. Rollback skema ke `0` ditolak (down `00001` menghapus 23 tabel; restore backup adalah jalurnya). Di sisi Go, `migrate down`/`down-to` production ditolak tanpa token `ALLOW_PRODUCTION_MIGRATE_DOWN` yang hanya diset `rollback.sh` setelah guard di atas.
+Syarat semuanya: `--schema-from` cocok dengan versi skema **hidup** (`migrate version`), token konfirmasi persis `<target>:<from>-><to>`, backup dengan sidecar terverifikasi (wajib di semua environment). Urutan: stop aplikasi → `migrate down-to 9` memakai binary rilis **saat ini** → switch symlink → start → health versi. Rollback skema ke `0` ditolak (down `00001` menghapus 23 tabel; restore backup adalah jalurnya). Di sisi Go, `migrate down`/`down-to` production ditolak tanpa token `ALLOW_PRODUCTION_MIGRATE_DOWN` yang hanya diset `rollback.sh` setelah guard di atas.
 
 **Kebenaran down migration per versi** (jangan berasumsi reversibel):
 
 | Down | Akibat |
 |---|---|
+| `00010` | Reversibel: composite FK progres/jawaban/draft diganti FK lama dan trigger DELETE audit dibuang (baris audit kembali dapat dihapus; integritas lintas-course/asesmen kembali dijaga aplikasi saja). |
 | `00009` | Reversibel: composite FK diganti FK lama; integritas lintas-course kembali dijaga aplikasi saja. |
 | `00008` | **Irreversibel**: plaintext token verifikasi sertifikat tidak bisa dipulihkan dari hash — semua link/QR lama mati, token baru acak diterbitkan; rantai hash audit + trigger append-only dibuang. Guard: menolak bila ada sertifikat/audit kecuali ack `allow_destructive_migration_down='00008'` di `system_settings` (baris ack dikonsumsi). Lebih baik roll-forward. |
 | `00007` | Semua sesi **dicabut** (semua user login ulang) dan invariant lama dipasang persis (`csrf_token` NOT NULL + constraint nonempty, tanpa default). Tidak ada token plaintext yang bertahan. |
@@ -293,6 +298,10 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
 ---
 
+### API internal di production
+
+API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan memakai session cookie yang sama; tidak ada proses/port terpisah. Dokumentasinya (`/api/docs`, `/api/openapi.yaml`) **nonaktif default di production**: pastikan `API_DOCS_ENABLED=false` di `/etc/inpartner-lms/env` dan verifikasi setelah deploy bahwa `GET /api/docs` membalas 404 untuk admin sekalipun, sedangkan `GET /api/v1/health` menjawab JSON. Mengaktifkan docs di production hanya untuk jendela debugging yang disadari, lalu matikan lagi.
+
 ## 9. Monitoring & Checklist Go-Live
 
 `inpartner-lms-monitor.timer` menjalankan `monitor.sh` tiap 15 menit: service aktif + deteksi crash-loop (delta `NRestarts`), disk `MONITOR_DISK_PATHS` di bawah `MONITOR_DISK_MAX_PCT`, masa berlaku sertifikat TLS minimal `MONITOR_TLS_MIN_DAYS`, dan kesegaran backup (`.last-backup-success` lebih muda dari `BACKUP_MAX_AGE_HOURS`, tanpa marker gagal). Kegagalan = log journal keras + webhook generik + exit nonzero (memicu `OnFailure` alert). File sertifikat TLS harus terbaca user `inpartner` (direktori `archive/` certbot biasanya 0700 root — beri ACL baca pada `fullchain.pem` atau arahkan `MONITOR_TLS_CERT_FILE` ke salinan terbaca); bila tidak terbaca monitor mengalert `tls_missing`, bukan diam. RPO saat ini ±24 jam (backup harian); naikkan frekuensi timer backup bila organisasi butuh RPO lebih kecil.
@@ -303,9 +312,10 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 - [ ] Timer backup + monitor aktif; upload offsite terverifikasi dari remote; `OFFSITE_TOOL` eksplisit, `BACKUP_REQUIRE_OFFSITE=1`.
 - [ ] `ALERT_WEBHOOK_URL` terisi di `backup.env` (atau keputusan journal-only disadari).
 - [ ] `backup.key` tersimpan di luar VPS.
-- [ ] Migration `00003`–`00009` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
+- [ ] Migration `00003`–`00010` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
 - [ ] `restore-drill.sh --offsite` lulus di VPS target termasuk boot (dan login bila `DRILL_LOGIN_*` diisi) — gate ADR-002.
-- [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy.
+- [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy (termasuk `/healthz`, login, katalog, `/api/v1/health`, dan `/api/docs` 404 di production).
+- [ ] Pengguna diberi tahu kemungkinan logout sekali bila ini deploy pertama dengan cookie `__Host-`.
 
 Pemantauan harian:
 

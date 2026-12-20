@@ -1,6 +1,6 @@
 # Entity Relationship Diagram (ERD) & Spesifikasi Skema Database — INPARTNER LMS
 
-Dokumen ini merupakan spesifikasi final skema PostgreSQL untuk **INPARTNER LMS** (23 tabel: 18 entitas inti PRD + 5 tabel pendukung yang dibutuhkan secara teknis). Seluruh PK menggunakan `BIGINT GENERATED ALWAYS AS IDENTITY` kecuali tabel lookup/konfigurasi dengan primary key alami (`certificate_sequences.year`, `system_settings.key`, serta composite PK pada `user_roles` dan `course_instructors`).
+Dokumen ini merupakan spesifikasi final skema PostgreSQL untuk **INPARTNER LMS** (**24 tabel**: 18 entitas inti PRD + 6 tabel pendukung teknis, termasuk `assessment_answer_drafts` dari migration `00004`; skema saat ini sampai migration `00010`). Seluruh PK menggunakan `BIGINT GENERATED ALWAYS AS IDENTITY` kecuali tabel lookup/konfigurasi dengan primary key alami (`certificate_sequences.year`, `system_settings.key`, serta composite PK pada `user_roles` dan `course_instructors`).
 
 ---
 
@@ -31,6 +31,7 @@ Dokumen ini merupakan spesifikasi final skema PostgreSQL untuk **INPARTNER LMS**
 | +3 | *Absensi Sesi Pelatihan* | `schedule_attendances` | Pencatatan kehadiran peserta (`present`, `absent`, `excused`) |
 | +4 | *Penomoran Sertifikat Tahunan* | `certificate_sequences` | Counter tahunan bebas race condition (`INP/CERT/YYYY/00001`) |
 | +5 | *Konfigurasi Aplikasi* | `system_settings` | Nama organisasi, prefix nomor sertifikat, penandatangan, batas upload |
+| +6 | *Autosave Jawaban Asesmen* | `assessment_answer_drafts` | Draft jawaban per attempt+soal, di-grading server saat submit/auto-submit expiry (migration `00004`) |
 
 ---
 
@@ -88,7 +89,7 @@ erDiagram
         bigint id PK
         bigint user_id FK
         text token_hash UK
-        text csrf_token
+        timestamptz last_seen_at
         text ip_address
         text user_agent
         timestamptz expires_at
@@ -306,7 +307,7 @@ erDiagram
         bigint id PK
         bigint enrollment_id UK,FK
         text certificate_number UK
-        text verification_token UK
+        text verification_token_hash UK
         text recipient_name_snapshot
         text recipient_org_snapshot
         text course_title_snapshot
@@ -368,7 +369,7 @@ erDiagram
 - **Kolom:**
   - `user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE`
   - `token_hash TEXT NOT NULL UNIQUE` — SHA-256 hex (64 karakter)
-  - `csrf_token TEXT NOT NULL` — token sinkronisasi per-session
+  - `last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()` — idle timeout sesi (migration `00008`); token CSRF diturunkan dari token sesi dan tidak disimpan (migration `00007`, kolom lama sudah tidak dipakai)
   - `ip_address TEXT NOT NULL DEFAULT ''`
   - `user_agent TEXT NOT NULL DEFAULT ''`
   - `expires_at TIMESTAMPTZ NOT NULL`
@@ -402,6 +403,7 @@ erDiagram
   - `reviewed_by BIGINT NULL REFERENCES users(id) ON DELETE SET NULL`
   - `reviewed_at TIMESTAMPTZ NULL`
   - `review_notes TEXT NOT NULL DEFAULT ''`
+  - `is_reapplication BOOLEAN NOT NULL DEFAULT FALSE` + `pending_full_name`/`pending_organization_name`/`pending_phone`/`pending_password_hash TEXT NOT NULL DEFAULT ''` — data daftar ulang yang di-stage (migration `00003`); akun lama tidak ditimpa sebelum approval
   - `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`
   - `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`
 - **Constraint Konsistensi:**
@@ -451,7 +453,7 @@ erDiagram
   - **Indeks:** `idx_course_modules_course_sort (course_id, sort_order)`.
 - **`lessons`:**
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
-  - `module_id BIGINT NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE`
+  - `module_id BIGINT NOT NULL` + `course_id BIGINT NOT NULL` — composite FK `(module_id, course_id) REFERENCES course_modules(id, course_id) ON DELETE CASCADE` dan `UNIQUE (id, course_id)` (migration `00010`), sehingga pelajaran tidak mungkin tercatat di course yang salah
   - `title TEXT NOT NULL` — `CHECK (BTRIM(title) <> '')`
   - `content_type TEXT NOT NULL` — `CHECK (content_type IN ('article', 'video_embed', 'document', 'link', 'mixed'))`
   - `body_markdown TEXT NOT NULL DEFAULT ''`
@@ -511,8 +513,7 @@ erDiagram
     - `idx_enrollments_schedule_id (schedule_id) WHERE schedule_id IS NOT NULL` — filter peserta per batch jadwal.
 - **`lesson_progress`:**
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
-  - `enrollment_id BIGINT NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE`
-  - `lesson_id BIGINT NOT NULL REFERENCES lessons(id) ON DELETE RESTRICT`
+  - `enrollment_id BIGINT NOT NULL` + `lesson_id BIGINT NOT NULL` + `course_id BIGINT NOT NULL` — composite FK `(enrollment_id, course_id) REFERENCES enrollments(id, course_id) ON DELETE CASCADE` dan `(lesson_id, course_id) REFERENCES lessons(id, course_id) ON DELETE RESTRICT` (migration `00010`): progres hanya untuk pelajaran dari course enrollment yang sama
   - `status TEXT NOT NULL DEFAULT 'not_started'` — `CHECK (status IN ('not_started', 'in_progress', 'completed'))`
   - `completed_at TIMESTAMPTZ NULL`
   - `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`
@@ -522,8 +523,7 @@ erDiagram
   - **Indeks:** `idx_lesson_progress_enrollment_status (enrollment_id, status)` — evaluasi kelulusan & persentase progres.
 - **`schedule_attendances`:**
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
-  - `schedule_id BIGINT NOT NULL REFERENCES training_schedules(id) ON DELETE RESTRICT`
-  - `enrollment_id BIGINT NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE`
+  - `schedule_id BIGINT NOT NULL` + `enrollment_id BIGINT NOT NULL` + `course_id BIGINT NOT NULL` — composite FK ke `training_schedules(id, course_id)` dan `enrollments(id, course_id)` (migration `00009`): absensi tidak mungkin lintas-course
   - `status TEXT NOT NULL` — `CHECK (status IN ('present', 'absent', 'excused'))`
   - `notes TEXT NOT NULL DEFAULT ''`
   - `marked_by BIGINT NULL REFERENCES users(id) ON DELETE SET NULL`
@@ -532,11 +532,11 @@ erDiagram
   - **Constraints:** `UNIQUE (schedule_id, enrollment_id)`
   - **Indeks:** `idx_schedule_attendances_enrollment_status (enrollment_id, status)`.
 
-### 3.8 `assessments`, `questions`, `question_options`, `assessment_attempts`, & `assessment_answers`
+### 3.8 `assessments`, `questions`, `question_options`, `assessment_attempts`, `assessment_answers`, & `assessment_answer_drafts`
 - **`assessments`:**
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
   - `course_id BIGINT NOT NULL REFERENCES courses(id) ON DELETE RESTRICT`
-  - `module_id BIGINT NULL REFERENCES course_modules(id) ON DELETE SET NULL`
+  - `module_id BIGINT NULL` — composite FK `(module_id, course_id) REFERENCES course_modules(id, course_id) ON DELETE SET NULL (module_id)` (migration `00009`); `UNIQUE (id, course_id)`
   - `title TEXT NOT NULL` — `CHECK (BTRIM(title) <> '')`
   - `description TEXT NOT NULL DEFAULT ''`
   - `is_required BOOLEAN NOT NULL DEFAULT TRUE`
@@ -570,8 +570,7 @@ erDiagram
     - `idx_question_options_question_sort (question_id, sort_order)`.
 - **`assessment_attempts`:**
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
-  - `assessment_id BIGINT NOT NULL REFERENCES assessments(id) ON DELETE RESTRICT`
-  - `enrollment_id BIGINT NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE`
+  - `assessment_id BIGINT NOT NULL` + `enrollment_id BIGINT NOT NULL` + `course_id BIGINT NOT NULL` — composite FK `(assessment_id, course_id) REFERENCES assessments(id, course_id)` dan `(enrollment_id, course_id) REFERENCES enrollments(id, course_id)` (migration `00009`); `UNIQUE (id, assessment_id)` (migration `00010`)
   - `attempt_number INT NOT NULL` — `CHECK (attempt_number > 0)`
   - `status TEXT NOT NULL DEFAULT 'in_progress'` — `CHECK (status IN ('in_progress', 'submitted', 'expired'))`
   - `score NUMERIC(8,2) NULL`
@@ -588,8 +587,7 @@ erDiagram
     - `idx_assessment_attempts_enrollment (enrollment_id, assessment_id, attempt_number)`.
 - **`assessment_answers`:**
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
-  - `attempt_id BIGINT NOT NULL REFERENCES assessment_attempts(id) ON DELETE CASCADE`
-  - `question_id BIGINT NOT NULL REFERENCES questions(id) ON DELETE RESTRICT`
+  - `attempt_id BIGINT NOT NULL` + `question_id BIGINT NOT NULL` + `assessment_id BIGINT NOT NULL` — composite FK `(attempt_id, assessment_id) REFERENCES assessment_attempts(id, assessment_id) ON DELETE CASCADE` dan `(question_id, assessment_id) REFERENCES questions(id, assessment_id) ON DELETE RESTRICT` (migration `00010`): jawaban tidak mungkin untuk soal asesmen lain
   - `selected_option_id BIGINT NOT NULL`
   - `is_correct BOOLEAN NOT NULL`
   - `points_awarded NUMERIC(6,2) NOT NULL` — `CHECK (points_awarded >= 0)`
@@ -597,6 +595,12 @@ erDiagram
   - **Constraints:**
     - `UNIQUE (attempt_id, question_id)` — mencegah jawaban ganda untuk soal yang sama pada satu attempt.
     - `FOREIGN KEY (selected_option_id, question_id) REFERENCES question_options(id, question_id) ON DELETE RESTRICT`
+- **`assessment_answer_drafts`** (migration `00004`, composite FK `00010`):
+  - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
+  - `attempt_id` + `question_id` + `assessment_id` dengan composite FK yang sama seperti `assessment_answers`
+  - `selected_option_id BIGINT NOT NULL` — composite FK `(selected_option_id, question_id) REFERENCES question_options(id, question_id)`
+  - `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`
+  - `UNIQUE (attempt_id, question_id)`; draft dihapus saat attempt di-grading (submit manual maupun auto-submit expiry)
 
 ### 3.9 `certificate_sequences` & `certificates`
 - **`certificate_sequences`:**
@@ -607,7 +611,7 @@ erDiagram
   - `id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
   - `enrollment_id BIGINT NOT NULL UNIQUE REFERENCES enrollments(id) ON DELETE RESTRICT` (1 sertifikat per enrollment di MVP)
   - `certificate_number TEXT NOT NULL UNIQUE`
-  - `verification_token TEXT NOT NULL UNIQUE` — `CHECK (LENGTH(verification_token) >= 32)`
+  - `verification_token_hash TEXT NOT NULL UNIQUE` — SHA-256 hex token verifikasi (migration `00008`); plaintext token hanya ada pada link/QR yang diterbitkan, tidak di database
   - `recipient_name_snapshot TEXT NOT NULL`
   - `recipient_org_snapshot TEXT NOT NULL DEFAULT ''`
   - `course_title_snapshot TEXT NOT NULL`
@@ -638,7 +642,9 @@ erDiagram
   - `entity_id BIGINT NULL`
   - `metadata JSONB NOT NULL DEFAULT '{}'::jsonb`
   - `ip_address TEXT NOT NULL DEFAULT ''`
+  - `prev_hash`/`entry_hash TEXT NOT NULL DEFAULT ''` — rantai hash append-only (migration `00008`)
   - `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`
+  - **Append-only:** trigger menolak UPDATE (kecuali nullifikasi `actor_user_id` via FK saat user dihapus) dan DELETE (migration `00008`+`00010`)
   - **Indeks:**
     - `idx_audit_logs_created_at (created_at DESC)` — tampilan kronologis Audit Logs Admin.
     - `idx_audit_logs_actor (actor_user_id, created_at DESC)` — filter berdasarkan aktor.
@@ -656,4 +662,5 @@ erDiagram
 
 - Data historis bisnis (`enrollments`, `certificates`, `registration_requests`, `assessment_attempts`, `training_schedules`, `courses`, `users`) menggunakan `ON DELETE RESTRICT` pada relasi inti agar entitas yang sudah memiliki jejak pembelajaran atau sertifikat tidak terhapus secara tidak sengaja (gunakan status `archived` / `suspended` / `dropped` sebagai gantinya).
 - Data struktural anak sebelum transaksi pembelajaran (`course_modules` → `lessons` → `lesson_materials`, `questions` → `question_options`) menggunakan `ON DELETE CASCADE` selama belum terkunci oleh record riwayat (`lesson_progress` dan `assessment_answers` memblokir penghapusan pelajaran/soal yang sudah dikerjakan dengan `ON DELETE RESTRICT`).
-- Referensi aktor administratif (`created_by`, `reviewed_by`, `assigned_by`, `revoked_by`, `actor_user_id`) menggunakan `ON DELETE SET NULL` agar riwayat tidak ikut hilang bila suatu akun admin dibersihkan di lingkungan uji.
+- Referensi aktor administratif (`created_by`, `reviewed_by`, `assigned_by`, `revoked_by`, `actor_user_id`) menggunakan `ON DELETE SET NULL` agar riwayat tidak ikut hilang bila suatu akun admin dibersihkan di lingkungan uji. Khusus `audit_logs`, barisnya sendiri tidak pernah dapat di-DELETE (trigger `00010`); yang berubah hanya `actor_user_id` menjadi NULL.
+- Integritas lintas-course/lintas-asesmen ditegakkan composite FK (migration `00009`–`00010`), bukan hanya validasi aplikasi: modul↔asesmen, attempt↔enrollment, absensi↔jadwal/enrollment, pelajaran↔modul, progres↔enrollment/pelajaran, dan jawaban/draft↔attempt/soal semuanya berbagi kolom course/assessment yang sama.

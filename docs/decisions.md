@@ -31,8 +31,9 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
 - **Status:** Disetujui
 - **Keputusan:** Autentikasi menggunakan session cookie dengan penyimpanan state di tabel `sessions` pada PostgreSQL.
 - **Detail Teknis:**
-  - Token session mentah (32 byte acak kriptografis, encoded base64url) dikirim hanya melalui cookie `HttpOnly`, `SameSite=Lax`, `Secure` (wajib di production), `Path=/`.
-  - Database hanya menyimpan hash SHA-256 hex dari token (`sessions.token_hash`), bukan token mentah.
+  - Token session mentah (32 byte acak kriptografis, encoded base64url) dikirim hanya melalui cookie `HttpOnly`, `SameSite=Lax`, `Secure` (wajib di production), `Path=/`; di production nama cookie otomatis berprefix `__Host-` (browser menegakkan `Secure` + `Path=/` + tanpa `Domain`, menutup cookie-tossing subdomain). Konsekuensi deploy pertama dengan prefix ini: semua user logout **sekali** karena nama cookie berubah.
+  - Database hanya menyimpan hash SHA-256 hex dari token (`sessions.token_hash`), bukan token mentah. Token CSRF diturunkan dari token sesi (migration `00007`), tidak disimpan.
+  - Sesi memiliki idle timeout (`SESSION_IDLE_TIMEOUT_MINUTES`, `sessions.last_seen_at` migration `00008`) selain TTL absolut, dan dirotasi setelah login/ganti password.
   - Penonaktifan user (`inactive`/`suspended`), logout, atau penggantian password segera mengisi `revoked_at = NOW()` pada session terkait.
 - **Alasan:** Dengan skala `< 50` pengguna, query lookup session berindeks `token_hash` di PostgreSQL memakan waktu sub-milidetik sehingga meniadakan kebutuhan Redis sambil tetap menjamin *immediate session revocation*.
 
@@ -60,7 +61,7 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
 - **Implementasi Skema:**
   - `users.email` tetap unik secara global.
   - `registration_requests` mengizinkan banyak histori pengajuan per `user_id`, namun dibatasi oleh *partial unique index* `WHERE status = 'pending'` sehingga satu user hanya boleh memiliki maksimal 1 permintaan aktif berstatus `pending`.
-  - Saat user berstatus `inactive` (bekas `rejected`) mendaftar ulang, sistem memperbarui data profil & password baru pada akun `inactive` tersebut lalu membuat baris `registration_requests` baru berstatus `pending`, sambil tetap mempertahankan seluruh histori keputusan sebelumnya.
+  - Saat user berstatus `inactive` (bekas `rejected`) mendaftar ulang, data baru **di-stage** pada baris `registration_requests` `pending` (`is_reapplication`, `pending_*`, migration `00003`) dan **tidak menimpa akun lama** sebelum admin menyetujui; approval menerapkan data staged secara transaksional, rejection membuangnya. Seluruh histori keputusan sebelumnya dipertahankan. (Klaim lama "memperbarui profil & password akun inactive saat daftar ulang" sudah tidak berlaku — itu temuan kritis analisis pertama.)
 
 ---
 
@@ -82,7 +83,7 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
 - **Keputusan:**
   - **Format Nomor Default:** `INP/CERT/YYYY/00001` (prefix `INP/CERT` dapat dikonfigurasi di `system_settings`). Penomoran tahunan dijaga konsistensinya secara transaksional melalui tabel `certificate_sequences` (`year`, `last_number`).
   - **Satu Sertifikat per Enrollment:** Dijamin dengan `UNIQUE (enrollment_id)` pada tabel `certificates`.
-  - **Token Verifikasi:** Token acak kriptografis minimal 32 karakter (URL-safe hex/base64url) yang unik dan tidak dapat ditebak untuk halaman verifikasi publik `/verify/{token}`.
+  - **Token Verifikasi:** Token acak kriptografis minimal 32 karakter (URL-safe hex/base64url) yang unik dan tidak dapat ditebak untuk halaman verifikasi publik `/verify/{token}`. Di database hanya hash SHA-256-nya yang disimpan (`verification_token_hash`, migration `00008`); kebocoran DB tidak menghasilkan link yang dapat dipakai, dan Nginx tidak mencatat URL verifikasi.
   - **Snapshot Immutabel:** Nama penerima (`recipient_name_snapshot`), judul course (`course_title_snapshot`), dan nama/jabatan penandatangan disimpan langsung pada baris `certificates` saat diterbitkan sehingga tidak berubah bila user mengubah profil di kemudian hari.
   - **Pemisahan Transaksi DB & Render PDF:** Penerbitan record sertifikat di DB terjadi di dalam transaksi atomik. Pembuatan file PDF menggunakan library pure-Go (tanpa headless Chromium agar hemat RAM) dijalankan setelah commit dengan status `pdf_status` (`pending` | `generated` | `failed`). Jika render PDF gagal, sertifikat tetap tercatat sah dan dapat di-retry secara idempoten.
 
@@ -143,3 +144,18 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
   - `LoginRateLimiter` per-IP dan per-email (5 percobaan gagal per 5 menit) yang dilindungi oleh `TrustedRealIP` (`TRUSTED_PROXIES`) sehingga header forwarding tidak dapat dipalsukan langsung oleh klien.
   - Verifikasi Argon2id dengan *bounded concurrency semaphore* (maks. 4 paralel) mencegah *brute-force* berkecepatan tinggi maupun OOM.
   - Seluruh percobaan gagal dan perubahan status akun tercatat pada `audit_logs` dan log terstruktur `slog`.
+
+---
+
+## ADR-011: API Internal Read-Only & Dokumentasi OpenAPI
+
+- **Status:** Disetujui (Desember 2026)
+- **Keputusan:** Tersedia API JSON **read-only** di `/api/v1` untuk kebutuhan internal (integrasi/dashboard internal), terdokumentasi OpenAPI 3.0 di `internal/api/openapi.yaml`. **Bukan** API publik: tidak ada API key, tidak ada endpoint tulis, dan tidak ada janji kompatibilitas eksternal.
+- **Autentikasi & Otorisasi:**
+  - Memakai session cookie login web yang sama (termasuk prefix `__Host-` di production); `must_change_password` menghasilkan `403` JSON, bukan redirect HTML.
+  - Audience `internal_only` ditegakkan persis seperti web; kursus internal bagi yang tidak berhak membalas `404` yang sama dengan slug tidak ada (bukan oracle keberadaan).
+  - Link/lokasi meeting jadwal hanya untuk peserta enrolled pada jadwal/kursus terkait dan admin; daftar jadwal publik API tidak memuatnya.
+  - Endpoint admin (jadwal/enrollment/ringkasan laporan) hanya `super_admin`/`learning_admin`; DTO tidak pernah memuat email, token, hash, atau kunci jawaban.
+- **Kontrak:** Route API terpisah dari grup middleware web (tanpa CSRF form/redirect), sehingga semua error adalah JSON terstruktur (`401`/`403`/`404`/`405`/`429` dengan `Retry-After`/`500`), respons `Cache-Control: no-store`, dan health API publik melaporkan `503` JSON saat database mati. Spesifikasi OpenAPI adalah kontraknya; contract test memeriksa path/status terhadap router nyata.
+- **Dokumentasi:** `GET /api/docs` (interaktif, aset lokal tanpa CDN) dan `GET /api/openapi.yaml` hanya untuk admin yang sudah login, dikendalikan `API_DOCS_ENABLED` dan **nonaktif default di production**; mengaktifkannya di production adalah keputusan operator yang disadari (lihat deployment.md).
+- **Alasan & Trade-off:** Kebutuhan integrasi internal dilayani tanpa membuka permukaan tulis/API key yang harus diamankan dan didukung selamanya. Bila kelak dibutuhkan API publik/tulis, itu keputusan ADR baru dengan model autentikasi (API key/OAuth), versioning, dan rate limit tersendiri.

@@ -14,7 +14,7 @@ Sistem Manajemen Pembelajaran (*Learning Management System*) untuk **PT Inpartne
 - [PRD.md](PRD.md) — Product Requirements Document
 - [docs/decisions.md](docs/decisions.md) — Architecture & Product Decision Records (ADR)
 - [docs/architecture.md](docs/architecture.md) — Struktur modul, DAG dependensi, kontrol OWASP Top 10, & blueprint VPS
-- [docs/erd.md](docs/erd.md) — Entity Relationship Diagram & spesifikasi skema database (23 tabel)
+- [docs/erd.md](docs/erd.md) — Entity Relationship Diagram & spesifikasi skema database (24 tabel)
 - [docs/transactions.md](docs/transactions.md) — Alur transaksi kritis & strategi *row locking*
 - [docs/deployment.md](docs/deployment.md) — Panduan deployment production, backup terenkripsi, uji restore, & rollback
 
@@ -68,13 +68,14 @@ TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/inpartner_lms_test?sslmode=
 ### Perintah Penting Lainnya
 
 ```bash
-make build                 # kompilasi binary server, migrate, dan seed ke bin/
+make build                 # kompilasi 4 binary (server, migrate, seed, ops) ke bin/
 make build-linux           # cross-compile binary statis linux/amd64 ke bin/linux-amd64/
 make verify-scripts        # validasi sintaks skrip operasional deploy/scripts/*.sh
 make restore-drill         # uji backup terenkripsi + restore terisolasi (memerlukan DB aktif)
 make test-integration      # seluruh unit + integration test (wajib TEST_DATABASE_URL berakhiran _test)
 make migrate-status        # cek status migrasi Goose
-make migrate-down          # rollback satu langkah migrasi
+make migrate-down          # rollback satu langkah migrasi (production: guard token, lihat docs/deployment.md)
+make lint                  # gofmt-check + staticcheck + govulncheck + shellcheck + npm audit + vet
 ```
 
 ## Progres Pengembangan
@@ -86,10 +87,11 @@ make migrate-down          # rollback satu langkah migrasi
 - **Phase 5 — Assessment & Progress:** Selesai (kuis/asesmen pilihan ganda & benar/salah, timer server-side, penilaian otomatis tanpa bocor kunci jawaban, pelacakan `lesson_progress`, halaman `/my-progress`, evaluasi completion policy).
 - **Phase 6 — Certificate & Reporting:** Selesai (penerbitan sertifikat otomatis & manual idempoten, penomoran `certificate_sequences`, PDF vektor + QR code pure-Go, retry PDF gagal otomatis terbatas + retry manual, verifikasi publik `/verify/{token}`, pencabutan sertifikat, dashboard KPI, laporan & ekspor CSV aman, Audit Log viewer, dan Pengaturan Sistem Super Admin).
 - **Phase 7 — Hardening, Backup/Restore & Production Deployment:** Skrip & runbook selesai, **belum go-live** (konfigurasi Nginx + TLS & rate limiting, unit systemd hardened + backup timer harian, skrip backup terenkripsi offsite, restore, restore-drill, atomic release deploy, rollback, dan runbook [docs/deployment.md](docs/deployment.md); eksekusi `restore-drill.sh` pada VPS target adalah gate wajib sebelum Go-Live sesuai ADR-002 — sampai drill itu lulus di VPS target, production belum boleh dinyatakan siap).
-- **Batch 1–5 — Perbaikan bug & tech debt (Desember 2026):** keamanan registrasi/rate-limit/body-limit, integritas pembelajaran, kebenaran data (autosave asesmen, `APP_TIMEZONE`), fondasi test & operasi aman, dan penutupan sisa temuan (error handler jujur, thumbnail atomik, retry PDF sertifikat ter-claim & terbatas, redaksi PII audit, CSRF token diturunkan, CSP ketat, refactor pemecahan service). Migration `00003`–`00007` wajib dijalankan sebelum binary Batch 5 melayani traffic.
+- **Batch 1–5 — Perbaikan bug & tech debt (Desember 2026):** keamanan registrasi/rate-limit/body-limit, integritas pembelajaran, kebenaran data (autosave asesmen, `APP_TIMEZONE`), fondasi test & operasi aman, dan penutupan sisa temuan (error handler jujur, thumbnail atomik, retry PDF sertifikat ter-claim & terbatas, redaksi PII audit, CSRF token diturunkan, CSP ketat, refactor pemecahan service).
+- **API internal + perbaikan analisis-2 Batch 1–4 (Desember 2026):** API JSON read-only `/api/v1` + OpenAPI (ADR-011), penutupan temuan analisis menyeluruh kedua (link jadwal tidak bocor, completion tidak vakum, review asesmen aman saat retake, kontrak JSON API, operasi backup AEAD/restore/rollback terikat target, frontend HTMX/gzip/thumbnail/keyset snapshot, CI lint/audit + Dependabot, composite FK `00009`–`00010`, audit append-only trigger UPDATE+DELETE, re-auth & otorisasi service-level). **Migration `00003`–`00010` wajib dijalankan sampai versi terakhir sebelum binary terbaru melayani traffic** (lihat docs/deployment.md untuk kebenaran down per versi; `00008` ireversibel untuk token verifikasi lama).
 
 ## Continuous Integration (GitHub Actions)
 
 Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan otomatis pada `push` dan `pull_request` ke `main` untuk memverifikasi:
-- Sintaks seluruh skrip operasional (`make verify-scripts`), `go vet ./...`, dan cross-compile binary statis Linux (`make build-linux`).
+- Sintaks seluruh skrip operasional (`make verify-scripts`), `gofmt -l` bersih, `go vet ./...`, `staticcheck` + `govulncheck` (versi tool dipin di Makefile), `shellcheck -S warning` pada `deploy/scripts/*.sh`, `npm audit --audit-level=high` untuk dependensi build CSS, dan cross-compile 4 binary statis Linux (`make build-linux`). GitHub Actions dipin per commit SHA; Dependabot memantau gomod, npm, dan github-actions mingguan.
 - Migrasi Goose, seeding idempoten, seluruh unit test & integration test (`go test -race -count=1 -p 1 ./...`) terhadap service **PostgreSQL 16** dengan database ephemeral `inpartner_lms_ci_test` (`DATABASE_URL` untuk migrasi/seed dan `TEST_DATABASE_URL` untuk integration test menunjuk database yang sama, sehingga suite integrasi benar-benar berjalan di CI), serta simulasi penuh `deploy/scripts/restore-drill.sh`.
