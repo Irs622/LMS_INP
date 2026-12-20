@@ -349,7 +349,7 @@ func ExtractArchive(r io.Reader, destDir string) ([]string, error) {
 		if !ArchiveEntries[clean] {
 			return written, fmt.Errorf("archive entry %q is not in the backup allowlist", hdr.Name)
 		}
-		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA {
+		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != 0 { // 0 = legacy TypeRegA regular file
 			return written, fmt.Errorf("archive entry %q is not a regular file (type %d)", hdr.Name, hdr.Typeflag)
 		}
 		if seen[clean] {
@@ -421,7 +421,7 @@ func ExtractStorageTarGz(r io.Reader, destDir string) (int, error) {
 			if err := os.MkdirAll(target, 0o750); err != nil {
 				return files, err
 			}
-		case tar.TypeReg, tar.TypeRegA:
+		case tar.TypeReg, 0: // 0 = legacy TypeRegA regular file
 			if err := ensureNoSymlinkParents(root, filepath.Dir(target)); err != nil {
 				return files, err
 			}

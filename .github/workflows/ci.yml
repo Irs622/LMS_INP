@@ -16,20 +16,20 @@ concurrency:
 
 jobs:
   lint-and-build:
-    name: Vet, Scripts & Linux Build
+    name: Lint, Vet, Scripts & Linux Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
@@ -37,11 +37,34 @@ jobs:
       - name: Validate deployment shell scripts
         run: make verify-scripts
 
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      # Lint/audit gate (Batch 4): the same make targets run locally.
+      # Tool versions are pinned in the Makefile; actions above are
+      # pinned per commit SHA and kept current by Dependabot.
+      - name: gofmt check
+        run: make gofmt-check
+
       - name: Run go vet
         run: go vet ./...
 
+      - name: Run staticcheck
+        run: make staticcheck
+
+      - name: Run govulncheck
+        run: make govulncheck
+
+      - name: Run shellcheck on deployment scripts
+        run: make shellcheck
+
       - name: Install frontend build dependencies
         run: npm ci
+
+      - name: Audit frontend dependencies
+        run: make npm-audit
 
       - name: Build Linux amd64 static binaries
         run: |
@@ -80,10 +103,10 @@ jobs:
       SEED_ADMIN_PASSWORD: CiSeedValue2026!
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: true

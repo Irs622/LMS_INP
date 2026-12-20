@@ -134,7 +134,7 @@ func TestValidateImageMagic(t *testing.T) {
 
 func TestFormatCourseShowcaseMeta(t *testing.T) {
 	// Defaults for an empty showcase row.
-	category, duration, hasCap, seats, seatLabel, summary, instructor, image, srcSet :=
+	category, duration, hasCap, seats, seatLabel, summary, instructor, image, _ :=
 		formatCourseShowcaseMeta(1, " ", "", "", 0, "", 0, 0, 0)
 	if category != "Pelatihan INPARTNER" || duration != "Mandiri" || hasCap || seats != 0 ||
 		seatLabel != "Kursus mandiri" || summary == "" || instructor != "Tim Praktisi INPARTNER" || image == "" {
@@ -142,7 +142,7 @@ func TestFormatCourseShowcaseMeta(t *testing.T) {
 	}
 
 	// Capped schedule: remaining seats are shown and thumbnail wins.
-	_, duration, hasCap, seats, seatLabel, _, _, image, srcSet =
+	_, duration, hasCap, seats, seatLabel, _, _, image, srcSet :=
 		formatCourseShowcaseMeta(7, "MEAL", "Ringkasan", "thumbs/7.png", 12, "Budi", 2, 1, 5)
 	if duration != "12 pelajaran" || !hasCap || seats != 5 || seatLabel != "5 kursi tersisa" || !strings.HasPrefix(image, "/courses/7/thumbnail?v=") || !strings.Contains(image, "&w=800") || !strings.Contains(srcSet, "400w") {
 		t.Errorf("capped = %q %v %d %q %q", duration, hasCap, seats, seatLabel, image)

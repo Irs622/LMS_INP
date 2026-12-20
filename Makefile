@@ -1,4 +1,4 @@
-.PHONY: db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration
+.PHONY: db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration gofmt-check staticcheck govulncheck shellcheck npm-audit lint
 
 db-up:
 	docker compose up -d
@@ -94,3 +94,34 @@ test-integration:
 		echo "test-integration: nama database pada TEST_DATABASE_URL tidak boleh hanya '_test'." >&2; exit 1; \
 	fi
 	go test -count=1 -p 1 ./...
+
+# --- Lint & audit gate (CI runs these exact targets) ---
+# Tool versions pinned; bump deliberately and re-run before committing.
+STATICCHECK_VERSION ?= v0.8.2
+GOVULNCHECK_VERSION ?= v1.11.0
+
+gofmt-check:
+	@out="$$(gofmt -l cmd internal web migrations)"; \
+	if [ -n "$$out" ]; then \
+		echo "gofmt-check: files not gofmt-clean:" >&2; \
+		echo "$$out" >&2; \
+		exit 1; \
+	fi
+
+staticcheck:
+	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
+
+govulncheck:
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+shellcheck:
+	shellcheck -S warning deploy/scripts/*.sh
+
+# Build-time CSS dependencies only (Tailwind/daisyUI/HTMX); nothing
+# from node_modules ships at runtime, but a compromised build dep is
+# still a supply-chain risk, so high+ findings fail the gate.
+npm-audit:
+	npm audit --audit-level=high
+
+lint: gofmt-check staticcheck govulncheck shellcheck npm-audit
+	go vet ./...

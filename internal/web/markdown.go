@@ -227,8 +227,6 @@ func renderInlineLines(lines []string) string {
 
 const maxInlineMarkdownDepth = 16
 
-func renderInlineMarkdown(s string) string { return renderInlineMarkdownDepth(s, 0) }
-
 func renderInlineMarkdownDepth(s string, depth int) string {
 	if depth > maxInlineMarkdownDepth {
 		return html.EscapeString(s)

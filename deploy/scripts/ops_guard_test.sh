@@ -409,6 +409,7 @@ run_case "${BASE_ENV[@]}" APP_ENV=test OFFSITE_TOOL=none BACKUP_REQUIRE_OFFSITE=
   bash "${SCRIPT_DIR}/backup.sh" --db-only --output-dir "${TMP}/backups_dbonly"
 check_rc_zero "db-only backup succeeds"
 ARCHIVE_DBONLY="$(printf '%s\n' "${OUT}" | sed -n 's/^BACKUP_FILE=//p' | tail -n 1)"
+check_file "db-only backup archive created" "${ARCHIVE_DBONLY}"
 check_contains "db-only mode reported" "${OUT}" 'BACKUP_MODE=db-only'
 check_contains "db-only has_storage false" "${OUT}" 'BACKUP_HAS_STORAGE=false'
 
