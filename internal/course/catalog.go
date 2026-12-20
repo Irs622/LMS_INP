@@ -343,11 +343,17 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 		ORDER BY %s
 	`, keysetClause, orderClause, orderClause)
 
-	rows, err := s.pool.Query(ctx, listQ,
+	// pgx requires exactly the arguments the SQL references; the
+	// cursor parameters $8-$12 exist only in keyset mode.
+	listArgs := []any{
 		includeInternal, topicFilter, audienceFilter, searchLike,
-		f.PageSize+1, offset, viewerID,
-		cursor.UpdatedAt, cursor.ID, cursor.Lessons, cursor.Seats, strings.ToLower(cursor.Title),
-	)
+		f.PageSize + 1, offset, viewerID,
+	}
+	if hasCursor {
+		listArgs = append(listArgs,
+			cursor.UpdatedAt, cursor.ID, cursor.Lessons, cursor.Seats, strings.ToLower(cursor.Title))
+	}
+	rows, err := s.pool.Query(ctx, listQ, listArgs...)
 	if err != nil {
 		return CatalogResult{}, fmt.Errorf("list catalog cards: %w", err)
 	}
