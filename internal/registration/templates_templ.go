@@ -294,7 +294,7 @@ func AdminRegistrationsPage(vm AdminListVM) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" placeholder=\"Ketik kata kunci...\" class=\"input input-bordered input-sm w-full min-h-[40px]\"></label> <label class=\"form-control w-48\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Status Permohonan</span></div><select name=\"status\" class=\"select select-bordered select-sm w-full min-h-[40px]\"><option value=\"pending\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\" placeholder=\"Ketik kata kunci...\" class=\"input input-bordered input-sm w-full min-h-[44px]\"></label> <label class=\"form-control w-48\"><div class=\"label py-1\"><span class=\"label-text text-xs font-medium\">Status Permohonan</span></div><select name=\"status\" class=\"select select-bordered select-sm w-full min-h-[44px]\"><option value=\"pending\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -696,7 +696,7 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "\"> <input type=\"text\" name=\"review_notes\" placeholder=\"Catatan opsional\" class=\"input input-bordered input-xs flex-1\"> <button type=\"submit\" class=\"btn btn-success btn-xs\">Setujui</button></form><form method=\"post\" action=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "\"> <input type=\"text\" name=\"review_notes\" aria-label=\"Catatan persetujuan (opsional)\" placeholder=\"Catatan opsional\" class=\"input input-bordered input-xs flex-1\"> <button type=\"submit\" class=\"btn btn-success btn-xs\">Setujui</button></form><form method=\"post\" action=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -774,7 +774,7 @@ func RegistrationsTablePartial(vm AdminListVM) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "\"> <input type=\"text\" name=\"review_notes\" required placeholder=\"Alasan penolakan (wajib)\" class=\"input input-bordered input-xs flex-1\"> <button type=\"submit\" class=\"btn btn-error btn-outline btn-xs\">Tolak</button></form></div>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "\"> <input type=\"text\" name=\"review_notes\" required aria-label=\"Alasan penolakan (wajib)\" placeholder=\"Alasan penolakan (wajib)\" class=\"input input-bordered input-xs flex-1\"> <button type=\"submit\" class=\"btn btn-error btn-outline btn-xs\">Tolak</button></form></div>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

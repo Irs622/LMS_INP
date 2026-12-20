@@ -741,8 +741,8 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 											if cert.Status == "active" {
 												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/certificates/%d/revoke", cert.ID)) } hx-boost="true" hx-confirm={ fmt.Sprintf("Cabut sertifikat %s? Tindakan ini tidak dapat dibatalkan.", cert.CertificateNumber) } class="flex gap-1 items-center">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-													<input type="text" name="revocation_reason" required placeholder="Alasan pencabutan..." class="input input-bordered input-xs w-36"/>
-											<input type="password" name="actor_password" required placeholder="Kata sandi Anda" autocomplete="current-password" class="input input-bordered input-xs w-36"/>
+													<input type="text" name="revocation_reason" required aria-label="Alasan pencabutan sertifikat" placeholder="Alasan pencabutan..." class="input input-bordered input-xs w-36"/>
+											<input type="password" name="actor_password" required aria-label="Kata sandi Anda untuk konfirmasi pencabutan" placeholder="Kata sandi Anda" autocomplete="current-password" class="input input-bordered input-xs w-36"/>
 													<button type="submit" class="btn btn-error btn-xs">Cabut</button>
 												</form>
 											}

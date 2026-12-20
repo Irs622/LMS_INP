@@ -109,7 +109,10 @@
     });
 
     filterTabs.forEach(function (tab) {
-      tab.addEventListener("click", function () {
+      tab.addEventListener("click", function (e) {
+        // Tabs are links to the filtered catalog for no-JS; with JS
+        // they filter the showcase in place instead.
+        e.preventDefault();
         activeFilter = tab.getAttribute("data-course-filter") || "all";
         filterTabs.forEach(function (t) {
           var active = t === tab;
@@ -329,62 +332,16 @@
     updateProgress();
   }
 
-  // 3. Cara belajar 4-Step Accordion (#cara-belajar)
-  var stepItems = document.querySelectorAll("[data-step-item]");
-  if (stepItems.length > 0) {
-    stepItems.forEach(function (item) {
-      var trigger = item.querySelector("[data-step-trigger]");
-      if (!trigger) return;
-      trigger.addEventListener("click", function () {
-        var wasOpen = trigger.getAttribute("aria-expanded") === "true";
-        stepItems.forEach(function (other) {
-          var t = other.querySelector("[data-step-trigger]");
-          var p = other.querySelector("[data-step-panel]");
-          var badge = other.querySelector("[data-step-badge]");
-          var chev = other.querySelector("[data-step-chevron]");
-          var open = other === item ? !wasOpen : false;
-          if (t) t.setAttribute("aria-expanded", open ? "true" : "false");
-          if (p) p.classList.toggle("hidden", !open);
-          if (chev) chev.classList.toggle("rotate-180", open);
-          if (badge) {
-            badge.classList.toggle("bg-[#095CC3]", open);
-            badge.classList.toggle("border-[#095CC3]", open);
-            badge.classList.toggle("text-white", open);
-            badge.classList.toggle("bg-[#DFF1FE]", !open);
-            badge.classList.toggle("border-[#095CC3]/40", !open);
-            badge.classList.toggle("text-[#064F95]", !open);
-          }
-        });
-      });
-    });
-  }
+  // 3. Cara belajar steps are native <details> (no JS needed).
 
   // 4. Certificate Verification Helpers (#verifikasi)
-  var tokenInput = document.getElementById("landing-verify-token");
-  var toggleSampleBtn = document.querySelector("[data-toggle-sample-result]");
+  var sampleDetails = document.getElementById("sample-verify-details");
   var sampleResultBox = document.getElementById("sample-verify-result");
-  var sampleChevron = document.querySelector("[data-sample-chevron]");
   var sampleQrBtn = document.querySelector("[data-sample-qr-btn]");
 
-  function setSampleVisible(show) {
-    if (!sampleResultBox || !toggleSampleBtn) return;
-    sampleResultBox.classList.toggle("hidden", !show);
-    toggleSampleBtn.setAttribute("aria-expanded", show ? "true" : "false");
-    if (sampleChevron) {
-      sampleChevron.classList.toggle("rotate-180", show);
-    }
-  }
-
-
-  if (toggleSampleBtn && sampleResultBox) {
-    toggleSampleBtn.addEventListener("click", function () {
-      setSampleVisible(sampleResultBox.classList.contains("hidden"));
-    });
-  }
-
-  if (sampleQrBtn && sampleResultBox) {
+  if (sampleQrBtn && sampleDetails && sampleResultBox) {
     sampleQrBtn.addEventListener("click", function () {
-      setSampleVisible(true);
+      sampleDetails.open = true;
       sampleResultBox.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
         block: "nearest"
@@ -392,20 +349,5 @@
     });
   }
 
-  // 5. FAQ Accordion
-  var faqItems = document.querySelectorAll("[data-faq-item]");
-  faqItems.forEach(function (item) {
-    var trigger = item.querySelector("[data-faq-trigger]");
-    var panel = item.querySelector("[data-faq-panel]");
-    var chevron = item.querySelector("[data-faq-chevron]");
-    if (!trigger || !panel) return;
-    trigger.addEventListener("click", function () {
-      var open = trigger.getAttribute("aria-expanded") !== "true";
-      trigger.setAttribute("aria-expanded", open ? "true" : "false");
-      panel.classList.toggle("hidden", !open);
-      if (chevron) {
-        chevron.classList.toggle("rotate-180", open);
-      }
-    });
-  });
+  // 5. FAQ items are native <details> (no JS needed).
 })();

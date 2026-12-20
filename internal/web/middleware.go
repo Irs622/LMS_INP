@@ -148,10 +148,16 @@ func isFileTransferRequest(r *http.Request) bool {
 	return false
 }
 
-// TrackCurrentPath stores r.URL.Path in the request context for active navigation highlighting.
+// TrackCurrentPath stores r.URL.Path in the request context for active
+// navigation highlighting, plus the sidebar-collapsed cookie so the
+// workspace shell renders in its persisted state without a JS flash.
 func TrackCurrentPath(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(WithCurrentPath(r.Context(), r.URL.Path)))
+		ctx := WithCurrentPath(r.Context(), r.URL.Path)
+		if cookie, err := r.Cookie(SidebarCollapsedCookie); err == nil {
+			ctx = WithSidebarCollapsed(ctx, cookie.Value == "1")
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

@@ -1214,7 +1214,7 @@ func AttendancePage(sc Schedule, rows []AttendanceRow, flash string) templ.Compo
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "\" placeholder=\"Catatan opsional\" class=\"input input-bordered input-xs w-44\"> <button type=\"submit\" class=\"btn btn-primary btn-xs\">Simpan</button></form></td></tr>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "\" aria-label=\"Catatan kehadiran (opsional)\" placeholder=\"Catatan opsional\" class=\"input input-bordered input-xs w-44\"> <button type=\"submit\" class=\"btn btn-primary btn-xs\">Simpan</button></form></td></tr>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}

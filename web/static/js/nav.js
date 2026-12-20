@@ -1,4 +1,5 @@
 (function () {
+  document.documentElement.classList.add("inp-js");
   var dropdownToggles = document.querySelectorAll("[data-dropdown-toggle]");
   var mobileOpenBtn = document.querySelector("[data-mobile-menu-open]");
   var mobileDrawer = document.getElementById("mobile-nav-drawer");
@@ -50,7 +51,7 @@
     if (mobileOpenBtn) {
       mobileOpenBtn.setAttribute("aria-expanded", "true");
     }
-    var closeBtn = mobileDrawer.querySelector("[data-mobile-menu-close]");
+    var closeBtn = mobileDrawer.querySelector("button[data-mobile-menu-close]");
     if (closeBtn) {
       closeBtn.focus();
     }
@@ -174,7 +175,7 @@
     workspaceMobileSidebar.classList.remove("hidden");
     document.body.style.overflow = "hidden";
     syncSidebarAria();
-    var closeBtn = workspaceMobileSidebar.querySelector("[data-sidebar-mobile-close]");
+    var closeBtn = workspaceMobileSidebar.querySelector("button[data-sidebar-mobile-close]");
     if (closeBtn && typeof closeBtn.focus === "function") {
       closeBtn.focus();
     }
@@ -194,12 +195,30 @@
     }
   }
 
+  function readSidebarCookie() {
+    var match = document.cookie.match(
+      new RegExp("(?:^|; )" + sidebarStorageKey + "=([^;]*)")
+    );
+    return match ? match[1] === "1" : null;
+  }
+
   if (desktopSidebar && sidebarToggleBtn) {
-    var initialCollapsed = false;
-    try {
-      initialCollapsed = window.localStorage.getItem(sidebarStorageKey) === "1";
-    } catch (_) {
-      initialCollapsed = false;
+    // The server renders the persisted state from the cookie, so this
+    // only migrates a legacy localStorage value once; applying the
+    // cookie state again is a no-op and cannot flash.
+    var initialCollapsed = readSidebarCookie();
+    if (initialCollapsed === null) {
+      try {
+        initialCollapsed =
+          window.localStorage.getItem(sidebarStorageKey) === "1";
+      } catch (_) {
+        initialCollapsed = false;
+      }
+      document.cookie =
+        sidebarStorageKey +
+        "=" +
+        (initialCollapsed ? "1" : "0") +
+        "; path=/; max-age=31536000; samesite=lax";
     }
     applyDesktopSidebarState(initialCollapsed);
 
@@ -207,8 +226,13 @@
       if (isDesktopViewport()) {
         var nextCollapsed = !isDesktopSidebarCollapsed();
         applyDesktopSidebarState(nextCollapsed);
+        document.cookie =
+          sidebarStorageKey +
+          "=" +
+          (nextCollapsed ? "1" : "0") +
+          "; path=/; max-age=31536000; samesite=lax";
         try {
-          window.localStorage.setItem(sidebarStorageKey, nextCollapsed ? "1" : "0");
+          window.localStorage.removeItem(sidebarStorageKey);
         } catch (_) {}
       } else {
         if (isWorkspaceMobileOpen()) {

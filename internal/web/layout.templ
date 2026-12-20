@@ -18,6 +18,7 @@ templ BaseLayout(title string) {
 			} else {
 				@siteHeader()
 				@mobileNavDrawer()
+				@noScriptMobileNav()
 				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
 					@globalHTMXErrorBanner()
 					{ children... }
@@ -39,7 +40,11 @@ templ LandingLayout(title string) {
 			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
 			@siteHeader()
 			@mobileNavDrawer()
+			@noScriptMobileNav()
 			<main id="main-content" tabindex="-1" class="flex-1 w-full bg-white min-w-0">
+				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-4">
+					@globalHTMXErrorBanner()
+				</div>
 				{ children... }
 			</main>
 			@siteFooter()
@@ -63,7 +68,11 @@ templ CatalogLayout(title string) {
 			} else {
 				@siteHeader()
 				@mobileNavDrawer()
+				@noScriptMobileNav()
 				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full bg-[#EFF9FF] min-w-0">
+					<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-4">
+						@globalHTMXErrorBanner()
+					</div>
 					{ children... }
 				</main>
 				@siteFooter()
@@ -77,6 +86,13 @@ templ siteHead(title string, loadLandingJS bool) {
 		<meta charset="utf-8"/>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 		<meta name="htmx-config" content='{"includeIndicatorStyles":false}'/>
+		<meta name="description" content={ "Portal pembelajaran " + BrandingFromContext(ctx).OrgName + ": katalog kursus, jadwal pelatihan, asesmen, dan sertifikat digital yang dapat diverifikasi." }/>
+		<meta property="og:type" content="website"/>
+		<meta property="og:site_name" content={ BrandingFromContext(ctx).AppName }/>
+		<meta property="og:title" content={ title + " | " + BrandingFromContext(ctx).AppName }/>
+		<meta property="og:description" content={ "Belajar bersama praktisi " + BrandingFromContext(ctx).OrgName + " lewat kursus terstruktur, studi kasus, dan sertifikat digital." }/>
+		<meta property="og:image" content={ AssetURL("/static/img/hero-workshop.jpg") }/>
+		<meta name="twitter:card" content="summary_large_image"/>
 		<title>{ title } | { BrandingFromContext(ctx).AppName }</title>
 		<link rel="icon" type="image/svg+xml" href={ AssetURL("/static/img/logo-mark.svg") }/>
 		<link rel="stylesheet" href={ AssetURL("/static/css/app.css") }/>
@@ -273,6 +289,40 @@ templ mobileNavDrawer() {
 	</div>
 }
 
+// noScriptMobileNav is the no-JS fallback for the mobile drawer: plain
+// links, always visible below lg when scripts are off. With JS the
+// drawer (and its focus trap) takes over and this never renders.
+templ noScriptMobileNav() {
+	<noscript>
+		<nav aria-label="Navigasi seluler" class="lg:hidden bg-[#EFF9FF] border-b border-[#D8E7F4] px-4 py-3">
+			<div class="flex flex-wrap gap-x-5 gap-y-1">
+				if p := PrincipalFromContext(ctx); p != nil {
+					<a href="/dashboard" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Dashboard</a>
+					<a href="/courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Katalog Kursus</a>
+					if p.HasRole(RoleLearner) {
+						<a href="/my-courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Kursus Saya</a>
+						<a href="/my-certificates" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Sertifikat Saya</a>
+					}
+					if p.IsAdmin() {
+						<a href="/admin/courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Kelola Kursus</a>
+						<a href="/admin/users" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Pengguna</a>
+						<a href="/admin/reports" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Laporan</a>
+					}
+					<a href="/profile" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Profil</a>
+				} else {
+					<a href="/" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Beranda</a>
+					<a href="/courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Katalog kursus</a>
+					<a href="/#latihan" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Latihan</a>
+					<a href="/#cara-belajar" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Cara belajar</a>
+					<a href="/verify" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Verifikasi sertifikat</a>
+					<a href="/login" class="inline-flex items-center min-h-[44px] text-sm font-bold text-[#095CC3]">Masuk</a>
+					<a href="/register" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#0C2949]">Daftar</a>
+				}
+			</div>
+		</nav>
+	</noscript>
+}
+
 templ siteFooter() {
 	<footer class="bg-[#DFF1FE] border-t border-[#BFD9F0] text-[#0C2949]">
 		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16">
@@ -353,21 +403,21 @@ templ siteFooter() {
 							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#095CC3] shrink-0" aria-hidden="true">
 								<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 4.5A1.5 1.5 0 015 3h2.15a1 1 0 01.95.68l.85 2.55a1 1 0 01-.29 1.06L7.3 8.65a10.5 10.5 0 004.05 4.05l1.36-1.36a1 1 0 011.06-.29l2.55.85a1 1 0 01.68.95V15a1.5 1.5 0 01-1.5 1.5h-1C8.32 16.5 3.5 11.68 3.5 5.5v-1z"></path>
 							</svg>
-							<a href="tel:+6285934548202" class="text-[#0C2949] hover:text-[#095CC3] transition-colors inp-tabular">+62 859-3454-8202</a>
+							<a href="tel:+6285934548202" class="inline-flex items-center min-h-[44px] text-[#0C2949] hover:text-[#095CC3] transition-colors inp-tabular">+62 859-3454-8202</a>
 						</li>
 						<li class="flex items-start gap-3">
 							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#095CC3] shrink-0" aria-hidden="true">
 								<rect x="2.5" y="4.5" width="15" height="11" rx="1.5"></rect>
 								<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 6l6.5 5 6.5-5"></path>
 							</svg>
-							<a href="mailto:corporatesecretary@inpartner.id" class="text-[#0C2949] hover:text-[#095CC3] transition-colors break-all">corporatesecretary@inpartner.id</a>
+							<a href="mailto:corporatesecretary@inpartner.id" class="inline-flex items-center min-h-[44px] text-[#0C2949] hover:text-[#095CC3] transition-colors break-all">corporatesecretary@inpartner.id</a>
 						</li>
 						<li class="flex items-start gap-3">
 							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#095CC3] shrink-0" aria-hidden="true">
 								<circle cx="10" cy="10" r="7.25"></circle>
 								<path stroke-linecap="round" stroke-linejoin="round" d="M2.75 10h14.5M10 2.75a11.5 11.5 0 010 14.5M10 2.75a11.5 11.5 0 000 14.5"></path>
 							</svg>
-							<a href="https://inpartner.id" target="_blank" rel="noopener noreferrer" class="text-[#0C2949] hover:text-[#095CC3] transition-colors">inpartner.id</a>
+							<a href="https://inpartner.id" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-[44px] text-[#0C2949] hover:text-[#095CC3] transition-colors">inpartner.id</a>
 						</li>
 						<li class="flex items-start gap-3">
 							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-[#095CC3] shrink-0" aria-hidden="true">
@@ -442,11 +492,11 @@ templ desktopNavLink(href, label string) {
 
 templ dropdownNavLink(href, label string) {
 	if IsActivePath(CurrentPathFromContext(ctx), href) {
-		<a href={ templ.SafeURL(href) } aria-current="page" class="flex items-center min-h-[2.25rem] px-2.5 py-1.5 rounded-md text-sm font-semibold bg-[#DFF1FE] text-[#064F95]">
+		<a href={ templ.SafeURL(href) } aria-current="page" class="flex items-center min-h-[44px] px-2.5 py-1.5 rounded-md text-sm font-semibold bg-[#DFF1FE] text-[#064F95]">
 			{ label }
 		</a>
 	} else {
-		<a href={ templ.SafeURL(href) } class="flex items-center min-h-[2.25rem] px-2.5 py-1.5 rounded-md text-sm text-[#0C2949] hover:bg-[#EFF9FF]">
+		<a href={ templ.SafeURL(href) } class="flex items-center min-h-[44px] px-2.5 py-1.5 rounded-md text-sm text-[#0C2949] hover:bg-[#EFF9FF]">
 			{ label }
 		</a>
 	}
@@ -465,7 +515,7 @@ templ workspaceShell(title string, p *Principal) {
 		<aside
 			id="workspace-sidebar"
 			aria-label="Navigasi ruang kerja"
-			class="hidden lg:flex w-64 shrink-0 bg-white border-r border-[#D8E7F4] flex-col sticky top-0 h-screen"
+			class={ "hidden w-64 shrink-0 bg-white border-r border-[#D8E7F4] flex-col sticky top-0 h-screen", templ.KV("lg:flex", !SidebarCollapsedFromContext(ctx)), templ.KV("lg:hidden", SidebarCollapsedFromContext(ctx)) }
 		>
 			@workspaceSidebarContent(p, false)
 		</aside>
@@ -490,10 +540,10 @@ templ workspaceShell(title string, p *Principal) {
 						<button
 							type="button"
 							data-sidebar-toggle
-							aria-expanded="true"
+							aria-expanded={ boolAttr(!SidebarCollapsedFromContext(ctx)) }
 							aria-controls="workspace-sidebar"
 							aria-label="Buka atau tutup navigasi samping"
-							class="w-10 h-10 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0"
+							class="w-11 h-11 rounded-lg inline-flex items-center justify-center text-[#0C2949] hover:bg-[#EFF9FF] transition-colors shrink-0"
 						>
 							@wsIconSidebarToggle()
 						</button>
@@ -686,7 +736,7 @@ templ sidebarNavLink(href, label string, active bool, icon string) {
 		href={ templ.SafeURL(href) }
 		{ sidebarLinkAttrs(active)... }
 		class={
-			"min-h-[44px] lg:min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors",
+			"min-h-[44px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors",
 			templ.KV("bg-[#DFF1FE] text-[#064F95] font-bold", active),
 			templ.KV("text-[#305473] font-medium hover:bg-[#EFF9FF] hover:text-[#0C2949]", !active),
 		}

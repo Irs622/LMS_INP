@@ -4,23 +4,11 @@ import "fmt"
 
 templ HomePage(showcase LandingShowcase) {
 	@LandingLayout("Beranda") {
-		<!-- Section 1: Hero -->
+		<!-- Section 1: Hero: one responsive image (srcset), static below
+		     the copy on mobile and full-bleed behind it on desktop. -->
 		<section id="beranda" class="relative overflow-hidden bg-gradient-to-r from-[#DFF1FE] via-[#EFF9FF] to-[#DFF1FE] border-b border-[#D8E7F4] lg:min-h-[calc(100svh-5rem)] lg:max-h-[900px] lg:flex lg:items-center">
-			<div class="hidden lg:block absolute inset-0 pointer-events-none" aria-hidden="true">
-				<img
-					src={ AssetURL("/static/img/hero-workshop.jpg") }
-					alt=""
-					width="1536"
-					height="864"
-					fetchpriority="high"
-					decoding="async"
-					class="inp-hero-img h-full w-full object-cover object-right"
-				/>
-				<div class="absolute inset-0 bg-gradient-to-r from-[#DFF1FE]/95 via-[#DFF1FE]/45 via-45% to-transparent"></div>
-			</div>
-
-			<div class="relative w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24">
-				<div class="inp-hero-stagger max-w-[640px]">
+			<div class="relative z-10 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 sm:py-16 lg:py-24">
+				<div class="inp-hero-stagger relative z-10 max-w-[640px]">
 					<h1 class="text-4xl sm:text-5xl lg:text-[68px] font-bold tracking-tight text-[#0C2949] leading-[1.12]">
 						Dari ruang kelas
 						<br/>
@@ -49,17 +37,19 @@ templ HomePage(showcase LandingShowcase) {
 						}
 					</div>
 				</div>
-
-				<div class="mt-8 lg:hidden">
+				<div class="mt-8 lg:mt-0 lg:absolute lg:inset-y-0 lg:left-1/2 lg:-translate-x-1/2 lg:w-screen lg:pointer-events-none">
 					<img
-						src={ AssetURL("/static/img/hero-workshop.jpg") }
+						src={ AssetURL("/static/img/hero-workshop-1280.jpg") }
+						srcset={ AssetURL("/static/img/hero-workshop-768.jpg") + " 768w, " + AssetURL("/static/img/hero-workshop-1280.jpg") + " 1280w, " + AssetURL("/static/img/hero-workshop.jpg") + " 1536w" }
+						sizes="(max-width: 1023px) 100vw, 1392px"
 						alt="Tiga peserta lokakarya mendiskusikan hasil kerja di depan laptop"
 						width="1536"
 						height="864"
-						loading="eager"
+						fetchpriority="high"
 						decoding="async"
-						class="inp-scale-in w-full aspect-video object-cover object-right rounded-xl border border-[#D8E7F4]"
+						class="inp-hero-img w-full aspect-video lg:aspect-auto lg:h-full object-cover object-right rounded-xl lg:rounded-none border border-[#D8E7F4] lg:border-0"
 					/>
+					<div class="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#DFF1FE]/95 via-[#DFF1FE]/45 via-45% to-transparent" aria-hidden="true"></div>
 				</div>
 			</div>
 		</section>
@@ -93,31 +83,31 @@ templ HomePage(showcase LandingShowcase) {
 				} else {
 				<div class="mt-6 border-b border-[#D8E7F4] flex flex-wrap items-center justify-between gap-4">
 					<div role="group" aria-label="Filter kategori kursus" class="flex items-center gap-6">
-						<button
-							type="button"
+						<a
+							href="/courses"
 							aria-pressed="true"
 							data-course-filter="all"
-							class="min-h-[48px] px-1 border-b-2 border-[#095CC3] text-sm font-bold text-[#095CC3] transition-colors"
+							class="inline-flex items-center min-h-[48px] px-1 border-b-2 border-[#095CC3] text-sm font-bold text-[#095CC3] transition-colors"
 						>
 							Semua
-						</button>
-						<button
-							type="button"
+						</a>
+						<a
+							href="/courses?audience=public"
 							aria-pressed="false"
 							data-course-filter="public"
-							class="min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors"
+							class="inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors"
 						>
 							Publik
-						</button>
+						</a>
 						if showcase.HasInternal {
-							<button
-								type="button"
+							<a
+								href="/courses?audience=internal"
 								aria-pressed="false"
 								data-course-filter="internal"
-								class="min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors"
+								class="inline-flex items-center min-h-[48px] px-1 border-b-2 border-transparent text-sm font-bold text-[#506981] hover:text-[#0C2949] transition-colors"
 							>
 								Internal
-							</button>
+							</a>
 						}
 					</div>
 					<div class="flex items-center gap-3 py-2">
@@ -148,6 +138,13 @@ templ HomePage(showcase LandingShowcase) {
 								@courseShowcaseRow(item, idx+1, idx == 0)
 							}
 						</div>
+						<noscript>
+							<nav aria-label="Tautan kursus" class="mt-4 flex flex-col">
+								for _, item := range showcase.Courses {
+									<a href={ templ.SafeURL(item.Href) } class="inline-flex items-center min-h-[44px] text-sm font-bold text-[#095CC3] hover:underline">Lihat silabus: { item.ShortTitle }</a>
+								}
+							</nav>
+						</noscript>
 					</div>
 
 					if len(showcase.Courses) > 0 {
@@ -155,6 +152,8 @@ templ HomePage(showcase LandingShowcase) {
 							<img
 								data-detail-img
 								src={ showcase.Courses[0].ImageURL }
+								srcset={ showcase.Courses[0].ImageSrcSet }
+								sizes="(max-width: 1023px) 100vw, 720px"
 								alt={ "Pratinjau kursus " + showcase.Courses[0].FullTitle }
 								width="960"
 								height="414"
@@ -323,6 +322,19 @@ templ HomePage(showcase LandingShowcase) {
 					</div>
 				</div>
 			</div>
+			<noscript>
+				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pb-16">
+					<div class="bg-white text-[#0C2949] rounded-xl p-6 sm:p-8">
+						<h3 class="text-lg font-bold">Pembahasan latihan studi kasus</h3>
+						<p class="mt-2 text-sm text-[#305473] leading-6">Tanpa JavaScript, ketiga kasus dan pembahasannya ditampilkan langsung di sini.</p>
+						<ul class="mt-4 flex flex-col gap-4 text-sm leading-6 text-[#305473]">
+							<li><strong class="text-[#0C2949]">AI: Tenggat dalam ringkasan rapat.</strong> Tandai tenggat untuk dikonfirmasi. AI dapat menyisipkan detail yang tidak ada di catatan sumber, jadi tandai bagian yang belum terkonfirmasi sebelum dibagikan. <a href="/courses?q=AI" class="font-bold text-[#095CC3] hover:underline">Lihat silabus terkait</a></li>
+							<li><strong class="text-[#0C2949]">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href="/courses?q=MEAL" class="font-bold text-[#095CC3] hover:underline">Lihat silabus terkait</a></li>
+							<li><strong class="text-[#0C2949]">Keuangan: Deviasi anggaran pos logistik.</strong> Verifikasi bukti transaksi dan tinjau ulang deviasi bersama tim keuangan. Penundaan atau pengalihan pos tanpa otorisasi menyembunyikan risiko biaya. <a href="/courses?q=Keuangan" class="font-bold text-[#095CC3] hover:underline">Lihat silabus terkait</a></li>
+						</ul>
+					</div>
+				</div>
+			</noscript>
 		</section>
 
 		<!-- Section 4: Cara belajar -->
@@ -337,7 +349,9 @@ templ HomePage(showcase LandingShowcase) {
 					</p>
 					<div class="mt-6">
 						<img
-							src={ AssetURL("/static/img/how-it-works.jpg") }
+							src={ AssetURL("/static/img/how-it-works-768.jpg") }
+							srcset={ AssetURL("/static/img/how-it-works-768.jpg") + " 768w, " + AssetURL("/static/img/how-it-works.jpg") + " 1200w" }
+							sizes="(max-width: 1023px) 100vw, 640px"
 							alt="Peserta belajar bersama melalui ruang belajar digital INPARTNER LMS"
 							width="1200"
 							height="800"
@@ -427,22 +441,15 @@ templ HomePage(showcase LandingShowcase) {
 							</div>
 						</form>
 
-						<div class="mt-3 flex flex-wrap items-center gap-5">
-							<button
-								type="button"
-								data-toggle-sample-result
-								aria-expanded="false"
-								aria-controls="sample-verify-result"
-								class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors"
-							>
+						<details id="sample-verify-details" class="mt-3">
+							<summary data-toggle-sample-result class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors list-none cursor-pointer">
 								<span>Lihat contoh hasil</span>
 								<svg data-sample-chevron xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.4" class="w-4 h-4 transition-transform" aria-hidden="true">
 									<path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"></path>
 								</svg>
-							</button>
-						</div>
+							</summary>
 
-						<div id="sample-verify-result" class="hidden mt-4 max-w-[612px] rounded-xl border border-[#D8E7F4] bg-[#EFF9FF] p-5">
+						<div id="sample-verify-result" class="mt-4 max-w-[612px] rounded-xl border border-[#D8E7F4] bg-[#EFF9FF] p-5">
 							<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#D8E7F4]">
 								<span class="text-xs font-bold uppercase tracking-wider text-[#064F95]">Contoh Hasil Verifikasi (Data Simulasi)</span>
 								<span class="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-2.5 py-0.5 text-xs font-bold text-[#14532D]">
@@ -468,6 +475,7 @@ templ HomePage(showcase LandingShowcase) {
 								</div>
 							</dl>
 						</div>
+						</details>
 					</div>
 
 					<div class="lg:col-span-5 bg-[#DFF1FE] rounded-xl p-6 sm:p-9 flex flex-col items-center">
@@ -604,45 +612,25 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 	</button>
 }
 
+// learningStepItem is a native <details> so the steps work without JS;
+// CSS colours the badge/chevron from the [open] state.
 templ learningStepItem(num, title, body, linkHref, linkLabel string, openByDefault, isLast bool) {
-	<div class={ "relative flex flex-col", templ.KV("pb-7", !isLast) } data-step-item>
+	<details class={ "relative flex flex-col", templ.KV("pb-7", !isLast) } data-step-item open?={ openByDefault }>
 		if !isLast {
 			<div class="w-px bg-[#095CC3]/30 absolute left-[21px] top-11 bottom-0" aria-hidden="true"></div>
 		}
-		<button
-			type="button"
-			data-step-trigger
-			aria-expanded={ boolAttr(openByDefault) }
-			aria-controls={ "step-panel-" + num }
-			class="w-full min-h-[44px] flex items-center gap-5 text-left group"
-		>
-			<span
-				data-step-badge
-				class={
-					"relative z-10 w-11 h-11 rounded-full border flex items-center justify-center text-base font-bold shrink-0 transition-colors",
-					templ.KV("bg-[#095CC3] border-[#095CC3] text-white", openByDefault),
-					templ.KV("bg-[#DFF1FE] border-[#095CC3]/40 text-[#064F95]", !openByDefault),
-				}
-			>
+		<summary data-step-trigger class="w-full min-h-[44px] flex items-center gap-5 text-left group list-none cursor-pointer">
+			<span data-step-badge class="relative z-10 w-11 h-11 rounded-full border bg-[#DFF1FE] border-[#095CC3]/40 text-[#064F95] flex items-center justify-center text-base font-bold shrink-0 transition-colors">
 				{ num }
 			</span>
 			<span class="flex-1 text-xl font-bold text-[#0C2949] group-hover:text-[#095CC3] leading-7 transition-colors">
 				{ title }
 			</span>
-			<svg
-				data-step-chevron
-				xmlns="http://www.w3.org/2000/svg"
-				fill="none"
-				viewBox="0 0 16 16"
-				stroke="currentColor"
-				stroke-width="1.5"
-				class={ "w-4 h-4 text-[#064F95] shrink-0 transition-transform", templ.KV("rotate-180", openByDefault) }
-				aria-hidden="true"
-			>
+			<svg data-step-chevron xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-[#064F95] shrink-0 transition-transform" aria-hidden="true">
 				<path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"></path>
 			</svg>
-		</button>
-		<div id={ "step-panel-" + num } data-step-panel class={ "pl-16 pt-2", templ.KV("hidden", !openByDefault) }>
+		</summary>
+		<div id={ "step-panel-" + num } data-step-panel class="pl-16 pt-2">
 			<p class="max-w-lg text-base text-[#305473] leading-7">{ body }</p>
 			if linkHref != "" && linkLabel != "" {
 				<div class="pt-2">
@@ -655,27 +643,22 @@ templ learningStepItem(num, title, body, linkHref, linkLabel string, openByDefau
 				</div>
 			}
 		</div>
-	</div>
+	</details>
 }
 
+// faqItem is a native <details> so the FAQ works without JS.
 templ faqItem(id, question, answer string) {
-	<div data-faq-item>
-		<button
-			type="button"
-			data-faq-trigger
-			aria-expanded="false"
-			aria-controls={ id }
-			class="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors"
-		>
+	<details data-faq-item>
+		<summary data-faq-trigger class="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-[#0C2949] hover:text-[#095CC3] transition-colors list-none cursor-pointer">
 			<span>{ question }</span>
 			<svg data-faq-chevron xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-[#0C2949] shrink-0 transition-transform" aria-hidden="true">
 				<path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"></path>
 			</svg>
-		</button>
-		<div id={ id } data-faq-panel class="hidden pb-5 pr-6 max-w-2xl">
+		</summary>
+		<div id={ id } data-faq-panel class="pb-5 pr-6 max-w-2xl">
 			<p class="text-sm text-[#305473] leading-7">{ answer }</p>
 		</div>
-	</div>
+	</details>
 }
 
 func boolAttr(v bool) string {

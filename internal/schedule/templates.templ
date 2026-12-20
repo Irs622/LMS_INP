@@ -378,7 +378,7 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 													<option value="absent" selected?={ row.Status == "absent" }>Tidak Hadir</option>
 													<option value="excused" selected?={ row.Status == "excused" }>Izin</option>
 												</select>
-												<input type="text" name="notes" value={ row.Notes } placeholder="Catatan opsional" class="input input-bordered input-xs w-44"/>
+												<input type="text" name="notes" value={ row.Notes } aria-label="Catatan kehadiran (opsional)" placeholder="Catatan opsional" class="input input-bordered input-xs w-44"/>
 												<button type="submit" class="btn btn-primary btn-xs">Simpan</button>
 											</form>
 										</td>

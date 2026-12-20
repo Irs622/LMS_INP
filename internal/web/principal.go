@@ -22,6 +22,7 @@ const (
 	principalContextKey   contextKey = "inpartner_principal"
 	csrfContextKey        contextKey = "inpartner_csrf_token"
 	currentPathContextKey contextKey = "inpartner_current_path"
+	sidebarCollapsedKey   contextKey = "inpartner_sidebar_collapsed"
 )
 
 // Principal represents the authenticated, active user attached to a request context.
@@ -158,6 +159,22 @@ func WithCurrentPath(ctx context.Context, path string) context.Context {
 func CurrentPathFromContext(ctx context.Context) string {
 	p, _ := ctx.Value(currentPathContextKey).(string)
 	return p
+}
+
+// SidebarCollapsedCookie persists the desktop sidebar state so the
+// server renders it collapsed/expanded on first paint; reading it from
+// localStorage in JS caused a visible flash on every page load.
+const SidebarCollapsedCookie = "inpartner_sidebar_collapsed"
+
+// WithSidebarCollapsed stores the cookie-derived sidebar state in ctx.
+func WithSidebarCollapsed(ctx context.Context, collapsed bool) context.Context {
+	return context.WithValue(ctx, sidebarCollapsedKey, collapsed)
+}
+
+// SidebarCollapsedFromContext reports the server-rendered sidebar state.
+func SidebarCollapsedFromContext(ctx context.Context) bool {
+	collapsed, _ := ctx.Value(sidebarCollapsedKey).(bool)
+	return collapsed
 }
 
 // IsActivePath reports whether currentPath matches target route or is nested under it.

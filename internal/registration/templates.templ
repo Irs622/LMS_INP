@@ -260,11 +260,11 @@ templ AdminRegistrationsPage(vm AdminListVM) {
 				<div class="p-4 flex flex-wrap items-end gap-3">
 					<label class="form-control flex-1 min-w-56">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Nama / Email / Instansi</span></div>
-						<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full min-h-[40px]"/>
+						<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full min-h-[44px]"/>
 					</label>
 					<label class="form-control w-48">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Status Permohonan</span></div>
-						<select name="status" class="select select-bordered select-sm w-full min-h-[40px]">
+						<select name="status" class="select select-bordered select-sm w-full min-h-[44px]">
 							<option value="pending" selected?={ vm.StatusFilter == "pending" }>Menunggu Persetujuan</option>
 							<option value="approved" selected?={ vm.StatusFilter == "approved" }>Disetujui</option>
 							<option value="rejected" selected?={ vm.StatusFilter == "rejected" }>Ditolak</option>
@@ -375,7 +375,7 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="hidden" name="current_status" value={ vm.StatusFilter }/>
 													<input type="hidden" name="q" value={ vm.Search }/>
-													<input type="text" name="review_notes" placeholder="Catatan opsional" class="input input-bordered input-xs flex-1"/>
+													<input type="text" name="review_notes" aria-label="Catatan persetujuan (opsional)" placeholder="Catatan opsional" class="input input-bordered input-xs flex-1"/>
 													<button type="submit" class="btn btn-success btn-xs">Setujui</button>
 												</form>
 												<form
@@ -390,7 +390,7 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="hidden" name="current_status" value={ vm.StatusFilter }/>
 													<input type="hidden" name="q" value={ vm.Search }/>
-													<input type="text" name="review_notes" required placeholder="Alasan penolakan (wajib)" class="input input-bordered input-xs flex-1"/>
+													<input type="text" name="review_notes" required aria-label="Alasan penolakan (wajib)" placeholder="Alasan penolakan (wajib)" class="input input-bordered input-xs flex-1"/>
 													<button type="submit" class="btn btn-error btn-outline btn-xs">Tolak</button>
 												</form>
 											</div>

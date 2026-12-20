@@ -2058,7 +2058,7 @@ func AdminCertificatesTablePartial(vm AdminCertificatesVM) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 170, "\"> <input type=\"text\" name=\"revocation_reason\" required placeholder=\"Alasan pencabutan...\" class=\"input input-bordered input-xs w-36\"> <input type=\"password\" name=\"actor_password\" required placeholder=\"Kata sandi Anda\" autocomplete=\"current-password\" class=\"input input-bordered input-xs w-36\"> <button type=\"submit\" class=\"btn btn-error btn-xs\">Cabut</button></form>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 170, "\"> <input type=\"text\" name=\"revocation_reason\" required aria-label=\"Alasan pencabutan sertifikat\" placeholder=\"Alasan pencabutan...\" class=\"input input-bordered input-xs w-36\"> <input type=\"password\" name=\"actor_password\" required aria-label=\"Kata sandi Anda untuk konfirmasi pencabutan\" placeholder=\"Kata sandi Anda\" autocomplete=\"current-password\" class=\"input input-bordered input-xs w-36\"> <button type=\"submit\" class=\"btn btn-error btn-xs\">Cabut</button></form>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
