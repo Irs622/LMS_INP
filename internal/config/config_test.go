@@ -361,3 +361,37 @@ func TestLoadFromEnv_APIDocsEnabledDefaults(t *testing.T) {
 		t.Fatal("API_DOCS_ENABLED invalid harus error")
 	}
 }
+
+func TestProductionRequiresLoopbackBind(t *testing.T) {
+	base := map[string]string{
+		"APP_ENV":      "production",
+		"APP_BASE_URL": "https://lms.inpartner.co.id",
+		"DATABASE_URL": "postgres://inpartner:rahasia-kuat-123@127.0.0.1:5432/inpartner?sslmode=disable",
+	}
+	for _, addr := range []string{"0.0.0.0:8080", ":8080", "192.168.1.10:8080", "[::]:8080"} {
+		env := map[string]string{"APP_ADDR": addr}
+		for k, v := range base {
+			env[k] = v
+		}
+		if _, err := LoadFromEnv(func(k string) string { return env[k] }); err == nil {
+			t.Errorf("APP_ADDR=%s accepted in production, want loopback rejection", addr)
+		}
+	}
+	for _, addr := range []string{"127.0.0.1:8080", "[::1]:8080", "localhost:8080"} {
+		env := map[string]string{"APP_ADDR": addr}
+		for k, v := range base {
+			env[k] = v
+		}
+		if _, err := LoadFromEnv(func(k string) string { return env[k] }); err != nil {
+			t.Errorf("APP_ADDR=%s rejected in production: %v", addr, err)
+		}
+	}
+	// Development may bind wider (LAN preview).
+	devEnv := map[string]string{
+		"APP_ENV": "development", "APP_ADDR": "0.0.0.0:8080",
+		"DATABASE_URL": base["DATABASE_URL"],
+	}
+	if _, err := LoadFromEnv(func(k string) string { return devEnv[k] }); err != nil {
+		t.Errorf("development wide bind rejected: %v", err)
+	}
+}

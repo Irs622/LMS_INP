@@ -396,6 +396,19 @@ ops_require_binary() {
   printf '%s' "${found}"
 }
 
+# ops_lock_file_perms <lockfile>
+# Deploy/rollback run as root, backup/monitor as the app user: the lock
+# file must stay flock-able by both, via group access only (0660
+# root:inpartner / inpartner:inpartner). Never world-writable: any local
+# user could otherwise hold the ops lock and block deploys/backups. The
+# app group is created by the systemd unit setup; on dev/test hosts the
+# owner alone still works with 0660.
+ops_lock_file_perms() {
+  local lockfile="$1"
+  chgrp "${INPARTNER_APP_GROUP:-inpartner}" "${lockfile}" 2>/dev/null || true
+  chmod 0660 "${lockfile}" 2>/dev/null || true
+}
+
 # ops_acquire_lock <lockfile> [wait_seconds]
 # Takes an exclusive flock held until process exit. Returns 1 with a clear
 # message if another ops process holds it beyond the wait.
@@ -411,15 +424,7 @@ ops_acquire_lock() {
     echo "ERROR: cannot open ops lock file ${lockfile}" >&2
     return 1
   }
-  # Deploy/rollback run as root, backup/monitor as the app user: the lock
-  # file must stay flock-able by both. Prefer group access (0660
-  # root:inpartner / inpartner:inpartner); 0666 only as a last resort when
-  # the app group does not exist (dev/test hosts).
-  if chgrp "${INPARTNER_APP_GROUP:-inpartner}" "${lockfile}" 2>/dev/null; then
-    chmod 0660 "${lockfile}" 2>/dev/null || true
-  else
-    chmod 0666 "${lockfile}" 2>/dev/null || true
-  fi
+  ops_lock_file_perms "${lockfile}"
   if ! flock -w "${wait_s}" "${OPS_LOCK_FD}"; then
     echo "ERROR: another ops process holds ${lockfile}; refusing to run concurrently (waited ${wait_s}s)." >&2
     return 1

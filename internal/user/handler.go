@@ -82,7 +82,7 @@ func (h *Handler) updateProfile(w http.ResponseWriter, r *http.Request) {
 			slog.Error("update profile failed", "user_id", p.UserID, "error", err)
 			status = http.StatusInternalServerError
 		}
-		web.Render(w, r, status, ProfilePage(u, err.Error(), ""))
+		web.Render(w, r, status, ProfilePage(u, web.SafeErrorMessage(status, err), ""))
 		return
 	}
 
@@ -173,7 +173,7 @@ func (h *Handler) createInternal(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.svc.CreateInternal(r.Context(), p.UserID, actorIsSuper, in, web.ClientIP(r)); err != nil {
 		status := mapUserErrorStatus(err)
 		in.TempPassword = ""
-		web.Render(w, r, status, CreateInternalUserPage(in, roles, err.Error()))
+		web.Render(w, r, status, CreateInternalUserPage(in, roles, web.SafeErrorMessage(status, err)))
 		return
 	}
 
@@ -194,7 +194,7 @@ func (h *Handler) showEditForm(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, ErrUserNotFound) {
 			status = http.StatusNotFound
 		}
-		web.Render(w, r, status, web.ErrorPage("Pengguna Tidak Ditemukan", err.Error(), "/admin/users"))
+		web.Render(w, r, status, web.ErrorPage("Pengguna Tidak Ditemukan", web.SafeErrorMessage(status, err), "/admin/users"))
 		return
 	}
 
@@ -244,7 +244,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		u.Phone = in.Phone
 		u.OrganizationName = in.OrganizationName
 		roles, _ := h.availableRoles(r, actorIsSuper)
-		web.Render(w, r, mapUserErrorStatus(err), EditUserPage(u, roles, err.Error(), ""))
+		web.Render(w, r, mapUserErrorStatus(err), EditUserPage(u, roles, web.SafeErrorMessage(mapUserErrorStatus(err), err), ""))
 		return
 	}
 
@@ -267,10 +267,10 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.UpdateStatus(r.Context(), p.UserID, p.HasRole(web.RoleSuperAdmin), targetID, newStatus, web.ClientIP(r)); err != nil {
 		status := mapUserErrorStatus(err)
 		if web.IsHTMX(r) {
-			h.renderTableError(w, r, status, err.Error())
+			h.renderTableError(w, r, status, web.SafeErrorMessage(status, err))
 			return
 		}
-		web.Render(w, r, status, web.ErrorPage("Gagal Mengubah Status Pengguna", err.Error(), "/admin/users"))
+		web.Render(w, r, status, web.ErrorPage("Gagal Mengubah Status Pengguna", web.SafeErrorMessage(status, err), "/admin/users"))
 		return
 	}
 
@@ -301,7 +301,7 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		roles, _ := h.availableRoles(r, p.HasRole(web.RoleSuperAdmin))
-		web.Render(w, r, mapUserErrorStatus(err), EditUserPage(u, roles, err.Error(), ""))
+		web.Render(w, r, mapUserErrorStatus(err), EditUserPage(u, roles, web.SafeErrorMessage(mapUserErrorStatus(err), err), ""))
 		return
 	}
 

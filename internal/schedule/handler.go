@@ -111,7 +111,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.svc.Create(r.Context(), p.UserID, in, web.ClientIP(r)); err != nil {
 		courses, _ := h.courseSvc.ListAllMinimal(r.Context())
 		instructors, _ := h.courseSvc.ListEligibleInstructors(r.Context())
-		web.Render(w, r, mapErrorStatus(err), ScheduleFormPage(nil, in, courses, instructors, err.Error()))
+		web.Render(w, r, mapErrorStatus(err), ScheduleFormPage(nil, in, courses, instructors, web.SafeErrorMessage(mapErrorStatus(err), err)))
 		return
 	}
 	web.Redirect(w, r, "/admin/schedules?flash=created")
@@ -126,7 +126,7 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 
 	sc, err := h.svc.GetByID(r.Context(), scheduleID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", err.Error(), "/admin/schedules"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/schedules"))
 		return
 	}
 
@@ -144,7 +144,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	sc, err := h.svc.GetByID(r.Context(), scheduleID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", err.Error(), "/admin/schedules"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/schedules"))
 		return
 	}
 
@@ -153,7 +153,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Update(r.Context(), p.UserID, scheduleID, in, web.ClientIP(r)); err != nil {
 		courses, _ := h.courseSvc.ListAllMinimal(r.Context())
 		instructors, _ := h.courseSvc.ListEligibleInstructors(r.Context())
-		web.Render(w, r, mapErrorStatus(err), ScheduleFormPage(&sc, in, courses, instructors, err.Error()))
+		web.Render(w, r, mapErrorStatus(err), ScheduleFormPage(&sc, in, courses, instructors, web.SafeErrorMessage(mapErrorStatus(err), err)))
 		return
 	}
 	web.Redirect(w, r, "/admin/schedules?flash=updated")
@@ -168,7 +168,7 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	if err := h.svc.UpdateStatus(r.Context(), p.UserID, scheduleID, r.FormValue("status"), web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mengubah Status Jadwal", err.Error(), "/admin/schedules"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mengubah Status Jadwal", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/schedules"))
 		return
 	}
 	web.Redirect(w, r, "/admin/schedules?flash=status")
@@ -184,7 +184,7 @@ func (h *Handler) showAttendance(w http.ResponseWriter, r *http.Request) {
 
 	sc, rows, err := h.svc.ListAttendanceForSchedule(r.Context(), scheduleID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 
@@ -211,7 +211,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 
 	sc, err := h.svc.GetByID(r.Context(), scheduleID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, sc.CourseID)
@@ -228,7 +228,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.MarkAttendance(r.Context(), p.UserID, scheduleID, enrollmentID, r.FormValue("status"), r.FormValue("notes"), web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mencatat Kehadiran", err.Error(), fmt.Sprintf("/manage/schedules/%d/attendance", scheduleID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mencatat Kehadiran", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/manage/schedules/%d/attendance", scheduleID)))
 		return
 	}
 

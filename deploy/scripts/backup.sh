@@ -300,7 +300,7 @@ if [[ -d "${APP_ROOT}" && "${INPARTNER_OPS_LOCK_HELD:-}" != "1" ]]; then
   # Shared ops lock (deploy/rollback/restore hold the same file). A second
   # fd in the same process is fine; flock is per open-file-description.
   exec 8>"${APP_ROOT}/.ops.lock" || true
-  chmod 0666 "${APP_ROOT}/.ops.lock" 2>/dev/null || true
+  ops_lock_file_perms "${APP_ROOT}/.ops.lock"
   if ! flock -w 120 8; then
     fail "another ops process (deploy/rollback/restore) is running; refusing concurrent backup"
   fi

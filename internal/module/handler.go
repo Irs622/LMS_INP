@@ -61,7 +61,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	isPublished := r.FormValue("is_published") == "on"
 
 	if _, err := h.svc.Create(r.Context(), p.UserID, courseID, r.FormValue("title"), r.FormValue("description"), sortOrder, isPublished, web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Membuat Modul", err.Error(), fmt.Sprintf("/manage/courses/%d/curriculum", courseID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Membuat Modul", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/manage/courses/%d/curriculum", courseID)))
 		return
 	}
 
@@ -78,7 +78,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	m, err := h.svc.GetByID(r.Context(), moduleID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Modul Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Modul Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 
@@ -93,7 +93,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	isPublished := r.FormValue("is_published") == "on"
 
 	if err := h.svc.Update(r.Context(), p.UserID, moduleID, r.FormValue("title"), r.FormValue("description"), sortOrder, isPublished, web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Memperbarui Modul", err.Error(), fmt.Sprintf("/manage/courses/%d/curriculum", m.CourseID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Memperbarui Modul", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/manage/courses/%d/curriculum", m.CourseID)))
 		return
 	}
 
@@ -110,7 +110,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 
 	m, err := h.svc.GetByID(r.Context(), moduleID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Modul Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Modul Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 
@@ -122,7 +122,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 
 	courseID, err := h.svc.Delete(r.Context(), p.UserID, moduleID, web.ClientIP(r))
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Modul", err.Error(), fmt.Sprintf("/manage/courses/%d/curriculum", m.CourseID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Modul", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/manage/courses/%d/curriculum", m.CourseID)))
 		return
 	}
 

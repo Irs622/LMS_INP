@@ -181,10 +181,10 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 			// Swap in the table partial carrying the alert, like reject:
 			// plain-text http.Error is dropped by HTMX and only the
 			// generic connection banner would show.
-			h.renderTableErrorAfterAction(w, r, status, err.Error())
+			h.renderTableErrorAfterAction(w, r, status, web.SafeErrorMessage(status, err))
 			return
 		}
-		web.Render(w, r, status, web.ErrorPage("Gagal Menyetujui Registrasi", err.Error(), "/admin/registrations"))
+		web.Render(w, r, status, web.ErrorPage("Gagal Menyetujui Registrasi", web.SafeErrorMessage(status, err), "/admin/registrations"))
 		return
 	}
 
@@ -217,10 +217,10 @@ func (h *Handler) reject(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusInternalServerError
 		}
 		if web.IsHTMX(r) {
-			h.renderTableErrorAfterAction(w, r, status, err.Error())
+			h.renderTableErrorAfterAction(w, r, status, web.SafeErrorMessage(status, err))
 			return
 		}
-		web.Render(w, r, status, web.ErrorPage("Gagal Menolak Registrasi", err.Error(), "/admin/registrations"))
+		web.Render(w, r, status, web.ErrorPage("Gagal Menolak Registrasi", web.SafeErrorMessage(status, err), "/admin/registrations"))
 		return
 	}
 

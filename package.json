@@ -5,7 +5,8 @@
   "scripts": {
     "build:css": "tailwindcss -i ./web/styles/input.css -o ./web/static/css/app.css --minify",
     "vendor:htmx": "mkdir -p web/static/js && cp node_modules/htmx.org/dist/htmx.min.js web/static/js/htmx.min.js",
-    "build:assets": "npm run build:css && npm run vendor:htmx"
+    "build:assets": "npm run build:css && npm run vendor:htmx",
+    "check:frontend": "node scripts/check-frontend.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",

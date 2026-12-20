@@ -112,7 +112,18 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 		}
 	}
 
+	// The session principal can carry a stale instructor role after an
+	// admin revokes it; dashboard counts/lists must follow the current
+	// database role, not stale course_instructors assignments alone.
+	hasInstructorRole := false
 	if p.HasRole(web.RoleInstructor) {
+		if err := s.pool.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'instructor')`,
+			p.UserID).Scan(&hasInstructorRole); err != nil {
+			return stats, fmt.Errorf("query instructor role: %w", err)
+		}
+	}
+	if hasInstructorRole {
 		stats.HasInstructor = true
 		const instSummaryQ = `
 			SELECT
