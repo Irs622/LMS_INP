@@ -333,3 +333,31 @@ func TestSeedAccountsRejectsDisplayNameEmail(t *testing.T) {
 		t.Errorf("accounts = %+v, want normalized admin email", accounts)
 	}
 }
+
+func TestLoadFromEnv_APIDocsEnabledDefaults(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db"}
+	load := func(env map[string]string) (Config, error) {
+		return LoadFromEnv(func(k string) string { return env[k] })
+	}
+	cfg, err := load(base)
+	if err != nil || !cfg.APIDocsEnabled {
+		t.Fatalf("development: docs harus aktif default, cfg=%+v err=%v", cfg, err)
+	}
+	prod := map[string]string{
+		"APP_ENV": "production", "APP_BASE_URL": "https://lms.inpartner.co.id",
+		"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db",
+	}
+	cfg, err = load(prod)
+	if err != nil || cfg.APIDocsEnabled {
+		t.Fatalf("production: docs harus nonaktif default, cfg=%+v err=%v", cfg, err)
+	}
+	prod["API_DOCS_ENABLED"] = "true"
+	cfg, err = load(prod)
+	if err != nil || !cfg.APIDocsEnabled {
+		t.Fatalf("production API_DOCS_ENABLED=true harus mengaktifkan, err=%v", err)
+	}
+	prod["API_DOCS_ENABLED"] = "bukan-bool"
+	if _, err = load(prod); err == nil {
+		t.Fatal("API_DOCS_ENABLED invalid harus error")
+	}
+}

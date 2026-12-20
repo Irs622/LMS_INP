@@ -1,0 +1,486 @@
+openapi: 3.0.3
+info:
+  title: INPARTNER LMS — API Internal
+  version: 1.0.0
+  description: |
+    API JSON read-only untuk kebutuhan internal INPARTNER LMS.
+    Autentikasi memakai session cookie login yang sama dengan web
+    (tidak ada API key publik). Endpoint admin hanya untuk
+    super_admin dan learning_admin. Audience kursus internal_only
+    ditegakkan sama seperti web. Dokumentasi ini hanya tersedia
+    untuk admin dan nonaktif di production kecuali
+    API_DOCS_ENABLED=true.
+servers:
+  - url: /
+security:
+  - sessionCookie: []
+paths:
+  /api/v1/health:
+    get:
+      summary: Status API dan database
+      operationId: getHealth
+      responses:
+        '200':
+          description: API dan database sehat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503':
+          description: Database tidak terjangkau
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/v1/courses:
+    get:
+      summary: Katalog kursus terbit (audience ditegakkan)
+      operationId: listCourses
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Pencarian judul/kode kursus
+        - name: topic
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: audience
+          in: query
+          schema: { type: string, enum: [public, internal] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, lessons_desc, seats_desc, title_asc] }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Daftar kursus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseListResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/courses/{slug}:
+    get:
+      summary: Detail kursus terbit + silabus + instruktur
+      operationId: getCourse
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Detail kursus
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CourseDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/courses/{slug}/schedules:
+    get:
+      summary: Jadwal satu kursus terbit
+      operationId: listCourseSchedules
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Daftar jadwal kursus
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Schedule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/me/enrollments:
+    get:
+      summary: Enrollment dan progres milik pengguna login
+      operationId: listMyEnrollments
+      responses:
+        '200':
+          description: Enrollment milik pengguna login
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/MyEnrollment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/certificates/verify/{token}:
+    get:
+      summary: Verifikasi sertifikat berdasarkan token
+      operationId: verifyCertificate
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Hasil verifikasi sertifikat
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/CertificateVerification' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/schedules:
+    get:
+      summary: Semua jadwal pelatihan (admin)
+      operationId: listAdminSchedules
+      parameters:
+        - name: course_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [scheduled, ongoing, completed, cancelled] }
+        - name: upcoming
+          in: query
+          schema: { type: boolean }
+          description: Hanya jadwal yang belum selesai
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Daftar jadwal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/enrollments:
+    get:
+      summary: Semua enrollment peserta (admin)
+      operationId: listAdminEnrollments
+      parameters:
+        - name: course_id
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, completed, dropped] }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Pencarian nama peserta/kursus
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Daftar enrollment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentListResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/reports/overview:
+    get:
+      summary: Ringkasan KPI platform (admin)
+      operationId: getReportOverview
+      responses:
+        '200':
+          description: Ringkasan KPI
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ReportOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/docs:
+    get:
+      summary: Dokumentasi API internal (halaman HTML, admin)
+      operationId: getApiDocs
+      responses:
+        '200':
+          description: Halaman dokumentasi
+          content:
+            text/html:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/openapi.yaml:
+    get:
+      summary: Spesifikasi OpenAPI 3.0 (admin)
+      operationId: getOpenAPISpec
+      responses:
+        '200':
+          description: Dokumen OpenAPI
+          content:
+            application/yaml:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: inpartner_session
+      description: Session cookie dari login web (nama mengikuti SESSION_COOKIE_NAME)
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+  responses:
+    BadRequest:
+      description: Parameter tidak valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Belum login
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Role tidak berhak
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: invalid_filter }
+            message: { type: string }
+    PageMeta:
+      type: object
+      required: [page, page_size, total, total_pages]
+      properties:
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+        total_pages: { type: integer }
+    HealthResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status, database, version]
+          properties:
+            status: { type: string, enum: [ok, degraded] }
+            database: { type: string, enum: [up, down] }
+            version: { type: string, example: v1 }
+    CourseCard:
+      type: object
+      required: [id, code, slug, title, summary, status, audience, has_seat_cap, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        slug: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        status: { type: string, example: published }
+        audience: { type: string, enum: [all, internal_only] }
+        topic: { type: string }
+        duration_label: { type: string }
+        instructor: { type: string }
+        has_seat_cap: { type: boolean }
+        remaining_seats: { type: integer }
+        updated_at: { type: string, format: date-time }
+    CourseListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/CourseCard' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    SyllabusLesson:
+      type: object
+      required: [id, title, content_type, is_mandatory]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        content_type: { type: string }
+        is_mandatory: { type: boolean }
+    SyllabusModule:
+      type: object
+      required: [id, title, lessons]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        lessons:
+          type: array
+          items: { $ref: '#/components/schemas/SyllabusLesson' }
+    CourseDetail:
+      type: object
+      required: [id, code, slug, title, summary, description, status, audience, enrollment_mode, instructors, syllabus, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        slug: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        description: { type: string }
+        status: { type: string, example: published }
+        audience: { type: string, enum: [all, internal_only] }
+        enrollment_mode: { type: string }
+        require_mandatory_lessons: { type: boolean }
+        require_assessments: { type: boolean }
+        min_assessment_score: { type: number }
+        require_attendance: { type: boolean }
+        instructors:
+          type: array
+          items: { type: string }
+        syllabus:
+          type: array
+          items: { $ref: '#/components/schemas/SyllabusModule' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Schedule:
+      type: object
+      required: [id, course_id, course_code, course_title, title, delivery_mode, starts_at, ends_at, enrolled_count, status]
+      properties:
+        id: { type: integer, format: int64 }
+        course_id: { type: integer, format: int64 }
+        course_code: { type: string }
+        course_title: { type: string }
+        title: { type: string }
+        delivery_mode: { type: string }
+        location_or_link: { type: string }
+        instructor_name: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        capacity: { type: integer }
+        enrolled_count: { type: integer }
+        status: { type: string, enum: [scheduled, ongoing, completed, cancelled] }
+    ScheduleListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Schedule' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    Progress:
+      type: object
+      required: [completed_mandatory_lessons, total_mandatory_lessons, lesson_percent, passed_required_assessments, total_required_assessments, attendance_present, is_completed]
+      properties:
+        completed_mandatory_lessons: { type: integer }
+        total_mandatory_lessons: { type: integer }
+        lesson_percent: { type: integer }
+        passed_required_assessments: { type: integer }
+        total_required_assessments: { type: integer }
+        avg_best_score: { type: number }
+        attendance_present: { type: boolean }
+        is_completed: { type: boolean }
+    MyEnrollment:
+      type: object
+      required: [enrollment_id, course_id, course_code, course_slug, course_title, status, enrolled_at, progress]
+      properties:
+        enrollment_id: { type: integer, format: int64 }
+        course_id: { type: integer, format: int64 }
+        course_code: { type: string }
+        course_slug: { type: string }
+        course_title: { type: string }
+        status: { type: string, enum: [active, completed, dropped] }
+        enrolled_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+        progress: { $ref: '#/components/schemas/Progress' }
+    AdminEnrollment:
+      type: object
+      required: [enrollment_id, user_id, user_full_name, user_category, course_id, course_code, course_slug, course_title, status, enrolled_at]
+      properties:
+        enrollment_id: { type: integer, format: int64 }
+        user_id: { type: integer, format: int64 }
+        user_full_name: { type: string }
+        user_category: { type: string, enum: [internal, external] }
+        course_id: { type: integer, format: int64 }
+        course_code: { type: string }
+        course_slug: { type: string }
+        course_title: { type: string }
+        schedule_id: { type: integer, format: int64 }
+        schedule_title: { type: string }
+        status: { type: string, enum: [active, completed, dropped] }
+        enrolled_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+    EnrollmentListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/AdminEnrollment' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    ReportOverview:
+      type: object
+      required: [total_users, active_users, pending_registrations, published_courses, total_enrollments, active_enrollments, completed_enrollments, completion_rate_pct, submitted_attempts, passed_attempts, assessment_pass_pct, active_certificates, revoked_certificates, failed_certificate_pdf]
+      properties:
+        total_users: { type: integer }
+        active_users: { type: integer }
+        pending_registrations: { type: integer }
+        published_courses: { type: integer }
+        total_enrollments: { type: integer }
+        active_enrollments: { type: integer }
+        completed_enrollments: { type: integer }
+        completion_rate_pct: { type: number }
+        submitted_attempts: { type: integer }
+        passed_attempts: { type: integer }
+        assessment_pass_pct: { type: number }
+        active_certificates: { type: integer }
+        revoked_certificates: { type: integer }
+        failed_certificate_pdf: { type: integer }
+    CertificateVerification:
+      type: object
+      required: [valid, certificate_number, recipient_name, course_title, status, issued_at]
+      properties:
+        valid: { type: boolean }
+        certificate_number: { type: string }
+        recipient_name: { type: string }
+        recipient_organization: { type: string }
+        course_title: { type: string }
+        signatory_name: { type: string }
+        signatory_title: { type: string }
+        status: { type: string, enum: [active, revoked] }
+        issued_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time }

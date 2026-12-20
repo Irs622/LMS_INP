@@ -52,6 +52,7 @@ type Config struct {
 	SessionCookieName           string
 	SessionTTL                  time.Duration
 	LogLevel                    string
+	APIDocsEnabled              bool
 	TrustedProxies              []netip.Prefix
 	SeedAdminEmail              string
 	SeedAdminName               string
@@ -120,6 +121,17 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("invalid SESSION_TTL_HOURS %q: must be positive integer", ttlHoursStr)
 	}
 	cfg.SessionTTL = time.Duration(ttlHours) * time.Hour
+
+	// API docs default: enabled outside production, disabled in
+	// production unless explicitly turned on.
+	cfg.APIDocsEnabled = cfg.AppEnv != "production"
+	if raw := strings.TrimSpace(getenv("API_DOCS_ENABLED")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid API_DOCS_ENABLED %q: must be true or false", raw)
+		}
+		cfg.APIDocsEnabled = parsed
+	}
 
 	trustedRaw := envOrDefault(getenv, "TRUSTED_PROXIES", "127.0.0.1,::1")
 	trustedProxies, err := parseTrustedProxies(trustedRaw)

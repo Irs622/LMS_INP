@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"inpartner-lms/internal/api"
 	"inpartner-lms/internal/assessment"
 	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/certificate"
@@ -93,6 +94,11 @@ func main() {
 	assessmentHandler := assessment.NewHandler(assessmentSvc, courseSvc, moduleSvc)
 	certHandler := certificate.NewHandler(certSvc, courseSvc)
 	reportHandler := report.NewHandler(reportSvc, courseSvc)
+	apiHandler := api.NewHandler(api.Dependencies{
+		Courses: courseSvc, Schedules: scheduleSvc, Enrollments: enrollmentSvc,
+		Progress: progressSvc, Reports: reportSvc, Certificates: certSvc,
+		DB: pool, DocsEnabled: cfg.APIDocsEnabled,
+	})
 
 	go runSessionCleanupLoop(ctx, authSvc, logger)
 	go runRateLimiterCleanupLoop(ctx, rateLimiter, registrationLimiter)
@@ -122,6 +128,7 @@ func main() {
 			assessmentHandler.RegisterRoutes(r)
 			certHandler.RegisterRoutes(r)
 			reportHandler.RegisterRoutes(r)
+			apiHandler.RegisterRoutes(r)
 		},
 	})
 

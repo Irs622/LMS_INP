@@ -34,6 +34,20 @@ make dev                   # generate Templ, kompilasi aset, dan jalankan server
 
 Aplikasi berjalan pada alamat default `http://127.0.0.1:8080` (health check tersedia di `GET /healthz`).
 
+### API Internal & Dokumentasi OpenAPI
+
+API JSON read-only tersedia di `/api/v1` untuk kebutuhan internal
+(katalog/detail kursus, jadwal, enrollment & progres, ringkasan laporan,
+verifikasi sertifikat). Autentikasi memakai session cookie login web;
+endpoint admin hanya untuk super admin dan admin pembelajaran, dan tidak
+ada endpoint tulis maupun API key publik.
+
+Dokumentasi interaktif ada di `GET /api/docs` dan spesifikasi OpenAPI 3.0
+di `GET /api/openapi.yaml` (dapat diimpor ke Swagger UI) — keduanya hanya
+dapat dibuka admin yang sudah login. Di production dokumentasi nonaktif
+secara default; aktifkan secara eksplisit dengan `API_DOCS_ENABLED=true`
+bila memang diperlukan.
+
 ### Pengujian
 
 Ada dua lapis test:
