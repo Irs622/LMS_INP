@@ -454,22 +454,7 @@ func (s *Service) GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs 
 			return nil, fmt.Errorf("scan progress snapshot: %w", err)
 		}
 
-		outcome := EvaluatePolicy(PolicyInput{
-			CompletedMandatoryLessons: snap.CompletedMandatoryLessons,
-			TotalMandatoryLessons:     snap.TotalMandatoryLessons,
-			PassedRequiredAssessments: snap.PassedRequiredAssessments,
-			TotalRequiredAssessments:  snap.TotalRequiredAssessments,
-			AvgBestScore:              snap.AvgBestScore,
-			RequireMandatoryLessons:   snap.RequireMandatoryLessons,
-			RequireAssessments:        snap.RequireAssessments,
-			MinAssessmentScore:        snap.MinAssessmentScore,
-			RequireAttendance:         snap.RequireAttendance,
-			AttendancePresent:         snap.AttendancePresent,
-		})
-		snap.LessonPercent = outcome.LessonPercent
-		snap.LessonsMet = outcome.LessonsMet
-		snap.AssessmentsMet = outcome.AssessmentsMet
-		snap.AttendanceMet = outcome.AttendanceMet
+		applyPolicyOutcome(&snap)
 		snap.IsCompleted = status == "completed"
 		res[snap.EnrollmentID] = snap
 	}
@@ -595,6 +580,17 @@ func loadSnapshotTx(ctx context.Context, q queryRunner, enrollmentID, courseID i
 		}
 	}
 
+	applyPolicyOutcome(&snap)
+
+	return snap, nil
+}
+
+// applyPolicyOutcome evaluates the completion policy for snap in place.
+// Note the single-snapshot loader only queries attendance when the course
+// requires it, while the batch loader always does; AttendancePresent can
+// therefore differ between the two paths for courses without an attendance
+// requirement. That difference is intentional and displayed as-is.
+func applyPolicyOutcome(snap *enrollment.CourseProgressSnapshot) {
 	outcome := EvaluatePolicy(PolicyInput{
 		CompletedMandatoryLessons: snap.CompletedMandatoryLessons,
 		TotalMandatoryLessons:     snap.TotalMandatoryLessons,
@@ -611,6 +607,4 @@ func loadSnapshotTx(ctx context.Context, q queryRunner, enrollmentID, courseID i
 	snap.LessonsMet = outcome.LessonsMet
 	snap.AssessmentsMet = outcome.AssessmentsMet
 	snap.AttendanceMet = outcome.AttendanceMet
-
-	return snap, nil
 }

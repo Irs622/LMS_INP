@@ -256,48 +256,13 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewerCategory string,
 			return nil, fmt.Errorf("scan landing course: %w", err)
 		}
 
-		category := strings.TrimSpace(code)
-		if category == "" {
-			category = "Pelatihan INPARTNER"
-		}
-
 		accessKey := "public"
 		accessLabel := "Publik"
 		if audience == "internal_only" {
 			accessKey = "internal"
 			accessLabel = "Internal"
 		}
-
-		durationLabel := "Mandiri"
-		if lessonCount > 0 {
-			durationLabel = fmt.Sprintf("%d pelajaran", lessonCount)
-		}
-
-		hasSeatCap := cappedSchedules > 0
-		seatLabel := "Kursus mandiri"
-		if hasSeatCap {
-			seatLabel = fmt.Sprintf("%d kursi tersisa", remainingSeats)
-		} else if openSchedules > 0 {
-			remainingSeats = 0
-			seatLabel = "Kuota terbuka"
-		} else {
-			remainingSeats = 0
-		}
-
-		cleanSummary := strings.TrimSpace(summary)
-		if cleanSummary == "" {
-			cleanSummary = "Pelatihan terstruktur bersama praktisi INPARTNER Academy."
-		}
-
-		cleanInstructor := strings.TrimSpace(instructors)
-		if cleanInstructor == "" {
-			cleanInstructor = "Tim Praktisi INPARTNER"
-		}
-
-		imageURL := web.AssetURL(fallbackCourseImages[int(id)%len(fallbackCourseImages)])
-		if thumbnailKey != "" {
-			imageURL = fmt.Sprintf("/courses/%d/thumbnail", id)
-		}
+		category, durationLabel, hasSeatCap, remainingSeats, seatLabel, cleanSummary, cleanInstructor, imageURL := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
 
 		items = append(items, web.LandingCourse{
 			ID:             slug,
