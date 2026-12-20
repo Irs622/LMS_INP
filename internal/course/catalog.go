@@ -114,7 +114,7 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 			accessKey = "internal"
 			accessLabel = "Internal"
 		}
-		category, durationLabel, hasSeatCap, remainingSeats, seatLabel, cleanSummary, cleanInstructor, imageURL := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
+		category, durationLabel, hasSeatCap, remainingSeats, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
 
 		items = append(items, web.LandingCourse{
 			ID:             slug,
@@ -131,6 +131,7 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 			Summary:        cleanSummary,
 			Instructor:     cleanInstructor,
 			ImageURL:       imageURL,
+			ImageSrcSet:    imageSrcSet,
 			Href:           "/courses/" + slug,
 		})
 	}
@@ -349,7 +350,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			return CatalogResult{}, fmt.Errorf("scan catalog card: %w", err)
 		}
 
-		topic, durationLabel, hasSeatCap, seats, seatLabel, _, cleanInstructor, imageURL := formatCourseShowcaseMeta(
+		topic, durationLabel, hasSeatCap, seats, seatLabel, _, cleanInstructor, imageURL, imageSrcSet := formatCourseShowcaseMeta(
 			c.ID, c.Code, c.Summary, c.ThumbnailStorageKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats,
 		)
 
@@ -362,6 +363,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			RemainingSeats: seats,
 			SeatLabel:      seatLabel,
 			ImageURL:       imageURL,
+			ImageSrcSet:    imageSrcSet,
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -370,7 +372,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 	return res, nil
 }
 
-func formatCourseShowcaseMeta(id int64, code, summary, thumbnailKey string, lessonCount int, instructors string, openSchedules, cappedSchedules, remainingSeats int) (category, durationLabel string, hasSeatCap bool, seats int, seatLabel, cleanSummary, cleanInstructor, imageURL string) {
+func formatCourseShowcaseMeta(id int64, code, summary, thumbnailKey string, lessonCount int, instructors string, openSchedules, cappedSchedules, remainingSeats int) (category, durationLabel string, hasSeatCap bool, seats int, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet string) {
 	category = strings.TrimSpace(code)
 	if category == "" {
 		category = "Pelatihan INPARTNER"
@@ -400,9 +402,10 @@ func formatCourseShowcaseMeta(id int64, code, summary, thumbnailKey string, less
 		cleanInstructor = "Tim Praktisi INPARTNER"
 	}
 
-	imageURL = web.AssetURL(fallbackCourseImages[int(id)%len(fallbackCourseImages)])
+	imageURL, imageSrcSet = fallbackImageSrcSet(fallbackCourseImages[int(id)%len(fallbackCourseImages)])
 	if thumbnailKey != "" {
-		imageURL = fmt.Sprintf("/courses/%d/thumbnail", id)
+		imageURL = ThumbnailURL(id, thumbnailKey, 800)
+		imageSrcSet = ThumbnailSrcSet(id, thumbnailKey)
 	}
 	return
 }

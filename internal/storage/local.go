@@ -124,6 +124,49 @@ func (s *LocalStore) Open(storageKey string) (*os.File, error) {
 	return f, nil
 }
 
+// WriteKey atomically writes data under an exact derived key (used for
+// thumbnail variants, whose names derive from the original key). The
+// write goes to a temp file in the same bucket and is renamed over the
+// target, so a concurrent reader never sees a partial file and two
+// concurrent generators cannot corrupt each other.
+func (s *LocalStore) WriteKey(storageKey string, data []byte) error {
+	fullPath, err := s.resolvePath(storageKey)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(fullPath), ".tmp-*")
+	if err != nil {
+		return fmt.Errorf("create temp storage file: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }()
+	if err := tmp.Chmod(0o640); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("chmod temp storage file: %w", err)
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("write temp storage file: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close temp storage file: %w", err)
+	}
+	if err := os.Rename(tmpName, fullPath); err != nil {
+		return fmt.Errorf("rename storage file: %w", err)
+	}
+	return nil
+}
+
+// Exists reports whether a stored file is present.
+func (s *LocalStore) Exists(storageKey string) bool {
+	fullPath, err := s.resolvePath(storageKey)
+	if err != nil {
+		return false
+	}
+	fi, err := os.Stat(fullPath)
+	return err == nil && fi.Mode().IsRegular()
+}
+
 // Delete removes a stored file if it exists.
 func (s *LocalStore) Delete(storageKey string) error {
 	fullPath, err := s.resolvePath(storageKey)

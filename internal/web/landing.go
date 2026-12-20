@@ -21,6 +21,7 @@ type LandingCourse struct {
 	Summary        string
 	Instructor     string
 	ImageURL       string
+	ImageSrcSet    string
 	Href           string
 }
 

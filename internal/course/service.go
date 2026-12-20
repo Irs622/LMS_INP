@@ -103,6 +103,7 @@ type CatalogCard struct {
 	RemainingSeats int
 	SeatLabel      string
 	ImageURL       string
+	ImageSrcSet    string
 }
 
 // CatalogResult groups catalog cards, filter options, and aggregate counts.
@@ -198,4 +199,28 @@ func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
 	if s.recomputer != nil && len(newly) > 0 {
 		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
+}
+
+// ThumbnailMeta is the minimal course projection the thumbnail handler
+// needs for authorization and cache validation, instead of loading the
+// whole course row on every image request.
+type ThumbnailMeta struct {
+	Status     string
+	Audience   string
+	StorageKey string
+}
+
+// GetThumbnailMeta loads only status/audience/thumbnail key by ID.
+func (s *Service) GetThumbnailMeta(ctx context.Context, id int64) (ThumbnailMeta, error) {
+	var m ThumbnailMeta
+	err := s.pool.QueryRow(ctx, `
+		SELECT status, audience, COALESCE(thumbnail_storage_key, '')
+		FROM courses WHERE id = $1`, id).Scan(&m.Status, &m.Audience, &m.StorageKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ThumbnailMeta{}, ErrNotFound
+	}
+	if err != nil {
+		return ThumbnailMeta{}, fmt.Errorf("get thumbnail meta: %w", err)
+	}
+	return m, nil
 }

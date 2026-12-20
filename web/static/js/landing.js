@@ -40,6 +40,7 @@
       var title = item.getAttribute("data-title") || "";
       if (detailImg) {
         detailImg.src = item.getAttribute("data-image") || "";
+        detailImg.srcset = item.getAttribute("data-image-srcset") || "";
         detailImg.alt = "Pratinjau kursus " + title;
       }
       if (detailCategory) detailCategory.textContent = item.getAttribute("data-category") || "";

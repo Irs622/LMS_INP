@@ -504,6 +504,8 @@ templ catalogCardItem(item CatalogCard) {
 			<div class="inp-course-thumb relative w-full h-48 bg-[#DFF1FE] rounded-xl overflow-hidden">
 				<img
 					src={ item.ImageURL }
+					srcset={ item.ImageSrcSet }
+					sizes="(max-width: 767px) calc(100vw - 2rem), (max-width: 1023px) 50vw, 400px"
 					alt={ item.Course.Title }
 					width="400"
 					height="192"
@@ -610,7 +612,7 @@ templ CatalogDetailPage(vm DetailVM) {
 					<section class="inp-surface overflow-hidden">
 						if vm.Course.ThumbnailStorageKey != "" {
 							<figure class="aspect-[16/9] max-h-80 bg-[#DFF1FE] overflow-hidden border-b border-[#D8E7F4]">
-								<img src={ fmt.Sprintf("/courses/%d/thumbnail", vm.Course.ID) } alt={ vm.Course.Title } width="960" height="540" loading="eager" fetchpriority="high" decoding="async" class="w-full h-full object-cover"/>
+								<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 1200) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 100vw, 800px" alt={ vm.Course.Title } width="960" height="540" loading="eager" fetchpriority="high" decoding="async" class="w-full h-full object-cover"/>
 							</figure>
 						}
 						<div class="p-6 sm:p-8 flex flex-col gap-4">
@@ -930,7 +932,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 							<input type="file" name="thumbnail" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="file-input file-input-bordered file-input-sm w-full"/>
 						</label>
 						if c.ThumbnailStorageKey != "" {
-							<img src={ fmt.Sprintf("/courses/%d/thumbnail", c.ID) } alt={ c.Title } width="224" height="128" loading="lazy" decoding="async" class="inp-lazy-img h-32 w-56 object-cover rounded-lg border border-[#D8E7F4]"/>
+							<img src={ ThumbnailURL(c.ID, c.ThumbnailStorageKey, 400) } alt={ c.Title } width="224" height="128" loading="lazy" decoding="async" class="inp-lazy-img h-32 w-56 object-cover rounded-lg border border-[#D8E7F4]"/>
 						}
 						<div class="flex justify-end pt-2">
 							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Perubahan</button>

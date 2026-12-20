@@ -570,6 +570,7 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 		data-summary={ item.Summary }
 		data-instructor={ item.Instructor }
 		data-image={ item.ImageURL }
+		data-image-srcset={ item.ImageSrcSet }
 		data-cta={ item.Href }
 		aria-pressed={ boolAttr(active) }
 		class={
@@ -580,6 +581,8 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 	>
 		<img
 			src={ item.ImageURL }
+			srcset={ item.ImageSrcSet }
+			sizes="96px"
 			alt=""
 			width="96"
 			height="64"

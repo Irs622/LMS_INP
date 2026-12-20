@@ -153,6 +153,12 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 		if err != nil {
 			return fmt.Errorf("save thumbnail file: %w", err)
 		}
+		// Resize variants at upload time; a PNG/JPEG that does not
+		// actually decode is rejected here, before any DB write.
+		if err := generateThumbnailVariants(s.store, newKey, thumb.Data); err != nil {
+			_ = deleteThumbnailFiles(s.store, newKey)
+			return err
+		}
 	}
 
 	var oldKey string
@@ -220,7 +226,7 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 	})
 	if err != nil {
 		if newKey != "" {
-			if delErr := s.store.Delete(newKey); delErr != nil {
+			if delErr := deleteThumbnailFiles(s.store, newKey); delErr != nil {
 				slog.Error("cleanup orphan thumbnail after failed update", "course_id", courseID, "storage_key", newKey, "error", delErr)
 			}
 		}
@@ -229,7 +235,7 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 
 	s.afterRecompute(ctx, newlyCompleted)
 	if thumb != nil && oldKey != "" && oldKey != newKey {
-		if delErr := s.store.Delete(oldKey); delErr != nil {
+		if delErr := deleteThumbnailFiles(s.store, oldKey); delErr != nil {
 			slog.Error("cleanup replaced thumbnail failed; file orphaned", "course_id", courseID, "storage_key", oldKey, "error", delErr)
 		}
 	}

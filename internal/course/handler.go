@@ -250,13 +250,27 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	}))
 }
 
+// serveThumbnail serves the course thumbnail (or a resized variant via
+// ?w=400|800|1200) after the same audience/manager authorization as
+// before. Versioned URLs (?v=<key hash>, what templates emit) are
+// immutable for a year, so repeat card views never re-hit the server;
+// unversioned URLs revalidate against a strong ETag and answer 304.
+// Legacy thumbnails without variants are backfilled on first request.
 func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 	courseID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || courseID <= 0 {
 		http.NotFound(w, r)
 		return
 	}
-	c, err := h.svc.GetByID(r.Context(), courseID)
+	width := 0
+	if raw := r.URL.Query().Get("w"); raw != "" {
+		width, err = strconv.Atoi(raw)
+		if err != nil || (width != 400 && width != 800 && width != 1200) {
+			http.Error(w, "lebar thumbnail tidak valid", http.StatusBadRequest)
+			return
+		}
+	}
+	meta, err := h.svc.GetThumbnailMeta(r.Context(), courseID)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.NotFound(w, r)
@@ -266,14 +280,14 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if c.ThumbnailStorageKey == "" {
+	if meta.StorageKey == "" {
 		http.NotFound(w, r)
 		return
 	}
 
 	p := web.PrincipalFromContext(r.Context())
-	if c.Status != "published" {
-		allowed, err := h.svc.CanManageCourse(r.Context(), p, c.ID)
+	if meta.Status != "published" {
+		allowed, err := h.svc.CanManageCourse(r.Context(), p, courseID)
 		if err != nil {
 			slog.Error("check course thumbnail access failed", "course_id", courseID, "error", err)
 			http.Error(w, "kesalahan sistem", http.StatusInternalServerError)
@@ -283,10 +297,10 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "akses ditolak", http.StatusForbidden)
 			return
 		}
-	} else if c.Audience == web.AudienceInternalOnly {
-		allowed := p.CanAccessAudience(c.Audience)
+	} else if meta.Audience == web.AudienceInternalOnly {
+		allowed := p.CanAccessAudience(meta.Audience)
 		if !allowed && p != nil {
-			allowed, _ = h.svc.CanManageCourse(r.Context(), p, c.ID)
+			allowed, _ = h.svc.CanManageCourse(r.Context(), p, courseID)
 		}
 		if !allowed {
 			http.Error(w, "akses ditolak", http.StatusForbidden)
@@ -294,7 +308,31 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	f, err := h.store.Open(c.ThumbnailStorageKey)
+	etag := `"` + thumbnailVersion(meta.StorageKey) + "-" + strconv.Itoa(width) + `"`
+	hdr := w.Header()
+	hdr.Set("ETag", etag)
+	hdr.Set("X-Content-Type-Options", "nosniff")
+	if r.URL.Query().Get("v") == thumbnailVersion(meta.StorageKey) {
+		hdr.Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		hdr.Set("Cache-Control", "private, max-age=3600, must-revalidate")
+	}
+	if match := r.Header.Get("If-None-Match"); match == etag || match == "*" {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	serveKey, err := ensureThumbnailVariant(h.store, meta.StorageKey, width)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			http.NotFound(w, r)
+		} else {
+			slog.Error("prepare course thumbnail variant failed", "course_id", courseID, "error", err)
+			http.Error(w, "kesalahan sistem", http.StatusInternalServerError)
+		}
+		return
+	}
+	f, err := h.store.Open(serveKey)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			http.NotFound(w, r)
@@ -305,9 +343,13 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
+	if fi, err := f.Stat(); err == nil {
+		hdr.Set("Content-Length", strconv.FormatInt(fi.Size(), 10))
+		hdr.Set("Last-Modified", fi.ModTime().UTC().Format(http.TimeFormat))
+	}
 
 	contentType := "application/octet-stream"
-	switch strings.ToLower(filepath.Ext(c.ThumbnailStorageKey)) {
+	switch strings.ToLower(filepath.Ext(serveKey)) {
 	case ".png":
 		contentType = "image/png"
 	case ".jpg", ".jpeg":
@@ -315,10 +357,7 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 	case ".webp":
 		contentType = "image/webp"
 	}
-
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "private, max-age=300")
+	hdr.Set("Content-Type", contentType)
 	if _, err := io.Copy(w, f); err != nil {
 		slog.Error("stream course thumbnail failed", "course_id", courseID, "error", err)
 	}
