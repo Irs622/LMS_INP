@@ -60,7 +60,11 @@ func EvaluatePolicy(in PolicyInput) PolicyOutcome {
 		percent = 100
 	}
 
-	lessonsMet := !in.RequireMandatoryLessons || in.CompletedMandatoryLessons >= in.TotalMandatoryLessons
+	// A required rule with nothing configured yet is unmet, not vacuously
+	// satisfied: this mirrors required assessments with a zero total below.
+	// Only an explicitly disabled requirement counts as met with no items.
+	lessonsMet := !in.RequireMandatoryLessons ||
+		(in.TotalMandatoryLessons > 0 && in.CompletedMandatoryLessons >= in.TotalMandatoryLessons)
 
 	assessmentsMet := true
 	if in.RequireAssessments {

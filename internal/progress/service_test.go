@@ -105,6 +105,34 @@ func TestEvaluatePolicy(t *testing.T) {
 			wantEligible:   false,
 		},
 		{
+			name: "require_mandatory_lessons true with zero mandatory lessons blocks completion",
+			in: PolicyInput{
+				CompletedMandatoryLessons: 0,
+				TotalMandatoryLessons:     0,
+				RequireMandatoryLessons:   true,
+				RequireAssessments:        false,
+				RequireAttendance:         false,
+			},
+			wantPercent:    0,
+			wantLessons:    false,
+			wantAssess:     true,
+			wantAttendance: true,
+			wantEligible:   false,
+		},
+		{
+			name: "all requirements explicitly disabled with nothing configured is eligible",
+			in: PolicyInput{
+				RequireMandatoryLessons: false,
+				RequireAssessments:      false,
+				RequireAttendance:       false,
+			},
+			wantPercent:    0,
+			wantLessons:    true,
+			wantAssess:     true,
+			wantAttendance: true,
+			wantEligible:   true,
+		},
+		{
 			name: "lessons not required and assessments not required",
 			in: PolicyInput{
 				CompletedMandatoryLessons: 0,
