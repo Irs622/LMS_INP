@@ -109,10 +109,8 @@ type CatalogFilter struct {
 type CatalogCard struct {
 	Course         Course
 	Topic          string
-	LessonCount    int
 	DurationLabel  string
 	Instructor     string
-	OpenSchedules  int
 	HasSeatCap     bool
 	RemainingSeats int
 	SeatLabel      string
@@ -162,51 +160,6 @@ type Service struct {
 // NewService constructs a course Service.
 func NewService(pool *pgxpool.Pool, store *storage.LocalStore) *Service {
 	return &Service{pool: pool, store: store}
-}
-
-// ListCatalog returns published courses visible to viewerCategory ("internal" or "").
-func (s *Service) ListCatalog(ctx context.Context, viewerCategory, search string, page, pageSize int) ([]Course, int, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize <= 0 || pageSize > 50 {
-		pageSize = 12
-	}
-
-	includeInternal := viewerCategory == "internal"
-	searchLike := validate.LikePattern(search)
-
-	const countQ = `
-		SELECT COUNT(*)::int
-		FROM courses
-		WHERE status = 'published'
-		  AND ($1::bool OR audience = 'all')
-		  AND ($2 = '' OR LOWER(title) LIKE $2 OR LOWER(code) LIKE $2 OR LOWER(summary) LIKE $2)
-	`
-	var total int
-	if err := s.pool.QueryRow(ctx, countQ, includeInternal, searchLike).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("count catalog courses: %w", err)
-	}
-
-	const listQ = `
-		SELECT id, code, slug, title, summary, description, COALESCE(thumbnail_storage_key, ''),
-		       status, audience, enrollment_mode, require_mandatory_lessons, require_assessments,
-		       min_assessment_score::float8, require_attendance, created_at, updated_at
-		FROM courses
-		WHERE status = 'published'
-		  AND ($1::bool OR audience = 'all')
-		  AND ($2 = '' OR LOWER(title) LIKE $2 OR LOWER(code) LIKE $2 OR LOWER(summary) LIKE $2)
-		ORDER BY created_at DESC, id DESC
-		LIMIT $3 OFFSET $4
-	`
-	rows, err := s.pool.Query(ctx, listQ, includeInternal, searchLike, pageSize, (page-1)*pageSize)
-	if err != nil {
-		return nil, 0, fmt.Errorf("list catalog courses: %w", err)
-	}
-	defer rows.Close()
-
-	items, err := scanCourses(rows)
-	return items, total, err
 }
 
 var fallbackCourseImages = [...]string{
@@ -580,10 +533,8 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 		res.Items = append(res.Items, CatalogCard{
 			Course:         c,
 			Topic:          topic,
-			LessonCount:    lessonCount,
 			DurationLabel:  durationLabel,
 			Instructor:     cleanInstructor,
-			OpenSchedules:  openSchedules,
 			HasSeatCap:     hasSeatCap,
 			RemainingSeats: seats,
 			SeatLabel:      seatLabel,

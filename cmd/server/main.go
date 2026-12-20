@@ -101,7 +101,6 @@ func main() {
 	router := web.NewRouter(web.Dependencies{
 		Logger:            logger,
 		IsProduction:      cfg.IsProduction(),
-		AppEnv:            cfg.AppEnv,
 		SessionCookieName: cfg.SessionCookieName,
 		TrustedProxies:    cfg.TrustedProxies,
 		DB:                pool,

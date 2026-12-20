@@ -20,7 +20,6 @@ import (
 
 var (
 	ErrNotFound   = errors.New("jadwal pelatihan tidak ditemukan")
-	ErrInUse      = errors.New("jadwal tidak dapat dihapus karena sudah terhubung dengan data enrollment atau absensi")
 	ErrValidation = errors.New("data jadwal pelatihan tidak valid")
 	ErrCancelled  = errors.New("absensi tidak dapat dicatat pada jadwal yang sudah dibatalkan")
 )

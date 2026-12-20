@@ -63,11 +63,6 @@ func (p *Principal) IsAdmin() bool {
 	return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin)
 }
 
-// IsLearnerWorkspace reports whether the principal is a learner without admin or instructor roles.
-func (p *Principal) IsLearnerWorkspace() bool {
-	return p != nil && p.HasRole(RoleLearner) && !p.IsAdmin() && !p.HasRole(RoleInstructor)
-}
-
 // PrimaryRoleLabel returns the highest-privilege Indonesian display label for the principal.
 func (p *Principal) PrimaryRoleLabel() string {
 	switch {

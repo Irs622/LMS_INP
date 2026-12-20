@@ -2,7 +2,7 @@ package web
 
 import "fmt"
 
-templ HomePage(appEnv string, showcase LandingShowcase) {
+templ HomePage(showcase LandingShowcase) {
 	@LandingLayout("Beranda") {
 		<!-- Section 1: Hero -->
 		<section id="beranda" class="relative overflow-hidden bg-gradient-to-r from-[#DFF1FE] via-[#EFF9FF] to-[#DFF1FE] border-b border-[#D8E7F4] lg:min-h-[calc(100svh-5rem)] lg:max-h-[900px] lg:flex lg:items-center">
@@ -682,15 +682,3 @@ func boolAttr(v bool) string {
 	return "false"
 }
 
-templ StatusBadge(healthy bool, message string) {
-	if healthy {
-		<div class="rounded-md border border-[#BBF7D0] bg-[#ECFDF3] px-3.5 py-2.5 text-xs font-medium text-[#14532D] flex items-center gap-2">
-			<span class="inline-block h-2 w-2 rounded-full bg-[#14532D] shrink-0" aria-hidden="true"></span>
-			<span>Status Aktif: { message }</span>
-		</div>
-	} else {
-		<div class="rounded-md border border-[#D8E7F4] bg-[#EFF9FF] px-3.5 py-2.5 text-xs text-[#305473]">
-			<span>{ message }</span>
-		</div>
-	}
-}

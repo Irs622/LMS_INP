@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"strings"
-	"unicode"
 )
 
 const (
@@ -61,48 +60,6 @@ func BrandNameParts(appName string) (lead, accent string) {
 		return strings.Join(words[:len(words)-1], " "), words[len(words)-1]
 	}
 	return trimmed, ""
-}
-
-// BrandInitials derives a short 2-3 letter navbar monogram from appName.
-func BrandInitials(appName string) string {
-	trimmed := strings.TrimSpace(appName)
-	if trimmed == "" {
-		return "INP"
-	}
-	if strings.HasPrefix(strings.ToUpper(trimmed), "INPARTNER") {
-		return "INP"
-	}
-
-	words := strings.Fields(trimmed)
-	var initials strings.Builder
-	for _, w := range words {
-		for _, r := range w {
-			if r <= unicode.MaxASCII && unicode.IsLetter(r) {
-				initials.WriteRune(unicode.ToUpper(r))
-				break
-			}
-		}
-		if initials.Len() == 3 {
-			break
-		}
-	}
-	if initials.Len() >= 2 {
-		return initials.String()
-	}
-
-	initials.Reset()
-	for _, r := range trimmed {
-		if r <= unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
-			initials.WriteRune(unicode.ToUpper(r))
-			if initials.Len() == 3 {
-				break
-			}
-		}
-	}
-	if initials.Len() > 0 {
-		return initials.String()
-	}
-	return "LMS"
 }
 
 func normalizeBranding(b SiteBranding) SiteBranding {

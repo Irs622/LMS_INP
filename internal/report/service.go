@@ -143,13 +143,6 @@ func SanitizeCSVCell(s string) string {
 	return s
 }
 
-// WriteReportCSV serializes enrollment report rows safely into w with formula-injection protection.
-// WriteReportCSV serializes rows using the process-local timezone; prefer
-// WriteReportCSVIn with the configured application timezone.
-func WriteReportCSV(w io.Writer, rows []EnrollmentReportRow) error {
-	return WriteReportCSVIn(w, rows, time.Local)
-}
-
 // csvReportWriter streams enrollment report rows as CSV, writing the header
 // exactly once so callers can feed it chunk by chunk (see ExportEnrollmentsCSV)
 // without duplicating the header or holding every row in memory.

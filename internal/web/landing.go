@@ -27,7 +27,6 @@ type LandingCourse struct {
 // LandingShowcase groups home page showcase courses along with aggregate display metadata.
 type LandingShowcase struct {
 	Courses []LandingCourse
-	IsLive  bool
 	// LoadError is true when loading live courses failed; the page shows an
 	// honest error state instead of inventing showcase courses.
 	LoadError     bool
@@ -61,7 +60,6 @@ func BuildLandingShowcase(live []LandingCourse, loadErr bool) LandingShowcase {
 
 	return LandingShowcase{
 		Courses:       live,
-		IsLive:        len(live) > 0,
 		LoadError:     loadErr,
 		HasInternal:   hasInternal,
 		TotalSeats:    totalSeats,

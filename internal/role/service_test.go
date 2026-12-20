@@ -2,7 +2,6 @@ package role
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -60,39 +59,6 @@ func TestNormalizeAndValidateCodes(t *testing.T) {
 		if _, err := normalizeAndValidateCodes(codes); !errors.Is(err, ErrInvalidRole) {
 			t.Errorf("codes %q: err = %v, want ErrInvalidRole", codes, err)
 		}
-	}
-}
-
-func TestIsValidRoleCode(t *testing.T) {
-	for _, code := range []string{web.RoleSuperAdmin, web.RoleLearningAdmin, web.RoleInstructor, web.RoleLearner} {
-		if !IsValidRoleCode(code) {
-			t.Errorf("IsValidRoleCode(%q) = false, want true", code)
-		}
-	}
-	for _, code := range []string{"", "admin", "SUPER_ADMIN", "super-admin", " learner"} {
-		if IsValidRoleCode(code) {
-			t.Errorf("IsValidRoleCode(%q) = true, want false", code)
-		}
-	}
-}
-
-func TestHTTPStatusForError(t *testing.T) {
-	cases := map[error]int{
-		ErrSuperAdminRequired: http.StatusForbidden,
-		ErrEmptyRoles:         http.StatusUnprocessableEntity,
-		ErrInvalidRole:        http.StatusUnprocessableEntity,
-		ErrLastSuperAdmin:     http.StatusUnprocessableEntity,
-		errors.New("boom"):    http.StatusInternalServerError,
-		nil:                   http.StatusInternalServerError,
-	}
-	for err, want := range cases {
-		if got := HTTPStatusForError(err); got != want {
-			t.Errorf("HTTPStatusForError(%v) = %d, want %d", err, got, want)
-		}
-	}
-	// Wrapped domain errors keep their mapping.
-	if got := HTTPStatusForError(fmt.Errorf("assign: %w", ErrSuperAdminRequired)); got != http.StatusForbidden {
-		t.Errorf("wrapped ErrSuperAdminRequired = %d, want 403", got)
 	}
 }
 

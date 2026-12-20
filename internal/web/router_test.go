@@ -24,7 +24,6 @@ func newTestRouter(db Pinger, isProd bool) http.Handler {
 	return NewRouter(Dependencies{
 		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 		IsProduction: isProd,
-		AppEnv:       "test",
 		DB:           db,
 	})
 }
@@ -106,20 +105,6 @@ func TestStaticAssetsServedLocally(t *testing.T) {
 	}
 }
 
-func TestPartialStatus(t *testing.T) {
-	h := newTestRouter(stubPinger{}, false)
-	req := httptest.NewRequest(http.MethodGet, "/partials/status", nil)
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", rec.Code)
-	}
-	if !strings.Contains(rec.Body.String(), "Koneksi PostgreSQL aktif dan sehat.") {
-		t.Fatalf("unexpected partial body: %s", rec.Body.String())
-	}
-}
-
 type stubBrandingProvider struct {
 	brand SiteBranding
 }
@@ -131,7 +116,6 @@ func (s stubBrandingProvider) GetSiteBranding(context.Context) SiteBranding {
 func TestDynamicSiteBranding(t *testing.T) {
 	h := NewRouter(Dependencies{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		AppEnv: "test",
 		DB:     stubPinger{},
 		Branding: stubBrandingProvider{
 			brand: SiteBranding{
@@ -269,7 +253,6 @@ func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 
 	h := NewRouter(Dependencies{
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
-		AppEnv:         "test",
 		DB:             stubPinger{},
 		LandingCourses: prov,
 	})
@@ -302,7 +285,6 @@ func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 	extResolver := stubSessionResolver{principal: &Principal{UserID: 2, Status: "active", Category: "external", Roles: []string{RoleLearner}}}
 	hExt := NewRouter(Dependencies{
 		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
-		AppEnv:            "test",
 		SessionCookieName: "inpartner_session",
 		DB:                stubPinger{},
 		SessionResolver:   extResolver,
@@ -318,7 +300,6 @@ func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 	intResolver := stubSessionResolver{principal: &Principal{UserID: 3, Status: "active", Category: "internal", Roles: []string{RoleLearner}}}
 	hInt := NewRouter(Dependencies{
 		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
-		AppEnv:            "test",
 		SessionCookieName: "inpartner_session",
 		DB:                stubPinger{},
 		SessionResolver:   intResolver,
@@ -342,7 +323,6 @@ func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 	// 3. Empty provider shows an honest empty state, never fictional courses.
 	hEmpty := NewRouter(Dependencies{
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
-		AppEnv:         "test",
 		DB:             stubPinger{},
 		LandingCourses: &stubLandingCourseProvider{},
 	})
@@ -364,7 +344,6 @@ func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 	// 4. Provider error shows an honest error state, not fictional courses.
 	hErr := NewRouter(Dependencies{
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
-		AppEnv:         "test",
 		DB:             stubPinger{},
 		LandingCourses: &stubLandingCourseProvider{err: errors.New("db down")},
 	})
@@ -419,7 +398,6 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 		}
 		return NewRouter(Dependencies{
 			Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
-			AppEnv:            "test",
 			SessionCookieName: "inpartner_session",
 			DB:                stubPinger{},
 			SessionResolver:   stubSessionResolver{principal: p},
@@ -446,9 +424,6 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			Category: "internal",
 			Status:   "active",
 			Roles:    []string{RoleLearner},
-		}
-		if !learner.IsLearnerWorkspace() {
-			t.Fatal("expected IsLearnerWorkspace() == true for pure learner")
 		}
 		if learner.PrimaryRoleLabel() != "Peserta" || learner.FirstName() != "Irsal" {
 			t.Fatalf("unexpected learner helpers: role=%q first=%q", learner.PrimaryRoleLabel(), learner.FirstName())
@@ -533,9 +508,6 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			Status:   "active",
 			Roles:    []string{RoleInstructor},
 		}
-		if instructor.IsLearnerWorkspace() {
-			t.Fatal("expected IsLearnerWorkspace() == false for instructor")
-		}
 		body := getDashboard(t, makeRouter(instructor, stubDashboardStatsProvider{
 			stats: DashboardStats{
 				HasInstructor:               true,
@@ -596,9 +568,6 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			Category: "internal",
 			Status:   "active",
 			Roles:    []string{RoleLearningAdmin, RoleLearner},
-		}
-		if admin.IsLearnerWorkspace() {
-			t.Fatal("expected IsLearnerWorkspace() == false for learning_admin")
 		}
 		body := getDashboard(t, makeRouter(admin, stubDashboardStatsProvider{
 			stats: DashboardStats{

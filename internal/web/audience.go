@@ -4,7 +4,6 @@ import "fmt"
 
 // Course audience values stored in courses.audience.
 const (
-	AudienceAll          = "all"
 	AudienceInternalOnly = "internal_only"
 )
 

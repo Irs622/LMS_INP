@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 
 	"inpartner-lms/internal/audit"
@@ -235,22 +234,4 @@ func loadUserRolesTx(ctx context.Context, tx pgx.Tx, userID int64) ([]string, er
 		codes = append(codes, code)
 	}
 	return codes, rows.Err()
-}
-
-// IsValidRoleCode reports whether code is one of the 4 system roles.
-func IsValidRoleCode(code string) bool {
-	_, ok := validRoleCodes[code]
-	return ok
-}
-
-// HTTPStatusForError maps role domain errors to HTTP status codes.
-func HTTPStatusForError(err error) int {
-	switch {
-	case errors.Is(err, ErrSuperAdminRequired):
-		return http.StatusForbidden
-	case errors.Is(err, ErrEmptyRoles), errors.Is(err, ErrInvalidRole), errors.Is(err, ErrLastSuperAdmin):
-		return http.StatusUnprocessableEntity
-	default:
-		return http.StatusInternalServerError
-	}
 }

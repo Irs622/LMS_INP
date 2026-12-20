@@ -52,7 +52,7 @@ func TestWriteReportCSV_PreventsFormulaInjection(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	if err := WriteReportCSV(&buf, rows); err != nil {
+	if err := WriteReportCSVIn(&buf, rows, time.UTC); err != nil {
 		t.Fatalf("WriteReportCSV: %v", err)
 	}
 	out := buf.String()

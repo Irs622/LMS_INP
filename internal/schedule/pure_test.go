@@ -155,7 +155,6 @@ func TestScheduleValidationBeforeDB(t *testing.T) {
 func TestMapErrorStatus(t *testing.T) {
 	cases := map[error]int{
 		ErrNotFound:        http.StatusNotFound,
-		ErrInUse:           http.StatusConflict,
 		ErrCancelled:       http.StatusConflict,
 		ErrValidation:      http.StatusUnprocessableEntity,
 		errors.New("boom"): http.StatusInternalServerError,

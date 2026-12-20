@@ -112,7 +112,6 @@ type DashboardStatsProvider interface {
 type Dependencies struct {
 	Logger            *slog.Logger
 	IsProduction      bool
-	AppEnv            string
 	SessionCookieName string
 	TrustedProxies    []netip.Prefix
 	DB                Pinger
@@ -165,13 +164,12 @@ func NewRouter(deps Dependencies) http.Handler {
 				}
 			}
 			showcase := BuildLandingShowcase(liveCourses, loadErr)
-			Render(w, r, http.StatusOK, HomePage(deps.AppEnv, showcase))
+			Render(w, r, http.StatusOK, HomePage(showcase))
 		})
 		webRouter.Head("/", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusOK)
 		})
-		webRouter.Get("/partials/status", handlePartialStatus(deps.DB))
 
 		webRouter.With(RequireAuth).Get("/dashboard", func(w http.ResponseWriter, r *http.Request) {
 			p := PrincipalFromContext(r.Context())
@@ -223,23 +221,5 @@ func handleHealthz(db Pinger) http.HandlerFunc {
 		}
 
 		writeHealthJSON(w, r, http.StatusOK, "up", "ok")
-	}
-}
-
-func handlePartialStatus(db Pinger) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if db == nil {
-			Render(w, r, http.StatusServiceUnavailable, StatusBadge(false, "Database belum terhubung."))
-			return
-		}
-
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		if err := db.Ping(ctx); err != nil {
-			Render(w, r, http.StatusServiceUnavailable, StatusBadge(false, "Koneksi database gagal diperiksa."))
-			return
-		}
-
-		Render(w, r, http.StatusOK, StatusBadge(true, "Koneksi PostgreSQL aktif dan sehat."))
 	}
 }

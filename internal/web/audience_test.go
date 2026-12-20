@@ -10,9 +10,9 @@ func TestPrincipalAudienceAccess(t *testing.T) {
 		wantAccess bool
 		wantViewer string
 	}{
-		{"anonymous public", nil, AudienceAll, true, ""},
+		{"anonymous public", nil, "all", true, ""},
 		{"anonymous internal", nil, AudienceInternalOnly, false, ""},
-		{"external learner public", &Principal{Category: "external", Roles: []string{RoleLearner}}, AudienceAll, true, ""},
+		{"external learner public", &Principal{Category: "external", Roles: []string{RoleLearner}}, "all", true, ""},
 		{"external learner internal", &Principal{Category: "external", Roles: []string{RoleLearner}}, AudienceInternalOnly, false, ""},
 		{"internal learner internal", &Principal{Category: "internal", Roles: []string{RoleLearner}}, AudienceInternalOnly, true, "internal"},
 		{"external admin internal", &Principal{Category: "external", Roles: []string{RoleLearningAdmin}}, AudienceInternalOnly, true, "internal"},

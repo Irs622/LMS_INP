@@ -89,7 +89,6 @@ func setupTestEnv(t *testing.T) *testEnv {
 	router := web.NewRouter(web.Dependencies{
 		Logger:            slog.New(slog.NewTextHandler(io.Discard, nil)),
 		IsProduction:      false,
-		AppEnv:            "test",
 		SessionCookieName: "inpartner_session",
 		DB:                pool,
 		SessionResolver:   authSvc,
