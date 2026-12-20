@@ -112,6 +112,9 @@ Pastikan variabel penting berikut terisi benar:
 - `DATABASE_URL=postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable`
 - `STORAGE_DIR=/var/lib/inpartner-lms/storage`
 - `TRUSTED_PROXIES=127.0.0.1,::1`
+- `OFFSITE_TOOL`/`OFFSITE_REMOTE` di `backup.env` (wajib di production; backup gagal keras bila offsite tidak terkonfigurasi) dan `ALERT_WEBHOOK_URL` untuk alert kegagalan backup (atau keputusan journal-only yang disadari). Template `.env.example`/`production.env.example` belum memuat `APP_TIMEZONE`, `OFFSITE_*`, dan `ALERT_WEBHOOK_URL` — tertunda, tambahkan manual.
+
+**Urutan deploy Batch 1–5:** jalankan SEMUA migration (`00003` daftar ulang, `00004` draft jawaban asesmen, `00005` retry PDF sertifikat, `00006` indeks ekspor CSV, `00007` CSRF token sesi diturunkan) sampai versi terakhir **sebelum** binary Batch 5 melayani traffic. Binary lama tidak boleh melayani traffic di atas skema baru lebih lama dari jendela deploy: khususnya setelah `00007`, sesi baru tidak lagi menyimpan `csrf_token`, jadi rollback binary ke versi sebelum Batch 5 akan memutus login baru — rollback aplikasi setelah migration Batch 5 harus disertai keputusan skema eksplisit (lihat §8), bukan sekadar switch symlink.
 
 ### Inisialisasi Rilis Pertama, Migrasi & Seed Super Admin
 
@@ -335,7 +338,8 @@ sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down \
 - [ ] `inpartner-lms-backup-alert.service` terpasang (OnFailure) dan `ALERT_WEBHOOK_URL` terisi atau keputusan journal-only disadari.
 - [ ] `APP_TIMEZONE=Asia/Jakarta` ada di `/etc/inpartner-lms/env` (template `.env.example`/`production.env.example` belum memuatnya — tertunda).
 - [ ] Kunci `/etc/inpartner-lms/backup.key` tersimpan cadangannya di luar VPS.
-- [ ] `restore-drill.sh` berhasil dijalankan dan menunjukkan `[PASS]`.
+- [ ] Migration `00003`–`00007` sudah diterapkan sebelum binary Batch 5 melayani traffic; salinan skrip + unit alert terbaru sudah terpasang di VPS.
+- [ ] `restore-drill.sh` berhasil dijalankan di VPS target dan menunjukkan `[PASS]` (gate go-live ADR-002).
 
 ### Perintah Pemantauan Operasional
 

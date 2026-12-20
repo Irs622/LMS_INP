@@ -105,7 +105,7 @@ Dial: ENERGY 2 / RHYTHM 2 / MOTION 1
 
 ## 3. Tipografi (Zero-CDN & Strict CSP)
 
-Karena header `Content-Security-Policy` hanya mengizinkan `style-src 'self'`, aplikasi menggunakan font stack lokal tanpa permintaan CDN eksternal:
+Karena header `Content-Security-Policy` hanya mengizinkan `style-src 'self'` (tanpa `unsafe-inline`; gaya indikator HTMX dimatikan lewat `includeIndicatorStyles:false`), aplikasi tidak memuat font dari CDN eksternal. **File font bernama di bawah ini TIDAK disertakan dalam repo/binary** — nama-nama itu hanya dipakai bila font kebetulan terpasang di perangkat pengguna; jika tidak, browser jatuh ke stack sistem berikutnya (`system-ui`, `Georgia`, `ui-monospace`, dst.). Tampilan yang dijamin adalah stack sistem tersebut, bukan Plus Jakarta Sans/Inter/Source Serif 4/JetBrains Mono.
 
 - **Font Utama (`sans`):** `'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`
 - **Font Editorial Serif (`inp-serif`):** `'Source Serif 4', 'Georgia', 'Times New Roman', serif` untuk frasa penekanan dua-nada pada heading utama (`ke dunia kerja.`, `kursus`, `studi kasus`, `belajar`, `sertifikat`).

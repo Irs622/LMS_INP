@@ -1,7 +1,7 @@
 PRODUCT REQUIREMENTS DOCUMENT (PRD)
 INPARTNER LEARNING MANAGEMENT SYSTEM (LMS)
-Versi: 1.0
-Status: Draft untuk Validasi dan Pengembangan
+Versi: 1.1
+Status: Terimplementasi (Phase 1–6) dan diperkeras Batch 1–5; belum go-live production — restore drill di VPS target adalah gate terakhir (ADR-002)
 Organisasi: PT Inpartner Optima Integra
 Produk: INPARTNER LMS
 Platform: Web Application
@@ -248,7 +248,7 @@ FR-AUTH-04 Sistem menyediakan pembatasan akses berbasis role.
 FR-AUTH-05 Sistem memvalidasi status akun sebelum memberikan akses ke fitur terproteksi.
 FR-AUTH-06 Sistem menyediakan mekanisme reset password.
 FR-AUTH-07 Sistem melakukan proteksi terhadap percobaan login berulang.
-FR-AUTH-08 Sistem mendukung verifikasi email, khususnya untuk registrasi eksternal.
+FR-AUTH-08 Sistem TIDAK mengirim email (tanpa SMTP, sesuai ADR): tidak ada verifikasi email, reset password via email, atau notifikasi email. Akun internal dibuat admin dengan password sementara + `must_change_password`; registrasi eksternal dan daftar ulang diverifikasi identitasnya oleh admin saat approval. Daftar ulang akun yang pernah ditolak di-stage sebagai pengajuan baru dan tidak menimpa akun lama sebelum disetujui admin.
 6.2 User Management
 FR-USER-01 Administrator dapat membuat akun pengguna internal.
 FR-USER-02 Administrator dapat melihat daftar pengguna.
@@ -913,3 +913,12 @@ Cost Efficiency: Mengoptimalkan infrastruktur sesuai anggaran dan skala pengguna
 Incremental Development: Mengembangkan fitur berdasarkan prioritas dan validasi kebutuhan pengguna.
 Keputusan arsitektur utama: Single-organization modular monolith, satu aplikasi Go, satu PostgreSQL database, dan satu VPS untuk deployment awal.
 Target akhir: INPARTNER memiliki sistem pengelolaan pembelajaran yang terpusat, terukur, dan dapat dikembangkan secara bertahap sesuai kebutuhan operasional organisasi.
+
+
+Catatan Implementasi v1.1 (Batch 1–5, Desember 2026)
+- Phase 1–6 terimplementasi di kode; Phase 7 (hardening/backup/deploy) berupa skrip dan runbook — eksekusi restore drill di VPS target belum dilakukan dan merupakan gate go-live, bukan klaim production selesai.
+- Asesmen: autosave draft jawaban + auto-submit saat waktu habis; soal/grading dibekukan selama ada attempt berjalan/terkirim; kunci jawaban disembunyikan selama retake masih tersedia.
+- Zona waktu aplikasi eksplisit lewat `APP_TIMEZONE` (default `Asia/Jakarta`).
+- Sertifikat yang dicabut (revoked) tidak diterbitkan ulang otomatis; penerbitan manual atas sertifikat revoked ditolak dengan pesan jelas. Keputusan produk soal jalur terbit ulang belum diambil. PDF yang gagal di-retry otomatis terbatas (maks 5 percobaan, backoff) oleh worker; retry manual admin tersedia.
+- Migration wajib sebelum binary terkait melayani traffic: `00003` (daftar ulang), `00004` (draft jawaban), `00005` (retry PDF sertifikat), `00006` (indeks ekspor CSV), `00007` (CSRF token sesi diturunkan, tidak disimpan). Jalankan semua migration sampai versi terakhir sebelum deploy binary Batch 5.
+- Audit log: metadata baru tidak menyimpan PII redundan; tampilan untuk learning_admin meredaksi PII dan memask IP. Append-only adalah konvensi aplikasi; jaminan level database membutuhkan pemisahan role DB (pekerjaan deployment tersendiri).
