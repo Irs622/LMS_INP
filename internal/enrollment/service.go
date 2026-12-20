@@ -164,84 +164,10 @@ func (s *Service) Enroll(ctx context.Context, actorID, targetUserID, courseID in
 
 	var enrollmentID int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var userCategory, userStatus string
-		if err := tx.QueryRow(ctx, `SELECT category, status FROM users WHERE id = $1 FOR UPDATE`, targetUserID).Scan(&userCategory, &userStatus); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return fmt.Errorf("lock target user: %w", err)
+		if err := validateEnrollTx(ctx, tx, targetUserID, courseID, scheduleID, isSelfEnroll, 0); err != nil {
+			return err
 		}
-		if userStatus != "active" {
-			return ErrUserNotActive
-		}
-
-		var courseStatus, audience, enrollMode string
-		if err := tx.QueryRow(ctx, `SELECT status, audience, enrollment_mode FROM courses WHERE id = $1`, courseID).Scan(&courseStatus, &audience, &enrollMode); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return fmt.Errorf("lookup course for enrollment: %w", err)
-		}
-		if courseStatus != "published" {
-			return ErrCourseNotPublished
-		}
-		if audience == "internal_only" && userCategory != "internal" {
-			return ErrAudienceForbidden
-		}
-		if isSelfEnroll && enrollMode != "self_enroll" {
-			return ErrSelfEnrollDisabled
-		}
-
-		// ADR-009: assigned instructor cannot enroll as a learner in the same course without an explicit learner role.
-		var isAssignedInstructor bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
-			return fmt.Errorf("check course instructor conflict: %w", err)
-		}
-		if isAssignedInstructor {
-			var hasLearnerRole bool
-			if err := tx.QueryRow(ctx, `
-				SELECT EXISTS (
-					SELECT 1
-					FROM user_roles ur
-					JOIN roles r ON r.id = ur.role_id
-					WHERE ur.user_id = $1 AND r.code = $2
-				)
-			`, targetUserID, web.RoleLearner).Scan(&hasLearnerRole); err != nil {
-				return fmt.Errorf("check learner role for assigned instructor: %w", err)
-			}
-			if !hasLearnerRole {
-				return ErrInstructorConflict
-			}
-		}
-
-		if scheduleID != nil && *scheduleID > 0 {
-			var (
-				schedCourseID int64
-				schedCapacity *int
-				schedStatus   string
-			)
-			if err := tx.QueryRow(ctx, `SELECT course_id, capacity, status FROM training_schedules WHERE id = $1 FOR UPDATE`, *scheduleID).Scan(&schedCourseID, &schedCapacity, &schedStatus); err != nil {
-				if errors.Is(err, pgx.ErrNoRows) {
-					return ErrScheduleInvalid
-				}
-				return fmt.Errorf("lock training schedule: %w", err)
-			}
-			if schedCourseID != courseID || (schedStatus != "scheduled" && schedStatus != "ongoing") {
-				return ErrScheduleInvalid
-			}
-			if schedCapacity != nil {
-				var count int
-				if err := tx.QueryRow(ctx, `
-					SELECT COUNT(*)::int FROM enrollments
-					WHERE schedule_id = $1 AND status IN ('active', 'completed')
-				`, *scheduleID).Scan(&count); err != nil {
-					return fmt.Errorf("count schedule enrollments: %w", err)
-				}
-				if count >= *schedCapacity {
-					return ErrScheduleFull
-				}
-			}
-		} else {
+		if scheduleID != nil && *scheduleID <= 0 {
 			scheduleID = nil
 		}
 
@@ -277,6 +203,96 @@ func (s *Service) Enroll(ctx context.Context, actorID, targetUserID, courseID in
 	return enrollmentID, err
 }
 
+// validateEnrollTx applies every enrollment eligibility rule inside tx: the
+// target user must be active, the course published and audience-compatible,
+// self-enroll mode respected, assigned instructors need a learner role, and
+// the schedule (when bound) must belong to the course, be open, and have
+// capacity left. Enroll and enrollment reactivation share it so the rules
+// cannot drift. excludeEnrollmentID is the reactivating enrollment itself,
+// excluded from the capacity count; pass 0 for a fresh enrollment. The user
+// row and schedule row are locked, serializing capacity checks.
+func validateEnrollTx(ctx context.Context, tx pgx.Tx, targetUserID, courseID int64, scheduleID *int64, isSelfEnroll bool, excludeEnrollmentID int64) error {
+	var userCategory, userStatus string
+	if err := tx.QueryRow(ctx, `SELECT category, status FROM users WHERE id = $1 FOR UPDATE`, targetUserID).Scan(&userCategory, &userStatus); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("lock target user: %w", err)
+	}
+	if userStatus != "active" {
+		return ErrUserNotActive
+	}
+
+	var courseStatus, audience, enrollMode string
+	if err := tx.QueryRow(ctx, `SELECT status, audience, enrollment_mode FROM courses WHERE id = $1`, courseID).Scan(&courseStatus, &audience, &enrollMode); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return fmt.Errorf("lookup course for enrollment: %w", err)
+	}
+	if courseStatus != "published" {
+		return ErrCourseNotPublished
+	}
+	if audience == "internal_only" && userCategory != "internal" {
+		return ErrAudienceForbidden
+	}
+	if isSelfEnroll && enrollMode != "self_enroll" {
+		return ErrSelfEnrollDisabled
+	}
+
+	// ADR-009: assigned instructor cannot enroll as a learner in the same course without an explicit learner role.
+	var isAssignedInstructor bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
+		return fmt.Errorf("check course instructor conflict: %w", err)
+	}
+	if isAssignedInstructor {
+		var hasLearnerRole bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1
+				FROM user_roles ur
+				JOIN roles r ON r.id = ur.role_id
+				WHERE ur.user_id = $1 AND r.code = $2
+			)
+		`, targetUserID, web.RoleLearner).Scan(&hasLearnerRole); err != nil {
+			return fmt.Errorf("check learner role for assigned instructor: %w", err)
+		}
+		if !hasLearnerRole {
+			return ErrInstructorConflict
+		}
+	}
+
+	if scheduleID != nil && *scheduleID > 0 {
+		var (
+			schedCourseID int64
+			schedCapacity *int
+			schedStatus   string
+		)
+		if err := tx.QueryRow(ctx, `SELECT course_id, capacity, status FROM training_schedules WHERE id = $1 FOR UPDATE`, *scheduleID).Scan(&schedCourseID, &schedCapacity, &schedStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrScheduleInvalid
+			}
+			return fmt.Errorf("lock training schedule: %w", err)
+		}
+		if schedCourseID != courseID || (schedStatus != "scheduled" && schedStatus != "ongoing") {
+			return ErrScheduleInvalid
+		}
+		if schedCapacity != nil {
+			var count int
+			if err := tx.QueryRow(ctx, `
+				SELECT COUNT(*)::int FROM enrollments
+				WHERE schedule_id = $1 AND status IN ('active', 'completed') AND id <> $2
+			`, *scheduleID, excludeEnrollmentID).Scan(&count); err != nil {
+				return fmt.Errorf("count schedule enrollments: %w", err)
+			}
+			if count >= *schedCapacity {
+				return ErrScheduleFull
+			}
+		}
+	}
+	return nil
+}
+
 // UpdateStatus toggles an enrollment between active and dropped.
 func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64, newStatus, ip string) error {
 	if newStatus != "active" && newStatus != "dropped" {
@@ -284,6 +300,33 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// Read the enrollment identity first so reactivation validation can
+		// take locks in the same order as Enroll (user, then schedule)
+		// before locking the enrollment row itself.
+		var (
+			targetUserID int64
+			courseID     int64
+			scheduleID   *int64
+		)
+		var observedStatus string
+		if err := tx.QueryRow(ctx, `SELECT user_id, course_id, schedule_id, status FROM enrollments WHERE id = $1`, enrollmentID).Scan(&targetUserID, &courseID, &scheduleID, &observedStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lookup enrollment: %w", err)
+		}
+
+		// Reactivation must pass the same eligibility checks as a fresh
+		// enrollment: active user, published course, audience, instructor
+		// conflict, and an open schedule with capacity left. Validation runs
+		// before the enrollment row lock to keep Enroll's lock order
+		// (user, then schedule); the status is rechecked under lock below.
+		if observedStatus == "dropped" && newStatus == "active" {
+			if err := validateEnrollTx(ctx, tx, targetUserID, courseID, scheduleID, false, enrollmentID); err != nil {
+				return err
+			}
+		}
+
 		var currentStatus string
 		if err := tx.QueryRow(ctx, `SELECT status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&currentStatus); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -293,6 +336,14 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 		}
 		if currentStatus == "completed" {
 			return ErrAlreadyCompleted
+		}
+		if currentStatus == "dropped" && newStatus == "active" && observedStatus != "dropped" {
+			// Status changed to dropped after the unlocked read, so the
+			// reactivation checks above were skipped; run them now. Locks
+			// already held make this safe, if less ideally ordered.
+			if err := validateEnrollTx(ctx, tx, targetUserID, courseID, scheduleID, false, enrollmentID); err != nil {
+				return err
+			}
 		}
 
 		tag, err := tx.Exec(ctx, `
