@@ -426,9 +426,9 @@ templ siteFooter() {
 
 templ brandLogoMark(dark bool) {
 	if dark {
-		<img src={ AssetURL("/static/img/logo-mark-dark.svg") } alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
+		<img src={ AssetURL("/static/img/logo-mark-dark.svg") } alt="" decoding="async" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
 	} else {
-		<img src={ AssetURL("/static/img/logo-mark.svg") } alt="" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
+		<img src={ AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="36" height="31" class="w-9 h-8 object-contain shrink-0"/>
 	}
 }
 

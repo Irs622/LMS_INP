@@ -160,7 +160,7 @@ templ HomePage(showcase LandingShowcase) {
 								height="414"
 								loading="lazy"
 								decoding="async"
-								class="w-full h-56 sm:h-[276px] object-cover rounded-xl border border-[#D8E7F4]"
+								class="inp-lazy-img w-full h-56 sm:h-[276px] object-cover rounded-xl border border-[#D8E7F4]"
 							/>
 							<div class="pt-5 flex items-center justify-between gap-4">
 								<span data-detail-category class="text-xs font-semibold text-[#095CC3]">{ showcase.Courses[0].Category }</span>
@@ -263,7 +263,7 @@ templ HomePage(showcase LandingShowcase) {
 							height="414"
 							loading="lazy"
 							decoding="async"
-							class="w-full h-56 sm:h-60 object-cover"
+							class="inp-lazy-img w-full h-56 sm:h-60 object-cover"
 						/>
 						<div class="p-6 sm:p-8 flex-1 flex flex-col">
 							<h3 data-case-title class="text-2xl font-bold text-[#0C2949] leading-8">
@@ -343,7 +343,7 @@ templ HomePage(showcase LandingShowcase) {
 							height="800"
 							loading="lazy"
 							decoding="async"
-							class="w-full rounded-xl object-cover aspect-[3/2]"
+							class="inp-lazy-img w-full rounded-xl object-cover aspect-[3/2]"
 						/>
 					</div>
 				</div>
@@ -475,7 +475,7 @@ templ HomePage(showcase LandingShowcase) {
 							<div class="p-1 border-2 border-[#0C2949]">
 								<div class="px-5 py-5 border border-[#C49A55]">
 									<div class="flex items-center justify-center gap-2">
-										<img src={ AssetURL("/static/img/logo-mark.svg") } alt="" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
+										<img src={ AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
 										<span class="text-sm font-extrabold text-[#0C2949]">INPARTNER Academy</span>
 									</div>
 									<p class="mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9">
@@ -585,7 +585,7 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 			height="64"
 			loading="lazy"
 			decoding="async"
-			class="ml-3 w-24 h-16 rounded-md object-cover shrink-0 border border-[#D8E7F4]"
+			class="inp-lazy-img ml-3 w-24 h-16 rounded-md object-cover shrink-0 border border-[#D8E7F4]"
 		/>
 		<span class="flex-1 min-w-0">
 			<span data-row-title class={ "block text-base font-bold leading-5", templ.KV("text-[#064F95]", active), templ.KV("text-[#0C2949]", !active) }>

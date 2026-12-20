@@ -250,7 +250,7 @@ templ VerifyLookupPage(errMsg string) {
 							<div class="p-1 border-2 border-[#0C2949]">
 								<div class="px-5 py-5 border border-[#C49A55]">
 									<div class="flex items-center justify-center gap-2">
-										<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
+										<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
 										<span class="text-sm font-extrabold text-[#0C2949]">{ web.BrandingFromContext(ctx).OrgName }</span>
 									</div>
 									<p class="mt-4 text-center inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9">
@@ -424,7 +424,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 								<div class="p-1.5 border-2 border-[#0C2949]">
 									<div class="px-6 py-7 border border-[#C49A55] text-center">
 										<div class="flex items-center justify-center gap-2">
-											<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
+											<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
 											<span class="text-sm font-extrabold text-[#0C2949]">{ web.BrandingFromContext(ctx).OrgName }</span>
 										</div>
 										<p class="mt-5 inp-cert-serif text-2xl sm:text-3xl text-[#0C2949] leading-9">

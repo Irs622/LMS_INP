@@ -79,7 +79,7 @@ func LoginPage(email, errMsg, notice string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" alt=\"\" width=\"28\" height=\"24\" class=\"w-7 h-6 object-contain shrink-0 mt-0.5\"><div><h2 class=\"text-xl font-bold text-[#0C2949]\">Masuk ke Akun</h2><p class=\"mt-0.5 text-sm text-[#506981]\">Gunakan email dan kata sandi yang terdaftar.</p></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" alt=\"\" decoding=\"async\" width=\"28\" height=\"24\" class=\"w-7 h-6 object-contain shrink-0 mt-0.5\"><div><h2 class=\"text-xl font-bold text-[#0C2949]\">Masuk ke Akun</h2><p class=\"mt-0.5 text-sm text-[#506981]\">Gunakan email dan kata sandi yang terdaftar.</p></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -132,7 +132,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" alt=\"\" width=\"28\" height=\"24\" class=\"w-7 h-6 object-contain shrink-0 mt-0.5\"><div><h2 class=\"text-xl font-bold text-[#0C2949]\">Formulir Pendaftaran</h2><p class=\"mt-0.5 text-sm text-[#506981]\">Kolom bertanda * wajib diisi.</p></div></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" alt=\"\" decoding=\"async\" width=\"28\" height=\"24\" class=\"w-7 h-6 object-contain shrink-0 mt-0.5\"><div><h2 class=\"text-xl font-bold text-[#0C2949]\">Formulir Pendaftaran</h2><p class=\"mt-0.5 text-sm text-[#506981]\">Kolom bertanda * wajib diisi.</p></div></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
