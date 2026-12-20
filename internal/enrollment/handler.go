@@ -343,7 +343,7 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 		return
 	}
 
-	schedules, _ := h.scheduleSvc.ListByCourse(r.Context(), courseID)
+	schedules, _ := h.scheduleSvc.ListForViewer(r.Context(), courseID, p)
 	embedURL := ""
 	if activeLesson != nil && activeLesson.VideoURL != "" {
 		embedURL = lesson.SafeVideoEmbedURL(activeLesson.VideoURL)

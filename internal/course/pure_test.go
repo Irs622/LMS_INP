@@ -71,6 +71,11 @@ func TestNormalizeAndValidate(t *testing.T) {
 		"overlong code":    func(in *SaveInput) { in.Code = strings.Repeat("A", 51) },
 		"overlong slug":    func(in *SaveInput) { in.Slug = strings.Repeat("a", 101) },
 		"overlong summary": func(in *SaveInput) { in.Summary = strings.Repeat("s", 501) },
+		"all completion requirements off": func(in *SaveInput) {
+			in.RequireMandatoryLessons = false
+			in.RequireAssessments = false
+			in.RequireAttendance = false
+		},
 	}
 	for name, mutate := range invalid {
 		t.Run(name, func(t *testing.T) {

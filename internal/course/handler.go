@@ -148,12 +148,17 @@ func parseCatalogRequest(q interface{ Get(string) string }, viewerCategory strin
 func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	viewerCategory := p.ViewerCategory()
+	if p.IsInstructor() {
+		// External instructors may use the internal filter; results stay
+		// scoped to courses they are assigned to.
+		viewerCategory = "internal"
+	}
 
 	filter, cardsOnly := parseCatalogRequest(r.URL.Query(), viewerCategory)
 	page := filter.Page
 	const pageSize = catalogPageSize
 
-	res, err := h.svc.ListCatalogCards(r.Context(), viewerCategory, filter)
+	res, err := h.svc.ListCatalogCards(r.Context(), p, filter)
 	if err != nil {
 		slog.Error("list catalog courses failed", "error", err)
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat katalog kursus.", "/"))
@@ -181,10 +186,9 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
-	viewerCategory := p.ViewerCategory()
 
 	slug := chi.URLParam(r, "slug")
-	c, err := h.svc.GetPublishedBySlug(r.Context(), slug, viewerCategory)
+	c, err := h.svc.GetPublishedBySlug(r.Context(), slug, p)
 	if err != nil {
 		status := http.StatusInternalServerError
 		heading := "500: Kesalahan Sistem"
@@ -280,7 +284,11 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if c.Audience == web.AudienceInternalOnly {
-		if !p.CanAccessAudience(c.Audience) {
+		allowed := p.CanAccessAudience(c.Audience)
+		if !allowed && p != nil {
+			allowed, _ = h.svc.CanManageCourse(r.Context(), p, c.ID)
+		}
+		if !allowed {
 			http.Error(w, "akses ditolak", http.StatusForbidden)
 			return
 		}

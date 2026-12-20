@@ -19,7 +19,7 @@ var fallbackCourseImages = [...]string{
 }
 
 // ListLandingCourses loads published courses with lesson counts, instructors, and remaining schedule seats for the landing showcase.
-func (s *Service) ListLandingCourses(ctx context.Context, viewerCategory string, limit int) ([]web.LandingCourse, error) {
+func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal, limit int) ([]web.LandingCourse, error) {
 	if limit <= 0 {
 		limit = 8
 	}
@@ -27,7 +27,11 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewerCategory string,
 		limit = 20
 	}
 
-	includeInternal := viewerCategory == "internal"
+	includeInternal := viewer.ViewerCategory() == "internal"
+	var viewerID int64
+	if viewer != nil {
+		viewerID = viewer.UserID
+	}
 
 	const q = `
 		SELECT
@@ -70,12 +74,12 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewerCategory string,
 			  AND ts.ends_at > NOW()
 		) sched ON TRUE
 		WHERE c.status = 'published'
-		  AND ($1::bool OR c.audience = 'all')
+		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $3))
 		ORDER BY c.updated_at DESC, c.id DESC
 		LIMIT $2
 	`
 
-	rows, err := s.pool.Query(ctx, q, includeInternal, limit)
+	rows, err := s.pool.Query(ctx, q, includeInternal, limit, viewerID)
 	if err != nil {
 		return nil, fmt.Errorf("list landing courses: %w", err)
 	}
@@ -137,7 +141,7 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewerCategory string,
 }
 
 // ListCatalogCards loads published courses with lesson counts, instructors, remaining seats, topics, and counts.
-func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f CatalogFilter) (CatalogResult, error) {
+func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f CatalogFilter) (CatalogResult, error) {
 	if f.Page < 1 {
 		f.Page = 1
 	}
@@ -145,7 +149,11 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 		f.PageSize = 12
 	}
 
-	includeInternal := viewerCategory == "internal"
+	includeInternal := viewer.ViewerCategory() == "internal"
+	var viewerID int64
+	if viewer != nil {
+		viewerID = viewer.UserID
+	}
 	searchLike := validate.LikePattern(f.Search)
 	topicFilter := strings.TrimSpace(f.Topic)
 
@@ -154,7 +162,9 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 	case "public":
 		audienceFilter = "public"
 	case "internal":
-		if includeInternal {
+		// Assigned external instructors may filter to internal courses;
+		// the SQL predicate still scopes them to their own courses.
+		if includeInternal || viewer.IsInstructor() {
 			audienceFilter = "internal"
 		}
 	}
@@ -170,7 +180,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 	}
 
 	res := CatalogResult{
-		CanSeeInternal: includeInternal,
+		CanSeeInternal: includeInternal || viewer.IsInstructor(),
 	}
 
 	const topicsQ = `
@@ -178,10 +188,10 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 		FROM courses
 		WHERE status = 'published'
 		  AND BTRIM(code) <> ''
-		  AND ($1::bool OR audience = 'all')
+		  AND ($1::bool OR audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = courses.id AND ci.user_id = $2))
 		ORDER BY BTRIM(code) ASC
 	`
-	topicRows, err := s.pool.Query(ctx, topicsQ, includeInternal)
+	topicRows, err := s.pool.Query(ctx, topicsQ, includeInternal, viewerID)
 	if err != nil {
 		return CatalogResult{}, fmt.Errorf("list catalog topics: %w", err)
 	}
@@ -201,7 +211,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 		SELECT
 			COUNT(*)::int AS total_all,
 			COUNT(*) FILTER (WHERE c.audience = 'all')::int AS total_public,
-			COUNT(*) FILTER (WHERE $1::bool AND c.audience = 'internal_only')::int AS total_internal,
+			COUNT(*) FILTER (WHERE c.audience = 'internal_only' AND ($1::bool OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5)))::int AS total_internal,
 			COUNT(*) FILTER (
 				WHERE $3 = ''
 				   OR ($3 = 'public' AND c.audience = 'all')
@@ -233,7 +243,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 			  AND ts.ends_at > NOW()
 		) sched ON TRUE
 		WHERE c.status = 'published'
-		  AND ($1::bool OR c.audience = 'all')
+		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5))
 		  AND ($2 = '' OR BTRIM(c.code) = $2)
 		  AND (
 			$4 = ''
@@ -248,7 +258,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 			)
 		  )
 	`
-	if err := s.pool.QueryRow(ctx, countsQ, includeInternal, topicFilter, audienceFilter, searchLike).Scan(
+	if err := s.pool.QueryRow(ctx, countsQ, includeInternal, topicFilter, audienceFilter, searchLike, viewerID).Scan(
 		&res.TotalAll, &res.TotalPublic, &res.TotalInternal,
 		&res.TotalFiltered, &res.TotalSeats, &res.HasAnySeatCap,
 	); err != nil {
@@ -292,7 +302,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 			  AND ts.ends_at > NOW()
 		) sched ON TRUE
 		WHERE c.status = 'published'
-		  AND ($1::bool OR c.audience = 'all')
+		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $7))
 		  AND ($2 = '' OR BTRIM(c.code) = $2)
 		  AND (
 			$3 = ''
@@ -315,7 +325,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewerCategory string, f
 		LIMIT $5 OFFSET $6
 	`, orderClause)
 
-	rows, err := s.pool.Query(ctx, listQ, includeInternal, topicFilter, audienceFilter, searchLike, f.PageSize, (f.Page-1)*f.PageSize)
+	rows, err := s.pool.Query(ctx, listQ, includeInternal, topicFilter, audienceFilter, searchLike, f.PageSize, (f.Page-1)*f.PageSize, viewerID)
 	if err != nil {
 		return CatalogResult{}, fmt.Errorf("list catalog cards: %w", err)
 	}
@@ -398,7 +408,7 @@ func formatCourseShowcaseMeta(id int64, code, summary, thumbnailKey string, less
 }
 
 // GetPublishedBySlug loads a published course enforcing audience visibility.
-func (s *Service) GetPublishedBySlug(ctx context.Context, slug, viewerCategory string) (Course, error) {
+func (s *Service) GetPublishedBySlug(ctx context.Context, slug string, viewer *web.Principal) (Course, error) {
 	normSlug := strings.ToLower(strings.TrimSpace(slug))
 	const q = `
 		SELECT id, code, slug, title, summary, description, COALESCE(thumbnail_storage_key, ''),
@@ -419,8 +429,20 @@ func (s *Service) GetPublishedBySlug(ctx context.Context, slug, viewerCategory s
 	if err != nil {
 		return Course{}, fmt.Errorf("get course by slug: %w", err)
 	}
-	if c.Audience == "internal_only" && viewerCategory != "internal" {
-		return Course{}, ErrForbidden
+	if c.Audience == "internal_only" && viewer.ViewerCategory() != "internal" {
+		// Assigned instructors keep access to their internal course even
+		// when their own category is external (AudienceAccessSQL parity).
+		assigned := false
+		if viewer != nil {
+			var err error
+			assigned, err = s.IsInstructorAssigned(ctx, c.ID, viewer.UserID)
+			if err != nil {
+				return Course{}, err
+			}
+		}
+		if !assigned {
+			return Course{}, ErrForbidden
+		}
 	}
 	return c, nil
 }

@@ -12,11 +12,12 @@ import (
 )
 
 const (
-	anonCSRFCookieName          = "inpartner_csrf"
-	maxFormBodyBytes      int64 = 1 << 20  // 1 MiB for regular forms and non-upload multipart
-	maxMultipartBodyBytes int64 = 52 << 20 // 52 MiB: lesson-material upload route only (50 MiB cap + overhead)
-	maxThumbnailBodyBytes int64 = 3 << 20  // 3 MiB: course-thumbnail route only (2 MiB cap + overhead)
-	maxMultipartMemory    int64 = 8 << 20  // 8 MiB RAM buffer before spilling to temp files
+	anonCSRFCookieName           = "inpartner_csrf"
+	anonCSRFCookieNameProd       = "__Host-inpartner_csrf"
+	maxFormBodyBytes       int64 = 1 << 20  // 1 MiB for regular forms and non-upload multipart
+	maxMultipartBodyBytes  int64 = 52 << 20 // 52 MiB: lesson-material upload route only (50 MiB cap + overhead)
+	maxThumbnailBodyBytes  int64 = 3 << 20  // 3 MiB: course-thumbnail route only (2 MiB cap + overhead)
+	maxMultipartMemory     int64 = 8 << 20  // 8 MiB RAM buffer before spilling to temp files
 )
 
 // CSRFMiddleware enforces Go CrossOriginProtection plus per-session / double-submit synchronizer tokens.
@@ -25,6 +26,12 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// The read-only JSON API lives outside CSRF: it only serves GET
+			// and answers other methods with 405 JSON itself.
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				next.ServeHTTP(w, r)
+				return
+			}
 			isSafe := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
 
 			if !isSafe {
@@ -40,7 +47,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 			if principal != nil && principal.CSRFToken != "" {
 				expectedToken = principal.CSRFToken
 			} else {
-				cookie, err := r.Cookie(anonCSRFCookieName)
+				cookie, err := r.Cookie(anonCSRFCookieNameFor(isProd))
 				if err == nil && len(cookie.Value) >= 32 {
 					expectedToken = cookie.Value
 				} else if isSafe {
@@ -51,7 +58,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 					}
 					expectedToken = generated
 					http.SetCookie(w, &http.Cookie{
-						Name:     anonCSRFCookieName,
+						Name:     anonCSRFCookieNameFor(isProd),
 						Value:    expectedToken,
 						Path:     "/",
 						HttpOnly: true,
@@ -209,4 +216,14 @@ func generateRandomHex(numBytes int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(buf), nil
+}
+
+// anonCSRFCookieNameFor uses the __Host- prefix in production (Secure,
+// Path=/, no Domain — all already set) so a sibling subdomain cannot
+// toss/overwrite the cookie.
+func anonCSRFCookieNameFor(isProd bool) string {
+	if isProd {
+		return anonCSRFCookieNameProd
+	}
+	return anonCSRFCookieName
 }

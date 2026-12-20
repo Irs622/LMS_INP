@@ -120,7 +120,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			wantEligible:   false,
 		},
 		{
-			name: "all requirements explicitly disabled with nothing configured is eligible",
+			name: "all requirements disabled is never vacuously eligible",
 			in: PolicyInput{
 				RequireMandatoryLessons: false,
 				RequireAssessments:      false,
@@ -130,10 +130,10 @@ func TestEvaluatePolicy(t *testing.T) {
 			wantLessons:    true,
 			wantAssess:     true,
 			wantAttendance: true,
-			wantEligible:   true,
+			wantEligible:   false,
 		},
 		{
-			name: "lessons not required and assessments not required",
+			name: "no requirement enabled stays ineligible even with lessons present",
 			in: PolicyInput{
 				CompletedMandatoryLessons: 0,
 				TotalMandatoryLessons:     3,
@@ -145,7 +145,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			wantLessons:    true,
 			wantAssess:     true,
 			wantAttendance: true,
-			wantEligible:   true,
+			wantEligible:   false,
 		},
 	}
 

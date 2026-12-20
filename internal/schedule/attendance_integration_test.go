@@ -29,7 +29,7 @@ func (r *recordingEvaluator) EvaluateCompletionTx(ctx context.Context, tx pgx.Tx
 	return nil
 }
 
-func (r *recordingEvaluator) AfterCompletionCommit(ctx context.Context) {}
+func (r *recordingEvaluator) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64) {}
 
 func TestMarkAttendance_ValidationAndCorrection(t *testing.T) {
 	dbURL := testdb.URL(t)

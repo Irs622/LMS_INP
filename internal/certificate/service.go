@@ -637,6 +637,27 @@ func (s *Service) ProcessPendingPDFs(ctx context.Context) int {
 	return rendered
 }
 
+// ProcessPDFForEnrollment renders the pending PDF of one enrollment's
+// certificate only (scoped post-completion work). Returns 1 when rendered.
+func (s *Service) ProcessPDFForEnrollment(ctx context.Context, enrollmentID int64) int {
+	var certID int64
+	err := s.pool.QueryRow(ctx, `
+		SELECT id FROM certificates
+		WHERE enrollment_id = $1 AND status = 'active' AND pdf_status IN ('pending', 'failed')
+	`, enrollmentID).Scan(&certID)
+	if err != nil {
+		return 0
+	}
+	if err := s.RenderPDF(ctx, certID); err != nil {
+		if !errors.Is(err, ErrPDFInProgress) && !errors.Is(err, ErrPDFNotDue) &&
+			!errors.Is(err, ErrPDFAlreadyGenerated) && !errors.Is(err, ErrAlreadyRevoked) {
+			slog.Warn("render certificate pdf for enrollment failed", "enrollment_id", enrollmentID, "certificate_id", certID, "error", err)
+		}
+		return 0
+	}
+	return 1
+}
+
 // RetryPDF force-renders a certificate PDF on manual request: it ignores
 // the automatic schedule and resets the attempt budget, but respects a
 // live claim lease and refuses generated (ErrPDFAlreadyGenerated) or

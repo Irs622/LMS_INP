@@ -101,7 +101,7 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			logger.Info("http_request",
 				"request_id", middleware.GetReqID(r.Context()),
 				"method", r.Method,
-				"path", r.URL.Path,
+				"path", RedactSensitivePath(r.URL.Path),
 				"status", status,
 				"bytes", ww.BytesWritten(),
 				"duration_ms", time.Since(start).Milliseconds(),
@@ -109,6 +109,17 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			)
 		})
 	}
+}
+
+// RedactSensitivePath masks bearer-like path segments (certificate
+// verification tokens) so they never land in request logs.
+func RedactSensitivePath(path string) string {
+	for _, prefix := range []string{"/verify/", "/api/v1/certificates/verify/"} {
+		if strings.HasPrefix(path, prefix) && len(path) > len(prefix) {
+			return prefix + "[redacted]"
+		}
+	}
+	return path
 }
 
 // RequestTimeout applies transferTimeout to multipart uploads and file downloads, and defaultTimeout otherwise.
@@ -167,13 +178,13 @@ func Render(w http.ResponseWriter, r *http.Request, status int, c templ.Componen
 	// send partial HTML with a success status if the component fails midway.
 	var buf bytes.Buffer
 	if err := c.Render(r.Context(), &buf); err != nil {
-		slog.Error("render templ component failed", "path", r.URL.Path, "error", err)
+		slog.Error("render templ component failed", "path", RedactSensitivePath(r.URL.Path), "error", err)
 		http.Error(w, "500: Kesalahan Sistem", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if _, err := buf.WriteTo(w); err != nil {
-		slog.Error("write rendered response failed", "path", r.URL.Path, "error", err)
+		slog.Error("write rendered response failed", "path", RedactSensitivePath(r.URL.Path), "error", err)
 	}
 }

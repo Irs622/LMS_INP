@@ -97,7 +97,7 @@ func main() {
 	apiHandler := api.NewHandler(api.Dependencies{
 		Courses: courseSvc, Schedules: scheduleSvc, Enrollments: enrollmentSvc,
 		Progress: progressSvc, Reports: reportSvc, Certificates: certSvc,
-		DB: pool, DocsEnabled: cfg.APIDocsEnabled,
+		DB: pool, DocsEnabled: cfg.APIDocsEnabled, Auditor: reportSvc,
 	})
 
 	go runSessionCleanupLoop(ctx, authSvc, logger)
@@ -128,6 +128,8 @@ func main() {
 			assessmentHandler.RegisterRoutes(r)
 			certHandler.RegisterRoutes(r)
 			reportHandler.RegisterRoutes(r)
+		},
+		RegisterAPIRoutes: func(r chi.Router) {
 			apiHandler.RegisterRoutes(r)
 		},
 	})

@@ -222,8 +222,8 @@ type stubLandingCourseProvider struct {
 	lastCategory string
 }
 
-func (s *stubLandingCourseProvider) ListLandingCourses(_ context.Context, viewerCategory string, _ int) ([]LandingCourse, error) {
-	s.lastCategory = viewerCategory
+func (s *stubLandingCourseProvider) ListLandingCourses(_ context.Context, viewer *Principal, _ int) ([]LandingCourse, error) {
+	s.lastCategory = viewer.ViewerCategory()
 	return s.courses, s.err
 }
 

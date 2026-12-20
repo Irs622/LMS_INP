@@ -37,7 +37,7 @@ type LandingShowcase struct {
 
 // LandingCourseProvider loads published courses for the home showcase without importing internal/course.
 type LandingCourseProvider interface {
-	ListLandingCourses(ctx context.Context, viewerCategory string, limit int) ([]LandingCourse, error)
+	ListLandingCourses(ctx context.Context, viewer *Principal, limit int) ([]LandingCourse, error)
 }
 
 // BuildLandingShowcase prepares the showcase from live courses only. When

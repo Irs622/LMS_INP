@@ -25,7 +25,7 @@ var (
 // CompletionEvaluator re-evaluates course completion policies inside an open transaction.
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
-	AfterCompletionCommit(ctx context.Context)
+	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
 }
 
 // Assessment represents an assessments row with summary counts for management views.

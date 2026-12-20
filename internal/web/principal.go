@@ -63,6 +63,9 @@ func (p *Principal) IsAdmin() bool {
 	return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin)
 }
 
+// IsInstructor reports whether the principal holds the instructor role.
+func (p *Principal) IsInstructor() bool { return p.HasRole(RoleInstructor) }
+
 // PrimaryRoleLabel returns the highest-privilege Indonesian display label for the principal.
 func (p *Principal) PrimaryRoleLabel() string {
 	switch {

@@ -56,6 +56,44 @@ func (l *LoginRateLimiter) Allow(key string) bool {
 	return len(recent) < l.maxAttempts
 }
 
+// TryAcquire atomically checks quota and records the attempt in one lock
+// hold, so a concurrent burst cannot all pass Allow before any of them
+// records. Returns false (and records nothing) when quota is exhausted.
+func (l *LoginRateLimiter) TryAcquire(key string) bool {
+	if l == nil || key == "" {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	recent := l.pruneLocked(key, now)
+	if len(recent) >= l.maxAttempts {
+		return false
+	}
+	l.recordLocked(key, now)
+	return true
+}
+
+// RetryAfter returns how long until the oldest in-window attempt for key
+// expires (0 when quota is available), for Retry-After headers.
+func (l *LoginRateLimiter) RetryAfter(key string) time.Duration {
+	if l == nil || key == "" {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	recent := l.pruneLocked(key, now)
+	if len(recent) < l.maxAttempts || len(recent) == 0 {
+		return 0
+	}
+	d := recent[0].Add(l.window).Sub(now)
+	if d < 0 {
+		return 0
+	}
+	return d
+}
+
 // RecordFailure records a failed attempt timestamp for key.
 func (l *LoginRateLimiter) RecordFailure(key string) {
 	if l == nil || key == "" {
@@ -64,7 +102,10 @@ func (l *LoginRateLimiter) RecordFailure(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	now := time.Now()
+	l.recordLocked(key, time.Now())
+}
+
+func (l *LoginRateLimiter) recordLocked(key string, now time.Time) {
 	if _, exists := l.attempts[key]; !exists && l.maxKeys > 0 && len(l.attempts) >= l.maxKeys {
 		for k := range l.attempts {
 			l.pruneLocked(k, now)

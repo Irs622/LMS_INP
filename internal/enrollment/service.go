@@ -85,6 +85,7 @@ type CourseProgressSnapshot struct {
 	MinAssessmentScore        *float64
 	RequireAttendance         bool
 	AttendancePresent         bool
+	Eligible                  bool
 	LessonsMet                bool
 	AssessmentsMet            bool
 	AttendanceMet             bool
@@ -225,7 +226,7 @@ func validateEnrollTx(ctx context.Context, tx pgx.Tx, targetUserID, courseID int
 	}
 
 	var courseStatus, audience, enrollMode string
-	if err := tx.QueryRow(ctx, `SELECT status, audience, enrollment_mode FROM courses WHERE id = $1`, courseID).Scan(&courseStatus, &audience, &enrollMode); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT status, audience, enrollment_mode FROM courses WHERE id = $1 FOR SHARE`, courseID).Scan(&courseStatus, &audience, &enrollMode); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -240,7 +241,18 @@ func validateEnrollTx(ctx context.Context, tx pgx.Tx, targetUserID, courseID int
 		return fmt.Errorf("check course instructor conflict: %w", err)
 	}
 	if audience == web.AudienceInternalOnly && userCategory != "internal" && !isAssignedInstructor {
-		return ErrAudienceForbidden
+		// External admins keep audience access everywhere else
+		// (CanAccessAudience); enrollment must not be the exception.
+		var isAdmin bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+			               WHERE ur.user_id = $1 AND r.code IN ('super_admin', 'learning_admin'))
+		`, targetUserID).Scan(&isAdmin); err != nil {
+			return fmt.Errorf("check admin audience exception: %w", err)
+		}
+		if !isAdmin {
+			return ErrAudienceForbidden
+		}
 	}
 	if isSelfEnroll && enrollMode != "self_enroll" {
 		return ErrSelfEnrollDisabled

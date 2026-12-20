@@ -40,6 +40,9 @@ type Schedule struct {
 	Capacity       *int
 	Status         string
 	EnrolledCount  int
+	// LocationVisible is set by ListForViewer: LocationOrLink is blanked
+	// unless the viewer is entitled to see it for this schedule.
+	LocationVisible bool
 }
 
 // SaveInput holds validated form fields for creating or updating a training schedule.
@@ -69,7 +72,7 @@ type AttendanceRow struct {
 // CompletionEvaluator re-evaluates course completion policies inside an open transaction.
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
-	AfterCompletionCommit(ctx context.Context)
+	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
 }
 
 // Service manages training schedules and manual attendance records.
@@ -201,6 +204,122 @@ func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Schedule,
 	return scanSchedules(rows)
 }
 
+// ListAdminPaged is ListAdmin with an upcoming filter pushed into SQL, so
+// API pagination never loads every schedule into memory.
+func (s *Service) ListAdminPaged(ctx context.Context, courseID int64, statusFilter string, upcoming bool, page, pageSize int) ([]Schedule, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+	status := strings.TrimSpace(statusFilter)
+	if status != "scheduled" && status != "ongoing" && status != "completed" && status != "cancelled" {
+		status = "all"
+	}
+	const countQ = `
+		SELECT COUNT(*)::int FROM training_schedules ts
+		WHERE ($1::bigint = 0 OR ts.course_id = $1)
+		  AND ($2 = 'all' OR ts.status = $2)
+		  AND (NOT $3::bool OR ts.ends_at > NOW())
+	`
+	var total int
+	if err := s.pool.QueryRow(ctx, countQ, courseID, status, upcoming).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count admin schedules paged: %w", err)
+	}
+	const listQ = `
+		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
+		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
+		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		LEFT JOIN enrollments e ON e.schedule_id = ts.id
+		WHERE ($1::bigint = 0 OR ts.course_id = $1)
+		  AND ($2 = 'all' OR ts.status = $2)
+		  AND (NOT $3::bool OR ts.ends_at > NOW())
+		GROUP BY ts.id, c.title, c.code, u.full_name
+		ORDER BY ts.starts_at DESC, ts.id DESC
+		LIMIT $4 OFFSET $5
+	`
+	rows, err := s.pool.Query(ctx, listQ, courseID, status, upcoming, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list admin schedules paged: %w", err)
+	}
+	defer rows.Close()
+	items, err := scanSchedules(rows)
+	for i := range items {
+		items[i].LocationVisible = true
+	}
+	return items, total, err
+}
+
+// ListForViewer returns course schedules scoped to the viewer:
+//   - admins and instructors assigned to the course (or teaching the
+//     schedule) see every schedule including location/link;
+//   - actively enrolled learners see only relevant schedules (their bound
+//     schedule, or unbound: scheduled/ongoing not yet ended) with the link;
+//   - everyone else (including completed/dropped enrollments) sees only
+//     upcoming scheduled/ongoing schedules and never the location/link, so
+//     meeting links of other cohorts cannot be harvested.
+func (s *Service) ListForViewer(ctx context.Context, courseID int64, viewer *web.Principal) ([]Schedule, error) {
+	var viewerID int64
+	isAdmin := false
+	if viewer != nil {
+		viewerID = viewer.UserID
+		isAdmin = viewer.IsAdmin()
+	}
+	const q = `
+		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
+		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
+		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count,
+		       ($3::bool
+		        OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = ts.course_id AND ci.user_id = $2)
+		        OR ts.instructor_id = $2) AS privileged,
+		       EXISTS (SELECT 1 FROM enrollments en
+		               WHERE en.course_id = ts.course_id AND en.user_id = $2 AND en.status = 'active'
+		                 AND (en.schedule_id IS NULL OR en.schedule_id = ts.id)) AS enrolled_relevant
+		FROM training_schedules ts
+		JOIN courses c ON c.id = ts.course_id
+		LEFT JOIN users u ON u.id = ts.instructor_id
+		LEFT JOIN enrollments e ON e.schedule_id = ts.id
+		WHERE ts.course_id = $1
+		GROUP BY ts.id, c.title, c.code, u.full_name
+		ORDER BY ts.starts_at ASC, ts.id ASC
+	`
+	rows, err := s.pool.Query(ctx, q, courseID, viewerID, isAdmin)
+	if err != nil {
+		return nil, fmt.Errorf("list schedules for viewer: %w", err)
+	}
+	defer rows.Close()
+	now := time.Now()
+	var out []Schedule
+	for rows.Next() {
+		var sc Schedule
+		var privileged, enrolledRelevant bool
+		if err := rows.Scan(
+			&sc.ID, &sc.CourseID, &sc.CourseTitle, &sc.CourseCode, &sc.InstructorID, &sc.InstructorName,
+			&sc.Title, &sc.DeliveryMode, &sc.LocationOrLink, &sc.StartsAt, &sc.EndsAt, &sc.Capacity, &sc.Status,
+			&sc.EnrolledCount, &privileged, &enrolledRelevant,
+		); err != nil {
+			return nil, fmt.Errorf("scan schedule for viewer: %w", err)
+		}
+		relevant := (sc.Status == "scheduled" || sc.Status == "ongoing") && sc.EndsAt.After(now)
+		switch {
+		case privileged:
+			sc.LocationVisible = true
+			out = append(out, sc)
+		case enrolledRelevant && relevant:
+			sc.LocationVisible = true
+			out = append(out, sc)
+		case relevant:
+			sc.LocationOrLink = ""
+			out = append(out, sc)
+		}
+	}
+	return out, rows.Err()
+}
+
 // GetByID fetches a single schedule.
 func (s *Service) GetByID(ctx context.Context, id int64) (Schedule, error) {
 	const q = `
@@ -238,6 +357,13 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 
 	var id int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var courseID int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM courses WHERE id = $1 FOR SHARE`, in.CourseID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fmt.Errorf("%w: kursus yang dipilih tidak ditemukan", ErrValidation)
+			}
+			return fmt.Errorf("lock course for schedule create: %w", err)
+		}
 		if err := validateInstructorEligibleTx(ctx, tx, in.InstructorID); err != nil {
 			return err
 		}
@@ -275,6 +401,29 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var curCourseID int64
+		var curStatus string
+		if err := tx.QueryRow(ctx, `SELECT course_id, status FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curCourseID, &curStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock schedule for update: %w", err)
+		}
+		if in.CourseID != curCourseID {
+			return fmt.Errorf("%w: jadwal tidak dapat dipindahkan ke kursus lain", ErrValidation)
+		}
+		if !validScheduleTransition(curStatus, in.Status) {
+			return fmt.Errorf("%w: transisi status jadwal %s ke %s tidak diizinkan", ErrValidation, curStatus, in.Status)
+		}
+		if capacity != nil {
+			var enrolled int
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM enrollments WHERE schedule_id = $1 AND status IN ('active', 'completed')`, scheduleID).Scan(&enrolled); err != nil {
+				return fmt.Errorf("count schedule enrollments for capacity: %w", err)
+			}
+			if *capacity < enrolled {
+				return fmt.Errorf("%w: kapasitas tidak boleh lebih kecil dari peserta terdaftar (%d)", ErrValidation, enrolled)
+			}
+		}
 		if err := validateInstructorEligibleTx(ctx, tx, in.InstructorID); err != nil {
 			return err
 		}
@@ -285,12 +434,8 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 			    starts_at = $5, ends_at = $6, capacity = $7, status = $8, updated_at = NOW()
 			WHERE id = $9
 		`
-		tag, err := tx.Exec(ctx, q, in.InstructorID, title, in.DeliveryMode, loc, startsAt, endsAt, capacity, in.Status, scheduleID)
-		if err != nil {
+		if _, err := tx.Exec(ctx, q, in.InstructorID, title, in.DeliveryMode, loc, startsAt, endsAt, capacity, in.Status, scheduleID); err != nil {
 			return fmt.Errorf("update schedule: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
 		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -309,12 +454,18 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, n
 		return fmt.Errorf("%w: status jadwal tidak valid", ErrValidation)
 	}
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE training_schedules SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, scheduleID)
-		if err != nil {
-			return fmt.Errorf("update schedule status: %w", err)
+		var curStatus string
+		if err := tx.QueryRow(ctx, `SELECT status FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curStatus); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock schedule for status update: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
+		if !validScheduleTransition(curStatus, newStatus) {
+			return fmt.Errorf("%w: transisi status jadwal %s ke %s tidak diizinkan", ErrValidation, curStatus, newStatus)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE training_schedules SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, scheduleID); err != nil {
+			return fmt.Errorf("update schedule status: %w", err)
 		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -340,9 +491,11 @@ func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int6
 		FROM enrollments e
 		JOIN users u ON u.id = e.user_id
 		LEFT JOIN schedule_attendances sa ON sa.enrollment_id = e.id AND sa.schedule_id = $2
+		JOIN training_schedules ts ON ts.id = $2
 		WHERE e.course_id = $1
 		  AND e.status IN ('active', 'completed')
 		  AND (e.schedule_id IS NULL OR e.schedule_id = $2)
+		  AND e.enrolled_at <= ts.ends_at
 		ORDER BY u.full_name ASC
 	`
 	rows, err := s.pool.Query(ctx, q, sc.CourseID, scheduleID)
@@ -377,10 +530,11 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			scheduleCourseID int64
 			scheduleStatus   string
 			scheduleStartsAt time.Time
+			scheduleEndsAt   time.Time
 		)
 		// Lock the schedule row so a concurrent status change (e.g. cancel)
 		// cannot slip between this validation and the attendance upsert.
-		if err := tx.QueryRow(ctx, `SELECT course_id, status, starts_at FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&scheduleCourseID, &scheduleStatus, &scheduleStartsAt); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT course_id, status, starts_at, ends_at FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&scheduleCourseID, &scheduleStatus, &scheduleStartsAt, &scheduleEndsAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -399,7 +553,8 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		var enrollCourseID int64
 		var enrollStatus string
 		var enrollScheduleID *int64
-		if err := tx.QueryRow(ctx, `SELECT course_id, status, schedule_id FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&enrollCourseID, &enrollStatus, &enrollScheduleID); err != nil {
+		var enrolledAt time.Time
+		if err := tx.QueryRow(ctx, `SELECT course_id, status, schedule_id, enrolled_at FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&enrollCourseID, &enrollStatus, &enrollScheduleID, &enrolledAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("%w: enrollment peserta tidak ditemukan", ErrValidation)
 			}
@@ -411,6 +566,9 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		// An enrollment bound to a specific schedule may only be marked on
 		// that schedule. A course-level enrollment (schedule_id NULL) may be
 		// marked on any schedule of the course, matching ListAttendanceForSchedule.
+		if enrolledAt.After(scheduleEndsAt) {
+			return fmt.Errorf("%w: peserta terdaftar setelah sesi berakhir sehingga kehadiran tidak dapat dicatat mundur", ErrValidation)
+		}
 		if enrollScheduleID != nil && *enrollScheduleID != scheduleID {
 			return fmt.Errorf("%w: peserta terdaftar pada jadwal lain untuk kursus ini", ErrValidation)
 		}
@@ -456,9 +614,26 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		return err
 	}
 	if s.completionEval != nil {
-		s.completionEval.AfterCompletionCommit(ctx)
+		s.completionEval.AfterCompletionCommit(ctx, enrollmentID)
 	}
 	return nil
+}
+
+// validScheduleTransition: completed/cancelled are terminal (same-status
+// edits still allowed); a cancelled cohort must be recreated, not revived,
+// so its attendance/enrollment history stays unambiguous.
+func validScheduleTransition(from, to string) bool {
+	if from == to {
+		return true
+	}
+	switch from {
+	case "scheduled":
+		return to == "ongoing" || to == "completed" || to == "cancelled"
+	case "ongoing":
+		return to == "completed" || to == "cancelled"
+	default:
+		return false
+	}
 }
 
 func validateInstructorEligibleTx(ctx context.Context, tx pgx.Tx, instructorID *int64) error {

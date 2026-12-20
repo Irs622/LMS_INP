@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/validate"
 	"strings"
 )
@@ -104,4 +105,16 @@ func maskIPAddress(ip string) string {
 		return ip[:i+1] + "x"
 	}
 	return ip
+}
+
+// AuditEvent records a sensitive-read audit event (API admin reads, exports,
+// audit-log viewing). Metadata must stay PII-minimal: IDs/counts/filters only.
+func (s *Service) AuditEvent(ctx context.Context, actorID int64, action, entityType string, metadata map[string]any, ip string) error {
+	return audit.Write(ctx, s.pool, audit.Entry{
+		ActorUserID: &actorID,
+		Action:      action,
+		EntityType:  entityType,
+		Metadata:    metadata,
+		IPAddress:   ip,
+	})
 }

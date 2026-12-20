@@ -120,6 +120,10 @@ type Dependencies struct {
 	Branding          BrandingProvider
 	LandingCourses    LandingCourseProvider
 	RegisterRoutes    func(r chi.Router)
+	// RegisterAPIRoutes mounts the JSON API in its own group with only
+	// session loading: no CSRF, no web password-change redirect, no
+	// branding — the API answers every failure as JSON itself.
+	RegisterAPIRoutes func(r chi.Router)
 }
 
 // NewRouter constructs the root Chi router with baseline middleware, auth/CSRF layers, static assets, and routes.
@@ -143,6 +147,13 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Get("/healthz", handleHealthz(deps.DB))
 	r.Head("/healthz", handleHealthz(deps.DB))
 
+	if deps.RegisterAPIRoutes != nil {
+		r.Group(func(apiRouter chi.Router) {
+			apiRouter.Use(LoadSession(deps.SessionCookieName, deps.SessionResolver))
+			deps.RegisterAPIRoutes(apiRouter)
+		})
+	}
+
 	r.Group(func(webRouter chi.Router) {
 		webRouter.Use(TrackCurrentPath)
 		webRouter.Use(LoadBranding(deps.Branding))
@@ -154,8 +165,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			var liveCourses []LandingCourse
 			loadErr := false
 			if deps.LandingCourses != nil {
-				viewerCategory := PrincipalFromContext(r.Context()).ViewerCategory()
-				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), viewerCategory, 8)
+				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), PrincipalFromContext(r.Context()), 8)
 				if err != nil {
 					slog.Warn("load landing courses failed", "error", err)
 					loadErr = true

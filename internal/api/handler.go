@@ -30,16 +30,16 @@ import (
 
 // CourseService is the read-only course surface used by the API.
 type CourseService interface {
-	ListCatalogCards(ctx context.Context, viewerCategory string, f course.CatalogFilter) (course.CatalogResult, error)
-	GetPublishedBySlug(ctx context.Context, slug, viewerCategory string) (course.Course, error)
+	ListCatalogCards(ctx context.Context, viewer *web.Principal, f course.CatalogFilter) (course.CatalogResult, error)
+	GetPublishedBySlug(ctx context.Context, slug string, viewer *web.Principal) (course.Course, error)
 	GetPublicSyllabus(ctx context.Context, courseID int64) ([]course.CatalogSyllabusModule, error)
 	ListInstructors(ctx context.Context, courseID int64) ([]course.InstructorInfo, error)
 }
 
 // ScheduleService is the read-only schedule surface used by the API.
 type ScheduleService interface {
-	ListAll(ctx context.Context, courseID int64, statusFilter string) ([]schedule.Schedule, error)
-	ListByCourse(ctx context.Context, courseID int64) ([]schedule.Schedule, error)
+	ListAdminPaged(ctx context.Context, courseID int64, statusFilter string, upcoming bool, page, pageSize int) ([]schedule.Schedule, int, error)
+	ListForViewer(ctx context.Context, courseID int64, viewer *web.Principal) ([]schedule.Schedule, error)
 }
 
 // EnrollmentService is the read-only enrollment surface used by the API.
@@ -76,9 +76,17 @@ type Dependencies struct {
 	Reports      ReportService
 	Certificates CertificateService
 	DB           Pinger
+	// Auditor, when set, records sensitive admin reads (enrollments,
+	// schedules, overview). Optional so unit fakes need not implement it.
+	Auditor Auditor
 	// DocsEnabled gates /api/docs and /api/openapi.yaml. Production
 	// defaults to disabled unless API_DOCS_ENABLED=true.
 	DocsEnabled bool
+}
+
+// Auditor records a sensitive-read audit event.
+type Auditor interface {
+	AuditEvent(ctx context.Context, actorID int64, action, entityType string, metadata map[string]any, ip string) error
 }
 
 // Handler serves the internal read-only API.
@@ -114,10 +122,11 @@ type Param struct {
 // Routes returns every API operation this handler registers.
 func Routes() []Route {
 	return []Route{
-		{Method: http.MethodGet, Path: "/api/v1/health", Summary: "Status API dan database", Access: "login"},
+		{Method: http.MethodGet, Path: "/api/v1/health", Summary: "Status API dan database (publik, tanpa data sensitif)", Access: "public"},
 		{Method: http.MethodGet, Path: "/api/v1/courses", Summary: "Katalog kursus terbit (audience ditegakkan)", Access: "login", Params: []Param{
 			{Name: "q", In: "query", Example: "ai"},
 			{Name: "topic", In: "query"},
+			{Name: "code", In: "query"},
 			{Name: "audience", In: "query", Example: "public"},
 			{Name: "sort", In: "query", Example: "title_asc"},
 			{Name: "page", In: "query", Example: "1"},
@@ -126,10 +135,15 @@ func Routes() []Route {
 		{Method: http.MethodGet, Path: "/api/v1/courses/{slug}", Summary: "Detail kursus terbit + silabus + instruktur", Access: "login", Params: []Param{
 			{Name: "slug", In: "path", Required: true},
 		}},
-		{Method: http.MethodGet, Path: "/api/v1/courses/{slug}/schedules", Summary: "Jadwal satu kursus terbit", Access: "login", Params: []Param{
+		{Method: http.MethodGet, Path: "/api/v1/courses/{slug}/schedules", Summary: "Jadwal satu kursus terbit (link hanya untuk yang berhak)", Access: "login", Params: []Param{
 			{Name: "slug", In: "path", Required: true},
+			{Name: "page", In: "query", Example: "1"},
+			{Name: "page_size", In: "query", Example: "20"},
 		}},
-		{Method: http.MethodGet, Path: "/api/v1/me/enrollments", Summary: "Enrollment dan progres milik pengguna login", Access: "login"},
+		{Method: http.MethodGet, Path: "/api/v1/me/enrollments", Summary: "Enrollment dan progres milik pengguna login", Access: "login", Params: []Param{
+			{Name: "page", In: "query", Example: "1"},
+			{Name: "page_size", In: "query", Example: "20"},
+		}},
 		{Method: http.MethodGet, Path: "/api/v1/certificates/verify/{token}", Summary: "Verifikasi sertifikat berdasarkan token", Access: "login", Params: []Param{
 			{Name: "token", In: "path", Required: true},
 		}},
@@ -149,6 +163,9 @@ func Routes() []Route {
 		}},
 		{Method: http.MethodGet, Path: "/api/v1/admin/reports/overview", Summary: "Ringkasan KPI platform (admin)", Access: "admin"},
 		{Method: http.MethodGet, Path: "/api/docs", Summary: "Dokumentasi API internal (halaman ini)", Access: "docs"},
+		{Method: http.MethodGet, Path: "/api/docs/assets/{file}", Summary: "Aset CSS/JS halaman dokumentasi", Access: "docs", Params: []Param{
+			{Name: "file", In: "path", Required: true, Example: "docs.css"},
+		}},
 		{Method: http.MethodGet, Path: "/api/openapi.yaml", Summary: "Spesifikasi OpenAPI 3.0", Access: "docs"},
 	}
 }
@@ -165,10 +182,13 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "API internal bersifat read-only; hanya GET yang didukung.")
 		})
 
+		// Health is public and minimal (status/database/version only) so
+		// load balancers see 503 when the DB is down instead of 401.
+		api.With(h.rateLimit).Get("/v1/health", h.health)
+
 		api.Group(func(v1 chi.Router) {
 			v1.Use(h.requireAuth)
 			v1.Use(h.rateLimit)
-			v1.Get("/v1/health", h.health)
 			v1.Get("/v1/courses", h.listCourses)
 			v1.Get("/v1/courses/{slug}", h.courseDetail)
 			v1.Get("/v1/courses/{slug}/schedules", h.courseSchedules)
@@ -187,6 +207,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 			docs.Use(h.docsGuard)
 			docs.Use(h.requireAuth)
 			docs.Use(h.requireAdmin)
+			docs.Use(h.rateLimit)
 			docs.Get("/docs", h.docsPage)
 			docs.Get("/docs/assets/{file}", h.docsAsset)
 			docs.Get("/openapi.yaml", h.openAPISpec)
@@ -247,11 +268,12 @@ func (h *Handler) rateLimit(next http.Handler) http.Handler {
 		if p != nil {
 			key = strconv.FormatInt(p.UserID, 10) + "|" + key
 		}
-		if !h.limiter.Allow(key) {
+		if !h.limiter.TryAcquire(key) {
+			retry := int(h.limiter.RetryAfter(key).Seconds()) + 1
+			w.Header().Set("Retry-After", strconv.Itoa(retry))
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "Terlalu banyak permintaan API; coba lagi sebentar lagi.")
 			return
 		}
-		h.limiter.RecordFailure(key)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -297,13 +319,25 @@ func (h *Handler) listCourses(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_filter", "Parameter sort tidak dikenal.")
 		return
 	}
+	if audience == "internal" && p.ViewerCategory() != "internal" && !p.IsInstructor() {
+		writeError(w, http.StatusForbidden, "audience_forbidden", "Filter audience=internal hanya untuk pengguna internal, admin, atau instruktur yang ditugaskan.")
+		return
+	}
 	search := strings.TrimSpace(q.Get("q"))
+	// topic is the exact course code (legacy name); code is the clear alias.
 	topic := strings.TrimSpace(q.Get("topic"))
+	if code := strings.TrimSpace(q.Get("code")); code != "" {
+		if topic != "" && !strings.EqualFold(topic, code) {
+			writeError(w, http.StatusBadRequest, "invalid_filter", "Parameter topic dan code bertentangan; gunakan salah satu (keduanya berarti kode kursus persis).")
+			return
+		}
+		topic = code
+	}
 	if len(search) > 100 || len(topic) > 100 {
 		writeError(w, http.StatusBadRequest, "invalid_filter", "Parameter q/topic maksimal 100 karakter.")
 		return
 	}
-	res, err := h.deps.Courses.ListCatalogCards(r.Context(), p.ViewerCategory(), course.CatalogFilter{
+	res, err := h.deps.Courses.ListCatalogCards(r.Context(), p, course.CatalogFilter{
 		Search: search, Topic: topic, Audience: audience, Sort: sortBy, Page: page, PageSize: pageSize,
 	})
 	if err != nil {
@@ -327,8 +361,8 @@ func (h *Handler) courseDetail(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_slug", "Slug kursus tidak valid.")
 		return
 	}
-	c, err := h.deps.Courses.GetPublishedBySlug(r.Context(), slug, p.ViewerCategory())
-	if errors.Is(err, course.ErrNotFound) {
+	c, err := h.deps.Courses.GetPublishedBySlug(r.Context(), slug, p)
+	if errors.Is(err, course.ErrNotFound) || errors.Is(err, course.ErrForbidden) {
 		writeError(w, http.StatusNotFound, "course_not_found", "Kursus tidak ditemukan atau tidak tersedia untuk akun Anda.")
 		return
 	}
@@ -358,8 +392,8 @@ func (h *Handler) courseSchedules(w http.ResponseWriter, r *http.Request) {
 	}
 	// Audience gate first: schedules of an internal-only course must not
 	// leak to external learners.
-	c, err := h.deps.Courses.GetPublishedBySlug(r.Context(), slug, p.ViewerCategory())
-	if errors.Is(err, course.ErrNotFound) {
+	c, err := h.deps.Courses.GetPublishedBySlug(r.Context(), slug, p)
+	if errors.Is(err, course.ErrNotFound) || errors.Is(err, course.ErrForbidden) {
 		writeError(w, http.StatusNotFound, "course_not_found", "Kursus tidak ditemukan atau tidak tersedia untuk akun Anda.")
 		return
 	}
@@ -367,30 +401,56 @@ func (h *Handler) courseSchedules(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "get course", err)
 		return
 	}
-	items, err := h.deps.Schedules.ListByCourse(r.Context(), c.ID)
+	page, pageSize, err := parsePagination(r.URL.Query().Get("page"), r.URL.Query().Get("page_size"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_pagination", err.Error())
+		return
+	}
+	items, err := h.deps.Schedules.ListForViewer(r.Context(), c.ID, p)
 	if err != nil {
 		h.internalError(w, r, "list course schedules", err)
 		return
 	}
-	dtos := make([]scheduleDTO, 0, len(items))
-	for _, s := range items {
+	total := len(items)
+	start, end := pageBounds(page, pageSize, total)
+	dtos := make([]scheduleDTO, 0, end-start)
+	for _, s := range items[start:end] {
 		dtos = append(dtos, toScheduleDTO(s))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": dtos})
+	writeJSON(w, http.StatusOK, map[string]any{"data": dtos, "meta": pageMeta(page, pageSize, total)})
 }
 
 func (h *Handler) myEnrollments(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
+	page, pageSize, err := parsePagination(r.URL.Query().Get("page"), r.URL.Query().Get("page_size"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_pagination", err.Error())
+		return
+	}
 	items, err := h.deps.Progress.ListLearnerProgress(r.Context(), p.UserID)
 	if err != nil {
 		h.internalError(w, r, "list my enrollments", err)
 		return
 	}
-	dtos := make([]myEnrollmentDTO, 0, len(items))
-	for _, item := range items {
+	total := len(items)
+	start, end := pageBounds(page, pageSize, total)
+	dtos := make([]myEnrollmentDTO, 0, end-start)
+	for _, item := range items[start:end] {
 		dtos = append(dtos, toMyEnrollmentDTO(item))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": dtos})
+	writeJSON(w, http.StatusOK, map[string]any{"data": dtos, "meta": pageMeta(page, pageSize, total)})
+}
+
+func pageBounds(page, pageSize, total int) (int, int) {
+	start := (page - 1) * pageSize
+	if start > total {
+		start = total
+	}
+	end := start + pageSize
+	if end > total {
+		end = total
+	}
+	return start, end
 }
 
 func (h *Handler) verifyCertificate(w http.ResponseWriter, r *http.Request) {
@@ -439,30 +499,14 @@ func (h *Handler) adminSchedules(w http.ResponseWriter, r *http.Request) {
 		}
 		upcoming = parsed
 	}
-	items, err := h.deps.Schedules.ListAll(r.Context(), courseID, status)
+	items, total, err := h.deps.Schedules.ListAdminPaged(r.Context(), courseID, status, upcoming, page, pageSize)
 	if err != nil {
 		h.internalError(w, r, "list schedules", err)
 		return
 	}
-	now := time.Now()
-	filtered := make([]schedule.Schedule, 0, len(items))
+	h.auditAdminRead(r, "api.admin_schedules_read", map[string]any{"course_id": courseID, "status": status, "total": total})
+	dtos := make([]scheduleDTO, 0, len(items))
 	for _, s := range items {
-		if upcoming && s.EndsAt.Before(now) {
-			continue
-		}
-		filtered = append(filtered, s)
-	}
-	total := len(filtered)
-	start := (page - 1) * pageSize
-	if start > total {
-		start = total
-	}
-	end := start + pageSize
-	if end > total {
-		end = total
-	}
-	dtos := make([]scheduleDTO, 0, end-start)
-	for _, s := range filtered[start:end] {
 		dtos = append(dtos, toScheduleDTO(s))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -500,6 +544,7 @@ func (h *Handler) adminEnrollments(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "list enrollments", err)
 		return
 	}
+	h.auditAdminRead(r, "api.admin_enrollments_read", map[string]any{"course_id": courseID, "status": status, "total": total})
 	dtos := make([]adminEnrollmentDTO, 0, len(rows))
 	for _, row := range rows {
 		dtos = append(dtos, toAdminEnrollmentDTO(row))
@@ -516,11 +561,25 @@ func (h *Handler) reportOverview(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "report overview", err)
 		return
 	}
+	h.auditAdminRead(r, "api.admin_overview_read", nil)
 	writeJSON(w, http.StatusOK, map[string]any{"data": toOverviewDTO(metrics)})
 }
 
+func (h *Handler) auditAdminRead(r *http.Request, action string, metadata map[string]any) {
+	if h.deps.Auditor == nil {
+		return
+	}
+	p := web.PrincipalFromContext(r.Context())
+	if p == nil {
+		return
+	}
+	if err := h.deps.Auditor.AuditEvent(r.Context(), p.UserID, action, "api", metadata, web.ClientIP(r)); err != nil {
+		slog.Warn("audit api admin read failed", "action", action, "error", err)
+	}
+}
+
 func (h *Handler) internalError(w http.ResponseWriter, r *http.Request, op string, err error) {
-	slog.Error("api request failed", "op", op, "path", r.URL.Path, "error", err)
+	slog.Error("api request failed", "op", op, "path", web.RedactSensitivePath(r.URL.Path), "error", err)
 	writeError(w, http.StatusInternalServerError, "internal_error", "Terjadi kesalahan sistem; coba lagi nanti.")
 }
 

@@ -9,7 +9,7 @@ import (
 func validCourseInput() SaveInput {
 	return SaveInput{
 		Code: "MEAL-101", Slug: "meal-101", Title: "MEAL Dasar",
-		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll",
+		Status: "draft", Audience: "all", EnrollmentMode: "self_enroll", RequireMandatoryLessons: true,
 	}
 }
 

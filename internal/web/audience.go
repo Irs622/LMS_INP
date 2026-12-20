@@ -17,6 +17,16 @@ func (p *Principal) CanAccessAudience(audience string) bool {
 	return p != nil && (p.Category == "internal" || p.IsAdmin())
 }
 
+// CanAccessAudienceAs is CanAccessAudience plus the assigned-instructor
+// exception used by AudienceAccessSQL: an instructor assigned to an
+// internal-only course may access that course regardless of category.
+func (p *Principal) CanAccessAudienceAs(audience string, assignedInstructor bool) bool {
+	if assignedInstructor {
+		return p != nil && p.Status == "active"
+	}
+	return p.CanAccessAudience(audience)
+}
+
 // ViewerCategory returns the catalog visibility category for the principal:
 // administrators see internal courses regardless of their own category, so
 // catalog and course detail stay consistent for external admins.

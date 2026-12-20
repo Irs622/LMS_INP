@@ -5,7 +5,8 @@ info:
   description: |
     API JSON read-only untuk kebutuhan internal INPARTNER LMS.
     Autentikasi memakai session cookie login yang sama dengan web
-    (tidak ada API key publik). Endpoint admin hanya untuk
+    (tidak ada API key publik), kecuali /api/v1/health yang publik dan
+    hanya memuat status/database/version. Endpoint admin hanya untuk
     super_admin dan learning_admin. Audience kursus internal_only
     ditegakkan sama seperti web. Dokumentasi ini hanya tersedia
     untuk admin dan nonaktif di production kecuali
@@ -17,8 +18,9 @@ security:
 paths:
   /api/v1/health:
     get:
-      summary: Status API dan database
+      summary: Status API dan database (publik, tanpa data sensitif)
       operationId: getHealth
+      security: []
       responses:
         '200':
           description: API dan database sehat
@@ -26,13 +28,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
-        '401': { $ref: '#/components/responses/Unauthorized' }
         '503':
           description: Database tidak terjangkau
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/courses:
     get:
       summary: Katalog kursus terbit (audience ditegakkan)
@@ -41,13 +45,19 @@ paths:
         - name: q
           in: query
           schema: { type: string, maxLength: 100 }
-          description: Pencarian judul/kode kursus
+          description: Pencarian judul/kode kursus/instruktur
         - name: topic
           in: query
           schema: { type: string, maxLength: 100 }
+          description: Kode kursus persis (nama lama; gunakan code). Bukan topik bebas.
+        - name: code
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Kode kursus persis, alias jelas untuk topic. Keduanya bertentangan = 400.
         - name: audience
           in: query
           schema: { type: string, enum: [public, internal] }
+          description: internal hanya untuk pengguna internal/admin/instruktur ditugaskan; eksternal lain menerima 403
         - name: sort
           in: query
           schema: { type: string, enum: [newest, lessons_desc, seats_desc, title_asc] }
@@ -62,6 +72,10 @@ paths:
                 $ref: '#/components/schemas/CourseListResponse'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/courses/{slug}:
     get:
       summary: Detail kursus terbit + silabus + instruktur
@@ -84,47 +98,54 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/courses/{slug}/schedules:
     get:
-      summary: Jadwal satu kursus terbit
+      summary: Jadwal satu kursus terbit (location_or_link hanya untuk peserta aktif jadwal relevan, admin, instruktur berhak)
       operationId: listCourseSchedules
       parameters:
         - name: slug
           in: path
           required: true
           schema: { type: string }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize' 
       responses:
         '200':
           description: Daftar jadwal kursus
           content:
             application/json:
               schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/Schedule' }
+                $ref: '#/components/schemas/ScheduleListResponse' 
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/me/enrollments:
     get:
       summary: Enrollment dan progres milik pengguna login
       operationId: listMyEnrollments
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
       responses:
         '200':
           description: Enrollment milik pengguna login
           content:
             application/json:
               schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/MyEnrollment' }
+                $ref: '#/components/schemas/MyEnrollmentListResponse' 
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/certificates/verify/{token}:
     get:
       summary: Verifikasi sertifikat berdasarkan token
@@ -147,6 +168,10 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/admin/schedules:
     get:
       summary: Semua jadwal pelatihan (admin)
@@ -174,6 +199,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/admin/enrollments:
     get:
       summary: Semua enrollment peserta (admin)
@@ -201,6 +229,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/v1/admin/reports/overview:
     get:
       summary: Ringkasan KPI platform (admin)
@@ -217,6 +248,9 @@ paths:
                   data: { $ref: '#/components/schemas/ReportOverview' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/docs:
     get:
       summary: Dokumentasi API internal (halaman HTML, admin)
@@ -230,6 +264,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/docs/assets/{file}:
+    get:
+      summary: Aset CSS/JS halaman dokumentasi (admin)
+      operationId: getApiDocsAsset
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, enum: [docs.css, docs.js] }
+      responses:
+        '200':
+          description: Aset dokumentasi
+          content:
+            text/css:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /api/openapi.yaml:
     get:
       summary: Spesifikasi OpenAPI 3.0 (admin)
@@ -243,6 +301,10 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -271,12 +333,31 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Role tidak berhak
+      description: Role tidak berhak, wajib ganti password, atau audience internal untuk eksternal
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     NotFound:
       description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Rate limit terlampaui (300 permintaan/menit per pengguna+IP; health per IP)
+      headers:
+        Retry-After:
+          description: Detik sebelum mencoba lagi
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MethodNotAllowed:
+      description: API read-only; hanya GET yang didukung
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: Kesalahan sistem
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -387,7 +468,7 @@ components:
         course_title: { type: string }
         title: { type: string }
         delivery_mode: { type: string }
-        location_or_link: { type: string }
+        location_or_link: { type: string, description: 'Hanya hadir untuk peserta aktif pada jadwal relevan, admin, atau instruktur berhak; kosong/dihilangkan untuk yang lain' }
         instructor_name: { type: string }
         starts_at: { type: string, format: date-time }
         ends_at: { type: string, format: date-time }
@@ -427,6 +508,14 @@ components:
         enrolled_at: { type: string, format: date-time }
         completed_at: { type: string, format: date-time }
         progress: { $ref: '#/components/schemas/Progress' }
+    MyEnrollmentListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/MyEnrollment' }
+        meta: { $ref: '#/components/schemas/PageMeta' }
     AdminEnrollment:
       type: object
       required: [enrollment_id, user_id, user_full_name, user_category, course_id, course_code, course_slug, course_title, status, enrolled_at]

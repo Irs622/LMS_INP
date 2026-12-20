@@ -125,9 +125,13 @@ type scheduleDTO struct {
 }
 
 func toScheduleDTO(s schedule.Schedule) scheduleDTO {
+	location := ""
+	if s.LocationVisible {
+		location = s.LocationOrLink
+	}
 	return scheduleDTO{
 		ID: s.ID, CourseID: s.CourseID, CourseCode: s.CourseCode, CourseTitle: s.CourseTitle,
-		Title: s.Title, DeliveryMode: s.DeliveryMode, LocationOrLink: s.LocationOrLink,
+		Title: s.Title, DeliveryMode: s.DeliveryMode, LocationOrLink: location,
 		InstructorName: s.InstructorName,
 		StartsAt:       s.StartsAt.Format(time.RFC3339), EndsAt: s.EndsAt.Format(time.RFC3339),
 		Capacity: s.Capacity, EnrolledCount: s.EnrolledCount, Status: s.Status,

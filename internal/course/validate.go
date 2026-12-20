@@ -47,6 +47,9 @@ func normalizeAndValidate(in SaveInput) (SaveInput, *float64, error) {
 	if out.Audience != "all" && out.Audience != "internal_only" {
 		return out, nil, fmt.Errorf("%w: visibilitas kursus tidak valid", ErrValidation)
 	}
+	if !out.RequireMandatoryLessons && !out.RequireAssessments && !out.RequireAttendance {
+		return out, nil, fmt.Errorf("%w: minimal satu syarat kelulusan harus aktif (pelajaran wajib, asesmen, atau kehadiran); kursus tanpa syarat tidak dapat menerbitkan sertifikat", ErrValidation)
+	}
 	if out.EnrollmentMode != "admin_only" && out.EnrollmentMode != "self_enroll" {
 		return out, nil, fmt.Errorf("%w: mode enrollment tidak valid", ErrValidation)
 	}

@@ -23,7 +23,10 @@ var (
 // CertificateIssuer allows Phase 6 certificate issuance to hook into course completion without creating an import cycle.
 type CertificateIssuer interface {
 	IssueOnCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64) (int64, bool, error)
-	ProcessPendingPDFs(ctx context.Context) int
+	// ProcessPDFForEnrollment renders only that enrollment's certificate
+	// PDF; the global backlog belongs to the background worker, never to a
+	// learner request.
+	ProcessPDFForEnrollment(ctx context.Context, enrollmentID int64) int
 }
 
 // PolicyInput holds the evaluated metrics and course policy flags for completion checking.
@@ -81,12 +84,17 @@ func EvaluatePolicy(in PolicyInput) PolicyOutcome {
 
 	attendanceMet := !in.RequireAttendance || in.AttendancePresent
 
+	// A policy with every requirement disabled is not vacuously satisfied:
+	// completion (and any certificate) needs at least one real requirement.
+	// Course validation rejects saving such a policy; this guards legacy rows.
+	anyRequirement := in.RequireMandatoryLessons || in.RequireAssessments || in.RequireAttendance
+
 	return PolicyOutcome{
 		LessonPercent:  percent,
 		LessonsMet:     lessonsMet,
 		AssessmentsMet: assessmentsMet,
 		AttendanceMet:  attendanceMet,
-		Eligible:       lessonsMet && assessmentsMet && attendanceMet,
+		Eligible:       anyRequirement && lessonsMet && assessmentsMet && attendanceMet,
 	}
 }
 
@@ -236,15 +244,84 @@ func (s *Service) MarkLessonCompleted(ctx context.Context, userID, courseID, les
 	if err != nil {
 		return enrollment.CourseProgressSnapshot{}, false, err
 	}
-	s.AfterCompletionCommit(ctx)
+	if justCompleted {
+		s.AfterCompletionCommit(ctx, enrollmentID)
+	}
 	return snap, justCompleted, nil
 }
 
-// AfterCompletionCommit triggers out-of-transaction post-completion work such as certificate PDF rendering.
-func (s *Service) AfterCompletionCommit(ctx context.Context) {
-	if s.certIssuer != nil {
-		s.certIssuer.ProcessPendingPDFs(ctx)
+// AfterCompletionCommit renders certificate PDFs for exactly the given
+// enrollments (the ones this request completed). With no IDs it does
+// nothing: the global pending backlog is the background worker's job, so a
+// learner request never renders other learners' certificates.
+func (s *Service) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64) {
+	if s.certIssuer == nil {
+		return
 	}
+	for _, id := range enrollmentIDs {
+		if id > 0 {
+			s.certIssuer.ProcessPDFForEnrollment(ctx, id)
+		}
+	}
+}
+
+// RecomputeCourseTx re-evaluates completion for every active/completed
+// enrollment of a course after its policy or content changed, inside the
+// caller's transaction. It only ever completes newly eligible enrollments
+// (issuing certificates); a completed enrollment that no longer meets the
+// policy is flagged in the audit log for admin review, never silently
+// downgraded and its certificate is never revoked here. Returns the
+// enrollment IDs that newly completed (for scoped PDF rendering after
+// commit) and how many completed enrollments drifted out of eligibility.
+func (s *Service) RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) (newlyCompleted []int64, drifted int, err error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id, status FROM enrollments
+		WHERE course_id = $1 AND status IN ('active', 'completed')
+		ORDER BY id ASC
+	`, courseID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list enrollments for completion recompute: %w", err)
+	}
+	type target struct {
+		id     int64
+		status string
+	}
+	var targets []target
+	for rows.Next() {
+		var t target
+		if err := rows.Scan(&t.id, &t.status); err != nil {
+			rows.Close()
+			return nil, 0, fmt.Errorf("scan enrollment for recompute: %w", err)
+		}
+		targets = append(targets, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	for _, t := range targets {
+		snap, justCompleted, err := s.evaluateCompletionTx(ctx, tx, t.id, ip)
+		if err != nil {
+			return nil, 0, err
+		}
+		if justCompleted {
+			newlyCompleted = append(newlyCompleted, t.id)
+		}
+		if t.status == "completed" && !snap.Eligible {
+			drifted++
+			enrollmentID := t.id
+			if err := audit.Write(ctx, tx, audit.Entry{
+				Action:     "enrollment.completion_policy_drift",
+				EntityType: "enrollment",
+				EntityID:   &enrollmentID,
+				Metadata:   map[string]any{"course_id": courseID},
+				IPAddress:  ip,
+			}); err != nil {
+				return nil, 0, err
+			}
+		}
+	}
+	return newlyCompleted, drifted, nil
 }
 
 // EvaluateCompletionTx evaluates completion policies for enrollmentID inside an existing transaction.
@@ -282,7 +359,7 @@ func (s *Service) evaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmen
 	}
 
 	justCompleted := false
-	eligible := snap.LessonsMet && snap.AssessmentsMet && snap.AttendanceMet
+	eligible := snap.Eligible
 	if eligible {
 		if status == "active" {
 			if _, err := tx.Exec(ctx, `
@@ -604,6 +681,7 @@ func applyPolicyOutcome(snap *enrollment.CourseProgressSnapshot) {
 		AttendancePresent:         snap.AttendancePresent,
 	})
 	snap.LessonPercent = outcome.LessonPercent
+	snap.Eligible = outcome.Eligible
 	snap.LessonsMet = outcome.LessonsMet
 	snap.AssessmentsMet = outcome.AssessmentsMet
 	snap.AttendanceMet = outcome.AttendanceMet
