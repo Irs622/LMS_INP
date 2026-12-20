@@ -12,6 +12,9 @@ coverage.out
 # Node dependencies (compiled CSS and vendored htmx.min.js under web/static/ are kept tracked)
 node_modules/
 
+# Local Audit Reports
+/anti-slop/
+
 # OS / Editor
 .DS_Store
 *.swp
