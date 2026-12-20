@@ -262,7 +262,7 @@ func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSupe
 			Action:      "user.internal_created",
 			EntityType:  "user",
 			EntityID:    &newUserID,
-			Metadata:    map[string]any{"email": email, "roles": in.Roles},
+			Metadata:    map[string]any{"roles": in.Roles},
 			IPAddress:   ip,
 		})
 	})
@@ -326,7 +326,7 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 			Action:      "user.updated",
 			EntityType:  "user",
 			EntityID:    &targetID,
-			Metadata:    map[string]any{"full_name": fullName, "roles": in.Roles},
+			Metadata:    map[string]any{"roles": in.Roles},
 			IPAddress:   ip,
 		})
 	})

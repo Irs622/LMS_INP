@@ -101,7 +101,7 @@ func seedAccount(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, a
 			Action:      "seed." + acc.Role + "_created",
 			EntityType:  "user",
 			EntityID:    &createdUserID,
-			Metadata:    map[string]any{"email": acc.Email, "role": acc.Role, "category": acc.Category},
+			Metadata:    map[string]any{"role": acc.Role, "category": acc.Category},
 		}); err != nil {
 			return err
 		}

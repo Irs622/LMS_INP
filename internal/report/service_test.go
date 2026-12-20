@@ -166,3 +166,18 @@ func TestCSVReportWriterHeaderOnceAcrossChunks(t *testing.T) {
 		t.Fatalf("CSV has %d line breaks, want 3 (header + 3 rows):\n%s", n, out)
 	}
 }
+
+func TestRedactAuditMetadataAndMaskIP(t *testing.T) {
+	out := redactAuditMetadata(`{"email":"a@b.c","full_name":"X","review_notes":"n","reason":"r","filename":"f.pdf","user_id":7}`)
+	for _, banned := range []string{"a@b.c", "full_name", "review_notes", "reason", "filename"} {
+		if strings.Contains(out, banned) {
+			t.Fatalf("redacted metadata still contains %q: %s", banned, out)
+		}
+	}
+	if !strings.Contains(out, `"user_id":7`) {
+		t.Fatalf("non-PII key lost: %s", out)
+	}
+	if got := maskIPAddress("203.0.113.9"); got != "203.0.113.x" {
+		t.Fatalf("maskIPAddress = %q", got)
+	}
+}

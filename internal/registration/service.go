@@ -195,7 +195,7 @@ func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip str
 			Action:      "registration.submitted",
 			EntityType:  "registration_request",
 			EntityID:    &requestID,
-			Metadata:    map[string]any{"user_id": userID, "email": email, "is_reapplication": isReapplication},
+			Metadata:    map[string]any{"user_id": userID, "is_reapplication": isReapplication},
 			IPAddress:   ip,
 		})
 	})
@@ -374,7 +374,7 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 			Action:      "registration.approved",
 			EntityType:  "registration_request",
 			EntityID:    &requestID,
-			Metadata:    map[string]any{"user_id": userID, "review_notes": cleanNotes, "is_reapplication": isReapplication},
+			Metadata:    map[string]any{"user_id": userID, "is_reapplication": isReapplication},
 			IPAddress:   ip,
 		})
 	})
@@ -420,7 +420,7 @@ func (s *Service) Reject(ctx context.Context, requestID, reviewerID int64, notes
 			Action:      "registration.rejected",
 			EntityType:  "registration_request",
 			EntityID:    &requestID,
-			Metadata:    map[string]any{"user_id": userID, "review_notes": cleanNotes},
+			Metadata:    map[string]any{"user_id": userID},
 			IPAddress:   ip,
 		})
 	})

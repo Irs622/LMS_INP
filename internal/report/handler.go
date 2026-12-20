@@ -206,7 +206,11 @@ func (h *Handler) auditLogs(w http.ResponseWriter, r *http.Request) {
 	}
 	const pageSize = 30
 
-	items, total, err := h.svc.ListAuditLogs(r.Context(), action, entity, search, page, pageSize)
+	viewerIsSuperAdmin := false
+	if principal := web.PrincipalFromContext(r.Context()); principal != nil {
+		viewerIsSuperAdmin = principal.HasRole(web.RoleSuperAdmin)
+	}
+	items, total, err := h.svc.ListAuditLogs(r.Context(), viewerIsSuperAdmin, action, entity, search, page, pageSize)
 	if err != nil {
 		slog.Error("list audit logs failed", "error", err)
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat catatan audit.", "/dashboard"))

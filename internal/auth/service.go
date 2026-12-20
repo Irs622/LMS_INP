@@ -80,7 +80,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 		_ = audit.Write(ctx, s.pool, audit.Entry{
 			Action:     "auth.login_failed",
 			EntityType: "user",
-			Metadata:   map[string]any{"email": normEmail, "reason": "unknown_email"},
+			Metadata:   map[string]any{"email_sha256": hashToken(normEmail), "reason": "unknown_email"},
 			IPAddress:  ip,
 		})
 		return "", nil, ErrInvalidCredentials
@@ -154,21 +154,18 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 	if err != nil {
 		return "", nil, err
 	}
-	csrfToken, err := generateCSRFToken()
-	if err != nil {
-		return "", nil, err
-	}
+	csrfToken := deriveCSRFToken(rawToken)
 
 	expiresAt := time.Now().Add(s.sessionTTL)
 	var sessionID int64
 
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		const insertSessionQ = `
-			INSERT INTO sessions (user_id, token_hash, csrf_token, ip_address, user_agent, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+			VALUES ($1, $2, $3, $4, $5)
 			RETURNING id
 		`
-		if err := tx.QueryRow(ctx, insertSessionQ, userID, tokenHash, csrfToken, ip, truncateString(userAgent, 512), expiresAt).Scan(&sessionID); err != nil {
+		if err := tx.QueryRow(ctx, insertSessionQ, userID, tokenHash, ip, truncateString(userAgent, 512), expiresAt).Scan(&sessionID); err != nil {
 			return fmt.Errorf("create session: %w", err)
 		}
 
@@ -206,7 +203,7 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 	tokenHash := hashToken(rawToken)
 	var p web.Principal
 	const q = `
-		SELECT s.id, s.csrf_token, u.id, u.email, u.full_name, u.category, u.status, u.must_change_password
+		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status, u.must_change_password
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
@@ -216,7 +213,6 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 	`
 	err := s.pool.QueryRow(ctx, q, tokenHash).Scan(
 		&p.SessionID,
-		&p.CSRFToken,
 		&p.UserID,
 		&p.Email,
 		&p.FullName,
@@ -231,6 +227,7 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 		return nil, fmt.Errorf("resolve session: %w", err)
 	}
 
+	p.CSRFToken = deriveCSRFToken(rawToken)
 	roles, err := loadUserRoles(ctx, s.pool, p.UserID)
 	if err != nil {
 		return nil, err
@@ -359,12 +356,13 @@ func generateSessionToken() (rawToken, tokenHash string, err error) {
 	return rawToken, hashToken(rawToken), nil
 }
 
-func generateCSRFToken() (string, error) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return "", fmt.Errorf("generate csrf token: %w", err)
-	}
-	return hex.EncodeToString(buf), nil
+// deriveCSRFToken derives the per-session CSRF synchronizer token from the
+// raw session token, which only the browser cookie and this process ever
+// see. Nothing CSRF-related is stored in the database, so a database leak
+// yields neither a usable session (token_hash) nor a CSRF token.
+func deriveCSRFToken(rawSessionToken string) string {
+	sum := sha256.Sum256([]byte("inpartner-csrf-v1:" + rawSessionToken))
+	return hex.EncodeToString(sum[:])
 }
 
 func hashToken(raw string) string {
