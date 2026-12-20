@@ -134,15 +134,18 @@ func parseCatalogRequest(q interface{ Get(string) string }, viewerCategory strin
 	if page > maxCatalogPage {
 		page = maxCatalogPage
 	}
+	cardsOnly := q.Get("partial") == "cards"
 	filter := CatalogFilter{
-		Search:   strings.TrimSpace(q.Get("q")),
-		Topic:    strings.TrimSpace(q.Get("topic")),
-		Audience: audience,
-		Sort:     sortBy,
-		Page:     page,
-		PageSize: catalogPageSize,
+		Search:    strings.TrimSpace(q.Get("q")),
+		Topic:     strings.TrimSpace(q.Get("topic")),
+		Audience:  audience,
+		Sort:      sortBy,
+		Page:      page,
+		PageSize:  catalogPageSize,
+		Cursor:    strings.TrimSpace(q.Get("after")),
+		CardsOnly: cardsOnly,
 	}
-	return filter, q.Get("partial") == "cards"
+	return filter, cardsOnly
 }
 
 func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
@@ -163,6 +166,20 @@ func (h *Handler) catalog(w http.ResponseWriter, r *http.Request) {
 		slog.Error("list catalog courses failed", "error", err)
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat katalog kursus.", "/"))
 		return
+	}
+
+	if cardsOnly {
+		// Display-only totals carried by the sentinel URL so the
+		// end-of-list summary stays truthful without re-running the
+		// aggregate counts query on every scroll step. Clamped;
+		// tampering can only change that one summary line.
+		if total, err := strconv.Atoi(r.URL.Query().Get("total")); err == nil && total >= 0 && total <= 1000000 {
+			res.TotalFiltered = total
+		}
+		if seats, err := strconv.Atoi(r.URL.Query().Get("seats")); err == nil && seats >= 0 && seats <= 1000000 {
+			res.TotalSeats = seats
+		}
+		res.HasAnySeatCap = r.URL.Query().Get("cap") == "1"
 	}
 
 	vm := CatalogVM{

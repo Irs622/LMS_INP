@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"inpartner-lms/internal/web"
 )
@@ -71,9 +72,11 @@ func catalogURLPartial(q, topic, audience, sortBy string, page int, cardsOnly bo
 }
 
 // HasNextPage reports whether another catalog page exists for the
-// infinite-scroll sentinel to load.
+// infinite-scroll sentinel to load. HasMore is proven server-side by
+// fetching one row past the page; the page-count check keeps plain
+// pagination VMs (and tests) working.
 func (v CatalogVM) HasNextPage() bool {
-	return v.Page < v.TotalPages()
+	return v.Result.HasMore || (v.Result.TotalFiltered > 0 && v.Page < v.TotalPages())
 }
 
 // NextPageURL is the plain (no-JS) link to the next catalog page.
@@ -82,8 +85,29 @@ func (v CatalogVM) NextPageURL() string {
 }
 
 // NextCardsURL is the HTMX infinite-scroll request for the next page.
+// It carries the keyset cursor (anti duplicate/skip under concurrent
+// updates) plus display-only totals for the end-of-list summary.
 func (v CatalogVM) NextCardsURL() string {
-	return catalogURLPartial(v.Filter.Search, v.Filter.Topic, v.Filter.Audience, v.Filter.Sort, v.Page+1, true)
+	base := catalogURLPartial(v.Filter.Search, v.Filter.Topic, v.Filter.Audience, v.Filter.Sort, v.Page+1, true)
+	vals := url.Values{}
+	if v.Result.NextCursor != "" {
+		vals.Set("after", v.Result.NextCursor)
+	}
+	if v.Result.TotalFiltered > 0 {
+		vals.Set("total", strconv.Itoa(v.Result.TotalFiltered))
+	}
+	if v.Result.HasAnySeatCap {
+		vals.Set("cap", "1")
+		vals.Set("seats", strconv.Itoa(v.Result.TotalSeats))
+	}
+	if encoded := vals.Encode(); encoded != "" {
+		sep := "&"
+		if !strings.Contains(base, "?") {
+			sep = "?"
+		}
+		return base + sep + encoded
+	}
+	return base
 }
 
 type DetailVM struct {
@@ -184,6 +208,7 @@ templ catalogPageBody(vm CatalogVM) {
 					hx-swap="innerHTML"
 					hx-push-url="true"
 					hx-indicator="#catalog-loading"
+					hx-sync="#catalog-results:replace"
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
 					class="mt-6 p-2 bg-white rounded-xl border border-[#7A8FA8] focus-within:border-[#095CC3] flex flex-col sm:flex-row sm:items-center gap-2 transition-colors"
 				>
@@ -197,12 +222,13 @@ templ catalogPageBody(vm CatalogVM) {
 							value={ vm.Filter.Search }
 							placeholder="Judul, topik, atau instruktur"
 							hx-get="/courses"
-							hx-trigger="input changed delay:350ms, search"
+							hx-trigger="input changed delay:500ms, search"
 							hx-target="#catalog-results"
 							hx-swap="innerHTML"
-							hx-push-url="true"
+							hx-replace-url="true"
 							hx-indicator="#catalog-loading"
-							hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
+							hx-sync="#catalog-results:replace"
+					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
 							class="w-full h-12 px-1 bg-transparent text-base text-[#0C2949] placeholder:text-[#506981] rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#095CC3]"
 						/>
 					</div>
@@ -218,7 +244,8 @@ templ catalogPageBody(vm CatalogVM) {
 							hx-swap="innerHTML"
 							hx-push-url="true"
 							hx-indicator="#catalog-loading"
-							hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
+							hx-sync="#catalog-results:replace"
+					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
 							class="w-full min-h-[44px] pl-3 pr-9 py-2 bg-white text-sm font-semibold text-[#0C2949] appearance-none rounded-lg"
 						>
 							<option value="" selected?={ vm.Filter.Topic == "" }>Semua topik</option>
@@ -252,7 +279,8 @@ templ catalogPageBody(vm CatalogVM) {
 				</button>
 			</div>
 
-			<div id="catalog-results" aria-live="polite">
+			<p id="catalog-live-status" class="sr-only" aria-live="polite"></p>
+			<div id="catalog-results">
 				@CatalogResultsPartial(vm)
 			</div>
 }
@@ -298,6 +326,7 @@ templ CatalogResultsPartial(vm CatalogVM) {
 						hx-swap="innerHTML"
 						hx-push-url="true"
 						hx-indicator="#catalog-loading"
+						hx-sync="#catalog-results:replace"
 						hx-include="#catalog-filter-form, #catalog-results input[name='audience']"
 						class="min-h-[44px] pl-2 pr-7 py-2 bg-transparent text-xs font-bold text-[#0C2949] appearance-none rounded-lg"
 					>
@@ -315,16 +344,18 @@ templ CatalogResultsPartial(vm CatalogVM) {
 
 		<div class="min-h-[56px] py-3 flex flex-wrap items-center justify-between gap-3">
 			<div class="flex items-center gap-3">
-				<p class="text-xs text-[#305473] leading-5">{ vm.SummaryLine() }</p>
+				<p data-catalog-summary class="text-xs text-[#305473] leading-5">{ vm.SummaryLine() }</p>
 				<span id="catalog-loading" class="htmx-indicator text-xs text-[#506981]">Memuat...</span>
 			</div>
 			if vm.HasActiveFilter() {
 				<a
 					href="/courses"
+					data-catalog-reset
 					hx-get="/courses"
 					hx-target="#catalog-results"
 					hx-swap="innerHTML"
 					hx-push-url="true"
+					hx-sync="#catalog-results:replace"
 					class="inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-[#095CC3] hover:underline"
 				>
 					Atur ulang filter
@@ -350,7 +381,6 @@ templ CatalogResultsPartial(vm CatalogVM) {
 				}
 			</div>
 		} else {
-			<p id="catalog-live-status" class="sr-only" aria-live="polite"></p>
 			<div id="catalog-grid" class="pt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
 				for _, item := range vm.Result.Items {
 					@catalogCardItem(item)
@@ -421,7 +451,7 @@ templ catalogScrollSentinel(vm CatalogVM) {
 			hx-get={ vm.NextCardsURL() }
 			hx-trigger="revealed"
 			hx-swap="outerHTML"
-			hx-sync="this:drop"
+			hx-sync="#catalog-results:drop"
 			hx-indicator="#catalog-sentinel-loading"
 		>
 			<div id="catalog-sentinel-loading" class="htmx-indicator w-full" aria-hidden="true">
@@ -436,7 +466,7 @@ templ catalogScrollSentinel(vm CatalogVM) {
 					}
 				</div>
 			</div>
-			<p class="inp-js-only mt-6 text-center text-xs text-[#506981]" role="status">Memuat kursus berikutnya saat Anda menggulir ke bawah.</p>
+			<p class="inp-js-only mt-6 text-center text-xs text-[#506981]">Memuat kursus berikutnya saat Anda menggulir ke bawah.</p>
 			<div class="mt-4 flex justify-center">
 				<button
 					type="button"
@@ -444,7 +474,7 @@ templ catalogScrollSentinel(vm CatalogVM) {
 					hx-trigger="click"
 					hx-target="#catalog-sentinel"
 					hx-swap="outerHTML"
-					hx-sync="#catalog-sentinel:drop"
+					hx-sync="#catalog-results:drop"
 					hx-indicator="#catalog-sentinel-loading"
 					class="inp-js-only inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-white border border-[#7A8FA8] text-xs font-bold text-[#0C2949] hover:border-[#095CC3] hover:text-[#095CC3] transition-colors"
 				>
@@ -458,8 +488,8 @@ templ catalogScrollSentinel(vm CatalogVM) {
 				</a>
 			</div>
 		</div>
-	} else if vm.TotalPages() > 1 {
-		<div class="col-span-full mt-2 pt-6 border-t border-[#D8E7F4] text-center" role="status">
+	} else if vm.TotalPages() > 1 || vm.Page > 1 {
+		<div class="col-span-full mt-2 pt-6 border-t border-[#D8E7F4] text-center">
 			<p class="text-sm font-semibold text-[#0C2949]">Semua kursus sudah ditampilkan.</p>
 			<p class="mt-1 text-xs text-[#506981]">{ vm.SummaryLine() } &middot; gunakan filter di atas untuk mempersempit pilihan.</p>
 		</div>
@@ -480,6 +510,7 @@ templ catalogTabLink(href, label string, count int, active bool) {
 		hx-target="#catalog-results"
 		hx-swap="innerHTML"
 		hx-push-url="true"
+		hx-sync="#catalog-results:replace"
 		hx-indicator="#catalog-loading"
 		{ catalogTabAttrs(active)... }
 		class={

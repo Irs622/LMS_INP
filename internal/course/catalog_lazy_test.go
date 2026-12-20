@@ -87,11 +87,16 @@ func TestCatalogInfiniteScrollSentinel(t *testing.T) {
 		"inp-no-js-only", // pagination nav + plain link stay for no-JS
 		`loading="lazy"`,
 		"inp-lazy-img",
-		"catalog-live-status",
+		"data-catalog-summary",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("results partial missing %q", want)
 		}
+	}
+	// The live region is persistent page chrome, not part of the
+	// swapped partial (layered live regions announced twice).
+	if strings.Contains(html, "catalog-live-status") || strings.Contains(html, "aria-live") {
+		t.Error("results partial must not carry its own live region")
 	}
 	// Filter values must be escaped in the sentinel request URL.
 	if !strings.Contains(html, "q=AI+%26+Data") || !strings.Contains(html, "partial=cards") || !strings.Contains(html, "page=2") {
@@ -123,5 +128,78 @@ func TestCatalogCardsPartialEndsAtLastPage(t *testing.T) {
 	})
 	if strings.Contains(html, `id="catalog-sentinel"`) || strings.Contains(html, "Semua kursus sudah ditampilkan") {
 		t.Error("single-page catalog should have no sentinel or end marker")
+	}
+}
+
+func TestCatalogCursorRoundTripAndGuards(t *testing.T) {
+	raw := encodeCatalogCursor(catalogCursor{Sort: "seats_desc", ID: 42, Lessons: 3, Seats: 7, Title: "AI Dasar"})
+	got, ok := decodeCatalogCursor(raw, "seats_desc")
+	if !ok || got.ID != 42 || got.Seats != 7 || got.Title != "AI Dasar" {
+		t.Fatalf("round trip = %+v ok=%v", got, ok)
+	}
+	if _, ok := decodeCatalogCursor(raw, "recommended"); ok {
+		t.Fatal("cursor minted for another sort must be ignored")
+	}
+	for _, bad := range []string{"", "!!!", "aGVsbG8", strings.Repeat("a", 600)} {
+		if _, ok := decodeCatalogCursor(bad, "seats_desc"); ok {
+			t.Fatalf("malformed cursor %q accepted", bad)
+		}
+	}
+	// Every sort order ends in the unique id tiebreaker.
+	for _, sortBy := range []string{"recommended", "lessons_desc", "seats_desc", "title_asc", "bogus"} {
+		if clause := catalogOrderClause(sortBy); !strings.HasSuffix(clause, "id DESC") && !strings.HasSuffix(clause, "id ASC") {
+			t.Errorf("order clause for %q lacks id tiebreaker: %q", sortBy, clause)
+		}
+		if clause := catalogKeysetClause(sortBy); !strings.Contains(clause, "$9::bigint") {
+			t.Errorf("keyset clause for %q lacks id tuple: %q", sortBy, clause)
+		}
+	}
+}
+
+func TestCatalogNextCardsURLCarriesCursor(t *testing.T) {
+	vm := lazyTestVM(1, 30)
+	vm.Result.HasMore = true
+	vm.Result.NextCursor = "abc123"
+	vm.Result.HasAnySeatCap = true
+	vm.Result.TotalSeats = 55
+	url := vm.NextCardsURL()
+	for _, want := range []string{"partial=cards", "after=abc123", "total=30", "cap=1", "seats=55"} {
+		if !strings.Contains(url, want) {
+			t.Errorf("NextCardsURL %q missing %s", url, want)
+		}
+	}
+	if !vm.HasNextPage() {
+		t.Error("HasMore must drive HasNextPage")
+	}
+	// Cursor-mode last page (totals carried, page > 1) shows end marker.
+	vm2 := lazyTestVM(3, 30)
+	vm2.Result.HasMore = false
+	html := renderToString(t, func(ctx context.Context, buf *strings.Builder) error {
+		return CatalogCardsPartial(vm2).Render(ctx, buf)
+	})
+	if !strings.Contains(html, "Semua kursus sudah ditampilkan") {
+		t.Error("end marker missing on cursor-mode last page")
+	}
+}
+
+func TestCatalogPageTypingReplaceAndReset(t *testing.T) {
+	vm := lazyTestVM(1, 30)
+	vm.Result.Topics = []string{"MEAL"}
+	html := renderToString(t, func(ctx context.Context, buf *strings.Builder) error {
+		return CatalogPage(vm).Render(ctx, buf)
+	})
+	for _, want := range []string{
+		`hx-replace-url="true"`,    // typing replaces, not pushes, history
+		"delay:500ms",              // debounced live search
+		`id="catalog-live-status"`, // single persistent live region
+		"data-catalog-reset",       // reset also clears the form (catalog.js)
+		`hx-sync="#catalog-results:replace"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("catalog page missing %q", want)
+		}
+	}
+	if strings.Count(html, "aria-live") != 1 {
+		t.Errorf("catalog page aria-live count = %d, want exactly 1", strings.Count(html, "aria-live"))
 	}
 }

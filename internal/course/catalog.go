@@ -8,6 +8,7 @@ import (
 	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 	"strings"
+	"time"
 )
 
 var fallbackCourseImages = [...]string{
@@ -142,6 +143,13 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 }
 
 // ListCatalogCards loads published courses with lesson counts, instructors, remaining seats, topics, and counts.
+//
+// Cost shape: topics are cached for a minute per viewer scope, the
+// counts query only computes seat laterals for the filtered audience,
+// and instructor name aggregation runs only for the page being
+// returned, not every filtered course. Infinite scroll (CardsOnly)
+// skips topics/counts entirely and continues by keyset cursor instead
+// of OFFSET, so concurrent updates cannot duplicate or skip cards.
 func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f CatalogFilter) (CatalogResult, error) {
 	if f.Page < 1 {
 		f.Page = 1
@@ -170,168 +178,187 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 		}
 	}
 
-	orderClause := "c.updated_at DESC, c.id DESC"
-	switch strings.ToLower(strings.TrimSpace(f.Sort)) {
-	case "lessons_desc":
-		orderClause = "lesson_count DESC, c.updated_at DESC, c.id DESC"
-	case "seats_desc":
-		orderClause = "remaining_seats DESC, c.updated_at DESC, c.id DESC"
-	case "title_asc":
-		orderClause = "LOWER(c.title) ASC, c.id ASC"
+	sortBy := strings.ToLower(strings.TrimSpace(f.Sort))
+	switch sortBy {
+	case "lessons_desc", "seats_desc", "title_asc":
+	default:
+		sortBy = "recommended"
 	}
+	orderClause := catalogOrderClause(sortBy)
+	cursor, hasCursor := decodeCatalogCursor(f.Cursor, sortBy)
 
 	res := CatalogResult{
 		CanSeeInternal: includeInternal || viewer.IsInstructor(),
 	}
 
-	const topicsQ = `
-		SELECT DISTINCT BTRIM(code)
-		FROM courses
-		WHERE status = 'published'
-		  AND BTRIM(code) <> ''
-		  AND ($1::bool OR audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = courses.id AND ci.user_id = $2))
-		ORDER BY BTRIM(code) ASC
-	`
-	topicRows, err := s.pool.Query(ctx, topicsQ, includeInternal, viewerID)
-	if err != nil {
-		return CatalogResult{}, fmt.Errorf("list catalog topics: %w", err)
-	}
-	defer topicRows.Close()
-	for topicRows.Next() {
-		var code string
-		if err := topicRows.Scan(&code); err != nil {
-			return CatalogResult{}, fmt.Errorf("scan catalog topic: %w", err)
+	if !f.CardsOnly {
+		topics, err := s.catalogTopics(ctx, includeInternal, viewerID)
+		if err != nil {
+			return CatalogResult{}, err
 		}
-		res.Topics = append(res.Topics, code)
-	}
-	if err := topicRows.Err(); err != nil {
-		return CatalogResult{}, fmt.Errorf("iterate catalog topics: %w", err)
-	}
+		res.Topics = topics
 
-	const countsQ = `
-		SELECT
-			COUNT(*)::int AS total_all,
-			COUNT(*) FILTER (WHERE c.audience = 'all')::int AS total_public,
-			COUNT(*) FILTER (WHERE c.audience = 'internal_only' AND ($1::bool OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5)))::int AS total_internal,
-			COUNT(*) FILTER (
-				WHERE $3 = ''
-				   OR ($3 = 'public' AND c.audience = 'all')
-				   OR ($3 = 'internal' AND c.audience = 'internal_only')
-			)::int AS total_filtered,
-			COALESCE(SUM(COALESCE(sched.remaining_seats, 0)) FILTER (
-				WHERE $3 = ''
-				   OR ($3 = 'public' AND c.audience = 'all')
-				   OR ($3 = 'internal' AND c.audience = 'internal_only')
-			), 0)::int AS total_seats,
-			COALESCE(BOOL_OR(COALESCE(sched.capped_schedules, 0) > 0) FILTER (
-				WHERE $3 = ''
-				   OR ($3 = 'public' AND c.audience = 'all')
-				   OR ($3 = 'internal' AND c.audience = 'internal_only')
-			), FALSE) AS has_any_seat_cap
-		FROM courses c
-		LEFT JOIN LATERAL (
+		const countsQ = `
 			SELECT
-				COUNT(*) FILTER (WHERE ts.capacity IS NOT NULL)::int AS capped_schedules,
-				COALESCE(SUM(GREATEST(ts.capacity - COALESCE(ec.enrolled_cnt, 0), 0)) FILTER (WHERE ts.capacity IS NOT NULL), 0)::int AS remaining_seats
-			FROM training_schedules ts
+				COUNT(*)::int AS total_all,
+				COUNT(*) FILTER (WHERE c.audience = 'all')::int AS total_public,
+				COUNT(*) FILTER (WHERE c.audience = 'internal_only' AND ($1::bool OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5)))::int AS total_internal,
+				COUNT(*) FILTER (
+					WHERE $3 = ''
+					   OR ($3 = 'public' AND c.audience = 'all')
+					   OR ($3 = 'internal' AND c.audience = 'internal_only')
+				)::int AS total_filtered,
+				COALESCE(SUM(COALESCE(sched.remaining_seats, 0)) FILTER (
+					WHERE $3 = ''
+					   OR ($3 = 'public' AND c.audience = 'all')
+					   OR ($3 = 'internal' AND c.audience = 'internal_only')
+				), 0)::int AS total_seats,
+				COALESCE(BOOL_OR(COALESCE(sched.capped_schedules, 0) > 0) FILTER (
+					WHERE $3 = ''
+					   OR ($3 = 'public' AND c.audience = 'all')
+					   OR ($3 = 'internal' AND c.audience = 'internal_only')
+				), FALSE) AS has_any_seat_cap
+			FROM courses c
 			LEFT JOIN LATERAL (
-				SELECT COUNT(*)::int AS enrolled_cnt
-				FROM enrollments e
-				WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
-			) ec ON TRUE
-			WHERE ts.course_id = c.id
-			  AND ts.status IN ('scheduled', 'ongoing')
-			  AND ts.ends_at > NOW()
-		) sched ON TRUE
-		WHERE c.status = 'published'
-		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5))
-		  AND ($2 = '' OR BTRIM(c.code) = $2)
-		  AND (
-			$4 = ''
-			OR LOWER(c.title) LIKE $4
-			OR LOWER(c.code) LIKE $4
-			OR LOWER(c.summary) LIKE $4
-			OR EXISTS (
-				SELECT 1
-				FROM course_instructors ci
-				JOIN users u ON u.id = ci.user_id
-				WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
-			)
-		  )
-	`
-	if err := s.pool.QueryRow(ctx, countsQ, includeInternal, topicFilter, audienceFilter, searchLike, viewerID).Scan(
-		&res.TotalAll, &res.TotalPublic, &res.TotalInternal,
-		&res.TotalFiltered, &res.TotalSeats, &res.HasAnySeatCap,
-	); err != nil {
-		return CatalogResult{}, fmt.Errorf("count catalog cards: %w", err)
+				SELECT
+					COUNT(*) FILTER (WHERE ts.capacity IS NOT NULL)::int AS capped_schedules,
+					COALESCE(SUM(GREATEST(ts.capacity - COALESCE(ec.enrolled_cnt, 0), 0)) FILTER (WHERE ts.capacity IS NOT NULL), 0)::int AS remaining_seats
+				FROM training_schedules ts
+				LEFT JOIN LATERAL (
+					SELECT COUNT(*)::int AS enrolled_cnt
+					FROM enrollments e
+					WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
+				) ec ON TRUE
+				WHERE ts.course_id = c.id
+				  AND ts.status IN ('scheduled', 'ongoing')
+				  AND ts.ends_at > NOW()
+				  AND ($3 = '' OR ($3 = 'public' AND c.audience = 'all') OR ($3 = 'internal' AND c.audience = 'internal_only'))
+			) sched ON TRUE
+			WHERE c.status = 'published'
+			  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $5))
+			  AND ($2 = '' OR BTRIM(c.code) = $2)
+			  AND (
+				$4 = ''
+				OR LOWER(c.title) LIKE $4
+				OR LOWER(c.code) LIKE $4
+				OR LOWER(c.summary) LIKE $4
+				OR EXISTS (
+					SELECT 1
+					FROM course_instructors ci
+					JOIN users u ON u.id = ci.user_id
+					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
+				)
+			  )
+		`
+		if err := s.pool.QueryRow(ctx, countsQ, includeInternal, topicFilter, audienceFilter, searchLike, viewerID).Scan(
+			&res.TotalAll, &res.TotalPublic, &res.TotalInternal,
+			&res.TotalFiltered, &res.TotalSeats, &res.HasAnySeatCap,
+		); err != nil {
+			return CatalogResult{}, fmt.Errorf("count catalog cards: %w", err)
+		}
 	}
 
+	keysetClause := "TRUE"
+	offset := (f.Page - 1) * f.PageSize
+	if hasCursor {
+		keysetClause = catalogKeysetClause(sortBy)
+		offset = 0
+	}
+	// Two phases: `filtered` computes the sort keys (lesson/seat
+	// counts) for matching courses, `page` cuts one page (+1 row to
+	// prove HasMore), and instructor aggregation runs only for that
+	// page. ORDER BY is repeated on the outer select because the page
+	// CTE order is not guaranteed to survive the join back.
 	listQ := fmt.Sprintf(`
+		WITH filtered AS (
+			SELECT
+				c.id, c.code, c.slug, c.title, c.summary, c.description, COALESCE(c.thumbnail_storage_key, '') AS thumbnail_storage_key,
+				c.status, c.audience, c.enrollment_mode, c.require_mandatory_lessons, c.require_assessments,
+				c.min_assessment_score::float8 AS min_assessment_score, c.require_attendance, c.created_at, c.updated_at,
+				COALESCE((
+					SELECT COUNT(*)::int
+					FROM lessons l
+					JOIN course_modules m ON m.id = l.module_id
+					WHERE m.course_id = c.id AND m.is_published = TRUE AND l.is_published = TRUE
+				), 0) AS lesson_count,
+				COALESCE(sched.open_schedules, 0)::int AS open_schedules,
+				COALESCE(sched.capped_schedules, 0)::int AS capped_schedules,
+				COALESCE(sched.remaining_seats, 0)::int AS remaining_seats
+			FROM courses c
+			LEFT JOIN LATERAL (
+				SELECT
+					COUNT(*)::int AS open_schedules,
+					COUNT(*) FILTER (WHERE ts.capacity IS NOT NULL)::int AS capped_schedules,
+					COALESCE(SUM(GREATEST(ts.capacity - COALESCE(ec.enrolled_cnt, 0), 0)) FILTER (WHERE ts.capacity IS NOT NULL), 0)::int AS remaining_seats
+				FROM training_schedules ts
+				LEFT JOIN LATERAL (
+					SELECT COUNT(*)::int AS enrolled_cnt
+					FROM enrollments e
+					WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
+				) ec ON TRUE
+				WHERE ts.course_id = c.id
+				  AND ts.status IN ('scheduled', 'ongoing')
+				  AND ts.ends_at > NOW()
+			) sched ON TRUE
+			WHERE c.status = 'published'
+			  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $7))
+			  AND ($2 = '' OR BTRIM(c.code) = $2)
+			  AND (
+				$3 = ''
+				OR ($3 = 'public' AND c.audience = 'all')
+				OR ($3 = 'internal' AND c.audience = 'internal_only')
+			  )
+			  AND (
+				$4 = ''
+				OR LOWER(c.title) LIKE $4
+				OR LOWER(c.code) LIKE $4
+				OR LOWER(c.summary) LIKE $4
+				OR EXISTS (
+					SELECT 1
+					FROM course_instructors ci
+					JOIN users u ON u.id = ci.user_id
+					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
+				)
+			  )
+		),
+		page AS (
+			SELECT * FROM filtered
+			WHERE %s
+			ORDER BY %s
+			LIMIT $5 OFFSET $6
+		)
 		SELECT
-			c.id, c.code, c.slug, c.title, c.summary, c.description, COALESCE(c.thumbnail_storage_key, ''),
-			c.status, c.audience, c.enrollment_mode, c.require_mandatory_lessons, c.require_assessments,
-			c.min_assessment_score::float8, c.require_attendance, c.created_at, c.updated_at,
-			COALESCE((
-				SELECT COUNT(*)::int
-				FROM lessons l
-				JOIN course_modules m ON m.id = l.module_id
-				WHERE m.course_id = c.id AND m.is_published = TRUE AND l.is_published = TRUE
-			), 0) AS lesson_count,
+			p.id, p.code, p.slug, p.title, p.summary, p.description, p.thumbnail_storage_key,
+			p.status, p.audience, p.enrollment_mode, p.require_mandatory_lessons, p.require_assessments,
+			p.min_assessment_score, p.require_attendance, p.created_at, p.updated_at,
+			p.lesson_count,
 			COALESCE((
 				SELECT STRING_AGG(u.full_name, ', ' ORDER BY u.full_name)
 				FROM course_instructors ci
 				JOIN users u ON u.id = ci.user_id
-				WHERE ci.course_id = c.id
+				WHERE ci.course_id = p.id
 			), '') AS instructors,
-			COALESCE(sched.open_schedules, 0)::int AS open_schedules,
-			COALESCE(sched.capped_schedules, 0)::int AS capped_schedules,
-			COALESCE(sched.remaining_seats, 0)::int AS remaining_seats
-		FROM courses c
-		LEFT JOIN LATERAL (
-			SELECT
-				COUNT(*)::int AS open_schedules,
-				COUNT(*) FILTER (WHERE ts.capacity IS NOT NULL)::int AS capped_schedules,
-				COALESCE(SUM(GREATEST(ts.capacity - COALESCE(ec.enrolled_cnt, 0), 0)) FILTER (WHERE ts.capacity IS NOT NULL), 0)::int AS remaining_seats
-			FROM training_schedules ts
-			LEFT JOIN LATERAL (
-				SELECT COUNT(*)::int AS enrolled_cnt
-				FROM enrollments e
-				WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
-			) ec ON TRUE
-			WHERE ts.course_id = c.id
-			  AND ts.status IN ('scheduled', 'ongoing')
-			  AND ts.ends_at > NOW()
-		) sched ON TRUE
-		WHERE c.status = 'published'
-		  AND ($1::bool OR c.audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = c.id AND ci.user_id = $7))
-		  AND ($2 = '' OR BTRIM(c.code) = $2)
-		  AND (
-			$3 = ''
-			OR ($3 = 'public' AND c.audience = 'all')
-			OR ($3 = 'internal' AND c.audience = 'internal_only')
-		  )
-		  AND (
-			$4 = ''
-			OR LOWER(c.title) LIKE $4
-			OR LOWER(c.code) LIKE $4
-			OR LOWER(c.summary) LIKE $4
-			OR EXISTS (
-				SELECT 1
-				FROM course_instructors ci
-				JOIN users u ON u.id = ci.user_id
-				WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
-			)
-		  )
+			p.open_schedules, p.capped_schedules, p.remaining_seats
+		FROM page p
 		ORDER BY %s
-		LIMIT $5 OFFSET $6
-	`, orderClause)
+	`, keysetClause, orderClause, orderClause)
 
-	rows, err := s.pool.Query(ctx, listQ, includeInternal, topicFilter, audienceFilter, searchLike, f.PageSize, (f.Page-1)*f.PageSize, viewerID)
+	rows, err := s.pool.Query(ctx, listQ,
+		includeInternal, topicFilter, audienceFilter, searchLike,
+		f.PageSize+1, offset, viewerID,
+		cursor.UpdatedAt, cursor.ID, cursor.Lessons, cursor.Seats, strings.ToLower(cursor.Title),
+	)
 	if err != nil {
 		return CatalogResult{}, fmt.Errorf("list catalog cards: %w", err)
 	}
 	defer rows.Close()
 
+	type rawCard struct {
+		card        CatalogCard
+		lessonCount int
+		rawSeats    int
+	}
+	var raw []rawCard
 	for rows.Next() {
 		var (
 			c               Course
@@ -354,22 +381,93 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			c.ID, c.Code, c.Summary, c.ThumbnailStorageKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats,
 		)
 
-		res.Items = append(res.Items, CatalogCard{
-			Course:         c,
-			Topic:          topic,
-			DurationLabel:  durationLabel,
-			Instructor:     cleanInstructor,
-			HasSeatCap:     hasSeatCap,
-			RemainingSeats: seats,
-			SeatLabel:      seatLabel,
-			ImageURL:       imageURL,
-			ImageSrcSet:    imageSrcSet,
+		raw = append(raw, rawCard{
+			card: CatalogCard{
+				Course:         c,
+				Topic:          topic,
+				DurationLabel:  durationLabel,
+				Instructor:     cleanInstructor,
+				HasSeatCap:     hasSeatCap,
+				RemainingSeats: seats,
+				SeatLabel:      seatLabel,
+				ImageURL:       imageURL,
+				ImageSrcSet:    imageSrcSet,
+			},
+			lessonCount: lessonCount,
+			rawSeats:    remainingSeats,
 		})
 	}
 	if err := rows.Err(); err != nil {
 		return CatalogResult{}, fmt.Errorf("iterate catalog cards: %w", err)
 	}
+
+	if len(raw) > f.PageSize {
+		res.HasMore = true
+		raw = raw[:f.PageSize]
+	}
+	for _, rc := range raw {
+		res.Items = append(res.Items, rc.card)
+	}
+	if res.HasMore && len(raw) > 0 {
+		last := raw[len(raw)-1]
+		res.NextCursor = encodeCatalogCursor(catalogCursor{
+			Sort:      sortBy,
+			ID:        last.card.Course.ID,
+			UpdatedAt: last.card.Course.UpdatedAt,
+			Lessons:   last.lessonCount,
+			Seats:     last.rawSeats,
+			Title:     last.card.Course.Title,
+		})
+	}
 	return res, nil
+}
+
+// catalogTopics lists distinct published course codes visible to the
+// viewer, cached for a minute per viewer scope: the topic dropdown
+// does not need per-keystroke freshness, and this query ran on every
+// catalog request before.
+func (s *Service) catalogTopics(ctx context.Context, includeInternal bool, viewerID int64) ([]string, error) {
+	cacheKey := fmt.Sprintf("%t/%d", includeInternal, viewerID)
+	s.topicsMu.Lock()
+	if entry, ok := s.topicsCache[cacheKey]; ok && time.Now().Before(entry.expires) {
+		topics := entry.topics
+		s.topicsMu.Unlock()
+		return topics, nil
+	}
+	s.topicsMu.Unlock()
+
+	const topicsQ = `
+		SELECT DISTINCT BTRIM(code)
+		FROM courses
+		WHERE status = 'published'
+		  AND BTRIM(code) <> ''
+		  AND ($1::bool OR audience = 'all' OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = courses.id AND ci.user_id = $2))
+		ORDER BY BTRIM(code) ASC
+	`
+	rows, err := s.pool.Query(ctx, topicsQ, includeInternal, viewerID)
+	if err != nil {
+		return nil, fmt.Errorf("list catalog topics: %w", err)
+	}
+	defer rows.Close()
+	var topics []string
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, fmt.Errorf("scan catalog topic: %w", err)
+		}
+		topics = append(topics, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate catalog topics: %w", err)
+	}
+
+	s.topicsMu.Lock()
+	if s.topicsCache == nil {
+		s.topicsCache = make(map[string]topicsCacheEntry)
+	}
+	s.topicsCache[cacheKey] = topicsCacheEntry{topics: topics, expires: time.Now().Add(time.Minute)}
+	s.topicsMu.Unlock()
+	return topics, nil
 }
 
 func formatCourseShowcaseMeta(id int64, code, summary, thumbnailKey string, lessonCount int, instructors string, openSchedules, cappedSchedules, remainingSeats int) (category, durationLabel string, hasSeatCap bool, seats int, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet string) {

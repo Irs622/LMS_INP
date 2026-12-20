@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"inpartner-lms/internal/storage"
 	"regexp"
+	"sync"
 	"time"
 )
 
@@ -91,6 +92,13 @@ type CatalogFilter struct {
 	Sort     string
 	Page     int
 	PageSize int
+	// Cursor is the opaque keyset position from the previous page
+	// (infinite scroll). Empty means plain page/OFFSET navigation.
+	Cursor string
+	// CardsOnly skips the topics and aggregate-count queries: the
+	// infinite-scroll partial renders neither, so it should not pay
+	// for them on every scroll step.
+	CardsOnly bool
 }
 
 // CatalogCard holds enriched course metadata rendered on the catalog grid.
@@ -117,6 +125,11 @@ type CatalogResult struct {
 	TotalSeats     int
 	HasAnySeatCap  bool
 	CanSeeInternal bool
+	// HasMore/NextCursor drive infinite scroll: HasMore is proven by
+	// fetching one row past the page, NextCursor is that page's
+	// keyset continuation.
+	HasMore    bool
+	NextCursor string
 }
 
 // SaveInput holds validated inputs for creating or updating a course.
@@ -145,6 +158,14 @@ type Service struct {
 	pool       *pgxpool.Pool
 	store      *storage.LocalStore
 	recomputer CompletionRecomputer
+
+	topicsMu    sync.Mutex
+	topicsCache map[string]topicsCacheEntry
+}
+
+type topicsCacheEntry struct {
+	topics  []string
+	expires time.Time
 }
 
 // NewService constructs a course Service.
