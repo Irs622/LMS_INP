@@ -269,6 +269,13 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// Take the super-admin guard before any user row lock: role changes
+		// here can remove a super admin, and acquiring the guard after the
+		// row lock deadlocks against a concurrent admin transaction (audit
+		// foreign keys take key-share locks on the actor's user row).
+		if err := role.LockSuperAdminGuardTx(ctx, tx); err != nil {
+			return err
+		}
 		var exists int64
 		err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&exists)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -315,6 +322,13 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if newStatus != "active" {
+			// Guard first, before the user row lock, for the same
+			// deadlock-avoidance reason as UpdateByAdmin.
+			if err := role.LockSuperAdminGuardTx(ctx, tx); err != nil {
+				return err
+			}
+		}
 		var oldStatus string
 		err := tx.QueryRow(ctx, `SELECT status FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&oldStatus)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -333,6 +347,11 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 		}
 
 		if isTargetSuperAdmin && oldStatus == "active" && newStatus != "active" {
+			// Serialize against concurrent super-admin role revocation and
+			// deactivation so the remaining-count check below cannot race.
+			if err := role.LockSuperAdminGuardTx(ctx, tx); err != nil {
+				return err
+			}
 			var otherActive int
 			const cntQ = `
 				SELECT COUNT(*)::int

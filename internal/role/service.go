@@ -93,6 +93,25 @@ func (s *Service) ListWithCounts(ctx context.Context) ([]Role, error) {
 	return roles, rows.Err()
 }
 
+// superAdminGuardLockKey namespaces the advisory lock that serializes every
+// transaction able to reduce the number of active super admins. The key is
+// arbitrary but must stay stable and unique to this guard.
+const superAdminGuardLockKey int64 = 0x494E504152544E52 // "INPARTNR"
+
+// LockSuperAdminGuardTx takes the transaction-scoped advisory lock that
+// serializes super-admin removal paths (role revocation in AssignRolesTx and
+// account deactivation in user.UpdateStatus). Callers must hold it before
+// counting remaining active super admins; without it, two concurrent
+// transactions can each observe the other super admin as remaining and both
+// commit, leaving zero active super admins. The lock is released
+// automatically at transaction end.
+func LockSuperAdminGuardTx(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, superAdminGuardLockKey); err != nil {
+		return fmt.Errorf("lock super admin guard: %w", err)
+	}
+	return nil
+}
+
 // AssignRolesTx atomically replaces targetUserID's roles inside tx while enforcing RBAC invariants.
 func (s *Service) AssignRolesTx(
 	ctx context.Context,
@@ -121,6 +140,9 @@ func (s *Service) AssignRolesTx(
 	}
 
 	if hadSuperAdmin && !willHaveSuperAdmin {
+		if err := LockSuperAdminGuardTx(ctx, tx); err != nil {
+			return err
+		}
 		var otherActiveSuperAdmins int
 		const countQ = `
 			SELECT COUNT(*)::int
