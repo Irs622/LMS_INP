@@ -3,18 +3,21 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"inpartner-lms/internal/api"
 	"inpartner-lms/internal/assessment"
 	"inpartner-lms/internal/auth"
+	"inpartner-lms/internal/buildinfo"
 	"inpartner-lms/internal/certificate"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/course"
@@ -32,9 +35,16 @@ import (
 	"inpartner-lms/internal/web"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
+	// `server version` prints the build-time stamp so deploy/rollback can
+	// verify artifact identity from the binary itself, not a VERSION file.
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println(buildinfo.Version)
+		return
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("failed to load configuration", "error", err)
@@ -117,6 +127,7 @@ func main() {
 		SessionCookieName: cfg.SessionCookieName,
 		TrustedProxies:    cfg.TrustedProxies,
 		DB:                pool,
+		HealthCheck:       deepHealthCheck(pool, store),
 		Version:           cfg.AppVersion,
 		SessionResolver:   authSvc,
 		DashboardStats:    reportSvc,
@@ -281,5 +292,41 @@ func runAssessmentExpiryLoop(ctx context.Context, svc *assessment.Service, logge
 				logger.Info("auto-submitted expired attempts", "count", finalized)
 			}
 		}
+	}
+}
+
+// deepHealthCheck builds the /healthz probe: DB ping + live schema version
+// must equal this binary's expected schema + rolled-back write transaction
+// + storage writable as the app user. Results are cached briefly so a
+// polling monitor cannot turn the probe into disk/DB churn, while deploy
+// health checks still see fresh state within seconds.
+func deepHealthCheck(pool *pgxpool.Pool, store *storage.LocalStore) func(context.Context) web.HealthReport {
+	expected := database.ExpectedSchemaVersion()
+	var mu sync.Mutex
+	var cached web.HealthReport
+	var cachedAt time.Time
+	return func(ctx context.Context) web.HealthReport {
+		mu.Lock()
+		defer mu.Unlock()
+		if time.Since(cachedAt) < 5*time.Second && !cachedAt.IsZero() {
+			return cached
+		}
+		rep := web.HealthReport{ExpectedSchema: expected}
+		live, err := database.HealthProbe(ctx, pool)
+		rep.SchemaVersion = live
+		// HealthProbe returns the live version once ping+schema read
+		// succeeded; a write-probe failure still reports the version.
+		rep.DatabaseUp = live > 0 || err == nil
+		rep.SchemaOK = err == nil && live == expected
+		rep.WriteOK = err == nil
+		if err != nil && live == expected {
+			// Schema matches but the write probe failed: database is up,
+			// schema is right, writes are broken.
+			rep.DatabaseUp = true
+			rep.SchemaOK = true
+		}
+		rep.StorageOK = store.CheckWritable() == nil
+		cached, cachedAt = rep, time.Now()
+		return rep
 	}
 }

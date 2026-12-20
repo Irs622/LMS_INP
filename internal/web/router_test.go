@@ -690,3 +690,35 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 		}
 	})
 }
+
+func TestHealthzDeepReport(t *testing.T) {
+	mk := func(rep HealthReport) http.Handler {
+		return NewRouter(Dependencies{
+			Logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+			Version:     "v9.9.9",
+			HealthCheck: func(context.Context) HealthReport { return rep },
+		})
+	}
+	ok := HealthReport{DatabaseUp: true, SchemaVersion: 11, ExpectedSchema: 11, SchemaOK: true, WriteOK: true, StorageOK: true}
+	rec := httptest.NewRecorder()
+	mk(ok).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"schema":"ok"`) || !strings.Contains(rec.Body.String(), `"storage":"ok"`) {
+		t.Fatalf("deep ok: %d %s", rec.Code, rec.Body.String())
+	}
+	// Schema mismatch (rollback to old binary) must be degraded, never ok.
+	bad := ok
+	bad.SchemaVersion, bad.SchemaOK = 12, false
+	rec = httptest.NewRecorder()
+	mk(bad).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"schema":"mismatch"`) {
+		t.Fatalf("schema mismatch: %d %s", rec.Code, rec.Body.String())
+	}
+	// Root-owned storage after restore: degraded.
+	bad = ok
+	bad.StorageOK = false
+	rec = httptest.NewRecorder()
+	mk(bad).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"storage":"fail"`) {
+		t.Fatalf("storage fail: %d %s", rec.Code, rec.Body.String())
+	}
+}

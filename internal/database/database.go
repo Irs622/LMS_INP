@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"inpartner-lms/internal/audit"
@@ -159,4 +162,65 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, direction string) error {
 	default:
 		return fmt.Errorf("unsupported migration direction %q: expected up, down, or status", direction)
 	}
+}
+
+// ExpectedSchemaVersion returns the newest migration version embedded in
+// this binary. A binary is only compatible with a database whose live
+// schema version equals this value: migrations here are not all
+// backward-compatible (00007 session CSRF, 00008 token hashes, 00011 audit
+// constraints), so "close enough" schemas must fail the deep health check
+// instead of serving traffic with a broken write path.
+func ExpectedSchemaVersion() int64 {
+	entries, err := migrations.FS.ReadDir(".")
+	if err != nil {
+		return 0
+	}
+	var versions []int64
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".sql") {
+			continue
+		}
+		num, _, ok := strings.Cut(name, "_")
+		if !ok {
+			continue
+		}
+		v, err := strconv.ParseInt(num, 10, 64)
+		if err == nil && v > 0 {
+			versions = append(versions, v)
+		}
+	}
+	if len(versions) == 0 {
+		return 0
+	}
+	sort.Slice(versions, func(i, j int) bool { return versions[i] < versions[j] })
+	return versions[len(versions)-1]
+}
+
+// HealthProbe is the deep database check behind /healthz: ping, live schema
+// version, and a rolled-back write transaction proving the basic write path
+// (table present, INSERT privilege, transaction machinery) actually works.
+// It returns the live schema version; err != nil means degraded.
+func HealthProbe(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	if err := pool.Ping(ctx); err != nil {
+		return 0, fmt.Errorf("ping: %w", err)
+	}
+	var live int64
+	err := pool.QueryRow(ctx,
+		`SELECT COALESCE(MAX(version_id),0) FROM goose_db_version WHERE is_applied`).Scan(&live)
+	if err != nil {
+		return 0, fmt.Errorf("read schema version: %w", err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return live, fmt.Errorf("begin write probe: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO system_settings (key, value, description)
+		 VALUES ('__healthz_write_probe__', '1', 'healthz write probe (rolled back)')
+		 ON CONFLICT (key) DO NOTHING`); err != nil {
+		return live, fmt.Errorf("write probe: %w", err)
+	}
+	return live, nil
 }

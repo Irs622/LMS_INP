@@ -31,6 +31,13 @@
 # is unaffected by this library. Keep env files valid for both parsers:
 # plain KEY=value lines, quoted when the value contains spaces or '#'.
 
+# Inherited-environment hygiene: an ops script run from an interactive root
+# shell must not inherit loader/shell hooks or stale credentials that fill
+# gaps the env file deliberately left empty. load_env_file additionally
+# unsets every variable it is about to load, so the file is authoritative.
+unset LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT DYLD_INSERT_LIBRARIES \
+  DYLD_LIBRARY_PATH BASH_ENV ENV CDPATH GLOBIGNORE PROMPT_COMMAND 2>/dev/null || true
+
 # Variables this project is known to use. Keep APP_TIMEZONE here: the app
 # reads it (default Asia/Jakarta) even though older env examples omit it.
 ENV_LIB_KNOWN_VARS=(
@@ -54,7 +61,9 @@ ENV_LIB_KNOWN_VARS=(
   ALERT_WEBHOOK_URL ALLOW_PRODUCTION_MIGRATE_DOWN
   MONITOR_DISK_PATHS MONITOR_DISK_MAX_PCT MONITOR_TLS_CERT_FILE
   MONITOR_TLS_MIN_DAYS MONITOR_SERVICE_NAME MONITOR_STATE_FILE
-  DRILL_LOGIN_EMAIL DRILL_LOGIN_PASSWORD
+  DRILL_LOGIN_EMAIL DRILL_LOGIN_PASSWORD DRILL_MAX_AGE_HOURS
+  MONITOR_HEALTH_URL MONITOR_DEADMAN_URL MONITOR_ALERT_REPEAT_HOURS
+  BACKUP_ALLOW_ENV_DRIFT ROLLBACK_BACKUP_MAX_AGE_HOURS MIGRATE_TIMEOUT_SECONDS
 )
 
 _env_lib_contains() {
@@ -87,6 +96,15 @@ load_env_file() {
   local -a allowlist=()
   if [[ $# -gt 0 ]]; then
     allowlist=("$@")
+  fi
+  # The file is authoritative: clear inherited values for every variable
+  # this load may set, so a stale exported DATABASE_URL/AWS_* in the
+  # operator's shell cannot silently fill a gap in the env file.
+  local _clear
+  if [[ ${#allowlist[@]} -gt 0 ]]; then
+    for _clear in "${allowlist[@]}"; do unset "${_clear}" || true; done
+  else
+    for _clear in "${ENV_LIB_KNOWN_VARS[@]}"; do unset "${_clear}" || true; done
   fi
 
   local line trimmed rest key val after lineno=0 i ch closed
@@ -210,6 +228,7 @@ ops_url_decode() {
 # is refused, so the confirmed target is the actual target.
 ops_parse_database_url() {
   local dsn="$1"
+  ops_clear_pg_env
   if [[ "${dsn}" == *'#'* ]]; then
     echo "ERROR: database URL must not contain a fragment" >&2
     return 1
@@ -392,9 +411,15 @@ ops_acquire_lock() {
     echo "ERROR: cannot open ops lock file ${lockfile}" >&2
     return 1
   }
-  # Deploy/rollback run as root, backup/monitor as inpartner: the lock file
-  # must stay flock-able by both, or the next ops run fails on permissions.
-  chmod 0666 "${lockfile}" 2>/dev/null || true
+  # Deploy/rollback run as root, backup/monitor as the app user: the lock
+  # file must stay flock-able by both. Prefer group access (0660
+  # root:inpartner / inpartner:inpartner); 0666 only as a last resort when
+  # the app group does not exist (dev/test hosts).
+  if chgrp "${INPARTNER_APP_GROUP:-inpartner}" "${lockfile}" 2>/dev/null; then
+    chmod 0660 "${lockfile}" 2>/dev/null || true
+  else
+    chmod 0666 "${lockfile}" 2>/dev/null || true
+  fi
   if ! flock -w "${wait_s}" "${OPS_LOCK_FD}"; then
     echo "ERROR: another ops process holds ${lockfile}; refusing to run concurrently (waited ${wait_s}s)." >&2
     return 1
@@ -441,7 +466,10 @@ ops_health_check() {
   local attempt=1 body=""
   while [[ "${attempt}" -le "${attempts}" ]]; do
     if body="$(curl -fsS --max-time 3 "${url}" 2>/dev/null)" \
-        && [[ "${body}" == *'"status":"ok"'* ]]; then
+        && [[ "${body}" == *'"status":"ok"'* ]] \
+        && [[ "${body}" != *'"schema":"mismatch"'* ]] \
+        && [[ "${body}" != *'"storage":"fail"'* ]] \
+        && [[ "${body}" != *'"write":"fail"'* ]]; then
       if [[ -z "${expected}" || "${body}" == *"\"version\":\"${expected}\""* ]]; then
         printf '%s' "${body}"
         return 0
@@ -488,4 +516,180 @@ ops_verify_sidecar() {
     return 1
   fi
   return 0
+}
+
+# --- Publish / ownership / identity helpers -----------------------------------
+
+# ops_fsync_dir <dir>: durability barrier after an atomic rename, so a
+# crash cannot resurrect a missing/partial marker or archive name.
+ops_fsync_dir() {
+  local dir="$1"
+  if [[ -n "${OPS_BIN:-}" && -x "${OPS_BIN:-}" ]]; then
+    "${OPS_BIN}" fsync-dir --dir "${dir}" 2>/dev/null && return 0
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import os,sys; fd=os.open(sys.argv[1],os.O_RDONLY); os.fsync(fd); os.close(fd)' "${dir}" 2>/dev/null && return 0
+  fi
+  sync 2>/dev/null || true
+  return 0
+}
+
+# ops_atomic_write <path> <mode>: stdin -> temp file in same dir -> fsync ->
+# rename -> fsync dir. A crash never leaves a torn marker under its final
+# name, and readers (monitor) never see a half-written state file.
+ops_atomic_write() {
+  local path="$1" mode="${2:-600}"
+  local dir tmp
+  dir="$(dirname "${path}")"
+  mkdir -p "${dir}" || return 1
+  tmp="$(mktemp "${dir}/.tmp.XXXXXX")" || return 1
+  if ! cat > "${tmp}"; then
+    rm -f "${tmp}"
+    return 1
+  fi
+  chmod "${mode}" "${tmp}" 2>/dev/null || true
+  # fsync the temp file before rename (dd conv=fsync on a no-op rewrite is
+  # not portable; python3/ops cover the VPS, sync is the fallback).
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import os,sys; fd=os.open(sys.argv[1],os.O_RDWR); os.fsync(fd); os.close(fd)' "${tmp}" 2>/dev/null || true
+  fi
+  mv -f "${tmp}" "${path}" || { rm -f "${tmp}"; return 1; }
+  ops_fsync_dir "${dir}"
+  ops_chown_app "${path}" || true
+  return 0
+}
+
+# ops_chown_app [-r] <path>...: when running as root, hand files to the app
+# user. Restore/deploy/backup run under sudo, but the application (and the
+# backup/monitor units) run as inpartner: root-owned storage/archives/
+# markers are exactly how a "successful" restore left the app unable to
+# write. Returns 1 when root but chown failed (caller decides fail-closed).
+ops_chown_app() {
+  local recursive=false
+  if [[ "${1:-}" == "-r" ]]; then
+    recursive=true
+    shift
+  fi
+  if [[ "$(id -u 2>/dev/null || echo 1)" != "0" ]]; then
+    return 0
+  fi
+  local user="${INPARTNER_APP_USER:-inpartner}"
+  local group="${INPARTNER_APP_GROUP:-inpartner}"
+  if ! id "${user}" >/dev/null 2>&1; then
+    echo "WARN: app user '${user}' does not exist; cannot chown $* (set INPARTNER_APP_USER)" >&2
+    return 1
+  fi
+  if [[ "${recursive}" == "true" ]]; then
+    chown -R "${user}:${group}" "$@"
+  else
+    chown "${user}:${group}" "$@"
+  fi
+}
+
+# ops_env_file_get <file> <var>: print one variable from an env file using
+# the safe parser, in a subshell so the caller's environment is untouched.
+# Prints empty when unset. Used for backup-vs-app env drift checks.
+ops_env_file_get() {
+  local file="$1" var="$2"
+  (
+    load_env_file "${file}" "${var}" >/dev/null 2>&1 || exit 0
+    printf '%s' "${!var:-}"
+  )
+}
+
+# ops_binary_version <binary>: build-time stamp of a release binary
+# (server/ops `version`), empty when unknown/legacy.
+ops_binary_version() {
+  local out=""
+  out="$("$1" version 2>/dev/null | head -n 1 | tr -d '[:space:]')" || true
+  printf '%s' "${out}"
+}
+
+# ops_expected_schema <migrate-binary>: EXPECTED_SCHEMA of that binary,
+# empty for legacy binaries without the `expected` subcommand.
+ops_expected_schema() {
+  local out=""
+  out="$("$1" expected 2>/dev/null | sed -n 's/^EXPECTED_SCHEMA=//p' | tail -n 1)" || true
+  if [[ "${out}" =~ ^[0-9]+$ ]]; then
+    printf '%s' "${out}"
+  fi
+}
+
+# ops_parse_s3_remote <s3://bucket[/prefix]>: sets OPS_S3_BUCKET /
+# OPS_S3_PREFIX (prefix may be empty; no leading/trailing slash). The old
+# ${remote#*/} parsing silently produced bucket-as-prefix when no prefix
+# was configured, verifying/pruning the wrong keys.
+ops_parse_s3_remote() {
+  local remote="$1"
+  case "${remote}" in
+    s3://*) ;;
+    *) echo "ERROR: OFFSITE_REMOTE for aws must look like s3://<bucket>[/<prefix>], got: ${remote}" >&2; return 1 ;;
+  esac
+  local rest="${remote#s3://}"
+  OPS_S3_BUCKET="${rest%%/*}"
+  if [[ "${rest}" == */* ]]; then
+    OPS_S3_PREFIX="${rest#*/}"
+  else
+    OPS_S3_PREFIX=""
+  fi
+  OPS_S3_PREFIX="${OPS_S3_PREFIX%/}"
+  if [[ ! "${OPS_S3_BUCKET}" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
+    echo "ERROR: invalid S3 bucket name in OFFSITE_REMOTE: '${OPS_S3_BUCKET}'" >&2
+    return 1
+  fi
+  case "/${OPS_S3_PREFIX}/" in
+    *"/../"*|*"//"*)
+      echo "ERROR: invalid S3 prefix in OFFSITE_REMOTE: '${OPS_S3_PREFIX}'" >&2
+      return 1
+      ;;
+  esac
+  export OPS_S3_BUCKET OPS_S3_PREFIX
+  return 0
+}
+
+# ops_s3_key <filename>: full object key for a file under the parsed prefix.
+ops_s3_key() {
+  if [[ -n "${OPS_S3_PREFIX:-}" ]]; then
+    printf '%s/%s' "${OPS_S3_PREFIX}" "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
+# ops_validate_rclone_remote <remote:path>: remote name charset + no
+# traversal in the path part.
+ops_validate_rclone_remote() {
+  local remote="$1"
+  if [[ "${remote}" != *:* ]]; then
+    echo "ERROR: OFFSITE_REMOTE for rclone must look like <remote>:<path>, got: ${remote}" >&2
+    return 1
+  fi
+  local name="${remote%%:*}" path="${remote#*:}"
+  if [[ ! "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
+    echo "ERROR: invalid rclone remote name: '${name}'" >&2
+    return 1
+  fi
+  case "/${path}/" in
+    *"/../"*)
+      echo "ERROR: rclone remote path must not contain '..': ${remote}" >&2
+      return 1
+      ;;
+  esac
+  return 0
+}
+
+# ops_passphrase_length <file>: length of the first line (never prints it).
+ops_passphrase_length() {
+  local line=""
+  IFS= read -r line < "$1" || true
+  line="${line%$'\r'}"
+  printf '%s' "${#line}"
+}
+
+# ops_clear_pg_env: drop inherited libpq variables so only the parsed DSN
+# decides the connection target.
+ops_clear_pg_env() {
+  unset PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGPASSFILE PGSERVICE \
+    PGSERVICEFILE PGSSLMODE PGSSLCERT PGSSLKEY PGSSLROOTCERT \
+    PGCONNECT_TIMEOUT PGAPPNAME PGOPTIONS 2>/dev/null || true
 }

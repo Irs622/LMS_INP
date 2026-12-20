@@ -83,11 +83,13 @@ run_case() {
     OUT="$(env -i PATH="${STUB_BIN}:/usr/bin:/bin" HOME="${TMP}" TMPDIR="${TMP}" \
       STUB_LOG="${STUB_LOG}" CURL_STDIN_LOG="${CURL_STDIN_LOG}" \
       SERVICE_STATE="${SERVICE_STATE}" INPARTNER_OPS_BIN="${OPS_BIN}" \
+      INPARTNER_APP_USER="$(id -un)" INPARTNER_APP_GROUP="$(id -gn)" \
       "${envs[@]}" "$@" 2>&1)"
   else
     OUT="$(env -i PATH="${STUB_BIN}:/usr/bin:/bin" HOME="${TMP}" TMPDIR="${TMP}" \
       STUB_LOG="${STUB_LOG}" CURL_STDIN_LOG="${CURL_STDIN_LOG}" \
       SERVICE_STATE="${SERVICE_STATE}" INPARTNER_OPS_BIN="${OPS_BIN}" \
+      INPARTNER_APP_USER="$(id -un)" INPARTNER_APP_GROUP="$(id -gn)" \
       "$@" 2>&1)"
   fi
   RC=$?
@@ -135,6 +137,7 @@ cat > "${STUB_BIN}/psql" <<'STUB'
 echo "psql $* PGDATABASE=${PGDATABASE:-}" >> "${STUB_LOG}"
 args="$*"
 case "${args}" in
+  *has_table_privilege*) echo "ok" ;;
   *goose_db_version*) echo "${FAKE_SCHEMA_VERSION:-9}" ;;
   *rolcreatedb*) echo "${FAKE_CREATEDB:-t}" ;;
   *COUNT*) echo 3 ;;
@@ -204,10 +207,16 @@ case "${cmd}" in
     cp "${src}" "${TMPDIR}/rclone-remote/$(basename "${src}")" 2>/dev/null || true
     ;;
   lsjson)
-    f="${TMPDIR}/rclone-remote/$(basename "$2")"
+    last="${@: -1}"
+    f="${TMPDIR}/rclone-remote/$(basename "${last}")"
     size="$(stat -c '%s' "${f}" 2>/dev/null || echo 0)"
     if [[ "${FAKE_RCLONE_SIZE_MISMATCH:-}" == "1" ]]; then size=1; fi
-    echo "[{\"Path\":\"$(basename "$2")\",\"Size\":${size}}]"
+    echo "{\"Path\":\"$(basename "${last}")\",\"Size\":${size}}"
+    ;;
+  hashsum)
+    last="${@: -1}"
+    f="${TMPDIR}/rclone-remote/$(basename "${last}")"
+    if [[ -f "${f}" ]]; then sha256sum "${f}"; else echo "unsupported" >&2; exit 1; fi
     ;;
   lsf) echo "inpartner-lms-20261220T000000Z.tar.enc" ;;
   delete) ;;
@@ -235,11 +244,13 @@ case "${args}" in
     f="${TMPDIR}/aws-remote/$(basename "${key}")"
     size="$(stat -c '%s' "${f}" 2>/dev/null || echo 0)"
     hexsha="$(cat "${f}.hexsha" 2>/dev/null || echo "")"
-    b64="$(printf '%s' "${hexsha}" | xxd -r -p 2>/dev/null | base64 | tr -d '\n')"
+    b64="$(printf '%s' "${hexsha}" | python3 -c 'import sys,base64; print(base64.b64encode(bytes.fromhex(sys.stdin.read().strip())).decode())' 2>/dev/null)"
     echo "{\"ContentLength\": ${size}, \"ChecksumSHA256\": \"${b64}\"}"
     ;;
   *list-objects-v2*)
-    if [[ "${args}" == *"sort_by"* ]]; then
+    if [[ "${args}" == *"NextContinuationToken"* ]]; then
+      echo "None"
+    elif [[ "${args}" == *"sort_by"* ]]; then
       echo "prod/inpartner-lms-20261220T000000Z.tar.enc"
     else
       echo "prod/inpartner-lms-20200101T000000Z.tar.enc"
@@ -343,7 +354,7 @@ echo "== backup guards =="
 mkdir -p "${TMP}/storage_src/materials"
 echo "certificate-bytes" > "${TMP}/storage_src/cert.txt"
 echo "material-bytes" > "${TMP}/storage_src/materials/a.pdf"
-printf 'test-passphrase\n' > "${TMP}/backup.key"
+printf 'test-passphrase-0123456789\n' > "${TMP}/backup.key"
 chmod 600 "${TMP}/backup.key"
 DB_URL="postgres://inpartner:secret@127.0.0.1:5432/inpartner_lms?sslmode=disable"
 BASE_ENV=(
@@ -412,6 +423,44 @@ ARCHIVE_DBONLY="$(printf '%s\n' "${OUT}" | sed -n 's/^BACKUP_FILE=//p' | tail -n
 check_file "db-only backup archive created" "${ARCHIVE_DBONLY}"
 check_contains "db-only mode reported" "${OUT}" 'BACKUP_MODE=db-only'
 check_contains "db-only has_storage false" "${OUT}" 'BACKUP_HAS_STORAGE=false'
+
+# Symlink inside storage: refuse before dump (archive would be unrestorable).
+mkdir -p "${TMP}/storage_link"
+echo x > "${TMP}/storage_link/real.txt"
+ln -s /etc/hostname "${TMP}/storage_link/evil-link"
+clear_log
+run_case "DATABASE_URL=${DB_URL}" "STORAGE_DIR=${TMP}/storage_link" \
+  "BACKUP_ENCRYPTION_PASSPHRASE_FILE=${TMP}/backup.key" \
+  APP_ENV=test OFFSITE_TOOL=none BACKUP_REQUIRE_OFFSITE=0 -- \
+  bash "${SCRIPT_DIR}/backup.sh" --output-dir "${TMP}/out_link"
+check_rc_nonzero "backup refuses symlink in storage"
+check_contains "symlink named" "${OUT}" 'evil-link'
+log_not_contains "pg_dump not called when storage has symlink" 'pg_dump'
+
+# Short passphrase refused before dump.
+printf 'short\n' > "${TMP}/short.key"
+chmod 600 "${TMP}/short.key"
+clear_log
+run_case "${BASE_ENV[@]}" "BACKUP_ENCRYPTION_PASSPHRASE_FILE=${TMP}/short.key" \
+  APP_ENV=test OFFSITE_TOOL=none BACKUP_REQUIRE_OFFSITE=0 -- \
+  bash "${SCRIPT_DIR}/backup.sh" --output-dir "${TMP}/out_shortkey"
+check_rc_nonzero "backup refuses short passphrase"
+check_contains "passphrase length message" "${OUT}" 'minimum 16'
+log_not_contains "pg_dump not called with short passphrase" 'pg_dump'
+
+# Env drift: app env points at another storage dir.
+cat > "${TMP}/drift_app.env" <<EOF
+APP_ENV=test
+STORAGE_DIR=${TMP}/somewhere_else
+DATABASE_URL=${DB_URL}
+EOF
+clear_log
+run_case "${BASE_ENV[@]}" APP_ENV=test OFFSITE_TOOL=none BACKUP_REQUIRE_OFFSITE=0 \
+  "INPARTNER_ENV_FILE=${TMP}/drift_app.env" -- \
+  bash "${SCRIPT_DIR}/backup.sh" --output-dir "${TMP}/out_drift"
+check_rc_nonzero "backup refuses env drift vs app env"
+check_contains "drift named" "${OUT}" 'drifted from app env'
+log_not_contains "pg_dump not called on env drift" 'pg_dump'
 
 echo "== backup offsite credentials + verification + retention =="
 mkdir -p "${TMP}/rclone-config"

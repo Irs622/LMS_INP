@@ -17,6 +17,25 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+// HealthReport is the deep /healthz verdict. OK requires every leg: the
+// database answers, its live schema version equals the version this binary
+// was built for, a rolled-back write transaction succeeds, and storage is
+// writable by the app user. A shallow ping once declared a rollback healthy
+// while every write was broken; this report exists so that cannot recur.
+type HealthReport struct {
+	DatabaseUp     bool
+	SchemaVersion  int64
+	ExpectedSchema int64
+	SchemaOK       bool
+	WriteOK        bool
+	StorageOK      bool
+}
+
+// OK reports whether every health leg passed.
+func (h HealthReport) OK() bool {
+	return h.DatabaseUp && h.SchemaOK && h.WriteOK && h.StorageOK
+}
+
 // DashboardPendingReg represents an external registration awaiting admin review on /dashboard.
 type DashboardPendingReg struct {
 	ID             int64
@@ -112,6 +131,10 @@ type Dependencies struct {
 	SessionCookieName string
 	TrustedProxies    []netip.Prefix
 	DB                Pinger
+	// HealthCheck, when set, is the deep health probe behind /healthz
+	// (schema compatibility + write path + storage). When nil, /healthz
+	// falls back to a plain DB ping (unit tests, minimal wiring).
+	HealthCheck func(ctx context.Context) HealthReport
 	// Version is the deployed release identity reported by /healthz so
 	// deploy/rollback health checks can prove the NEW binary is serving,
 	// not merely that something answers on the port.
@@ -148,8 +171,8 @@ func NewRouter(deps Dependencies) http.Handler {
 	// assets.go; the handler serves ETag/Last-Modified validators and
 	// immutable caching for content-hashed (?v=) URLs.
 	r.Handle("/static/*", StaticHandler())
-	r.Get("/healthz", handleHealthz(deps.DB, deps.Version))
-	r.Head("/healthz", handleHealthz(deps.DB, deps.Version))
+	r.Get("/healthz", handleHealthz(deps.DB, deps.HealthCheck, deps.Version))
+	r.Head("/healthz", handleHealthz(deps.DB, deps.HealthCheck, deps.Version))
 
 	if deps.RegisterAPIRoutes != nil {
 		r.Group(func(apiRouter chi.Router) {
@@ -208,37 +231,45 @@ func NewRouter(deps Dependencies) http.Handler {
 	return r
 }
 
-func handleHealthz(db Pinger, version string) http.HandlerFunc {
+func handleHealthz(db Pinger, healthCheck func(ctx context.Context) HealthReport, version string) http.HandlerFunc {
 	if version == "" {
 		version = "dev"
 	}
-	writeHealthJSON := func(w http.ResponseWriter, r *http.Request, status int, dbState, appState string) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+
+		body := map[string]any{"version": version}
+		status := http.StatusServiceUnavailable
+		if healthCheck != nil {
+			rep := healthCheck(ctx)
+			body["database"] = map[bool]string{true: "up", false: "down"}[rep.DatabaseUp]
+			body["schema_version"] = rep.SchemaVersion
+			body["expected_schema"] = rep.ExpectedSchema
+			body["schema"] = map[bool]string{true: "ok", false: "mismatch"}[rep.SchemaOK]
+			body["write"] = map[bool]string{true: "ok", false: "fail"}[rep.WriteOK]
+			body["storage"] = map[bool]string{true: "ok", false: "fail"}[rep.StorageOK]
+			if rep.OK() {
+				body["status"] = "ok"
+				status = http.StatusOK
+			} else {
+				body["status"] = "degraded"
+			}
+		} else if db != nil && db.Ping(ctx) == nil {
+			body["status"] = "ok"
+			body["database"] = "up"
+			status = http.StatusOK
+		} else {
+			body["status"] = "degraded"
+			body["database"] = "down"
+		}
 		w.WriteHeader(status)
 		if r.Method == http.MethodHead {
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status":   appState,
-			"database": dbState,
-			"version":  version,
-		})
-	}
-
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-
-		if db == nil {
-			writeHealthJSON(w, r, http.StatusServiceUnavailable, "down", "degraded")
-			return
-		}
-
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		if err := db.Ping(ctx); err != nil {
-			writeHealthJSON(w, r, http.StatusServiceUnavailable, "down", "degraded")
-			return
-		}
-
-		writeHealthJSON(w, r, http.StatusOK, "up", "ok")
+		_ = json.NewEncoder(w).Encode(body)
 	}
 }
