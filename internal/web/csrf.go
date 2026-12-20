@@ -13,8 +13,9 @@ import (
 
 const (
 	anonCSRFCookieName          = "inpartner_csrf"
-	maxFormBodyBytes      int64 = 1 << 20  // 1 MiB for regular URL-encoded forms
-	maxMultipartBodyBytes int64 = 52 << 20 // 52 MiB upper bound matching 50 MiB upload cap + multipart overhead
+	maxFormBodyBytes      int64 = 1 << 20  // 1 MiB for regular forms and non-upload multipart
+	maxMultipartBodyBytes int64 = 52 << 20 // 52 MiB: lesson-material upload route only (50 MiB cap + overhead)
+	maxThumbnailBodyBytes int64 = 3 << 20  // 3 MiB: course-thumbnail route only (2 MiB cap + overhead)
 	maxMultipartMemory    int64 = 8 << 20  // 8 MiB RAM buffer before spilling to temp files
 )
 
@@ -61,21 +62,37 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 			}
 
 			if !isSafe {
+				// Cap the body before any parsing and regardless of where the
+				// CSRF token arrives from. Previously a header token skipped
+				// MaxBytesReader entirely, while a form token on any route
+				// allowed a 52 MiB multipart parse before authorization.
+				limit := bodyLimitForRequest(r)
+				if r.ContentLength > limit {
+					Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413: Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
+					return
+				}
+				if r.Body != nil {
+					r.Body = http.MaxBytesReader(w, r.Body, limit)
+				}
+
 				submitted := r.Header.Get("X-CSRF-Token")
 				if submitted == "" {
 					if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-						r.Body = http.MaxBytesReader(w, r.Body, maxMultipartBodyBytes)
-						if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
-							var maxErr *http.MaxBytesError
-							if errors.As(err, &maxErr) {
-								Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413: Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
-								return
+						// Only parse a large upload body to find the form token
+						// when the principal could plausibly use that route;
+						// everyone else is rejected without spooling temp files.
+						if limit <= maxFormBodyBytes || mayUseLargeUploadRoute(principal, r) {
+							if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
+								var maxErr *http.MaxBytesError
+								if errors.As(err, &maxErr) {
+									Render(w, r, http.StatusRequestEntityTooLarge, ErrorPage("413: Ukuran Permintaan Terlalu Besar", "Ukuran berkas atau formulir yang dikirim melebihi batas maksimum server.", r.URL.Path))
+									return
+								}
+							} else {
+								submitted = r.FormValue("csrf_token")
 							}
-						} else {
-							submitted = r.FormValue("csrf_token")
 						}
 					} else {
-						r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 						if err := r.ParseForm(); err != nil {
 							var maxErr *http.MaxBytesError
 							if errors.As(err, &maxErr) {
@@ -103,6 +120,67 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// bodyLimitForRequest returns the maximum request-body size for a mutating
+// request. Only the two legitimate multipart upload routes get a large limit;
+// every other route, multipart or not, is capped at the regular form size.
+func bodyLimitForRequest(r *http.Request) int64 {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		return maxFormBodyBytes
+	}
+	if isLessonMaterialUploadPath(r.URL.Path) {
+		return maxMultipartBodyBytes
+	}
+	if isCourseThumbnailPath(r.URL.Path) {
+		return maxThumbnailBodyBytes
+	}
+	return maxFormBodyBytes
+}
+
+// mayUseLargeUploadRoute reports whether the principal holds a role that the
+// target upload route requires, mirroring the route-group RBAC so a large
+// multipart body is never parsed for users who would be rejected anyway.
+func mayUseLargeUploadRoute(p *Principal, r *http.Request) bool {
+	if isLessonMaterialUploadPath(r.URL.Path) {
+		return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin, RoleInstructor)
+	}
+	if isCourseThumbnailPath(r.URL.Path) {
+		return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin)
+	}
+	return false
+}
+
+// isLessonMaterialUploadPath matches POST /manage/lessons/{lessonID}/materials.
+func isLessonMaterialUploadPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/manage/lessons/")
+	if !ok {
+		return false
+	}
+	id, ok := strings.CutSuffix(rest, "/materials")
+	return ok && isNumericPathSegment(id)
+}
+
+// isCourseThumbnailPath matches POST /admin/courses/{id} (course update with
+// optional thumbnail upload).
+func isCourseThumbnailPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/admin/courses/")
+	if !ok {
+		return false
+	}
+	return isNumericPathSegment(rest)
+}
+
+func isNumericPathSegment(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // CSRFHeaderJSON returns a JSON object string suitable for HTMX hx-headers on <body>.

@@ -145,11 +145,98 @@ func TestCSRFMiddleware_BodySizeAndMultipart(t *testing.T) {
 
 	reqMulti := httptest.NewRequest(http.MethodPost, "/manage/lessons/1/materials", &buf)
 	reqMulti.Header.Set("Content-Type", writer.FormDataContentType())
-	reqMulti.AddCookie(&http.Cookie{Name: anonCSRFCookieName, Value: validToken})
+	instructor := &Principal{UserID: 7, Status: "active", Roles: []string{RoleInstructor}, CSRFToken: validToken}
+	reqMulti = reqMulti.WithContext(WithPrincipal(reqMulti.Context(), instructor))
 	recMulti := httptest.NewRecorder()
 	nextOK.ServeHTTP(recMulti, reqMulti)
 	if recMulti.Code != http.StatusOK {
 		t.Fatalf("expected 200 for valid multipart POST, got %d", recMulti.Code)
+	}
+}
+
+func TestCSRFMiddleware_BodyLimitRegardlessOfTokenSource(t *testing.T) {
+	mw := CSRFMiddleware(false)
+	nextOK := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	validToken := strings.Repeat("a", 64)
+
+	// 1. Header token (HTMX path) must not skip the body cap.
+	bigBody := "data=" + strings.Repeat("x", int(maxFormBodyBytes)+1024)
+	reqHeader := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(bigBody))
+	reqHeader.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	reqHeader.Header.Set("X-CSRF-Token", validToken)
+	reqHeader.AddCookie(&http.Cookie{Name: anonCSRFCookieName, Value: validToken})
+	recHeader := httptest.NewRecorder()
+	nextOK.ServeHTTP(recHeader, reqHeader)
+	if recHeader.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 for oversized header-token POST, got %d", recHeader.Code)
+	}
+
+	// 2. Large multipart to a non-upload route is capped at form size.
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	_ = writer.WriteField("csrf_token", validToken)
+	part, err := writer.CreateFormFile("file", "big.bin")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	_, _ = part.Write([]byte(strings.Repeat("x", int(maxFormBodyBytes)+1024)))
+	_ = writer.Close()
+
+	reqNonUpload := httptest.NewRequest(http.MethodPost, "/register", &buf)
+	reqNonUpload.Header.Set("Content-Type", writer.FormDataContentType())
+	reqNonUpload.AddCookie(&http.Cookie{Name: anonCSRFCookieName, Value: validToken})
+	recNonUpload := httptest.NewRecorder()
+	nextOK.ServeHTTP(recNonUpload, reqNonUpload)
+	if recNonUpload.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 for large multipart to non-upload route, got %d", recNonUpload.Code)
+	}
+
+	// 3. A learner cannot make the middleware parse a material-upload body:
+	// the form token is never read, so the request is rejected with 403.
+	var buf2 bytes.Buffer
+	writer2 := multipart.NewWriter(&buf2)
+	_ = writer2.WriteField("csrf_token", validToken)
+	part2, err := writer2.CreateFormFile("file", "materi.pdf")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	_, _ = part2.Write([]byte("hello"))
+	_ = writer2.Close()
+
+	reqLearner := httptest.NewRequest(http.MethodPost, "/manage/lessons/1/materials", &buf2)
+	reqLearner.Header.Set("Content-Type", writer2.FormDataContentType())
+	learner := &Principal{UserID: 9, Status: "active", Roles: []string{RoleLearner}, CSRFToken: validToken}
+	reqLearner = reqLearner.WithContext(WithPrincipal(reqLearner.Context(), learner))
+	recLearner := httptest.NewRecorder()
+	nextOK.ServeHTTP(recLearner, reqLearner)
+	if recLearner.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for learner material upload, got %d", recLearner.Code)
+	}
+	if reqLearner.MultipartForm != nil {
+		t.Fatal("multipart body must not be parsed for a learner")
+	}
+
+	// 4. Legitimate thumbnail upload by an admin still passes.
+	var buf3 bytes.Buffer
+	writer3 := multipart.NewWriter(&buf3)
+	_ = writer3.WriteField("csrf_token", validToken)
+	part3, err := writer3.CreateFormFile("thumbnail", "thumb.png")
+	if err != nil {
+		t.Fatalf("create form file: %v", err)
+	}
+	_, _ = part3.Write([]byte("png-bytes"))
+	_ = writer3.Close()
+
+	reqThumb := httptest.NewRequest(http.MethodPost, "/admin/courses/3", &buf3)
+	reqThumb.Header.Set("Content-Type", writer3.FormDataContentType())
+	admin := &Principal{UserID: 1, Status: "active", Roles: []string{RoleLearningAdmin}, CSRFToken: validToken}
+	reqThumb = reqThumb.WithContext(WithPrincipal(reqThumb.Context(), admin))
+	recThumb := httptest.NewRecorder()
+	nextOK.ServeHTTP(recThumb, reqThumb)
+	if recThumb.Code != http.StatusOK {
+		t.Fatalf("expected 200 for admin thumbnail upload, got %d", recThumb.Code)
 	}
 }
 
