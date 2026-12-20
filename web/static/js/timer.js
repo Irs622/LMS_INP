@@ -91,6 +91,9 @@
         el.classList.remove("badge-warning");
         el.classList.add("badge-error");
       }
+      // Gentle pulse only in the final five minutes; the CSS animation
+      // is neutralised under prefers-reduced-motion.
+      el.classList.toggle("inp-timer-low", rem > 0 && rem <= 5 * 60 * 1000);
     });
     if (expired && form && !autoSubmitted && !submitting) {
       // Deadline reached: send whatever is currently selected. The server

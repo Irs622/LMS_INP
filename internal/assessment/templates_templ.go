@@ -1790,7 +1790,7 @@ func TakeAttemptPage(v LearnerAttemptView, errMsg string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			for _, q := range v.Questions {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 174, "<div class=\"inp-surface p-5 flex flex-col gap-3\"><div class=\"flex items-start justify-between gap-2\"><h2 class=\"font-semibold text-sm text-[#0C2949]\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 174, "<div data-reveal class=\"inp-surface p-5 flex flex-col gap-3\"><div class=\"flex items-start justify-between gap-2\"><h2 class=\"font-semibold text-sm text-[#0C2949]\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

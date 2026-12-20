@@ -4,7 +4,7 @@ import "fmt"
 
 templ DashboardPage(p *Principal, stats DashboardStats) {
 	@BaseLayout("Dashboard") {
-		<div class="flex flex-col gap-5">
+		<div class="inp-stagger flex flex-col gap-5">
 			@dashboardWelcomeBand(p, stats)
 
 			if stats.LoadError {
@@ -183,8 +183,8 @@ templ dashboardAdminPriorityStrip(stats DashboardStats) {
 }
 
 templ dashboardAdminSection(p *Principal, stats DashboardStats) {
-	<div class="flex flex-col gap-5">
-		<div aria-label="Ringkasan pembelajaran platform" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+	<div class="inp-stagger flex flex-col gap-5">
+		<div aria-label="Ringkasan pembelajaran platform" class="inp-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
 			<section class="bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3">
 				<div class="flex items-center justify-between gap-3">
 					<p class="text-xs font-semibold text-[#506981]">Enrollment aktif</p>
@@ -397,7 +397,7 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 			</div>
 		}
 
-		<div aria-label="Ringkasan pengajaran" class="grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+		<div aria-label="Ringkasan pengajaran" class="inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
 			<section class="bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3">
 				<div class="flex items-center justify-between gap-3">
 					<p class="text-xs font-semibold text-[#506981]">Kursus diampu</p>
@@ -553,7 +553,7 @@ templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
 			</div>
 		}
 
-		<div aria-label="Progres belajar saya" class="grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+		<div aria-label="Progres belajar saya" class="inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
 			<section class="bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3">
 				<div class="flex items-center justify-between gap-3">
 					<p class="text-xs font-semibold text-[#506981]">Kursus diikuti</p>

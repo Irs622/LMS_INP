@@ -40,7 +40,7 @@ func DashboardPage(p *Principal, stats DashboardStats) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-5\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"inp-stagger flex flex-col gap-5\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -403,7 +403,7 @@ func dashboardAdminSection(p *Principal, stats DashboardStats) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"flex flex-col gap-5\"><div aria-label=\"Ringkasan pembelajaran platform\" class=\"grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Enrollment aktif</p><span class=\"w-8 h-8 rounded-lg bg-[#0C2949] text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "<div class=\"inp-stagger flex flex-col gap-5\"><div aria-label=\"Ringkasan pembelajaran platform\" class=\"inp-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Enrollment aktif</p><span class=\"w-8 h-8 rounded-lg bg-[#0C2949] text-white flex items-center justify-center shrink-0\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -968,7 +968,7 @@ func dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) templ
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "<div aria-label=\"Ringkasan pengajaran\" class=\"grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus diampu</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 83, "<div aria-label=\"Ringkasan pengajaran\" class=\"inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus diampu</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1388,7 +1388,7 @@ func dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) templ.Co
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<div aria-label=\"Progres belajar saya\" class=\"grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus diikuti</p>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 127, "<div aria-label=\"Progres belajar saya\" class=\"inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch\"><section class=\"bg-white rounded-xl border border-[#D8E7F4] p-4 sm:p-5 flex flex-col justify-between gap-3\"><div class=\"flex items-center justify-between gap-3\"><p class=\"text-xs font-semibold text-[#506981]\">Kursus diikuti</p>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

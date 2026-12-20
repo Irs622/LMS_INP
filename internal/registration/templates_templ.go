@@ -96,7 +96,7 @@ func RegisterPage(in RegisterInput, errMsg string, submitted bool) templ.Compone
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " dapat langsung masuk menggunakan akun yang disediakan administrator.</p></div></div><div class=\"lg:col-span-7 min-w-0\"><section class=\"bg-white rounded-2xl border border-[#D8E7F4] p-6 sm:p-8 shadow-[0_9px_24px_rgba(12,41,73,0.06)]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " dapat langsung masuk menggunakan akun yang disediakan administrator.</p></div></div><div class=\"lg:col-span-7 min-w-0\"><section class=\"inp-scale-in bg-white rounded-2xl border border-[#D8E7F4] p-6 sm:p-8 shadow-[0_9px_24px_rgba(12,41,73,0.06)]\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

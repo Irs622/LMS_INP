@@ -774,7 +774,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 							return templ_7745c5c3_Err
 						}
 					} else {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start\"><div class=\"lg:col-span-6 min-w-0 flex flex-col gap-5\"><div class=\"flex flex-wrap items-center gap-3\"><span class=\"inline-flex items-center rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-3 py-1 text-xs font-bold text-[#14532D]\">SAH / VALID</span> <span class=\"inp-mono text-xs font-semibold text-[#305473]\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start\"><div class=\"lg:col-span-6 min-w-0 flex flex-col gap-5\"><div class=\"flex flex-wrap items-center gap-3\"><span class=\"inp-pop inline-flex items-center rounded-full bg-[#ECFDF3] border border-[#BBF7D0] px-3 py-1 text-xs font-bold text-[#14532D]\">SAH / VALID</span> <span class=\"inp-mono text-xs font-semibold text-[#305473]\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}

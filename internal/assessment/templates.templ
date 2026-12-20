@@ -515,7 +515,7 @@ templ TakeAttemptPage(v LearnerAttemptView, errMsg string) {
 			<form method="post" action={ templ.SafeURL(fmt.Sprintf("/learn/attempts/%d/submit", v.AttemptID)) } class="flex flex-col gap-4" data-attempt-form data-autosave-url={ fmt.Sprintf("/learn/attempts/%d/autosave", v.AttemptID) }>
 				<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 				for _, q := range v.Questions {
-					<div class="inp-surface p-5 flex flex-col gap-3">
+					<div data-reveal class="inp-surface p-5 flex flex-col gap-3">
 						<div class="flex items-start justify-between gap-2">
 							<h2 class="font-semibold text-sm text-[#0C2949]">{ fmt.Sprintf("%d. %s", q.SortOrder, q.Prompt) }</h2>
 							<span class="badge bg-[#DFF1FE] text-[#064F95] border border-[#D8E7F4] badge-xs shrink-0 inp-tabular">{ fmt.Sprintf("%.1f poin", q.Points) }</span>
