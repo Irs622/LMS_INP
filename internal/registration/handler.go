@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"inpartner-lms/internal/web"
 
@@ -14,12 +15,18 @@ import (
 
 // Handler serves public external registration and admin registration approval routes.
 type Handler struct {
-	svc *Service
+	svc         *Service
+	rateLimiter *web.RateLimiter
 }
 
-// NewHandler constructs a registration Handler.
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+// NewHandler constructs a registration Handler. A nil rateLimiter gets a
+// fail-safe default so public registration is never left unbounded: every
+// submission runs Argon2id (64 MiB) and creates an approval-queue entry.
+func NewHandler(svc *Service, rateLimiter *web.RateLimiter) *Handler {
+	if rateLimiter == nil {
+		rateLimiter = web.NewRateLimiter(10, time.Hour)
+	}
+	return &Handler{svc: svc, rateLimiter: rateLimiter}
 }
 
 // RegisterRoutes mounts public and admin registration routes onto r.
@@ -59,7 +66,26 @@ func (h *Handler) submitRegister(w http.ResponseWriter, r *http.Request) {
 		ApplicantNotes:   r.FormValue("applicant_notes"),
 	}
 
-	_, err := h.svc.RegisterExternal(r.Context(), in, web.ClientIP(r))
+	// Bound public registration attempts per IP and per email before any
+	// Argon2id hashing or database work happens in the service. Attempts are
+	// recorded regardless of outcome; the sliding window frees quota again,
+	// so legitimate applicants are never locked out permanently.
+	ip := web.ClientIP(r)
+	ipKey := "register-ip:" + ip
+	emailKey := "register-email:" + strings.ToLower(strings.TrimSpace(in.Email))
+	if !h.rateLimiter.Allow(ipKey) || (strings.TrimSpace(in.Email) != "" && !h.rateLimiter.Allow(emailKey)) {
+		in.Password = ""
+		in.PasswordConfirm = ""
+		web.Render(w, r, http.StatusTooManyRequests, RegisterPage(in,
+			"Terlalu banyak percobaan pendaftaran. Silakan tunggu beberapa saat sebelum mencoba lagi.", false))
+		return
+	}
+	h.rateLimiter.RecordFailure(ipKey)
+	if strings.TrimSpace(in.Email) != "" {
+		h.rateLimiter.RecordFailure(emailKey)
+	}
+
+	_, err := h.svc.RegisterExternal(r.Context(), in, ip)
 	if err != nil {
 		status := http.StatusUnprocessableEntity
 		msg := err.Error()

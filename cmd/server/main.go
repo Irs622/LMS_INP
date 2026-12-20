@@ -75,10 +75,12 @@ func main() {
 	scheduleSvc.SetCompletionEvaluator(progressSvc)
 
 	rateLimiter := web.NewLoginRateLimiter(5, 5*time.Minute)
+	// Public registration: at most 10 attempts/hour per IP and per email.
+	registrationLimiter := web.NewRateLimiter(10, time.Hour)
 
 	roleHandler := role.NewHandler(roleSvc)
 	authHandler := auth.NewHandler(authSvc, rateLimiter, cfg.SessionCookieName, cfg.SessionTTL, cfg.IsProduction())
-	regHandler := registration.NewHandler(regSvc)
+	regHandler := registration.NewHandler(regSvc, registrationLimiter)
 	userHandler := user.NewHandler(userSvc, roleSvc)
 	courseHandler := course.NewHandler(courseSvc, store, enrollmentSvc)
 	moduleHandler := module.NewHandler(moduleSvc, courseSvc)
@@ -93,7 +95,7 @@ func main() {
 	reportHandler := report.NewHandler(reportSvc, courseSvc)
 
 	go runSessionCleanupLoop(ctx, authSvc, logger)
-	go runRateLimiterCleanupLoop(ctx, rateLimiter)
+	go runRateLimiterCleanupLoop(ctx, rateLimiter, registrationLimiter)
 	go runCertificatePDFWorker(ctx, certSvc, logger)
 
 	router := web.NewRouter(web.Dependencies{
@@ -182,7 +184,7 @@ func runSessionCleanupLoop(ctx context.Context, authSvc *auth.Service, logger *s
 	}
 }
 
-func runRateLimiterCleanupLoop(ctx context.Context, limiter *web.LoginRateLimiter) {
+func runRateLimiterCleanupLoop(ctx context.Context, limiters ...*web.LoginRateLimiter) {
 	ticker := time.NewTicker(10 * time.Minute)
 	defer ticker.Stop()
 
@@ -191,7 +193,9 @@ func runRateLimiterCleanupLoop(ctx context.Context, limiter *web.LoginRateLimite
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			limiter.Cleanup()
+			for _, limiter := range limiters {
+				limiter.Cleanup()
+			}
 		}
 	}
 }

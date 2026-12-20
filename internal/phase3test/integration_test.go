@@ -64,7 +64,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 
 	roleHandler := role.NewHandler(roleSvc)
 	authHandler := auth.NewHandler(authSvc, rateLimiter, "inpartner_session", 24*time.Hour, false)
-	regHandler := registration.NewHandler(regSvc)
+	regHandler := registration.NewHandler(regSvc, web.NewRateLimiter(10, time.Hour))
 	userHandler := user.NewHandler(userSvc, roleSvc)
 
 	router := web.NewRouter(web.Dependencies{

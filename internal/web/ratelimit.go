@@ -7,6 +7,16 @@ import (
 
 const maxTrackedKeys = 10000
 
+// RateLimiter is the generic name for the sliding-window limiter below; it is
+// also used to bound public registration attempts, not only failed logins.
+type RateLimiter = LoginRateLimiter
+
+// NewRateLimiter constructs a RateLimiter allowing maxAttempts recorded
+// attempts per key inside the sliding window.
+func NewRateLimiter(maxAttempts int, window time.Duration) *RateLimiter {
+	return NewLoginRateLimiter(maxAttempts, window)
+}
+
 // LoginRateLimiter bounds repeated failed login attempts using an in-memory sliding window.
 type LoginRateLimiter struct {
 	mu          sync.Mutex
