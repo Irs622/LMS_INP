@@ -1,0 +1,389 @@
+package assessment
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"github.com/jackc/pgx/v5"
+	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/database"
+	"math"
+)
+
+// ListByCourse returns all assessments configured for courseID with question and attempt counts.
+func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Assessment, error) {
+	const q = `
+		SELECT a.id, a.course_id, a.module_id, COALESCE(cm.title, ''), a.title, a.description,
+		       a.is_required, a.time_limit_minutes, a.max_attempts, a.passing_score::float8,
+		       a.is_published,
+		       (SELECT COUNT(*)::int FROM questions q WHERE q.assessment_id = a.id) AS question_count,
+		       (SELECT COUNT(*)::int FROM assessment_attempts aa WHERE aa.assessment_id = a.id) AS attempt_count,
+		       a.created_at, a.updated_at
+		FROM assessments a
+		LEFT JOIN course_modules cm ON cm.id = a.module_id
+		WHERE a.course_id = $1
+		ORDER BY a.created_at ASC, a.id ASC
+	`
+	rows, err := s.pool.Query(ctx, q, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("list course assessments: %w", err)
+	}
+	defer rows.Close()
+
+	var items []Assessment
+	for rows.Next() {
+		var a Assessment
+		if err := rows.Scan(
+			&a.ID, &a.CourseID, &a.ModuleID, &a.ModuleTitle, &a.Title, &a.Description,
+			&a.IsRequired, &a.TimeLimitMinutes, &a.MaxAttempts, &a.PassingScore,
+			&a.IsPublished, &a.QuestionCount, &a.AttemptCount, &a.CreatedAt, &a.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan assessment: %w", err)
+		}
+		items = append(items, a)
+	}
+	return items, rows.Err()
+}
+
+// GetForManage fetches an assessment and its full question bank (including answer keys) for authorized managers.
+func (s *Service) GetForManage(ctx context.Context, assessmentID int64) (Assessment, []Question, error) {
+	const aQ = `
+		SELECT a.id, a.course_id, a.module_id, COALESCE(cm.title, ''), a.title, a.description,
+		       a.is_required, a.time_limit_minutes, a.max_attempts, a.passing_score::float8,
+		       a.is_published,
+		       (SELECT COUNT(*)::int FROM questions q WHERE q.assessment_id = a.id) AS question_count,
+		       (SELECT COUNT(*)::int FROM assessment_attempts aa WHERE aa.assessment_id = a.id) AS attempt_count,
+		       a.created_at, a.updated_at
+		FROM assessments a
+		LEFT JOIN course_modules cm ON cm.id = a.module_id
+		WHERE a.id = $1
+	`
+	var a Assessment
+	err := s.pool.QueryRow(ctx, aQ, assessmentID).Scan(
+		&a.ID, &a.CourseID, &a.ModuleID, &a.ModuleTitle, &a.Title, &a.Description,
+		&a.IsRequired, &a.TimeLimitMinutes, &a.MaxAttempts, &a.PassingScore,
+		&a.IsPublished, &a.QuestionCount, &a.AttemptCount, &a.CreatedAt, &a.UpdatedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Assessment{}, nil, ErrNotFound
+	}
+	if err != nil {
+		return Assessment{}, nil, fmt.Errorf("get assessment for manage: %w", err)
+	}
+
+	questions, err := loadQuestionsWithKeys(ctx, s.pool, assessmentID)
+	if err != nil {
+		return Assessment{}, nil, err
+	}
+	return a, questions, nil
+}
+
+// Create creates a new assessment in courseID (always starting unpublished if no questions exist yet).
+func (s *Service) Create(ctx context.Context, actorID, courseID int64, in SaveAssessmentInput, ip string) (int64, error) {
+	clean, err := validateAssessmentInput(in)
+	if err != nil {
+		return 0, err
+	}
+	if clean.IsPublished {
+		return 0, ErrAssessmentNotReady
+	}
+
+	var id int64
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := validateModuleBelongsToCourseTx(ctx, tx, courseID, clean.ModuleID); err != nil {
+			return err
+		}
+
+		const insQ = `
+			INSERT INTO assessments (
+				course_id, module_id, title, description, is_required,
+				time_limit_minutes, max_attempts, passing_score, is_published, created_by
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE, $9)
+			RETURNING id
+		`
+		if err := tx.QueryRow(ctx, insQ,
+			courseID, clean.ModuleID, clean.Title, clean.Description, clean.IsRequired,
+			clean.TimeLimitMinutes, clean.MaxAttempts, clean.PassingScore, actorID,
+		).Scan(&id); err != nil {
+			if database.IsForeignKeyViolation(err) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("insert assessment: %w", err)
+		}
+
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "assessment.created",
+			EntityType:  "assessment",
+			EntityID:    &id,
+			Metadata:    map[string]any{"course_id": courseID, "title": clean.Title},
+			IPAddress:   ip,
+		})
+	})
+	return id, err
+}
+
+// Update modifies assessment metadata and validates readiness before publishing.
+func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in SaveAssessmentInput, ip string) error {
+	clean, err := validateAssessmentInput(in)
+	if err != nil {
+		return err
+	}
+
+	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var (
+			courseID       int64
+			curRequired    bool
+			curTimeLimit   int
+			curMaxAttempts int
+			curPassing     float64
+		)
+		if err := tx.QueryRow(ctx, `
+			SELECT course_id, is_required, time_limit_minutes, max_attempts, passing_score::float8
+			FROM assessments WHERE id = $1 FOR UPDATE
+		`, assessmentID).Scan(&courseID, &curRequired, &curTimeLimit, &curMaxAttempts, &curPassing); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock assessment for update: %w", err)
+		}
+
+		// Grading-affecting settings freeze once attempts exist; title,
+		// description, module, and publish state may still change (including
+		// unpublishing to stop new attempts).
+		gradingChanged := clean.IsRequired != curRequired ||
+			clean.TimeLimitMinutes != curTimeLimit ||
+			clean.MaxAttempts != curMaxAttempts ||
+			math.Abs(clean.PassingScore-curPassing) > 1e-9
+		if gradingChanged {
+			if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
+				return err
+			}
+		}
+
+		if err := validateModuleBelongsToCourseTx(ctx, tx, courseID, clean.ModuleID); err != nil {
+			return err
+		}
+
+		if clean.IsPublished {
+			if err := verifyAssessmentReadyTx(ctx, tx, assessmentID); err != nil {
+				return err
+			}
+		}
+
+		const updQ = `
+			UPDATE assessments
+			SET module_id = $1, title = $2, description = $3, is_required = $4,
+			    time_limit_minutes = $5, max_attempts = $6, passing_score = $7,
+			    is_published = $8, updated_at = NOW()
+			WHERE id = $9
+		`
+		if _, err := tx.Exec(ctx, updQ,
+			clean.ModuleID, clean.Title, clean.Description, clean.IsRequired,
+			clean.TimeLimitMinutes, clean.MaxAttempts, clean.PassingScore,
+			clean.IsPublished, assessmentID,
+		); err != nil {
+			return fmt.Errorf("update assessment: %w", err)
+		}
+
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "assessment.updated",
+			EntityType:  "assessment",
+			EntityID:    &assessmentID,
+			Metadata:    map[string]any{"title": clean.Title, "is_published": clean.IsPublished},
+			IPAddress:   ip,
+		})
+	})
+}
+
+// Delete deletes an assessment unless learner attempts already exist.
+func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip string) (courseID int64, err error) {
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `DELETE FROM assessments WHERE id = $1 RETURNING course_id`, assessmentID).Scan(&courseID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			if database.IsForeignKeyViolation(err) {
+				return ErrInUse
+			}
+			return fmt.Errorf("delete assessment: %w", err)
+		}
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "assessment.deleted",
+			EntityType:  "assessment",
+			EntityID:    &assessmentID,
+			Metadata:    map[string]any{"course_id": courseID},
+			IPAddress:   ip,
+		})
+	})
+	return courseID, err
+}
+
+// AddQuestion inserts a validated question and its options into assessmentID atomically.
+func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, in SaveQuestionInput, ip string) (int64, error) {
+	clean, err := ValidateQuestionInput(in)
+	if err != nil {
+		return 0, err
+	}
+
+	var questionID int64
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var exists int64
+		if err := tx.QueryRow(ctx, `SELECT id FROM assessments WHERE id = $1 FOR UPDATE`, assessmentID).Scan(&exists); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock assessment for question insert: %w", err)
+		}
+		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
+			return err
+		}
+
+		const insQ = `
+			INSERT INTO questions (assessment_id, question_type, prompt, points, sort_order)
+			VALUES ($1, $2, $3, $4, $5)
+			RETURNING id
+		`
+		if err := tx.QueryRow(ctx, insQ, assessmentID, clean.QuestionType, clean.Prompt, clean.Points, clean.SortOrder).Scan(&questionID); err != nil {
+			return fmt.Errorf("insert question: %w", err)
+		}
+
+		const insOptQ = `
+			INSERT INTO question_options (question_id, option_text, is_correct, sort_order)
+			VALUES ($1, $2, $3, $4)
+		`
+		for idx, opt := range clean.Options {
+			if _, err := tx.Exec(ctx, insOptQ, questionID, opt.Text, opt.IsCorrect, idx+1); err != nil {
+				return fmt.Errorf("insert question option: %w", err)
+			}
+		}
+
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "assessment.question_added",
+			EntityType:  "question",
+			EntityID:    &questionID,
+			Metadata:    map[string]any{"assessment_id": assessmentID, "type": clean.QuestionType},
+			IPAddress:   ip,
+		})
+	})
+	return questionID, err
+}
+
+// DeleteQuestion deletes a question unless referenced by learner answers or if it is the last question of a published assessment.
+func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64, ip string) (assessmentID int64, err error) {
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		var isPublished bool
+		const lockQ = `
+			SELECT q.assessment_id, a.is_published
+			FROM questions q
+			JOIN assessments a ON a.id = q.assessment_id
+			WHERE q.id = $1
+			FOR UPDATE OF a
+		`
+		if err := tx.QueryRow(ctx, lockQ, questionID).Scan(&assessmentID, &isPublished); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock question for delete: %w", err)
+		}
+
+		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
+			return err
+		}
+
+		if isPublished {
+			var qCount int
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM questions WHERE assessment_id = $1`, assessmentID).Scan(&qCount); err != nil {
+				return fmt.Errorf("count remaining questions: %w", err)
+			}
+			if qCount <= 1 {
+				return ErrLastQuestionPublished
+			}
+		}
+
+		if _, err := tx.Exec(ctx, `DELETE FROM questions WHERE id = $1`, questionID); err != nil {
+			if database.IsForeignKeyViolation(err) {
+				return ErrInUse
+			}
+			return fmt.Errorf("delete question: %w", err)
+		}
+
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "assessment.question_deleted",
+			EntityType:  "question",
+			EntityID:    &questionID,
+			Metadata:    map[string]any{"assessment_id": assessmentID},
+			IPAddress:   ip,
+		})
+	})
+	return assessmentID, err
+}
+
+// ensureAssessmentMutableTx rejects question/grading changes once an
+// assessment has a live attempt (in_progress and not yet expired) or any
+// submitted attempt. Grading and answer review read the current questions
+// and passing score without a per-attempt snapshot, so changing them would
+// alter in-flight grading and rewrite submitted history. Callers must hold
+// the assessment row lock (FOR UPDATE): attempt insertion takes a key-share
+// lock via its foreign key, so a concurrent StartAttempt either commits
+// first (and is seen here) or waits and starts under the new settings.
+func ensureAssessmentMutableTx(ctx context.Context, tx pgx.Tx, assessmentID int64) error {
+	var frozen bool
+	const q = `
+		SELECT EXISTS (
+			SELECT 1 FROM assessment_attempts
+			WHERE assessment_id = $1
+			  AND (status = 'submitted' OR (status = 'in_progress' AND expires_at > NOW()))
+		)
+	`
+	if err := tx.QueryRow(ctx, q, assessmentID).Scan(&frozen); err != nil {
+		return fmt.Errorf("check assessment attempts for freeze: %w", err)
+	}
+	if frozen {
+		return ErrAssessmentFrozen
+	}
+	return nil
+}
+
+// ListResultsForManage returns all participant attempts on assessmentID for instructors and admins.
+func (s *Service) ListResultsForManage(ctx context.Context, assessmentID int64) (Assessment, []ParticipantAttemptRow, error) {
+	a, _, err := s.GetForManage(ctx, assessmentID)
+	if err != nil {
+		return Assessment{}, nil, err
+	}
+
+	const q = `
+		SELECT aa.id, u.id, u.full_name, u.email, aa.attempt_number,
+		       aa.status, aa.score::float8, aa.max_score::float8, aa.percentage::float8,
+		       aa.passed, aa.started_at, aa.submitted_at
+		FROM assessment_attempts aa
+		JOIN enrollments e ON e.id = aa.enrollment_id
+		JOIN users u ON u.id = e.user_id
+		WHERE aa.assessment_id = $1
+		ORDER BY aa.started_at DESC, aa.id DESC
+	`
+	rows, err := s.pool.Query(ctx, q, assessmentID)
+	if err != nil {
+		return Assessment{}, nil, fmt.Errorf("list assessment results: %w", err)
+	}
+	defer rows.Close()
+
+	var list []ParticipantAttemptRow
+	for rows.Next() {
+		var r ParticipantAttemptRow
+		if err := rows.Scan(
+			&r.AttemptID, &r.UserID, &r.FullName, &r.Email, &r.AttemptNumber,
+			&r.Status, &r.Score, &r.MaxScore, &r.Percentage,
+			&r.Passed, &r.StartedAt, &r.SubmittedAt,
+		); err != nil {
+			return Assessment{}, nil, fmt.Errorf("scan participant attempt: %w", err)
+		}
+		list = append(list, r)
+	}
+	return a, list, rows.Err()
+}
