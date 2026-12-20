@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestSanitizeCSVCell(t *testing.T) {
@@ -179,5 +181,21 @@ func TestRedactAuditMetadataAndMaskIP(t *testing.T) {
 	}
 	if got := maskIPAddress("203.0.113.9"); got != "203.0.113.x" {
 		t.Fatalf("maskIPAddress = %q", got)
+	}
+}
+
+func TestGetSiteBrandingFallsBackOnDBError(t *testing.T) {
+	pool, err := pgxpool.New(context.Background(), "postgres://postgres@127.0.0.1:1/inpartner_lms_test")
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	pool.Close()
+	svc := &Service{pool: pool}
+	brand := svc.GetSiteBranding(context.Background())
+	if brand.AppName == "" || brand.OrgName == "" {
+		t.Fatalf("expected default branding, got %+v", brand)
+	}
+	if svc.brandingExpiry.After(time.Now().Add(10 * time.Second)) {
+		t.Fatalf("fallback must be negative-cached briefly, expiry %v", svc.brandingExpiry)
 	}
 }

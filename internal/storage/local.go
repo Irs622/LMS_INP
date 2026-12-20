@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,11 +76,15 @@ func (s *LocalStore) Save(bucket, ext string, r io.Reader) (string, int64, error
 	n, copyErr := io.Copy(f, r)
 	closeErr := f.Close()
 	if copyErr != nil {
-		_ = os.Remove(fullPath)
+		if rmErr := os.Remove(fullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			slog.Warn("cleanup partial upload failed; file orphaned", "error", rmErr)
+		}
 		return "", 0, fmt.Errorf("write storage file: %w", copyErr)
 	}
 	if closeErr != nil {
-		_ = os.Remove(fullPath)
+		if rmErr := os.Remove(fullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			slog.Warn("cleanup partial upload failed; file orphaned", "error", rmErr)
+		}
 		return "", 0, fmt.Errorf("close storage file: %w", closeErr)
 	}
 

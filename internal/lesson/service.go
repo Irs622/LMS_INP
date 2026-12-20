@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -371,7 +372,7 @@ func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip 
 		return 0, err
 	}
 	for _, k := range storageKeys {
-		_ = s.store.Delete(k)
+		deleteOrLog(s.store, k)
 	}
 	return courseID, nil
 }
@@ -381,10 +382,12 @@ func (s *Service) MaxUploadBytes(ctx context.Context) int64 {
 	const fallback int64 = 10 << 20
 	var val string
 	if err := s.pool.QueryRow(ctx, `SELECT value FROM system_settings WHERE key = 'max_upload_size_mb'`).Scan(&val); err != nil {
+		slog.Warn("read max_upload_size_mb failed, using fallback", "error", err)
 		return fallback
 	}
 	mb, err := strconv.ParseInt(strings.TrimSpace(val), 10, 64)
 	if err != nil || mb <= 0 || mb > 50 {
+		slog.Warn("max_upload_size_mb setting invalid, using fallback", "value", val)
 		return fallback
 	}
 	return mb << 20
@@ -442,7 +445,7 @@ func (s *Service) UploadMaterial(ctx context.Context, actorID, lessonID int64, t
 		})
 	})
 	if err != nil {
-		_ = s.store.Delete(storageKey)
+		deleteOrLog(s.store, storageKey)
 		return 0, err
 	}
 	return matID, nil
@@ -483,7 +486,7 @@ func (s *Service) DeleteMaterial(ctx context.Context, actorID, materialID int64,
 	if err != nil {
 		return 0, 0, err
 	}
-	_ = s.store.Delete(storageKey)
+	deleteOrLog(s.store, storageKey)
 	return lessonID, courseID, nil
 }
 
@@ -686,4 +689,13 @@ func validateLessonInput(in SaveLessonInput) (SaveLessonInput, error) {
 		out.SortOrder = 1
 	}
 	return out, nil
+}
+
+// deleteOrLog removes a storage file, logging failures as orphans instead of
+// silently swallowing them. The database remains the source of truth, so a
+// cleanup failure never fails the already-committed operation.
+func deleteOrLog(store *storage.LocalStore, key string) {
+	if err := store.Delete(key); err != nil {
+		slog.Error("cleanup storage file failed; file orphaned", "storage_key", key, "error", err)
+	}
 }

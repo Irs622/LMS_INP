@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -233,8 +234,17 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 	}
 	if s.store != nil {
 		for _, k := range storageKeys {
-			_ = s.store.Delete(k)
+			deleteOrLog(s.store, k)
 		}
 	}
 	return courseID, nil
+}
+
+// deleteOrLog removes a storage file, logging failures as orphans instead of
+// silently swallowing them. The database remains the source of truth, so a
+// cleanup failure never fails the already-committed operation.
+func deleteOrLog(store FileDeleter, key string) {
+	if err := store.Delete(key); err != nil {
+		slog.Error("cleanup storage file failed; file orphaned", "storage_key", key, "error", err)
+	}
 }

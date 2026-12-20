@@ -275,7 +275,11 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 			web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat pengaturan sistem.", "/dashboard"))
 			return
 		}
-		web.Render(w, r, status, SettingsPage(items, "", err.Error()))
+		msg := err.Error()
+		if status == http.StatusInternalServerError {
+			msg = "Terjadi kesalahan sistem. Silakan coba lagi."
+		}
+		web.Render(w, r, status, SettingsPage(items, "", msg))
 		return
 	}
 	web.Redirect(w, r, "/admin/settings?flash=saved")

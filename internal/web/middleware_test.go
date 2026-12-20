@@ -2,6 +2,9 @@ package web
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/a-h/templ"
 )
 
 func TestLoginRateLimiter(t *testing.T) {
@@ -341,5 +346,21 @@ func TestRequestTimeout(t *testing.T) {
 	reqDownload := httptest.NewRequest(http.MethodGet, "/materials/1/download", nil)
 	if rem := captureRemaining(reqDownload); rem < 4*time.Minute {
 		t.Fatalf("expected ~5m deadline for download, got %v", rem)
+	}
+}
+
+func TestRenderBuffersComponentErrors(t *testing.T) {
+	broken := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		_, _ = io.WriteString(w, "partial-secret-html")
+		return errors.New("boom")
+	})
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	rec := httptest.NewRecorder()
+	Render(rec, req, http.StatusOK, broken)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "partial-secret-html") {
+		t.Fatalf("partial HTML leaked: %s", rec.Body.String())
 	}
 }

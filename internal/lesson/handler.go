@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -35,6 +36,65 @@ func NewHandler(svc *Service, courseSvc *course.Service, moduleSvc *module.Servi
 	}
 }
 
+// lessonErrorMessage returns a user-safe message; unexpected (500) errors
+// are logged and shown generically.
+func lessonErrorMessage(err error) string {
+	if mapErrorStatus(err) == http.StatusInternalServerError {
+		slog.Error("lesson handler error", "error", err)
+		return "Terjadi kesalahan sistem. Silakan coba lagi."
+	}
+	return err.Error()
+}
+
+func renderLesson500(w http.ResponseWriter, r *http.Request, msg, back string) {
+	web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", msg, back))
+}
+
+// renderDomainError maps a domain load error to 404 (only for ErrNotFound
+// sentinels of the given kind) or a logged generic 500.
+func renderLoadError(w http.ResponseWriter, r *http.Request, err error, notFoundHeading, back string, notFoundErrs ...error) {
+	for _, nf := range notFoundErrs {
+		if errors.Is(err, nf) {
+			web.Render(w, r, http.StatusNotFound, web.ErrorPage(notFoundHeading, err.Error(), back))
+			return
+		}
+	}
+	slog.Error("load lesson resource failed", "path", r.URL.Path, "error", err)
+	renderLesson500(w, r, "Gagal memuat data.", back)
+}
+
+// checkManage verifies course management rights: database errors are a
+// logged 500, a plain "not assigned" is 403. False means response written.
+func (h *Handler) checkManage(w http.ResponseWriter, r *http.Request, p *web.Principal, courseID int64, deniedMsg string) bool {
+	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
+	if err != nil {
+		slog.Error("check course management access failed", "course_id", courseID, "error", err)
+		renderLesson500(w, r, "Gagal memeriksa akses kursus.", "/dashboard")
+		return false
+	}
+	if !allowed {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", deniedMsg, "/dashboard"))
+		return false
+	}
+	return true
+}
+
+// loadCourseModule loads the course and module for a lesson form; false
+// means an error response was already written (never a zero-value form).
+func (h *Handler) loadCourseModule(w http.ResponseWriter, r *http.Request, courseID, moduleID int64) (course.Course, module.Module, bool) {
+	c, err := h.courseSvc.GetByID(r.Context(), courseID)
+	if err != nil {
+		renderLoadError(w, r, err, "404: Kursus Tidak Ditemukan", "/dashboard", course.ErrNotFound)
+		return course.Course{}, module.Module{}, false
+	}
+	m, err := h.moduleSvc.GetByID(r.Context(), moduleID)
+	if err != nil {
+		renderLoadError(w, r, err, "404: Modul Tidak Ditemukan", "/dashboard", module.ErrNotFound)
+		return course.Course{}, module.Module{}, false
+	}
+	return c, m, true
+}
+
 // RegisterRoutes mounts curriculum management and material download routes onto r.
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(mgr chi.Router) {
@@ -62,12 +122,10 @@ func (h *Handler) curriculum(w http.ResponseWriter, r *http.Request) {
 
 	c, err := h.courseSvc.GetByID(r.Context(), courseID)
 	if err != nil {
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("Kursus Tidak Ditemukan", "Kursus tidak ditemukan.", "/dashboard"))
+		renderLoadError(w, r, err, "404: Kursus Tidak Ditemukan", "/dashboard", course.ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, courseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola kursus ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, courseID, "Anda tidak ditugaskan untuk mengelola kursus ini.") {
 		return
 	}
 
@@ -103,16 +161,18 @@ func (h *Handler) showCreateLesson(w http.ResponseWriter, r *http.Request) {
 
 	m, err := h.moduleSvc.GetByID(r.Context(), moduleID)
 	if err != nil {
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("Modul Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Modul Tidak Ditemukan", "/dashboard", module.ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, m.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, m.CourseID, "Anda tidak ditugaskan untuk mengelola modul ini.") {
 		return
 	}
 
-	c, _ := h.courseSvc.GetByID(r.Context(), m.CourseID)
+	c, err := h.courseSvc.GetByID(r.Context(), m.CourseID)
+	if err != nil {
+		renderLoadError(w, r, err, "404: Kursus Tidak Ditemukan", "/dashboard", course.ErrNotFound)
+		return
+	}
 	web.Render(w, r, http.StatusOK, LessonFormPage(c, m, nil, SaveLessonInput{
 		ContentType: "article",
 		SortOrder:   1,
@@ -131,21 +191,26 @@ func (h *Handler) createLesson(w http.ResponseWriter, r *http.Request) {
 
 	m, err := h.moduleSvc.GetByID(r.Context(), moduleID)
 	if err != nil {
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("Modul Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Modul Tidak Ditemukan", "/dashboard", module.ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, m.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola modul ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, m.CourseID, "Anda tidak ditugaskan untuk mengelola modul ini.") {
 		return
 	}
 
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/dashboard"))
+		return
+	}
 	in := readLessonInput(r)
 	lessonID, err := h.svc.CreateLesson(r.Context(), p.UserID, moduleID, in, web.ClientIP(r))
 	if err != nil {
-		c, _ := h.courseSvc.GetByID(r.Context(), m.CourseID)
-		web.Render(w, r, mapErrorStatus(err), LessonFormPage(c, m, nil, in, err.Error(), ""))
+		c, loadErr := h.courseSvc.GetByID(r.Context(), m.CourseID)
+		if loadErr != nil {
+			renderLoadError(w, r, loadErr, "404: Kursus Tidak Ditemukan", "/dashboard", course.ErrNotFound)
+			return
+		}
+		web.Render(w, r, mapErrorStatus(err), LessonFormPage(c, m, nil, in, lessonErrorMessage(err), ""))
 		return
 	}
 
@@ -162,17 +227,17 @@ func (h *Handler) showEditLesson(w http.ResponseWriter, r *http.Request) {
 
 	l, err := h.svc.GetLesson(r.Context(), lessonID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Pelajaran Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Pelajaran Tidak Ditemukan", "/dashboard", ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, l.CourseID, "Anda tidak ditugaskan untuk mengelola pelajaran ini.") {
 		return
 	}
 
-	c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
-	m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
+	c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
+	if !ok {
+		return
+	}
 
 	flash := ""
 	switch r.URL.Query().Get("flash") {
@@ -208,21 +273,24 @@ func (h *Handler) updateLesson(w http.ResponseWriter, r *http.Request) {
 
 	l, err := h.svc.GetLesson(r.Context(), lessonID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Pelajaran Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Pelajaran Tidak Ditemukan", "/dashboard", ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, l.CourseID, "Anda tidak ditugaskan untuk mengelola pelajaran ini.") {
 		return
 	}
 
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/dashboard"))
+		return
+	}
 	in := readLessonInput(r)
 	if err := h.svc.UpdateLesson(r.Context(), p.UserID, lessonID, in, web.ClientIP(r)); err != nil {
-		c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
-		m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
-		web.Render(w, r, mapErrorStatus(err), LessonFormPage(c, m, &l, in, err.Error(), ""))
+		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
+		if !ok {
+			return
+		}
+		web.Render(w, r, mapErrorStatus(err), LessonFormPage(c, m, &l, in, lessonErrorMessage(err), ""))
 		return
 	}
 
@@ -239,18 +307,16 @@ func (h *Handler) deleteLesson(w http.ResponseWriter, r *http.Request) {
 
 	l, err := h.svc.GetLesson(r.Context(), lessonID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Pelajaran Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Pelajaran Tidak Ditemukan", "/dashboard", ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengelola pelajaran ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, l.CourseID, "Anda tidak ditugaskan untuk mengelola pelajaran ini.") {
 		return
 	}
 
 	courseID, err := h.svc.DeleteLesson(r.Context(), p.UserID, lessonID, web.ClientIP(r))
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Pelajaran", err.Error(), fmt.Sprintf("/manage/courses/%d/curriculum", l.CourseID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Pelajaran", lessonErrorMessage(err), fmt.Sprintf("/manage/courses/%d/curriculum", l.CourseID)))
 		return
 	}
 
@@ -267,28 +333,30 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 
 	l, err := h.svc.GetLesson(r.Context(), lessonID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Pelajaran Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Pelajaran Tidak Ditemukan", "/dashboard", ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk mengunggah materi pada kursus ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, l.CourseID, "Anda tidak ditugaskan untuk mengunggah materi pada kursus ini.") {
 		return
 	}
 
 	maxBytes := h.svc.MaxUploadBytes(r.Context())
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
-		c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
-		m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
+		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
+		if !ok {
+			return
+		}
 		web.Render(w, r, http.StatusRequestEntityTooLarge, LessonFormPage(c, m, &l, lessonToInput(l), "Ukuran file melebihi batas unggahan maksimum.", ""))
 		return
 	}
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
-		m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
+		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
+		if !ok {
+			return
+		}
 		web.Render(w, r, http.StatusBadRequest, LessonFormPage(c, m, &l, lessonToInput(l), "Pilih file materi terlebih dahulu.", ""))
 		return
 	}
@@ -300,16 +368,20 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if int64(len(data)) > maxBytes {
-		c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
-		m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
+		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
+		if !ok {
+			return
+		}
 		web.Render(w, r, http.StatusRequestEntityTooLarge, LessonFormPage(c, m, &l, lessonToInput(l), ErrFileTooLarge.Error(), ""))
 		return
 	}
 
 	if _, err := h.svc.UploadMaterial(r.Context(), p.UserID, lessonID, r.FormValue("title"), header.Filename, data, web.ClientIP(r)); err != nil {
-		c, _ := h.courseSvc.GetByID(r.Context(), l.CourseID)
-		m, _ := h.moduleSvc.GetByID(r.Context(), l.ModuleID)
-		web.Render(w, r, mapErrorStatus(err), LessonFormPage(c, m, &l, lessonToInput(l), err.Error(), ""))
+		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
+		if !ok {
+			return
+		}
+		web.Render(w, r, mapErrorStatus(err), LessonFormPage(c, m, &l, lessonToInput(l), lessonErrorMessage(err), ""))
 		return
 	}
 
@@ -326,18 +398,16 @@ func (h *Handler) deleteMaterial(w http.ResponseWriter, r *http.Request) {
 
 	info, err := h.svc.GetMaterialForDownload(r.Context(), matID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Materi Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Materi Tidak Ditemukan", "/dashboard", ErrNotFound)
 		return
 	}
-	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, info.CourseID)
-	if err != nil || !allowed {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda tidak ditugaskan untuk menghapus materi ini.", "/dashboard"))
+	if !h.checkManage(w, r, p, info.CourseID, "Anda tidak ditugaskan untuk menghapus materi ini.") {
 		return
 	}
 
 	lessonID, _, err := h.svc.DeleteMaterial(r.Context(), p.UserID, matID, web.ClientIP(r))
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Materi", err.Error(), fmt.Sprintf("/manage/lessons/%d/edit", info.Material.LessonID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Materi", lessonErrorMessage(err), fmt.Sprintf("/manage/lessons/%d/edit", info.Material.LessonID)))
 		return
 	}
 
@@ -354,16 +424,28 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 
 	info, err := h.svc.GetMaterialForDownload(r.Context(), matID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Materi Tidak Ditemukan", err.Error(), "/dashboard"))
+		renderLoadError(w, r, err, "404: Materi Tidak Ditemukan", "/dashboard", ErrNotFound)
 		return
 	}
 
 	canDownload := p.IsAdmin()
 	if !canDownload && p.HasRole(web.RoleInstructor) {
-		canDownload, _ = h.courseSvc.IsInstructorAssigned(r.Context(), info.CourseID, p.UserID)
+		assigned, err := h.courseSvc.IsInstructorAssigned(r.Context(), info.CourseID, p.UserID)
+		if err != nil {
+			slog.Error("check instructor assignment for download failed", "material_id", matID, "course_id", info.CourseID, "error", err)
+			renderLesson500(w, r, "Gagal memeriksa akses materi.", "/my-courses")
+			return
+		}
+		canDownload = assigned
 	}
 	if !canDownload && info.CourseStatus == "published" && info.ModulePublished && info.LessonPublished && p.CanAccessAudience(info.CourseAudience) && h.enrollChecker != nil {
-		canDownload, _ = h.enrollChecker.IsEnrolled(r.Context(), p.UserID, info.CourseID)
+		enrolled, err := h.enrollChecker.IsEnrolled(r.Context(), p.UserID, info.CourseID)
+		if err != nil {
+			slog.Error("check enrollment for download failed", "material_id", matID, "course_id", info.CourseID, "error", err)
+			renderLesson500(w, r, "Gagal memeriksa akses materi.", "/my-courses")
+			return
+		}
+		canDownload = enrolled
 	}
 	if !canDownload {
 		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda harus terdaftar pada kursus ini untuk mengunduh materi pembelajaran.", "/my-courses"))
@@ -373,7 +455,11 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 	rc, err := h.svc.OpenMaterial(info.Material.StorageKey)
 	if err != nil {
 		slog.Error("open material file failed", "material_id", matID, "error", err)
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Berkas Tidak Ditemukan", "Berkas materi tidak tersedia di penyimpanan.", "/my-courses"))
+		if errors.Is(err, fs.ErrNotExist) {
+			web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Berkas Tidak Ditemukan", "Berkas materi tidak tersedia di penyimpanan.", "/my-courses"))
+		} else {
+			renderLesson500(w, r, "Berkas materi gagal dibuka.", "/my-courses")
+		}
 		return
 	}
 	defer rc.Close()
@@ -383,7 +469,9 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, safeName))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
-	_, _ = io.Copy(w, rc)
+	if _, err := io.Copy(w, rc); err != nil {
+		slog.Error("stream material download failed", "material_id", matID, "error", err)
+	}
 }
 
 func readLessonInput(r *http.Request) SaveLessonInput {

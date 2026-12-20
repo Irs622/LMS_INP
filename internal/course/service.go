@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"path/filepath"
@@ -713,46 +714,100 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 	return courseID, nil
 }
 
-// Update updates course metadata and completion policies.
-func (s *Service) Update(ctx context.Context, actorID, courseID int64, in SaveInput, ip string) error {
+// ThumbnailUpload is a validated-in-service thumbnail replacement.
+type ThumbnailUpload struct {
+	Filename string
+	Data     []byte
+}
+
+// UpdateWithThumbnail updates course metadata and, when thumb is non-nil,
+// replaces the thumbnail in the same database transaction. Validation and
+// the file save happen before the transaction, so a rejected thumbnail never
+// leaves metadata half-updated. The old file is deleted only after commit;
+// a failed cleanup is logged as an orphan, not reported as update failure.
+func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int64, in SaveInput, thumb *ThumbnailUpload, ip string) error {
 	parsed, minScore, err := normalizeAndValidate(in)
 	if err != nil {
 		return err
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newKey string
+	if thumb != nil {
+		ext, err := validateImageMagic(thumb.Filename, thumb.Data)
+		if err != nil {
+			return err
+		}
+		newKey, _, err = s.store.Save(storage.BucketThumbnails, ext, bytes.NewReader(thumb.Data))
+		if err != nil {
+			return fmt.Errorf("save thumbnail file: %w", err)
+		}
+	}
+
+	var oldKey string
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(thumbnail_storage_key, '') FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&oldKey); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("lock course for update: %w", err)
+		}
 		const q = `
 			UPDATE courses
 			SET code = $1, slug = $2, title = $3, summary = $4, description = $5,
 			    status = $6, audience = $7, enrollment_mode = $8,
 			    require_mandatory_lessons = $9, require_assessments = $10,
-			    min_assessment_score = $11, require_attendance = $12, updated_at = NOW()
-			WHERE id = $13
+			    min_assessment_score = $11, require_attendance = $12,
+			    thumbnail_storage_key = CASE WHEN $13 = '' THEN thumbnail_storage_key ELSE $13 END,
+			    updated_at = NOW()
+			WHERE id = $14
 		`
-		tag, err := tx.Exec(ctx, q,
+		if _, err := tx.Exec(ctx, q,
 			parsed.Code, parsed.Slug, parsed.Title, parsed.Summary, parsed.Description,
 			parsed.Status, parsed.Audience, parsed.EnrollmentMode,
-			parsed.RequireMandatoryLessons, parsed.RequireAssessments, minScore, parsed.RequireAttendance, courseID,
-		)
-		if err != nil {
+			parsed.RequireMandatoryLessons, parsed.RequireAssessments, minScore, parsed.RequireAttendance,
+			newKey, courseID,
+		); err != nil {
 			if database.IsUniqueViolation(err) {
 				return ErrDuplicateCodeOrSlug
 			}
 			return fmt.Errorf("update course: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "course.updated",
 			EntityType:  "course",
 			EntityID:    &courseID,
 			Metadata:    map[string]any{"code": parsed.Code, "status": parsed.Status},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		if thumb != nil {
+			return audit.Write(ctx, tx, audit.Entry{
+				ActorUserID: &actorID,
+				Action:      "course.thumbnail_updated",
+				EntityType:  "course",
+				EntityID:    &courseID,
+				IPAddress:   ip,
+			})
+		}
+		return nil
 	})
+	if err != nil {
+		if newKey != "" {
+			if delErr := s.store.Delete(newKey); delErr != nil {
+				slog.Error("cleanup orphan thumbnail after failed update", "course_id", courseID, "storage_key", newKey, "error", delErr)
+			}
+		}
+		return err
+	}
+
+	if thumb != nil && oldKey != "" && oldKey != newKey {
+		if delErr := s.store.Delete(oldKey); delErr != nil {
+			slog.Error("cleanup replaced thumbnail failed; file orphaned", "course_id", courseID, "storage_key", oldKey, "error", delErr)
+		}
+	}
+	return nil
 }
 
 // UpdateStatus transitions a course between draft, published, and archived.
@@ -778,48 +833,6 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, courseID int64, new
 			IPAddress:   ip,
 		})
 	})
-}
-
-// SaveThumbnail validates and stores a course thumbnail outside webroot and deletes the replaced file.
-func (s *Service) SaveThumbnail(ctx context.Context, actorID, courseID int64, filename string, data []byte, ip string) error {
-	ext, err := validateImageMagic(filename, data)
-	if err != nil {
-		return err
-	}
-
-	newKey, _, err := s.store.Save(storage.BucketThumbnails, ext, bytes.NewReader(data))
-	if err != nil {
-		return fmt.Errorf("save thumbnail file: %w", err)
-	}
-
-	var oldKey string
-	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(thumbnail_storage_key, '') FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&oldKey); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return fmt.Errorf("lock course thumbnail: %w", err)
-		}
-		if _, err := tx.Exec(ctx, `UPDATE courses SET thumbnail_storage_key = $1, updated_at = NOW() WHERE id = $2`, newKey, courseID); err != nil {
-			return fmt.Errorf("update course thumbnail key: %w", err)
-		}
-		return audit.Write(ctx, tx, audit.Entry{
-			ActorUserID: &actorID,
-			Action:      "course.thumbnail_updated",
-			EntityType:  "course",
-			EntityID:    &courseID,
-			IPAddress:   ip,
-		})
-	})
-	if err != nil {
-		_ = s.store.Delete(newKey)
-		return err
-	}
-
-	if oldKey != "" && oldKey != newKey {
-		_ = s.store.Delete(oldKey)
-	}
-	return nil
 }
 
 // ListInstructors returns instructors assigned to courseID.

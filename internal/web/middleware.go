@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"net"
@@ -162,9 +163,17 @@ func SecurityHeaders(isProd bool) func(http.Handler) http.Handler {
 
 // Render writes a Templ component with explicit HTTP status and UTF-8 HTML content type.
 func Render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
+	// Render into a buffer first: writing the status before rendering would
+	// send partial HTML with a success status if the component fails midway.
+	var buf bytes.Buffer
+	if err := c.Render(r.Context(), &buf); err != nil {
+		slog.Error("render templ component failed", "path", r.URL.Path, "error", err)
+		http.Error(w, "500: Kesalahan Sistem", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := c.Render(r.Context(), w); err != nil {
-		slog.Error("render templ component failed", "path", r.URL.Path, "error", err)
+	if _, err := buf.WriteTo(w); err != nil {
+		slog.Error("write rendered response failed", "path", r.URL.Path, "error", err)
 	}
 }

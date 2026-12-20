@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -32,6 +33,55 @@ func NewHandler(svc *Service, store *storage.LocalStore, enrollStat EnrollmentSt
 		store:      store,
 		enrollStat: enrollStat,
 	}
+}
+
+// courseErrorMessage returns a user-safe message: domain errors keep their
+// message, unexpected (500) errors are logged and shown generically so
+// database details never reach the browser.
+func courseErrorMessage(err error) string {
+	if mapCourseErrorStatus(err) == http.StatusInternalServerError {
+		slog.Error("course handler error", "error", err)
+		return "Terjadi kesalahan sistem. Silakan coba lagi."
+	}
+	return err.Error()
+}
+
+func renderCourse500(w http.ResponseWriter, r *http.Request, msg, back string) {
+	web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", msg, back))
+}
+
+// renderEditPage loads course + instructors + eligible instructors and
+// renders the edit form. It returns false when it already wrote an error
+// response, so callers never render a zero-value course.
+func (h *Handler) renderEditPage(w http.ResponseWriter, r *http.Request, courseID int64, in *SaveInput, errMsg, flash string, status int) bool {
+	c, err := h.svc.GetByID(r.Context(), courseID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Kursus Tidak Ditemukan", "Kursus tidak ditemukan.", "/admin/courses"))
+		} else {
+			slog.Error("load course for edit failed", "course_id", courseID, "error", err)
+			renderCourse500(w, r, "Gagal memuat kursus.", "/admin/courses")
+		}
+		return false
+	}
+	instructors, err := h.svc.ListInstructors(r.Context(), courseID)
+	if err != nil {
+		slog.Error("list course instructors failed", "course_id", courseID, "error", err)
+		renderCourse500(w, r, "Gagal memuat instruktur kursus.", "/admin/courses")
+		return false
+	}
+	eligible, err := h.svc.ListEligibleInstructors(r.Context())
+	if err != nil {
+		slog.Error("list eligible instructors failed", "course_id", courseID, "error", err)
+		renderCourse500(w, r, "Gagal memuat daftar instruktur.", "/admin/courses")
+		return false
+	}
+	input := courseToInput(c)
+	if in != nil {
+		input = *in
+	}
+	web.Render(w, r, status, EditCoursePage(c, input, instructors, eligible, errMsg, flash))
+	return true
 }
 
 // RegisterRoutes mounts course routes onto r.
@@ -124,18 +174,41 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 			heading = "403: Khusus Pengguna Internal"
 			msg = "Kursus ini hanya tersedia untuk pengguna internal PT Inpartner Optima Integra."
 		}
+		if status == http.StatusInternalServerError {
+			slog.Error("load course detail failed", "slug", slug, "error", err)
+		}
 		web.Render(w, r, status, web.ErrorPage(heading, msg, "/courses"))
 		return
 	}
 
-	instructors, _ := h.svc.ListInstructors(r.Context(), c.ID)
-	syllabus, _ := h.svc.GetPublicSyllabus(r.Context(), c.ID)
-	schedules, _ := h.svc.ListOpenSchedulesPreview(r.Context(), c.ID)
+	instructors, err := h.svc.ListInstructors(r.Context(), c.ID)
+	if err != nil {
+		slog.Error("load course detail instructors failed", "course_id", c.ID, "error", err)
+		renderCourse500(w, r, "Gagal memuat detail kursus.", "/courses")
+		return
+	}
+	syllabus, err := h.svc.GetPublicSyllabus(r.Context(), c.ID)
+	if err != nil {
+		slog.Error("load course detail syllabus failed", "course_id", c.ID, "error", err)
+		renderCourse500(w, r, "Gagal memuat detail kursus.", "/courses")
+		return
+	}
+	schedules, err := h.svc.ListOpenSchedulesPreview(r.Context(), c.ID)
+	if err != nil {
+		slog.Error("load course detail schedules failed", "course_id", c.ID, "error", err)
+		renderCourse500(w, r, "Gagal memuat detail kursus.", "/courses")
+		return
+	}
 
 	var enrolled bool
 	var enrollStatus string
 	if p != nil && h.enrollStat != nil {
-		enrolled, enrollStatus, _ = h.enrollStat.GetStatus(r.Context(), p.UserID, c.ID)
+		enrolled, enrollStatus, err = h.enrollStat.GetStatus(r.Context(), p.UserID, c.ID)
+		if err != nil {
+			slog.Error("load course detail enrollment status failed", "course_id", c.ID, "error", err)
+			renderCourse500(w, r, "Gagal memuat detail kursus.", "/courses")
+			return
+		}
 	}
 
 	web.Render(w, r, http.StatusOK, CatalogDetailPage(DetailVM{
@@ -156,14 +229,28 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := h.svc.GetByID(r.Context(), courseID)
-	if err != nil || c.ThumbnailStorageKey == "" {
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			http.NotFound(w, r)
+		} else {
+			slog.Error("load course thumbnail failed", "course_id", courseID, "error", err)
+			http.Error(w, "kesalahan sistem", http.StatusInternalServerError)
+		}
+		return
+	}
+	if c.ThumbnailStorageKey == "" {
 		http.NotFound(w, r)
 		return
 	}
 
 	p := web.PrincipalFromContext(r.Context())
 	if c.Status != "published" {
-		allowed, _ := h.svc.CanManageCourse(r.Context(), p, c.ID)
+		allowed, err := h.svc.CanManageCourse(r.Context(), p, c.ID)
+		if err != nil {
+			slog.Error("check course thumbnail access failed", "course_id", courseID, "error", err)
+			http.Error(w, "kesalahan sistem", http.StatusInternalServerError)
+			return
+		}
 		if !allowed {
 			http.Error(w, "akses ditolak", http.StatusForbidden)
 			return
@@ -177,7 +264,12 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 
 	f, err := h.store.Open(c.ThumbnailStorageKey)
 	if err != nil {
-		http.NotFound(w, r)
+		if errors.Is(err, fs.ErrNotExist) {
+			http.NotFound(w, r)
+		} else {
+			slog.Error("open course thumbnail failed", "course_id", courseID, "error", err)
+			http.Error(w, "kesalahan sistem", http.StatusInternalServerError)
+		}
 		return
 	}
 	defer f.Close()
@@ -195,7 +287,9 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=300")
-	_, _ = io.Copy(w, f)
+	if _, err := io.Copy(w, f); err != nil {
+		slog.Error("stream course thumbnail failed", "course_id", courseID, "error", err)
+	}
 }
 
 func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
@@ -262,7 +356,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	in := readSaveInput(r)
 	courseID, err := h.svc.Create(r.Context(), p.UserID, in, web.ClientIP(r))
 	if err != nil {
-		web.Render(w, r, mapCourseErrorStatus(err), CreateCoursePage(in, err.Error()))
+		web.Render(w, r, mapCourseErrorStatus(err), CreateCoursePage(in, courseErrorMessage(err)))
 		return
 	}
 	web.Redirect(w, r, fmt.Sprintf("/admin/courses/%d/edit?flash=created", courseID))
@@ -275,15 +369,6 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c, err := h.svc.GetByID(r.Context(), courseID)
-	if err != nil {
-		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Kursus Tidak Ditemukan", err.Error(), "/admin/courses"))
-		return
-	}
-
-	instructors, _ := h.svc.ListInstructors(r.Context(), courseID)
-	eligible, _ := h.svc.ListEligibleInstructors(r.Context())
-
 	flash := ""
 	switch r.URL.Query().Get("flash") {
 	case "created":
@@ -294,7 +379,7 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 		flash = "Penugasan instruktur berhasil diperbarui."
 	}
 
-	web.Render(w, r, http.StatusOK, EditCoursePage(c, courseToInput(c), instructors, eligible, "", flash))
+	h.renderEditPage(w, r, courseID, nil, "", flash, http.StatusOK)
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -308,10 +393,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxThumbnailBytes+(1<<20))
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := r.ParseMultipartForm(maxThumbnailBytes); err != nil {
-			c, _ := h.svc.GetByID(r.Context(), courseID)
-			instructors, _ := h.svc.ListInstructors(r.Context(), courseID)
-			eligible, _ := h.svc.ListEligibleInstructors(r.Context())
-			web.Render(w, r, http.StatusBadRequest, EditCoursePage(c, courseToInput(c), instructors, eligible, "Ukuran file thumbnail melebihi batas 2 MB.", ""))
+			h.renderEditPage(w, r, courseID, nil, "Ukuran file thumbnail melebihi batas 2 MB.", "", http.StatusBadRequest)
 			return
 		}
 	} else if err := r.ParseForm(); err != nil {
@@ -320,37 +402,38 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	in := readSaveInput(r)
-	if err := h.svc.Update(r.Context(), p.UserID, courseID, in, web.ClientIP(r)); err != nil {
-		c, getErr := h.svc.GetByID(r.Context(), courseID)
-		if getErr != nil {
-			web.Render(w, r, mapCourseErrorStatus(getErr), web.ErrorPage("Kursus Tidak Ditemukan", getErr.Error(), "/admin/courses"))
-			return
-		}
-		instructors, _ := h.svc.ListInstructors(r.Context(), courseID)
-		eligible, _ := h.svc.ListEligibleInstructors(r.Context())
-		web.Render(w, r, mapCourseErrorStatus(err), EditCoursePage(c, in, instructors, eligible, err.Error(), ""))
-		return
-	}
 
+	// Read and size-check the thumbnail before any database write, so a
+	// rejected file cannot leave metadata half-updated.
+	var thumb *ThumbnailUpload
 	if r.MultipartForm != nil {
-		if file, header, fileErr := r.FormFile("thumbnail"); fileErr == nil {
+		file, header, fileErr := r.FormFile("thumbnail")
+		switch {
+		case fileErr == nil:
 			defer file.Close()
 			data, readErr := io.ReadAll(io.LimitReader(file, maxThumbnailBytes+1))
-			if readErr != nil || int64(len(data)) > maxThumbnailBytes {
-				c, _ := h.svc.GetByID(r.Context(), courseID)
-				instructors, _ := h.svc.ListInstructors(r.Context(), courseID)
-				eligible, _ := h.svc.ListEligibleInstructors(r.Context())
-				web.Render(w, r, http.StatusUnprocessableEntity, EditCoursePage(c, in, instructors, eligible, "Ukuran thumbnail maksimal 2 MB.", ""))
+			if readErr != nil {
+				slog.Error("read uploaded thumbnail failed", "course_id", courseID, "error", readErr)
+				h.renderEditPage(w, r, courseID, &in, "File thumbnail gagal dibaca.", "", http.StatusBadRequest)
 				return
 			}
-			if thumbErr := h.svc.SaveThumbnail(r.Context(), p.UserID, courseID, header.Filename, data, web.ClientIP(r)); thumbErr != nil {
-				c, _ := h.svc.GetByID(r.Context(), courseID)
-				instructors, _ := h.svc.ListInstructors(r.Context(), courseID)
-				eligible, _ := h.svc.ListEligibleInstructors(r.Context())
-				web.Render(w, r, mapCourseErrorStatus(thumbErr), EditCoursePage(c, in, instructors, eligible, thumbErr.Error(), ""))
+			if int64(len(data)) > maxThumbnailBytes {
+				h.renderEditPage(w, r, courseID, &in, "Ukuran thumbnail maksimal 2 MB.", "", http.StatusUnprocessableEntity)
 				return
 			}
+			thumb = &ThumbnailUpload{Filename: header.Filename, Data: data}
+		case errors.Is(fileErr, http.ErrMissingFile):
+			// No thumbnail chosen: metadata-only update.
+		default:
+			slog.Error("read uploaded thumbnail form failed", "course_id", courseID, "error", fileErr)
+			h.renderEditPage(w, r, courseID, &in, "File thumbnail gagal dibaca.", "", http.StatusBadRequest)
+			return
 		}
+	}
+
+	if err := h.svc.UpdateWithThumbnail(r.Context(), p.UserID, courseID, in, thumb, web.ClientIP(r)); err != nil {
+		h.renderEditPage(w, r, courseID, &in, courseErrorMessage(err), "", mapCourseErrorStatus(err))
+		return
 	}
 
 	web.Redirect(w, r, fmt.Sprintf("/admin/courses/%d/edit?flash=updated", courseID))
@@ -363,9 +446,12 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
 		return
 	}
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/courses"))
+		return
+	}
 	if err := h.svc.UpdateStatus(r.Context(), p.UserID, courseID, r.FormValue("status"), web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Mengubah Status Kursus", err.Error(), "/admin/courses"))
+		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Mengubah Status Kursus", courseErrorMessage(err), "/admin/courses"))
 		return
 	}
 	web.Redirect(w, r, "/admin/courses?flash=status")
@@ -378,7 +464,10 @@ func (h *Handler) assignInstructor(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID kursus tidak valid.", "/admin/courses"))
 		return
 	}
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/courses"))
+		return
+	}
 	userID, err := strconv.ParseInt(r.FormValue("user_id"), 10, 64)
 	if err != nil || userID <= 0 {
 		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Instruktur Tidak Valid", "Pilih instruktur yang valid.", fmt.Sprintf("/admin/courses/%d/edit", courseID)))
@@ -386,7 +475,7 @@ func (h *Handler) assignInstructor(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.AssignInstructor(r.Context(), p.UserID, courseID, userID, web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Menugaskan Instruktur", err.Error(), fmt.Sprintf("/admin/courses/%d/edit", courseID)))
+		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Menugaskan Instruktur", courseErrorMessage(err), fmt.Sprintf("/admin/courses/%d/edit", courseID)))
 		return
 	}
 	web.Redirect(w, r, fmt.Sprintf("/admin/courses/%d/edit?flash=instructor", courseID))
@@ -401,7 +490,7 @@ func (h *Handler) removeInstructor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.RemoveInstructor(r.Context(), p.UserID, courseID, userID, web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Menghapus Instruktur", err.Error(), fmt.Sprintf("/admin/courses/%d/edit", courseID)))
+		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Menghapus Instruktur", courseErrorMessage(err), fmt.Sprintf("/admin/courses/%d/edit", courseID)))
 		return
 	}
 	web.Redirect(w, r, fmt.Sprintf("/admin/courses/%d/edit?flash=instructor", courseID))
