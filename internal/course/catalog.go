@@ -259,10 +259,19 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 	}
 
 	keysetClause := "TRUE"
+	snapshotClause := "TRUE"
 	offset := (f.Page - 1) * f.PageSize
+	snap := time.Now()
 	if hasCursor {
 		keysetClause = catalogKeysetClause(sortBy)
+		// Snapshot continuation: only courses as they stood when the
+		// first page was served, and never a card already served.
+		// $13 = snap, $14 = seen ids (appended with the cursor args).
+		snapshotClause = "c.created_at <= $13 AND c.updated_at <= $13 AND NOT (c.id = ANY($14::bigint[]))"
 		offset = 0
+		if !cursor.Snap.IsZero() {
+			snap = cursor.Snap
+		}
 	}
 	// Two phases: `filtered` computes the sort keys (lesson/seat
 	// counts) for matching courses, `page` cuts one page (+1 row to
@@ -320,6 +329,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
 				)
 			  )
+			  AND %s
 		),
 		page AS (
 			SELECT * FROM filtered
@@ -341,7 +351,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			p.open_schedules, p.capped_schedules, p.remaining_seats
 		FROM page p
 		ORDER BY %s
-	`, keysetClause, orderClause, orderClause)
+	`, snapshotClause, keysetClause, orderClause, orderClause)
 
 	// pgx requires exactly the arguments the SQL references; the
 	// cursor parameters $8-$12 exist only in keyset mode.
@@ -350,8 +360,13 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 		f.PageSize + 1, offset, viewerID,
 	}
 	if hasCursor {
+		seen := cursor.Seen
+		if seen == nil {
+			seen = []int64{}
+		}
 		listArgs = append(listArgs,
-			cursor.UpdatedAt, cursor.ID, cursor.Lessons, cursor.Seats, strings.ToLower(cursor.Title))
+			cursor.UpdatedAt, cursor.ID, cursor.Lessons, cursor.Seats, strings.ToLower(cursor.Title),
+			snap, seen)
 	}
 	rows, err := s.pool.Query(ctx, listQ, listArgs...)
 	if err != nil {
@@ -416,6 +431,13 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 	}
 	if res.HasMore && len(raw) > 0 {
 		last := raw[len(raw)-1]
+		seen := append([]int64{}, cursor.Seen...)
+		for _, rc := range raw {
+			if len(seen) >= maxCursorSeen {
+				break
+			}
+			seen = append(seen, rc.card.Course.ID)
+		}
 		res.NextCursor = encodeCatalogCursor(catalogCursor{
 			Sort:      sortBy,
 			ID:        last.card.Course.ID,
@@ -423,6 +445,8 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			Lessons:   last.lessonCount,
 			Seats:     last.rawSeats,
 			Title:     last.card.Course.Title,
+			Snap:      snap,
+			Seen:      seen,
 		})
 	}
 	return res, nil

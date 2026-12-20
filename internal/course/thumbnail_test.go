@@ -104,13 +104,59 @@ func TestThumbnailRejectsFakeImageAndSkipsWebP(t *testing.T) {
 		t.Fatalf("fake PNG err = %v, want ErrInvalidThumbnail", err)
 	}
 
-	webpKey, _, _ := store.Save(storage.BucketThumbnails, ".webp", bytes.NewReader([]byte("RIFFxxxxWEBP")))
-	if err := generateThumbnailVariants(store, webpKey, []byte("RIFFxxxxWEBP")); err != nil {
-		t.Fatalf("webp must be accepted without variants: %v", err)
+	// WebP within budget is accepted without variants and served as-is;
+	// fake, oversized, or over-dimension WebP is rejected at upload
+	// because the original is what cards download (no resize path).
+	webp := makeWebPHeader("VP8X", 1200, 675)
+	webpKey, _, _ := store.Save(storage.BucketThumbnails, ".webp", bytes.NewReader(webp))
+	if err := generateThumbnailVariants(store, webpKey, webp); err != nil {
+		t.Fatalf("webp within budget must be accepted: %v", err)
 	}
 	if got, _ := ensureThumbnailVariant(store, webpKey, 400); got != webpKey {
 		t.Fatalf("webp serveKey = %q, want original", got)
 	}
+	for name, data := range map[string][]byte{
+		"fake":           []byte("RIFFxxxxWEBP"),
+		"over-dimension": makeWebPHeader("VP8X", 4000, 2000),
+		"over-height":    makeWebPHeader("VP8L", 800, 2000),
+		"oversized":      append(makeWebPHeader("VP8 ", 1200, 675), bytes.Repeat([]byte{0}, maxWebPBytes)...),
+	} {
+		if err := validateWebPThumbnail(data); err != ErrInvalidThumbnail {
+			t.Errorf("webp %s err = %v, want ErrInvalidThumbnail", name, err)
+		}
+	}
+	for _, fourcc := range []string{"VP8X", "VP8L", "VP8 "} {
+		w, h, ok := webPDimensions(makeWebPHeader(fourcc, 1024, 576))
+		if !ok || w != 1024 || h != 576 {
+			t.Errorf("webPDimensions(%s) = %dx%d ok=%v, want 1024x576", fourcc, w, h, ok)
+		}
+	}
+}
+
+// makeWebPHeader builds a minimal RIFF/WebP header with the given canvas
+// size for one chunk type; payload beyond the header is not needed by
+// the dimension parser.
+func makeWebPHeader(fourcc string, w, h int) []byte {
+	data := make([]byte, 30)
+	copy(data[0:4], "RIFF")
+	copy(data[8:12], "WEBP")
+	copy(data[12:16], fourcc)
+	switch fourcc {
+	case "VP8X":
+		w-- // stored minus one, 24-bit LE at 24/27
+		h--
+		data[24], data[25], data[26] = byte(w), byte(w>>8), byte(w>>16)
+		data[27], data[28], data[29] = byte(h), byte(h>>8), byte(h>>16)
+	case "VP8L":
+		data[20] = 0x2f
+		bits := uint32(w-1) | uint32(h-1)<<14
+		data[21], data[22], data[23], data[24] = byte(bits), byte(bits>>8), byte(bits>>16), byte(bits>>24)
+	case "VP8 ":
+		data[23], data[24], data[25] = 0x9d, 0x01, 0x2a
+		data[26], data[27] = byte(w), byte(w>>8)&0x3f
+		data[28], data[29] = byte(h), byte(h>>8)&0x3f
+	}
+	return data
 }
 
 func TestThumbnailURLAndSrcSetVersioned(t *testing.T) {

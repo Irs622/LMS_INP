@@ -30,6 +30,15 @@ const (
 	maxThumbnailDimension = 8000
 	maxThumbnailPixels    = 40_000_000
 	thumbnailJPEGQuality  = 80
+
+	// WebP originals are served as-is (no variants; see isWebPKey), so
+	// their upload budget is the card's download budget: at most
+	// 512 KiB and 1600px on either side — already generous for a
+	// 1200px-max display slot, and WebP at that size is normally far
+	// below the byte cap. PNG/JPEG keep the 2 MiB cap because resized
+	// variants are what cards actually download.
+	maxWebPBytes     = 512 << 10
+	maxWebPDimension = 1600
 )
 
 // thumbnailVersion is the cache-busting token for a thumbnail: it
@@ -114,10 +123,15 @@ func deleteThumbnailFiles(store *storage.LocalStore, storageKey string) error {
 	return firstErr
 }
 
-// isWebPKey reports whether the original is WebP. The standard library
-// cannot decode WebP and no heavy image dependency is added for it, so
-// WebP originals are served as-is (still ETag/immutable-cached);
-// PNG/JPEG uploads get resized JPEG variants.
+// isWebPKey reports whether the original is WebP. Decision (Batch 4):
+// the standard library cannot decode WebP, and the pure-Go decoders
+// available would add a large dependency (plus cgo in some) solely to
+// resize one optional upload format, so WebP originals are served
+// as-is (still ETag/immutable-cached) under a strict upload budget
+// (maxWebPBytes / maxWebPDimension, enforced from the RIFF header in
+// validateWebPThumbnail). PNG/JPEG uploads get resized JPEG variants.
+// Revisit if WebP uploads become common or a maintained lightweight
+// decoder is adopted for other reasons.
 func isWebPKey(storageKey string) bool {
 	return strings.EqualFold(filepath.Ext(storageKey), ".webp")
 }
@@ -125,10 +139,11 @@ func isWebPKey(storageKey string) bool {
 // generateThumbnailVariants decodes the uploaded image once and writes
 // every variant. A PNG/JPEG that fails to decode (or is absurdly
 // large) is rejected as an invalid thumbnail: magic bytes alone are
-// not proof of a real image. WebP is accepted without variants.
+// not proof of a real image. WebP is accepted without variants
+// after its header passes the WebP upload budget.
 func generateThumbnailVariants(store *storage.LocalStore, storageKey string, data []byte) error {
 	if isWebPKey(storageKey) {
-		return nil
+		return validateWebPThumbnail(data)
 	}
 	img, err := decodeThumbnail(data)
 	if err != nil {
@@ -302,4 +317,55 @@ func bilinearChannel(c00, c10, c01, c11 uint8, xw, yw float64) uint8 {
 		v = 255
 	}
 	return uint8(v + 0.5)
+}
+
+// validateWebPThumbnail enforces the WebP upload budget from the RIFF
+// container header alone (no decoder): the file must be a well-formed
+// WebP chunk (VP8 lossy, VP8L lossless, or VP8X extended) whose canvas
+// fits maxWebPDimension, and the whole file must fit maxWebPBytes.
+// Anything unparseable is rejected like a fake PNG/JPEG.
+func validateWebPThumbnail(data []byte) error {
+	if len(data) > maxWebPBytes {
+		return ErrInvalidThumbnail
+	}
+	w, h, ok := webPDimensions(data)
+	if !ok || w <= 0 || h <= 0 || w > maxWebPDimension || h > maxWebPDimension {
+		return ErrInvalidThumbnail
+	}
+	return nil
+}
+
+// webPDimensions extracts canvas dimensions from a WebP header.
+// Layout: "RIFF" <size:4> "WEBP" <fourcc:4> <chunk size:4> <payload>.
+// VP8X payload: flags(1) reserved(3) width-1(3 LE) height-1(3 LE).
+// VP8L payload: signature 0x2f(1), then width-1 and height-1 as two
+// 14-bit little-endian fields. VP8 (lossy) payload: frame tag(3),
+// start code 9d 01 2a(3), then width and height as 14-bit fields each
+// preceded by 2 scale bits.
+func webPDimensions(data []byte) (int, int, bool) {
+	if len(data) < 21 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
+		return 0, 0, false
+	}
+	le24 := func(b []byte) int { return int(b[0]) | int(b[1])<<8 | int(b[2])<<16 }
+	switch string(data[12:16]) {
+	case "VP8X":
+		if len(data) < 30 {
+			return 0, 0, false
+		}
+		return le24(data[24:27]) + 1, le24(data[27:30]) + 1, true
+	case "VP8L":
+		if len(data) < 25 || data[20] != 0x2f {
+			return 0, 0, false
+		}
+		bits := uint32(data[21]) | uint32(data[22])<<8 | uint32(data[23])<<16 | uint32(data[24])<<24
+		return int(bits&0x3fff) + 1, int((bits>>14)&0x3fff) + 1, true
+	case "VP8 ":
+		if len(data) < 30 || data[23] != 0x9d || data[24] != 0x01 || data[25] != 0x2a {
+			return 0, 0, false
+		}
+		w := int(data[26]) | int(data[27]&0x3f)<<8
+		h := int(data[28]) | int(data[29]&0x3f)<<8
+		return w, h, true
+	}
+	return 0, 0, false
 }

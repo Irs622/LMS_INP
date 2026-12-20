@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseCatalogRequestInfiniteScroll(t *testing.T) {
@@ -153,6 +154,31 @@ func TestCatalogCursorRoundTripAndGuards(t *testing.T) {
 		if clause := catalogKeysetClause(sortBy); !strings.Contains(clause, "$9::bigint") {
 			t.Errorf("keyset clause for %q lacks id tuple: %q", sortBy, clause)
 		}
+	}
+}
+
+func TestCatalogCursorSnapshotAndSeen(t *testing.T) {
+	snap := time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC)
+	raw := encodeCatalogCursor(catalogCursor{
+		Sort: "recommended", ID: 9, Snap: snap, Seen: []int64{3, 5, 9},
+	})
+	got, ok := decodeCatalogCursor(raw, "recommended")
+	if !ok || !got.Snap.Equal(snap) || len(got.Seen) != 3 || got.Seen[2] != 9 {
+		t.Fatalf("snapshot cursor roundtrip = %+v ok=%v", got, ok)
+	}
+	over := make([]int64, maxCursorSeen+1)
+	for i := range over {
+		over[i] = int64(i + 1)
+	}
+	if _, ok := decodeCatalogCursor(encodeCatalogCursor(catalogCursor{
+		Sort: "recommended", ID: 9, Seen: over,
+	}), "recommended"); ok {
+		t.Fatal("cursor with seen list over cap must be ignored")
+	}
+	if _, ok := decodeCatalogCursor(encodeCatalogCursor(catalogCursor{
+		Sort: "recommended", ID: 9, Seen: []int64{0},
+	}), "recommended"); ok {
+		t.Fatal("cursor with non-positive seen id must be ignored")
 	}
 }
 
