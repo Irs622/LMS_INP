@@ -312,6 +312,21 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 									<td>
 										<div class="font-semibold">{ item.FullName }</div>
 										<div class="text-xs text-[#305473]">{ item.Email }</div>
+										if item.IsReapplication {
+											<div class="mt-1">
+												<span class="badge badge-warning badge-sm">Daftar ulang</span>
+											</div>
+											<div class="text-xs text-[#991B1B] mt-1">
+												Data akun saat ini: { item.PreviousFullName }
+												if item.PreviousOrganizationName != "" {
+													{ " · " + item.PreviousOrganizationName }
+												}
+												if item.PreviousPhone != "" {
+													{ " · " + item.PreviousPhone }
+												}
+											</div>
+											<div class="text-xs text-[#506981] mt-0.5">Nama, instansi, telepon, dan kata sandi baru hanya berlaku bila disetujui. Verifikasi identitas pendaftar sebelum menyetujui.</div>
+										}
 										<div class="text-xs text-[#506981] mt-0.5">{ item.CreatedAt.Format("02 Jan 2006 15:04") }</div>
 									</td>
 									<td>

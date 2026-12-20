@@ -38,20 +38,27 @@ type RegisterInput struct {
 }
 
 // RequestRow represents a registration request joined with applicant and reviewer details.
+// For a reapplication (IsReapplication), FullName/OrganizationName/Phone hold the
+// newly submitted values that are still pending approval, while the Previous*
+// fields hold the values currently stored on the existing account.
 type RequestRow struct {
-	ID               int64
-	UserID           int64
-	Email            string
-	FullName         string
-	OrganizationName string
-	Phone            string
-	UserStatus       string
-	Status           string
-	ApplicantNotes   string
-	ReviewerName     string
-	ReviewedAt       *time.Time
-	ReviewNotes      string
-	CreatedAt        time.Time
+	ID                       int64
+	UserID                   int64
+	Email                    string
+	FullName                 string
+	OrganizationName         string
+	Phone                    string
+	IsReapplication          bool
+	PreviousFullName         string
+	PreviousOrganizationName string
+	PreviousPhone            string
+	UserStatus               string
+	Status                   string
+	ApplicantNotes           string
+	ReviewerName             string
+	ReviewedAt               *time.Time
+	ReviewNotes              string
+	CreatedAt                time.Time
 }
 
 // Service manages external registration intake and administrator approval workflows.
@@ -64,7 +71,12 @@ func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool}
 }
 
-// RegisterExternal validates input, creates or updates an inactive external account, and opens a pending request.
+// RegisterExternal validates input and opens a pending request. A brand-new email
+// creates an inactive external account. For an existing inactive external account
+// (reapplication after rejection) the account row is left untouched: the newly
+// submitted profile and password hash are stored on the pending request only and
+// are applied to the account if and when an administrator approves it. This keeps
+// anyone who merely knows the email from resetting the account credentials.
 func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip string) (int64, error) {
 	fullName := strings.TrimSpace(in.FullName)
 	email := strings.ToLower(strings.TrimSpace(in.Email))
@@ -92,6 +104,7 @@ func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip str
 	}
 
 	var requestID int64
+	isReapplication := false
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var (
 			userID   int64
@@ -140,27 +153,26 @@ func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip str
 				}
 			}
 
-			const updateUserQ = `
-				UPDATE users
-				SET password_hash = $1,
-				    full_name = $2,
-				    organization_name = $3,
-				    phone = $4,
-				    must_change_password = FALSE,
-				    updated_at = NOW()
-				WHERE id = $5
-			`
-			if _, err := tx.Exec(ctx, updateUserQ, passwordHash, fullName, orgName, phone, userID); err != nil {
-				return fmt.Errorf("update reapplying user: %w", err)
-			}
+			// Reapplication: do NOT touch the existing account. The submitted
+			// values are staged on the pending request below and only applied
+			// on approval (see Approve).
+			isReapplication = true
 		}
 
+		pendingFullName, pendingOrgName, pendingPhone, pendingPasswordHash := "", "", "", ""
+		if isReapplication {
+			pendingFullName, pendingOrgName, pendingPhone, pendingPasswordHash = fullName, orgName, phone, passwordHash
+		}
 		const insertReqQ = `
-			INSERT INTO registration_requests (user_id, status, applicant_notes)
-			VALUES ($1, 'pending', $2)
+			INSERT INTO registration_requests (
+				user_id, status, applicant_notes, is_reapplication,
+				pending_full_name, pending_organization_name, pending_phone, pending_password_hash
+			)
+			VALUES ($1, 'pending', $2, $3, $4, $5, $6, $7)
 			RETURNING id
 		`
-		if err := tx.QueryRow(ctx, insertReqQ, userID, notes).Scan(&requestID); err != nil {
+		if err := tx.QueryRow(ctx, insertReqQ, userID, notes, isReapplication,
+			pendingFullName, pendingOrgName, pendingPhone, pendingPasswordHash).Scan(&requestID); err != nil {
 			if database.IsUniqueViolation(err) {
 				return ErrPendingRequestExists
 			}
@@ -172,7 +184,7 @@ func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip str
 			Action:      "registration.submitted",
 			EntityType:  "registration_request",
 			EntityID:    &requestID,
-			Metadata:    map[string]any{"user_id": userID, "email": email},
+			Metadata:    map[string]any{"user_id": userID, "email": email, "is_reapplication": isReapplication},
 			IPAddress:   ip,
 		})
 	})
@@ -217,7 +229,11 @@ func (s *Service) ListRequests(ctx context.Context, statusFilter, search string,
 	}
 
 	const listQ = `
-		SELECT rr.id, rr.user_id, u.email, u.full_name, u.organization_name, u.phone, u.status,
+		SELECT rr.id, rr.user_id, u.email,
+		       CASE WHEN rr.is_reapplication AND rr.pending_full_name <> '' THEN rr.pending_full_name ELSE u.full_name END,
+		       CASE WHEN rr.is_reapplication THEN rr.pending_organization_name ELSE u.organization_name END,
+		       CASE WHEN rr.is_reapplication THEN rr.pending_phone ELSE u.phone END,
+		       rr.is_reapplication, u.full_name, u.organization_name, u.phone, u.status,
 		       rr.status, rr.applicant_notes, COALESCE(rev.full_name, ''), rr.reviewed_at, rr.review_notes, rr.created_at
 		FROM registration_requests rr
 		JOIN users u ON u.id = rr.user_id
@@ -241,7 +257,8 @@ func (s *Service) ListRequests(ctx context.Context, statusFilter, search string,
 	for rows.Next() {
 		var r RequestRow
 		if err := rows.Scan(
-			&r.ID, &r.UserID, &r.Email, &r.FullName, &r.OrganizationName, &r.Phone, &r.UserStatus,
+			&r.ID, &r.UserID, &r.Email, &r.FullName, &r.OrganizationName, &r.Phone,
+			&r.IsReapplication, &r.PreviousFullName, &r.PreviousOrganizationName, &r.PreviousPhone, &r.UserStatus,
 			&r.Status, &r.ApplicantNotes, &r.ReviewerName, &r.ReviewedAt, &r.ReviewNotes, &r.CreatedAt,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan registration request: %w", err)
@@ -269,9 +286,19 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 			return fmt.Errorf("lock applicant user: %w", err)
 		}
 
-		var reqStatus string
-		const lockReqQ = `SELECT status FROM registration_requests WHERE id = $1 FOR UPDATE`
-		err := tx.QueryRow(ctx, lockReqQ, requestID).Scan(&reqStatus)
+		var (
+			reqStatus           string
+			isReapplication     bool
+			pendingFullName     string
+			pendingOrgName      string
+			pendingPhone        string
+			pendingPasswordHash string
+		)
+		const lockReqQ = `
+			SELECT status, is_reapplication, pending_full_name, pending_organization_name, pending_phone, pending_password_hash
+			FROM registration_requests WHERE id = $1 FOR UPDATE`
+		err := tx.QueryRow(ctx, lockReqQ, requestID).Scan(&reqStatus, &isReapplication,
+			&pendingFullName, &pendingOrgName, &pendingPhone, &pendingPasswordHash)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrRequestNotFound
 		}
@@ -284,14 +311,32 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 
 		const updReqQ = `
 			UPDATE registration_requests
-			SET status = 'approved', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2, updated_at = NOW()
+			SET status = 'approved', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2,
+			    pending_password_hash = '', updated_at = NOW()
 			WHERE id = $3
 		`
 		if _, err := tx.Exec(ctx, updReqQ, reviewerID, cleanNotes, requestID); err != nil {
 			return fmt.Errorf("approve registration request: %w", err)
 		}
 
-		if _, err := tx.Exec(ctx, `UPDATE users SET status = 'active', updated_at = NOW() WHERE id = $1`, userID); err != nil {
+		if isReapplication {
+			// Only now, after explicit administrator approval, may the staged
+			// profile and password replace the existing account values.
+			const applyPendingQ = `
+				UPDATE users
+				SET password_hash = $1,
+				    full_name = $2,
+				    organization_name = $3,
+				    phone = $4,
+				    must_change_password = FALSE,
+				    status = 'active',
+				    updated_at = NOW()
+				WHERE id = $5
+			`
+			if _, err := tx.Exec(ctx, applyPendingQ, pendingPasswordHash, pendingFullName, pendingOrgName, pendingPhone, userID); err != nil {
+				return fmt.Errorf("apply approved reapplication: %w", err)
+			}
+		} else if _, err := tx.Exec(ctx, `UPDATE users SET status = 'active', updated_at = NOW() WHERE id = $1`, userID); err != nil {
 			return fmt.Errorf("activate approved user: %w", err)
 		}
 
@@ -318,7 +363,7 @@ func (s *Service) Approve(ctx context.Context, requestID, reviewerID int64, note
 			Action:      "registration.approved",
 			EntityType:  "registration_request",
 			EntityID:    &requestID,
-			Metadata:    map[string]any{"user_id": userID, "review_notes": cleanNotes},
+			Metadata:    map[string]any{"user_id": userID, "review_notes": cleanNotes, "is_reapplication": isReapplication},
 			IPAddress:   ip,
 		})
 	})
@@ -348,7 +393,8 @@ func (s *Service) Reject(ctx context.Context, requestID, reviewerID int64, notes
 
 		const updReqQ = `
 			UPDATE registration_requests
-			SET status = 'rejected', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2, updated_at = NOW()
+			SET status = 'rejected', reviewed_by = $1, reviewed_at = NOW(), review_notes = $2,
+			    pending_password_hash = '', updated_at = NOW()
 			WHERE id = $3
 		`
 		if _, err := tx.Exec(ctx, updReqQ, reviewerID, cleanNotes, requestID); err != nil {
