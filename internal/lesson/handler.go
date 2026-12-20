@@ -342,7 +342,7 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 
 	maxBytes := h.svc.MaxUploadBytes(r.Context())
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+(1<<20))
-	if err := r.ParseMultipartForm(8 << 20); err != nil {
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
 		if !ok {
 			return
@@ -362,12 +362,7 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
-	if err != nil {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Gagal Membaca File", "File gagal dibaca.", fmt.Sprintf("/manage/lessons/%d/edit", lessonID)))
-		return
-	}
-	if int64(len(data)) > maxBytes {
+	if header.Size > maxBytes {
 		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
 		if !ok {
 			return
@@ -376,7 +371,10 @@ func (h *Handler) uploadMaterial(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := h.svc.UploadMaterial(r.Context(), p.UserID, lessonID, r.FormValue("title"), header.Filename, data, web.ClientIP(r)); err != nil {
+	// Stream: the multipart file (temp file beyond the parse memory cap)
+	// is spooled/validated/copied by the service without ever loading the
+	// whole material into RAM.
+	if _, err := h.svc.UploadMaterialStream(r.Context(), p.UserID, lessonID, r.FormValue("title"), header.Filename, file, web.ClientIP(r)); err != nil {
 		c, m, ok := h.loadCourseModule(w, r, l.CourseID, l.ModuleID)
 		if !ok {
 			return

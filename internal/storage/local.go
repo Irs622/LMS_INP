@@ -35,12 +35,32 @@ func NewLocalStore(rootDir string) (*LocalStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve storage root: %w", err)
 	}
+	if err := os.MkdirAll(absRoot, 0o750); err != nil {
+		return nil, fmt.Errorf("create storage root: %w", err)
+	}
+	// Resolve symlinks in the root itself once (e.g. /var -> /private/var,
+	// or an operator-mounted storage symlink) so per-file EvalSymlinks
+	// checks compare canonical paths.
+	canonicalRoot, err := filepath.EvalSymlinks(absRoot)
+	if err != nil {
+		return nil, fmt.Errorf("canonicalize storage root: %w", err)
+	}
 	for bucket := range allowedBuckets {
-		if err := os.MkdirAll(filepath.Join(absRoot, bucket), 0o750); err != nil {
+		bucketDir := filepath.Join(canonicalRoot, bucket)
+		if err := os.MkdirAll(bucketDir, 0o750); err != nil {
 			return nil, fmt.Errorf("create storage bucket %s: %w", bucket, err)
 		}
+		// A bucket that is itself a symlink escaping the root is refused:
+		// storage keys must never resolve outside the root.
+		resolved, err := filepath.EvalSymlinks(bucketDir)
+		if err != nil {
+			return nil, fmt.Errorf("resolve storage bucket %s: %w", bucket, err)
+		}
+		if resolved != bucketDir {
+			return nil, fmt.Errorf("storage bucket %s is a symlink to %s; refusing symlinked buckets", bucket, resolved)
+		}
 	}
-	return &LocalStore{rootDir: absRoot}, nil
+	return &LocalStore{rootDir: canonicalRoot}, nil
 }
 
 // Save writes content from r under a generated unpredictable key within bucket and returns the relative storage key.
@@ -132,8 +152,30 @@ func (s *LocalStore) resolvePath(storageKey string) (string, error) {
 
 	fullPath := filepath.Join(s.rootDir, clean)
 	rel, err := filepath.Rel(s.rootDir, fullPath)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", errors.New("storage path escapes root directory")
+	}
+	// Symlink defense: the bucket directory must resolve to itself, and an
+	// existing final component must be a regular file, never a symlink
+	// (a planted symlink inside storage must not redirect reads/writes
+	// outside the root). The file may not exist yet on Save.
+	bucketDir := filepath.Join(s.rootDir, parts[0])
+	resolvedBucket, err := filepath.EvalSymlinks(bucketDir)
+	if err != nil {
+		return "", fmt.Errorf("resolve storage bucket: %w", err)
+	}
+	if resolvedBucket != bucketDir {
+		return "", errors.New("storage bucket resolves outside root directory")
+	}
+	if fi, err := os.Lstat(fullPath); err == nil {
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return "", errors.New("storage key resolves through a symlink; refusing")
+		}
+		if resolved, err := filepath.EvalSymlinks(fullPath); err != nil || resolved != fullPath {
+			return "", errors.New("storage path escapes root directory")
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("stat storage path: %w", err)
 	}
 	return fullPath, nil
 }

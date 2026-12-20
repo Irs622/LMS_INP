@@ -2,6 +2,8 @@ package storage
 
 import (
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -69,5 +71,38 @@ func TestLocalStore_RejectsTraversalAndUnknownBucket(t *testing.T) {
 		if err := store.Delete(k); err == nil {
 			t.Fatalf("expected error deleting traversal/invalid key %q", k)
 		}
+	}
+}
+
+func TestLocalStore_RejectsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	store, err := NewLocalStore(root)
+	if err != nil {
+		t.Fatalf("NewLocalStore: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Planted symlink inside a bucket pointing outside the root.
+	if err := os.Symlink(outside, filepath.Join(root, BucketMaterials, "evil.pdf")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Open(BucketMaterials + "/evil.pdf"); err == nil {
+		t.Fatal("expected symlinked storage file to be refused on Open")
+	}
+	if err := store.Delete(BucketMaterials + "/evil.pdf"); err == nil {
+		t.Fatal("expected symlinked storage file to be refused on Delete")
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "secret" {
+		t.Fatal("outside file was touched through symlink")
+	}
+	// Symlinked bucket directory is refused at construction.
+	root2 := t.TempDir()
+	if err := os.Symlink(t.TempDir(), filepath.Join(root2, BucketMaterials)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewLocalStore(root2); err == nil {
+		t.Fatal("expected symlinked bucket to be refused")
 	}
 }

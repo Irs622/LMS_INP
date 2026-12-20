@@ -10,10 +10,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
@@ -445,30 +447,89 @@ func (s *Service) MaxUploadBytes(ctx context.Context) int64 {
 	return mb << 20
 }
 
-// UploadMaterial validates file extension, magic bytes, and size, stores outside webroot, and records DB metadata.
-func (s *Service) UploadMaterial(ctx context.Context, actorID, lessonID int64, title, originalFilename string, data []byte, ip string) (int64, error) {
-	maxBytes := s.MaxUploadBytes(ctx)
-	if int64(len(data)) == 0 {
-		return 0, fmt.Errorf("%w: file materi tidak boleh kosong", ErrValidation)
-	}
-	if int64(len(data)) > maxBytes {
-		return 0, ErrFileTooLarge
-	}
+// Upload bounds: explicit limits so a hostile or accidental giant
+// filename/title never reaches the database or a Content-Disposition header.
+const (
+	MaxMaterialTitleRunes    = 200
+	MaxMaterialFilenameBytes = 255
+)
 
-	ext, mimeType, err := ValidateAndDetectUpload(originalFilename, data)
+func cleanMaterialTitle(title, originalFilename string) (string, string, error) {
+	safeOrig := filepath.Base(strings.TrimSpace(originalFilename))
+	if safeOrig == "." || safeOrig == "/" || safeOrig == "" {
+		return "", "", fmt.Errorf("%w: nama file materi tidak valid", ErrValidation)
+	}
+	if len(safeOrig) > MaxMaterialFilenameBytes {
+		return "", "", fmt.Errorf("%w: nama file melebihi %d byte", ErrValidation, MaxMaterialFilenameBytes)
+	}
+	for _, r := range safeOrig {
+		if r < 0x20 || r == 0x7f {
+			return "", "", fmt.Errorf("%w: nama file mengandung karakter kontrol", ErrValidation)
+		}
+	}
+	cleanTitle := strings.TrimSpace(title)
+	if cleanTitle == "" {
+		cleanTitle = safeOrig
+	}
+	if utf8.RuneCountInString(cleanTitle) > MaxMaterialTitleRunes {
+		return "", "", fmt.Errorf("%w: judul materi melebihi %d karakter", ErrValidation, MaxMaterialTitleRunes)
+	}
+	for _, r := range cleanTitle {
+		if r < 0x20 || r == 0x7f {
+			return "", "", fmt.Errorf("%w: judul materi mengandung karakter kontrol", ErrValidation)
+		}
+	}
+	return cleanTitle, safeOrig, nil
+}
+
+// UploadMaterial is the in-memory convenience wrapper (tests, small files).
+// The HTTP path uses UploadMaterialStream so a 50 MiB material is never
+// held in RAM.
+func (s *Service) UploadMaterial(ctx context.Context, actorID, lessonID int64, title, originalFilename string, data []byte, ip string) (int64, error) {
+	return s.UploadMaterialStream(ctx, actorID, lessonID, title, originalFilename, bytes.NewReader(data), ip)
+}
+
+// UploadMaterialStream validates and stores a material by streaming: the
+// upload is spooled to a temp file with a hard size cap, validated from
+// disk (magic bytes + OOXML structure), then streamed into storage. Peak
+// memory is bounded by copy buffers, not by the file size.
+func (s *Service) UploadMaterialStream(ctx context.Context, actorID, lessonID int64, title, originalFilename string, r io.Reader, ip string) (int64, error) {
+	maxBytes := s.MaxUploadBytes(ctx)
+	cleanTitle, safeOrig, err := cleanMaterialTitle(title, originalFilename)
 	if err != nil {
 		return 0, err
 	}
 
-	cleanTitle := strings.TrimSpace(title)
-	if cleanTitle == "" {
-		cleanTitle = filepath.Base(strings.TrimSpace(originalFilename))
+	tmp, err := os.CreateTemp("", "inpartner-upload-*")
+	if err != nil {
+		return 0, fmt.Errorf("spool upload: %w", err)
 	}
-	if cleanTitle == "" {
-		cleanTitle = "Materi Pelajaran"
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	size, err := io.Copy(tmp, io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		tmp.Close()
+		return 0, fmt.Errorf("read upload: %w", err)
 	}
-
-	storageKey, sizeBytes, err := s.store.Save(storage.BucketMaterials, ext, bytes.NewReader(data))
+	if size == 0 {
+		tmp.Close()
+		return 0, fmt.Errorf("%w: file materi tidak boleh kosong", ErrValidation)
+	}
+	if size > maxBytes {
+		tmp.Close()
+		return 0, ErrFileTooLarge
+	}
+	ext, mimeType, err := validateUploadReaderAt(safeOrig, tmp, size)
+	if err != nil {
+		tmp.Close()
+		return 0, err
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		tmp.Close()
+		return 0, fmt.Errorf("rewind upload spool: %w", err)
+	}
+	storageKey, sizeBytes, err := s.store.Save(storage.BucketMaterials, ext, tmp)
+	tmp.Close()
 	if err != nil {
 		return 0, fmt.Errorf("save material file: %w", err)
 	}
@@ -480,7 +541,6 @@ func (s *Service) UploadMaterial(ctx context.Context, actorID, lessonID int64, t
 			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			RETURNING id
 		`
-		safeOrig := filepath.Base(strings.TrimSpace(originalFilename))
 		if err := tx.QueryRow(ctx, q, lessonID, cleanTitle, safeOrig, storageKey, mimeType, sizeBytes, actorID).Scan(&matID); err != nil {
 			if database.IsForeignKeyViolation(err) {
 				return ErrNotFound
@@ -577,14 +637,17 @@ func (s *Service) OpenMaterial(storageKey string) (io.ReadCloser, error) {
 	return s.store.Open(storageKey)
 }
 
-// ValidateAndDetectUpload validates allowlisted extensions and inspects magic bytes to prevent spoofed/HTML uploads.
+// ValidateAndDetectUpload validates allowlisted extensions and inspects
+// magic bytes to prevent spoofed/HTML uploads (in-memory variant).
 func ValidateAndDetectUpload(filename string, data []byte) (ext, mimeType string, err error) {
+	return validateUploadReaderAt(filename, bytes.NewReader(data), int64(len(data)))
+}
+
+func validateUploadReaderAt(filename string, ra io.ReaderAt, size int64) (ext, mimeType string, err error) {
 	ext = strings.ToLower(filepath.Ext(strings.TrimSpace(filename)))
-	head := data
-	if len(head) > 512 {
-		head = head[:512]
-	}
-	detected := http.DetectContentType(head)
+	head := make([]byte, 512)
+	n, _ := ra.ReadAt(head, 0)
+	detected := http.DetectContentType(head[:n])
 
 	switch ext {
 	case ".pdf":
@@ -593,17 +656,17 @@ func ValidateAndDetectUpload(filename string, data []byte) (ext, mimeType string
 		}
 		return ".pdf", "application/pdf", nil
 	case ".docx":
-		if detected != "application/zip" || !validateOOXMLZip(data, "word/document.xml") {
+		if detected != "application/zip" || !validateOOXMLZip(ra, size, "word/document.xml", "wordprocessingml.document.main") {
 			return "", "", ErrInvalidFile
 		}
 		return ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", nil
 	case ".pptx":
-		if detected != "application/zip" || !validateOOXMLZip(data, "ppt/presentation.xml") {
+		if detected != "application/zip" || !validateOOXMLZip(ra, size, "ppt/presentation.xml", "presentationml.presentation.main") {
 			return "", "", ErrInvalidFile
 		}
 		return ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", nil
 	case ".xlsx":
-		if detected != "application/zip" || !validateOOXMLZip(data, "xl/workbook.xml") {
+		if detected != "application/zip" || !validateOOXMLZip(ra, size, "xl/workbook.xml", "spreadsheetml.sheet.main") {
 			return "", "", ErrInvalidFile
 		}
 		return ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
@@ -627,24 +690,65 @@ func ValidateAndDetectUpload(filename string, data []byte) (ext, mimeType string
 	}
 }
 
-func validateOOXMLZip(data []byte, requiredEntry string) bool {
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil || len(zr.File) == 0 || len(zr.File) > 5000 {
+// validateOOXMLZip checks more than entry presence: bounded entry count and
+// total uncompressed size (zip-bomb), no absolute/escaping entry names, no
+// macro/ActiveX payloads, and [Content_Types].xml must actually declare the
+// expected main part content type (a renamed zip with two planted entries
+// is not a document).
+func validateOOXMLZip(ra io.ReaderAt, size int64, requiredEntry, mainContentType string) bool {
+	zr, err := zip.NewReader(ra, size)
+	if err != nil || len(zr.File) == 0 || len(zr.File) > 2000 {
 		return false
 	}
-	var hasContentTypes, hasRequired bool
+	var totalUncompressed uint64
+	// Cap expansion: at most ~20x the archive and 512 MiB absolute.
+	expansionCap := uint64(size)*20 + (10 << 20)
+	if expansionCap > 512<<20 {
+		expansionCap = 512 << 20
+	}
+	var hasRequired bool
+	var contentTypes *zip.File
 	for _, f := range zr.File {
-		switch f.Name {
+		name := f.Name
+		if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
+			return false
+		}
+		for _, seg := range strings.Split(name, "/") {
+			if seg == ".." {
+				return false
+			}
+		}
+		lower := strings.ToLower(name)
+		if strings.Contains(lower, "vbaproject") || strings.HasPrefix(lower, "word/macros/") ||
+			strings.HasPrefix(lower, "xl/macrosheets/") || strings.Contains(lower, "/activex/") ||
+			strings.HasSuffix(lower, ".bin") && strings.Contains(lower, "macro") {
+			return false // macro-enabled payload in a macro-free extension
+		}
+		totalUncompressed += f.UncompressedSize64
+		if totalUncompressed > expansionCap {
+			return false
+		}
+		switch name {
 		case "[Content_Types].xml":
-			hasContentTypes = true
+			contentTypes = f
 		case requiredEntry:
 			hasRequired = true
 		}
-		if hasContentTypes && hasRequired {
-			return true
-		}
 	}
-	return false
+	if !hasRequired || contentTypes == nil || contentTypes.UncompressedSize64 > 1<<20 {
+		return false
+	}
+	rc, err := contentTypes.Open()
+	if err != nil {
+		return false
+	}
+	defer rc.Close()
+	raw, err := io.ReadAll(io.LimitReader(rc, (1<<20)+1))
+	if err != nil || len(raw) > 1<<20 {
+		return false
+	}
+	ct := string(raw)
+	return strings.Contains(ct, mainContentType) && strings.Contains(ct, "/"+requiredEntry)
 }
 
 // ValidateSafeURL allows empty URLs or http/https URLs with a non-empty host.

@@ -25,15 +25,30 @@ func TestValidateAndDetectUpload(t *testing.T) {
 		t.Fatal("expected .sh file to be rejected")
 	}
 
+	contentTypes := map[string]string{
+		"word/document.xml":    `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+		"ppt/presentation.xml": `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>`,
+		"xl/workbook.xml":      `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>`,
+	}
 	buildZip := func(entries ...string) []byte {
 		var buf bytes.Buffer
 		zw := zip.NewWriter(&buf)
+		mainPart := ""
+		for _, name := range entries {
+			if _, ok := contentTypes[name]; ok {
+				mainPart = name
+			}
+		}
 		for _, name := range entries {
 			w, err := zw.Create(name)
 			if err != nil {
 				t.Fatalf("create zip entry %s: %v", name, err)
 			}
-			_, _ = w.Write([]byte("<xml/>"))
+			body := "<xml/>"
+			if name == "[Content_Types].xml" && mainPart != "" {
+				body = contentTypes[mainPart]
+			}
+			_, _ = w.Write([]byte(body))
 		}
 		if err := zw.Close(); err != nil {
 			t.Fatalf("close zip: %v", err)
@@ -63,6 +78,28 @@ func TestValidateAndDetectUpload(t *testing.T) {
 		{"slide.pptx", buildZip("[Content_Types].xml", "ppt/presentation.xml"), ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"},
 		{"nilai.xlsx", xlsxBytes, ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
 	}
+	// Planted entries without a real [Content_Types].xml declaration, and
+	// macro payloads in a macro-free extension, must be rejected.
+	planted := func() []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		w, _ := zw.Create("[Content_Types].xml")
+		_, _ = w.Write([]byte("<xml/>"))
+		w, _ = zw.Create("word/document.xml")
+		_, _ = w.Write([]byte("<xml/>"))
+		_ = zw.Close()
+		return buf.Bytes()
+	}()
+	if _, _, err := ValidateAndDetectUpload("planted.docx", planted); err == nil {
+		t.Fatal("expected planted-entry docx without content-type declaration to be rejected")
+	}
+	if _, _, err := ValidateAndDetectUpload("macro.docx", buildZip("[Content_Types].xml", "word/document.xml", "word/vbaProject.bin")); err == nil {
+		t.Fatal("expected macro payload docx to be rejected")
+	}
+	if _, _, err := ValidateAndDetectUpload("escape.docx", buildZip("[Content_Types].xml", "word/document.xml", "../evil.xml")); err == nil {
+		t.Fatal("expected escaping zip entry to be rejected")
+	}
+
 	for _, tc := range ooxmlCases {
 		gotExt, gotMIME, err := ValidateAndDetectUpload(tc.filename, tc.data)
 		if err != nil {
