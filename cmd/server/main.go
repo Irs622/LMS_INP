@@ -38,6 +38,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Display formatting in templates uses time.Local; pin it to the
+	// configured application timezone so a UTC VPS renders WIB times.
+	// Core parse/format paths receive cfg.Location explicitly.
+	time.Local = cfg.Location
+
 	logger := cfg.NewLogger()
 	slog.SetDefault(logger)
 
@@ -64,12 +69,12 @@ func main() {
 	courseSvc := course.NewService(pool, store)
 	moduleSvc := module.NewService(pool, store)
 	lessonSvc := lesson.NewService(pool, store)
-	scheduleSvc := schedule.NewService(pool)
+	scheduleSvc := schedule.NewService(pool, cfg.Location)
 	enrollmentSvc := enrollment.NewService(pool)
 	progressSvc := progress.NewService(pool)
 	assessmentSvc := assessment.NewService(pool, progressSvc)
-	certSvc := certificate.NewService(pool, store, cfg.BaseURL)
-	reportSvc := report.NewService(pool)
+	certSvc := certificate.NewService(pool, store, cfg.BaseURL, cfg.Location)
+	reportSvc := report.NewService(pool, cfg.Location)
 
 	progressSvc.SetCertificateIssuer(certSvc)
 	scheduleSvc.SetCompletionEvaluator(progressSvc)

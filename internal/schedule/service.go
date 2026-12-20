@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/web"
 
@@ -74,12 +75,25 @@ type CompletionEvaluator interface {
 // Service manages training schedules and manual attendance records.
 type Service struct {
 	pool           *pgxpool.Pool
+	loc            *time.Location
 	completionEval CompletionEvaluator
 }
 
-// NewService constructs a schedule Service.
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+// NewService constructs a schedule Service. loc is the application timezone
+// used to parse schedule form datetimes; nil means Asia/Jakarta.
+func NewService(pool *pgxpool.Pool, loc *time.Location) *Service {
+	if loc == nil {
+		loc = config.DefaultLocation()
+	}
+	return &Service{pool: pool, loc: loc}
+}
+
+// Location returns the application timezone used by this service.
+func (s *Service) Location() *time.Location {
+	if s.loc == nil {
+		return config.DefaultLocation()
+	}
+	return s.loc
 }
 
 // SetCompletionEvaluator attaches an optional CompletionEvaluator triggered when attendance is marked present.
@@ -223,7 +237,7 @@ func (s *Service) GetByID(ctx context.Context, id int64) (Schedule, error) {
 
 // Create inserts a new training schedule.
 func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip string) (int64, error) {
-	title, loc, startsAt, endsAt, capacity, err := parseAndValidate(in)
+	title, loc, startsAt, endsAt, capacity, err := s.parseAndValidate(in)
 	if err != nil {
 		return 0, err
 	}
@@ -261,7 +275,7 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 
 // Update modifies an existing training schedule.
 func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in SaveInput, ip string) error {
-	title, loc, startsAt, endsAt, capacity, err := parseAndValidate(in)
+	title, loc, startsAt, endsAt, capacity, err := s.parseAndValidate(in)
 	if err != nil {
 		return err
 	}
@@ -489,7 +503,7 @@ func scanSchedules(rows pgx.Rows) ([]Schedule, error) {
 	return list, rows.Err()
 }
 
-func parseAndValidate(in SaveInput) (title, loc string, startsAt, endsAt time.Time, capacity *int, err error) {
+func (s *Service) parseAndValidate(in SaveInput) (title, loc string, startsAt, endsAt time.Time, capacity *int, err error) {
 	title = strings.TrimSpace(in.Title)
 	loc = strings.TrimSpace(in.LocationOrLink)
 
@@ -510,12 +524,12 @@ func parseAndValidate(in SaveInput) (title, loc string, startsAt, endsAt time.Ti
 		return
 	}
 
-	startsAt, err = parseDateTimeLocal(in.StartsAtStr)
+	startsAt, err = parseDateTimeLocal(in.StartsAtStr, s.Location())
 	if err != nil {
 		err = fmt.Errorf("%w: waktu mulai tidak valid", ErrValidation)
 		return
 	}
-	endsAt, err = parseDateTimeLocal(in.EndsAtStr)
+	endsAt, err = parseDateTimeLocal(in.EndsAtStr, s.Location())
 	if err != nil {
 		err = fmt.Errorf("%w: waktu selesai tidak valid", ErrValidation)
 		return
@@ -536,10 +550,10 @@ func parseAndValidate(in SaveInput) (title, loc string, startsAt, endsAt time.Ti
 	return
 }
 
-func parseDateTimeLocal(raw string) (time.Time, error) {
+func parseDateTimeLocal(raw string, loc *time.Location) (time.Time, error) {
 	s := strings.TrimSpace(raw)
 	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
-		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+		if t, err := time.ParseInLocation(layout, s, loc); err == nil {
 			return t, nil
 		}
 	}

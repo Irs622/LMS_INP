@@ -78,12 +78,12 @@ func setupTestEnv(t *testing.T) *testEnv {
 	courseSvc := course.NewService(pool, store)
 	modSvc := module.NewService(pool, store)
 	lesSvc := lesson.NewService(pool, store)
-	schedSvc := schedule.NewService(pool)
+	schedSvc := schedule.NewService(pool, jakartaLocation(t))
 	enrollSvc := enrollment.NewService(pool)
 	progSvc := progress.NewService(pool)
 	assessSvc := assessment.NewService(pool, progSvc)
-	certSvc := certificate.NewService(pool, store, "http://127.0.0.1:8080")
-	reportSvc := report.NewService(pool)
+	certSvc := certificate.NewService(pool, store, "http://127.0.0.1:8080", jakartaLocation(t))
+	reportSvc := report.NewService(pool, jakartaLocation(t))
 
 	progSvc.SetCertificateIssuer(certSvc)
 	schedSvc.SetCompletionEvaluator(progSvc)
@@ -581,4 +581,15 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 	}
 
 	_ = superID
+}
+
+// jakartaLocation returns the application timezone used by the server under
+// test, independent of the host clock timezone.
+func jakartaLocation(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatalf("load Asia/Jakarta: %v", err)
+	}
+	return loc
 }

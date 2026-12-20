@@ -24,6 +24,7 @@ Prasyarat: Go, Docker (untuk PostgreSQL lokal), dan Node.js (untuk kompilasi Tai
 
 ```bash
 cp .env.example .env       # sesuaikan kredensial lokal bila perlu
+# APP_TIMEZONE=Asia/Jakarta  # zona waktu aplikasi (default Asia/Jakarta)
 make db-up                 # jalankan PostgreSQL 16 via Docker Compose
 make migrate-up            # terapkan migrasi skema & seed role/settings default
 make seed                  # buat akun super_admin awal (idempoten)

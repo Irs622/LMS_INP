@@ -97,7 +97,7 @@ func TestMarkAttendance_ValidationAndCorrection(t *testing.T) {
 	})
 
 	eval := &recordingEvaluator{}
-	svc := NewService(pool)
+	svc := NewService(pool, nil)
 	svc.SetCompletionEvaluator(eval)
 
 	if err := svc.MarkAttendance(ctx, actorID, cancelledID, enrollmentID, "present", "", "127.0.0.1"); !errors.Is(err, ErrCancelled) {

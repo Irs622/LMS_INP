@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/storage"
 
@@ -30,24 +31,24 @@ var (
 
 // Certificate represents a certificates row joined with learner/course context.
 type Certificate struct {
-	ID                      int64
-	EnrollmentID            int64
-	UserID                  int64
-	CourseID                int64
-	CertificateNumber       string
-	VerificationToken       string
-	RecipientNameSnapshot   string
-	RecipientOrgSnapshot    string
-	CourseTitleSnapshot     string
-	SignatoryNameSnapshot   string
-	SignatoryTitleSnapshot  string
-	Status                  string
-	PDFStatus               string
-	PDFStorageKey           string
-	PDFError                string
-	IssuedAt                time.Time
-	RevokedAt               *time.Time
-	RevocationReason        string
+	ID                     int64
+	EnrollmentID           int64
+	UserID                 int64
+	CourseID               int64
+	CertificateNumber      string
+	VerificationToken      string
+	RecipientNameSnapshot  string
+	RecipientOrgSnapshot   string
+	CourseTitleSnapshot    string
+	SignatoryNameSnapshot  string
+	SignatoryTitleSnapshot string
+	Status                 string
+	PDFStatus              string
+	PDFStorageKey          string
+	PDFError               string
+	IssuedAt               time.Time
+	RevokedAt              *time.Time
+	RevocationReason       string
 }
 
 // CompletedEnrollmentOption represents a completed enrollment eligible for manual certificate issuance.
@@ -64,15 +65,42 @@ type Service struct {
 	pool    *pgxpool.Pool
 	store   *storage.LocalStore
 	baseURL string
+	loc     *time.Location
 }
 
-// NewService constructs a certificate Service.
-func NewService(pool *pgxpool.Pool, store *storage.LocalStore, baseURL string) *Service {
+// NewService constructs a certificate Service. loc is the application
+// timezone used for the certificate year sequence and PDF issue date;
+// nil means Asia/Jakarta.
+func NewService(pool *pgxpool.Pool, store *storage.LocalStore, baseURL string, loc *time.Location) *Service {
+	if loc == nil {
+		loc = config.DefaultLocation()
+	}
 	return &Service{
 		pool:    pool,
 		store:   store,
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		loc:     loc,
 	}
+}
+
+// Location returns the application timezone used by this service.
+func (s *Service) Location() *time.Location {
+	if s.loc == nil {
+		return config.DefaultLocation()
+	}
+	return s.loc
+}
+
+// pdfIssuedDate converts an issue timestamp to a noon timestamp on the
+// application-timezone calendar date. GenerateCertificatePDF renders the
+// date via FormatDateID (process-local), so anchoring at noon local time
+// keeps the printed date equal to the application-timezone date on any host.
+func pdfIssuedDate(t time.Time, loc *time.Location) time.Time {
+	if loc == nil {
+		loc = config.DefaultLocation()
+	}
+	local := t.In(loc)
+	return time.Date(local.Year(), local.Month(), local.Day(), 12, 0, 0, 0, time.Local)
 }
 
 // IssueOnCompletionTx implements progress.CertificateIssuer idempotently inside an open completion transaction.
@@ -147,7 +175,7 @@ func (s *Service) issueTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, is
 	sigName := loadSettingTx(ctx, tx, "certificate_signatory_name", "Direktur PT Inpartner Optima Integra")
 	sigTitle := loadSettingTx(ctx, tx, "certificate_signatory_title", "Direktur")
 
-	year := time.Now().Year()
+	year := time.Now().In(s.Location()).Year()
 	var seq int
 	const seqQ = `
 		INSERT INTO certificate_sequences (year, last_number, updated_at)
@@ -228,7 +256,7 @@ func (s *Service) RenderPDF(ctx context.Context, certID int64) error {
 		RecipientName:     cert.RecipientNameSnapshot,
 		RecipientOrg:      cert.RecipientOrgSnapshot,
 		CourseTitle:       cert.CourseTitleSnapshot,
-		IssuedAt:          cert.IssuedAt,
+		IssuedAt:          pdfIssuedDate(cert.IssuedAt, s.Location()),
 		SignatoryName:     cert.SignatoryNameSnapshot,
 		SignatoryTitle:    cert.SignatoryTitleSnapshot,
 		VerifyURL:         verifyURL,

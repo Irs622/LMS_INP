@@ -288,3 +288,28 @@ func TestConfig_SeedPlaceholderRejectedInDevelopment(t *testing.T) {
 		t.Fatal("expected CHANGE_ME placeholder seed password to be rejected even in development")
 	}
 }
+
+func TestLoadFromEnv_AppTimezone(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db"}
+	cfg, err := LoadFromEnv(func(k string) string { return base[k] })
+	if err != nil {
+		t.Fatalf("default timezone: %v", err)
+	}
+	if cfg.AppTimezone != "Asia/Jakarta" || cfg.Location == nil || cfg.Location.String() != "Asia/Jakarta" {
+		t.Fatalf("expected Asia/Jakarta default, got %q / %v", cfg.AppTimezone, cfg.Location)
+	}
+
+	env := map[string]string{"DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db", "APP_TIMEZONE": "UTC"}
+	cfg, err = LoadFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("UTC timezone: %v", err)
+	}
+	if cfg.Location.String() != "UTC" {
+		t.Fatalf("expected UTC location, got %v", cfg.Location)
+	}
+
+	env["APP_TIMEZONE"] = "Mars/Olympus"
+	if _, err := LoadFromEnv(func(k string) string { return env[k] }); err == nil {
+		t.Fatal("expected error for invalid APP_TIMEZONE")
+	}
+}

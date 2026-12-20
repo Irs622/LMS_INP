@@ -87,7 +87,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	courseSvc := course.NewService(pool, store)
 	modSvc := module.NewService(pool, store)
 	lesSvc := lesson.NewService(pool, store)
-	schedSvc := schedule.NewService(pool)
+	schedSvc := schedule.NewService(pool, jakartaLocation(t))
 	enrollSvc := enrollment.NewService(pool)
 
 	rateLimiter := web.NewLoginRateLimiter(20, 5*time.Minute)
@@ -389,7 +389,7 @@ func TestPhase4_InstructorAssignmentAndMaterialSecurity(t *testing.T) {
 	}
 	schedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
 		CourseID: courseID, InstructorID: &instAssignedID, Title: "Sesi Live 1",
-		DeliveryMode: "online", StartsAtStr: time.Now().Add(-2 * time.Hour).Format("2006-01-02T15:04"), EndsAtStr: time.Now().Add(2 * time.Hour).Format("2006-01-02T15:04"), Status: "ongoing",
+		DeliveryMode: "online", StartsAtStr: time.Now().In(jakartaLocation(t)).Add(-2 * time.Hour).Format("2006-01-02T15:04"), EndsAtStr: time.Now().In(jakartaLocation(t)).Add(2 * time.Hour).Format("2006-01-02T15:04"), Status: "ongoing",
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create schedule: %v", err)
@@ -952,4 +952,15 @@ func TestCatalogPage_FiltersTabsSortAndAudienceIsolation(t *testing.T) {
 	if !strings.Contains(htmxBody, pubTitle) || !strings.Contains(htmxBody, "1 kursus · 18 kursi tersisa") {
 		t.Fatalf("expected HTMX partial to include %q and summary line", pubTitle)
 	}
+}
+
+// jakartaLocation returns the application timezone used by the server under
+// test, independent of the host clock timezone.
+func jakartaLocation(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatalf("load Asia/Jakarta: %v", err)
+	}
+	return loc
 }

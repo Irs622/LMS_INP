@@ -108,6 +108,7 @@ sudo nano /etc/inpartner-lms/env
 Pastikan variabel penting berikut terisi benar:
 - `APP_ENV=production`
 - `APP_BASE_URL=https://lms.inpartner.co.id` (wajib `https://`)
+- `APP_TIMEZONE=Asia/Jakarta` (zona waktu aplikasi untuk jadwal, laporan, dan tanggal sertifikat; default `Asia/Jakarta` bila tidak diisi, nilai tidak valid membuat server menolak boot)
 - `DATABASE_URL=postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable`
 - `STORAGE_DIR=/var/lib/inpartner-lms/storage`
 - `TRUSTED_PROXIES=127.0.0.1,::1`

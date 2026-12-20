@@ -110,7 +110,7 @@ func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 
-	if err := WriteReportCSV(w, rows); err != nil {
+	if err := WriteReportCSVIn(w, rows, h.svc.Location()); err != nil {
 		slog.Error("write enrollments csv failed", "error", err)
 	}
 }

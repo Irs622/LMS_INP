@@ -73,7 +73,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 	courseSvc := course.NewService(pool, store)
 	modSvc := module.NewService(pool, store)
 	lesSvc := lesson.NewService(pool, store)
-	schedSvc := schedule.NewService(pool)
+	schedSvc := schedule.NewService(pool, jakartaLocation(t))
 	enrollSvc := enrollment.NewService(pool)
 	progSvc := progress.NewService(pool)
 	assessSvc := assessment.NewService(pool, progSvc)
@@ -533,7 +533,7 @@ func TestPhase5_ProgressAndCompletionPolicyEvaluation(t *testing.T) {
 
 	schedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
 		CourseID: courseID, InstructorID: &instID, Title: "Sesi Live", DeliveryMode: "online",
-		StartsAtStr: time.Now().Add(-2 * time.Hour).Format("2006-01-02T15:04"), EndsAtStr: time.Now().Add(2 * time.Hour).Format("2006-01-02T15:04"), Status: "ongoing",
+		StartsAtStr: time.Now().In(jakartaLocation(t)).Add(-2 * time.Hour).Format("2006-01-02T15:04"), EndsAtStr: time.Now().In(jakartaLocation(t)).Add(2 * time.Hour).Format("2006-01-02T15:04"), Status: "ongoing",
 	}, "127.0.0.1")
 	if err != nil {
 		t.Fatalf("create schedule: %v", err)
@@ -633,4 +633,15 @@ func TestPhase5_ProgressAndCompletionPolicyEvaluation(t *testing.T) {
 	if progStatus != http.StatusOK || !strings.Contains(progBody, "Full Policy Course") {
 		t.Fatalf("expected /my-progress 200 with course title, got %d", progStatus)
 	}
+}
+
+// jakartaLocation returns the application timezone used by the server under
+// test, independent of the host clock timezone.
+func jakartaLocation(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatalf("load Asia/Jakarta: %v", err)
+	}
+	return loc
 }

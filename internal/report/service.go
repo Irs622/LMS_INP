@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/web"
 
@@ -132,7 +133,18 @@ func SanitizeCSVCell(s string) string {
 }
 
 // WriteReportCSV serializes enrollment report rows safely into w with formula-injection protection.
+// WriteReportCSV serializes rows using the process-local timezone; prefer
+// WriteReportCSVIn with the configured application timezone.
 func WriteReportCSV(w io.Writer, rows []EnrollmentReportRow) error {
+	return WriteReportCSVIn(w, rows, time.Local)
+}
+
+// WriteReportCSVIn serializes enrollment report rows with timestamps rendered
+// in loc, regardless of the host timezone.
+func WriteReportCSVIn(w io.Writer, rows []EnrollmentReportRow, loc *time.Location) error {
+	if loc == nil {
+		loc = config.DefaultLocation()
+	}
 	cw := csv.NewWriter(w)
 	header := []string{
 		"ID Enrollment",
@@ -155,7 +167,7 @@ func WriteReportCSV(w io.Writer, rows []EnrollmentReportRow) error {
 	for _, r := range rows {
 		completedStr := ""
 		if r.CompletedAt != nil {
-			completedStr = r.CompletedAt.Local().Format("2006-01-02 15:04")
+			completedStr = r.CompletedAt.In(loc).Format("2006-01-02 15:04")
 		}
 		record := []string{
 			strconv.FormatInt(r.EnrollmentID, 10),
@@ -166,7 +178,7 @@ func WriteReportCSV(w io.Writer, rows []EnrollmentReportRow) error {
 			SanitizeCSVCell(r.CourseCode),
 			SanitizeCSVCell(r.CourseTitle),
 			SanitizeCSVCell(r.Status),
-			r.EnrolledAt.Local().Format("2006-01-02 15:04"),
+			r.EnrolledAt.In(loc).Format("2006-01-02 15:04"),
 			completedStr,
 			SanitizeCSVCell(r.CertificateNumber),
 			SanitizeCSVCell(r.CertificateStatus),
@@ -184,14 +196,27 @@ const brandingCacheTTL = 30 * time.Second
 // Service provides read-only analytics, CSV export, audit log viewing, and system settings updates.
 type Service struct {
 	pool           *pgxpool.Pool
+	loc            *time.Location
 	brandingMu     sync.RWMutex
 	brandingCache  web.SiteBranding
 	brandingExpiry time.Time
 }
 
-// NewService constructs a report Service.
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+// NewService constructs a report Service. loc is the application timezone
+// used for report dates and CSV timestamps; nil means Asia/Jakarta.
+func NewService(pool *pgxpool.Pool, loc *time.Location) *Service {
+	if loc == nil {
+		loc = config.DefaultLocation()
+	}
+	return &Service{pool: pool, loc: loc}
+}
+
+// Location returns the application timezone used by this service.
+func (s *Service) Location() *time.Location {
+	if s.loc == nil {
+		return config.DefaultLocation()
+	}
+	return s.loc
 }
 
 // GetSiteBranding implements web.BrandingProvider with a short in-memory TTL cache.
@@ -241,9 +266,9 @@ func (s *Service) GetSiteBranding(ctx context.Context) web.SiteBranding {
 }
 
 // GetDashboardStats implements web.DashboardStatsProvider for /dashboard KPI summary cards.
-func formatDashboardDateID(t time.Time, withTime bool) string {
+func (s *Service) formatDashboardDateID(t time.Time, withTime bool) string {
 	months := [...]string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
-	local := t.Local()
+	local := t.In(s.Location())
 	m := int(local.Month())
 	mon := ""
 	if m >= 1 && m <= 12 {
@@ -310,7 +335,7 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 			if err := regRows.Scan(&item.ID, &item.ApplicantName, &item.ApplicantEmail, &item.Organization, &createdAt); err != nil {
 				return stats, fmt.Errorf("scan dashboard pending registration: %w", err)
 			}
-			item.SubmittedAt = formatDashboardDateID(createdAt, false)
+			item.SubmittedAt = s.formatDashboardDateID(createdAt, false)
 			stats.RecentPendingRegs = append(stats.RecentPendingRegs, item)
 		}
 		if err := regRows.Err(); err != nil {
@@ -336,7 +361,7 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 				if err := auditRows.Scan(&item.ActorName, &item.Action, &item.EntityType, &createdAt); err != nil {
 					return stats, fmt.Errorf("scan dashboard audit log: %w", err)
 				}
-				item.CreatedAt = formatDashboardDateID(createdAt, true)
+				item.CreatedAt = s.formatDashboardDateID(createdAt, true)
 				stats.RecentAuditLogs = append(stats.RecentAuditLogs, item)
 			}
 			if err := auditRows.Err(); err != nil {
@@ -439,7 +464,7 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 			); err != nil {
 				return stats, fmt.Errorf("scan instructor dashboard schedule: %w", err)
 			}
-			item.StartsAt = startsAt.Local().Format("02 Jan 2006, 15:04")
+			item.StartsAt = startsAt.In(s.Location()).Format("02 Jan 2006, 15:04")
 			stats.InstructorSchedules = append(stats.InstructorSchedules, item)
 		}
 		if err := schedRows.Err(); err != nil {
@@ -573,7 +598,7 @@ func (s *Service) GetAdminOverview(ctx context.Context) (OverviewMetrics, error)
 
 // ListCourseSummaries returns per-course enrollment, completion, assessment, and certificate stats.
 func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]CourseReportRow, error) {
-	fromTime, toTime := parseDateRange(f.FromDate, f.ToDate)
+	fromTime, toTime := s.parseDateRange(f.FromDate, f.ToDate)
 	status := normalizeEnrollStatus(f.Status)
 
 	const q = `
@@ -650,7 +675,7 @@ func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page
 	if pageSize <= 0 || pageSize > 5000 {
 		pageSize = 25
 	}
-	fromTime, toTime := parseDateRange(f.FromDate, f.ToDate)
+	fromTime, toTime := s.parseDateRange(f.FromDate, f.ToDate)
 	status := normalizeEnrollStatus(f.Status)
 
 	const countQ = `
@@ -708,7 +733,7 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, f ReportFilter, w io
 	if err != nil {
 		return err
 	}
-	return WriteReportCSV(w, rows)
+	return WriteReportCSVIn(w, rows, s.Location())
 }
 
 // GetInstructorCourseReport returns course-level summary metrics for an assigned instructor.
@@ -820,12 +845,12 @@ func (s *Service) ListSettings(ctx context.Context) ([]SystemSetting, error) {
 }
 
 var allowedSettingKeys = map[string]bool{
-	"org_name":                  true,
-	"app_name":                  true,
-	"certificate_number_prefix": true,
-	"certificate_signatory_name": true,
+	"org_name":                    true,
+	"app_name":                    true,
+	"certificate_number_prefix":   true,
+	"certificate_signatory_name":  true,
 	"certificate_signatory_title": true,
-	"max_upload_size_mb":        true,
+	"max_upload_size_mb":          true,
 }
 
 // UpdateSettings validates and updates allowed system_settings keys atomically with audit logging.
@@ -912,15 +937,16 @@ func normalizeEnrollStatus(s string) string {
 	}
 }
 
-func parseDateRange(fromStr, toStr string) (*time.Time, *time.Time) {
+func (s *Service) parseDateRange(fromStr, toStr string) (*time.Time, *time.Time) {
+	loc := s.Location()
 	var fromPtr, toPtr *time.Time
 	if s := strings.TrimSpace(fromStr); s != "" {
-		if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
+		if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
 			fromPtr = &t
 		}
 	}
 	if s := strings.TrimSpace(toStr); s != "" {
-		if t, err := time.ParseInLocation("2006-01-02", s, time.Local); err == nil {
+		if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
 			endExclusive := t.AddDate(0, 0, 1)
 			toPtr = &endExclusive
 		}

@@ -9,10 +9,24 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // embed zoneinfo so APP_TIMEZONE works on minimal VPS images
 	"unicode"
 
 	"github.com/joho/godotenv"
 )
+
+// DefaultTimezone is used when APP_TIMEZONE is unset. The LMS operates in
+// Western Indonesia Time regardless of the host clock timezone.
+const DefaultTimezone = "Asia/Jakarta"
+
+// DefaultLocation returns the default application location (Asia/Jakarta).
+func DefaultLocation() *time.Location {
+	loc, err := time.LoadLocation(DefaultTimezone)
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}
 
 // SeedAccount describes an initial user account configured via environment variables.
 type SeedAccount struct {
@@ -27,6 +41,8 @@ type SeedAccount struct {
 // Config holds typed runtime settings loaded from environment variables.
 type Config struct {
 	AppEnv                      string
+	AppTimezone                 string
+	Location                    *time.Location
 	AppAddr                     string
 	BaseURL                     string
 	DatabaseURL                 string
@@ -65,6 +81,7 @@ func Load() (Config, error) {
 func LoadFromEnv(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		AppEnv:                      envOrDefault(getenv, "APP_ENV", "development"),
+		AppTimezone:                 envOrDefault(getenv, "APP_TIMEZONE", DefaultTimezone),
 		AppAddr:                     envOrDefault(getenv, "APP_ADDR", "127.0.0.1:8080"),
 		BaseURL:                     strings.TrimRight(envOrDefault(getenv, "APP_BASE_URL", "http://127.0.0.1:8080"), "/"),
 		DatabaseURL:                 strings.TrimSpace(getenv("DATABASE_URL")),
@@ -88,6 +105,12 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		SeedExternalLearnerPassword: getenv("SEED_EXTERNAL_LEARNER_PASSWORD"),
 		SeedExternalLearnerOrg:      strings.TrimSpace(getenv("SEED_EXTERNAL_LEARNER_ORG")),
 	}
+
+	loc, err := time.LoadLocation(cfg.AppTimezone)
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid APP_TIMEZONE %q: must be an IANA timezone name such as Asia/Jakarta", cfg.AppTimezone)
+	}
+	cfg.Location = loc
 
 	ttlHoursStr := envOrDefault(getenv, "SESSION_TTL_HOURS", "24")
 	ttlHours, err := strconv.Atoi(ttlHoursStr)
@@ -128,6 +151,11 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.SessionCookieName) == "" {
 		return errors.New("SESSION_COOKIE_NAME must not be empty")
+	}
+	if c.AppTimezone != "" {
+		if _, err := time.LoadLocation(c.AppTimezone); err != nil {
+			return fmt.Errorf("invalid APP_TIMEZONE %q: must be an IANA timezone name such as Asia/Jakarta", c.AppTimezone)
+		}
 	}
 	if c.SessionTTL <= 0 {
 		return errors.New("SESSION_TTL must be positive")

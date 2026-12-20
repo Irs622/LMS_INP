@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
@@ -130,7 +131,7 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 
 	courses, _ := h.courseSvc.ListAllMinimal(r.Context())
 	instructors, _ := h.courseSvc.ListEligibleInstructors(r.Context())
-	web.Render(w, r, http.StatusOK, ScheduleFormPage(&sc, scheduleToInput(sc), courses, instructors, ""))
+	web.Render(w, r, http.StatusOK, ScheduleFormPage(&sc, scheduleToInput(sc, h.svc.Location()), courses, instructors, ""))
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -257,7 +258,7 @@ func readScheduleInput(r *http.Request, defaultCourseID int64) SaveInput {
 	}
 }
 
-func scheduleToInput(sc Schedule) SaveInput {
+func scheduleToInput(sc Schedule, loc *time.Location) SaveInput {
 	capStr := ""
 	if sc.Capacity != nil {
 		capStr = strconv.Itoa(*sc.Capacity)
@@ -268,8 +269,8 @@ func scheduleToInput(sc Schedule) SaveInput {
 		Title:          sc.Title,
 		DeliveryMode:   sc.DeliveryMode,
 		LocationOrLink: sc.LocationOrLink,
-		StartsAtStr:    sc.StartsAt.Local().Format("2006-01-02T15:04"),
-		EndsAtStr:      sc.EndsAt.Local().Format("2006-01-02T15:04"),
+		StartsAtStr:    sc.StartsAt.In(loc).Format("2006-01-02T15:04"),
+		EndsAtStr:      sc.EndsAt.In(loc).Format("2006-01-02T15:04"),
 		CapacityStr:    capStr,
 		Status:         sc.Status,
 	}
