@@ -1,9 +1,18 @@
 [Unit]
 Description=INPARTNER LMS Web Application
 Documentation=https://github.com/Irs622/LMS_INP
-After=network-online.target postgresql.service
-Wants=network-online.target
-Requires=postgresql.service
+# PostgreSQL unit name varies by packaging (postgresql.service vs
+# postgresql@16-main.service on Debian/Ubuntu PGDG): order after both and
+# Wants (not Requires) so a differently-named unit cannot block app start.
+# Verify on the VPS: systemctl list-units 'postgresql*'
+After=network-online.target postgresql.service postgresql@16-main.service
+Wants=network-online.target postgresql.service
+OnFailure=inpartner-lms-alert.service
+# Crash-loop guard: >5 starts in 5 minutes marks the unit failed (and
+# fires OnFailure) instead of restarting forever; monitor.sh also alerts
+# on NRestarts growth.
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -22,6 +31,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+PrivateDevices=true
+CapabilityBoundingSet=
 ReadWritePaths=/var/lib/inpartner-lms/storage
 ProtectKernelTunables=true
 ProtectKernelModules=true

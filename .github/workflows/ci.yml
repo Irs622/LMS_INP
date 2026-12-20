@@ -49,6 +49,7 @@ jobs:
           test -x bin/linux-amd64/server
           test -x bin/linux-amd64/migrate
           test -x bin/linux-amd64/seed
+          test -x bin/linux-amd64/ops
 
   test-and-restore-drill:
     name: Unit, Integration (PostgreSQL 16) & Restore Drill
@@ -105,10 +106,21 @@ jobs:
       - name: Run full unit and integration test suite with race detector
         run: go test -race -count=1 -p 1 ./...
 
+      - name: Build ops + server binaries for the restore drill
+        run: |
+          mkdir -p bin
+          go build -o bin/ops ./cmd/ops
+          go build -o bin/server ./cmd/server
+
       - name: Run end-to-end encrypted backup & restore drill
+        env:
+          # Login smoke against the restored scratch DB (seeded admin).
+          DRILL_LOGIN_EMAIL: ci-admin@inpartner.co.id
+          DRILL_LOGIN_PASSWORD: CiSeedValue2026!
         run: |
           storage_tmp="$(mktemp -d)"
           trap 'rm -rf "$storage_tmp"' EXIT
           mkdir -p "$storage_tmp/materials" "$storage_tmp/certificates" "$storage_tmp/thumbnails"
           printf '%%PDF-1.4\n%%EOF\n' > "$storage_tmp/materials/sample.pdf"
-          STORAGE_DIR="$storage_tmp" ./deploy/scripts/restore-drill.sh
+          INPARTNER_OPS_BIN="$PWD/bin/ops" STORAGE_DIR="$storage_tmp" \
+            ./deploy/scripts/restore-drill.sh --server-bin "$PWD/bin/server"

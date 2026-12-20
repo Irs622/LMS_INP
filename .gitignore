@@ -2,6 +2,22 @@
 .env
 .env.local
 .env.*.local
+.env.production
+.env.*.production
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database dumps & backup archives (never commit data)
+*.dump
+*.sql.gz
+/*.sql
+*.tar.enc
+*.tar.enc.sha256
+
+# Local-only demo seed (must never enter the repo; see docs/deployment.md)
+cmd/seed-demo/
 
 # Build & Runtime Artifacts
 /bin/

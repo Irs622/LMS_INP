@@ -1,6 +1,6 @@
 [Unit]
 Description=INPARTNER LMS Encrypted Daily Backup
-After=postgresql.service network-online.target
+After=postgresql.service postgresql@16-main.service network-online.target
 OnFailure=inpartner-lms-backup-alert.service
 
 [Service]
@@ -34,7 +34,12 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ReadWritePaths=/var/backups/inpartner-lms
 ReadWritePaths=-/opt/inpartner-lms/.config/rclone
 ReadWritePaths=-/opt/inpartner-lms/.cache/rclone
+# Shared ops lock file lives in the app root; the lock file itself must be
+# writable while releases stay read-only (ProtectSystem=strict + this path).
+ReadWritePaths=-/opt/inpartner-lms/.ops.lock
 ReadOnlyPaths=-/var/lib/inpartner-lms/storage
+ReadOnlyPaths=-/opt/inpartner-lms/.aws
+ReadOnlyPaths=-/etc/inpartner-lms
 
 StandardOutput=journal
 StandardError=journal

@@ -30,16 +30,24 @@ seed:
 dev: templ assets
 	go run ./cmd/server
 
+# Release version stamped into binaries (healthz identity). Override with
+# `make build-linux VERSION=v1.0.1`; deploy-release.sh also writes a VERSION
+# file into the release dir, which the server prefers at runtime.
+VERSION ?= dev
+LDFLAGS := -X inpartner-lms/internal/buildinfo.Version=$(VERSION)
+
 build: templ assets
-	CGO_ENABLED=0 go build -o bin/server ./cmd/server
-	CGO_ENABLED=0 go build -o bin/migrate ./cmd/migrate
-	CGO_ENABLED=0 go build -o bin/seed ./cmd/seed
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/server ./cmd/server
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/migrate ./cmd/migrate
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/seed ./cmd/seed
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/ops ./cmd/ops
 
 build-linux: templ assets
 	mkdir -p bin/linux-amd64
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/linux-amd64/server ./cmd/server
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/linux-amd64/migrate ./cmd/migrate
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/linux-amd64/seed ./cmd/seed
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "$(LDFLAGS)" -o bin/linux-amd64/server ./cmd/server
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "$(LDFLAGS)" -o bin/linux-amd64/migrate ./cmd/migrate
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "$(LDFLAGS)" -o bin/linux-amd64/seed ./cmd/seed
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "$(LDFLAGS)" -o bin/linux-amd64/ops ./cmd/ops
 
 verify-scripts:
 	bash -n deploy/scripts/*.sh

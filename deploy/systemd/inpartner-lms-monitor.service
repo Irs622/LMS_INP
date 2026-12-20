@@ -1,0 +1,31 @@
+[Unit]
+Description=INPARTNER LMS Operational Monitor (service/disk/TLS/backup freshness)
+After=network-online.target
+OnFailure=inpartner-lms-alert.service
+
+[Service]
+Type=oneshot
+User=inpartner
+Group=inpartner
+EnvironmentFile=-/etc/inpartner-lms/backup.env
+ExecStart=/opt/inpartner-lms/scripts/monitor.sh
+UMask=0077
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# State file (NRestarts baseline) + backup markers; TLS cert read-only.
+ReadWritePaths=-/var/backups/inpartner-lms
+ReadOnlyPaths=-/etc/letsencrypt
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=inpartner-lms-monitor
