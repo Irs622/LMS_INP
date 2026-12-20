@@ -13,6 +13,10 @@ UMask=0077
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
+TimeoutStartSec=4h
+Environment=HOME=/opt/inpartner-lms
+Environment=XDG_CACHE_HOME=/opt/inpartner-lms/.cache
+Environment=AWS_CLI_CACHE_DIR=/opt/inpartner-lms/.cache/aws
 
 # Sandbox: the backup only reads storage + the passphrase file, writes the
 # local backup dir, and talks to PostgreSQL / the offsite remote / the
@@ -34,6 +38,7 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 ReadWritePaths=/var/backups/inpartner-lms
 ReadWritePaths=-/opt/inpartner-lms/.config/rclone
 ReadWritePaths=-/opt/inpartner-lms/.cache/rclone
+ReadWritePaths=-/opt/inpartner-lms/.cache
 # Shared ops lock file lives in the app root; the lock file itself must be
 # writable while releases stay read-only (ProtectSystem=strict + this path).
 ReadWritePaths=-/opt/inpartner-lms/.ops.lock

@@ -31,12 +31,15 @@ fi
 VERSION="$1"
 ARTIFACT_DIR="$2"
 SKIP_BACKUP=false
-if [[ "${3:-}" == "--skip-backup" ]]; then
-  SKIP_BACKUP=true
-elif [[ -n "${3:-}" ]]; then
-  echo "ERROR: unknown argument: $3" >&2
-  exit 1
-fi
+RETRY=false
+shift 2
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-backup) SKIP_BACKUP=true; shift ;;
+    --retry) RETRY=true; shift ;;
+    *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
+  esac
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ ! -r "${SCRIPT_DIR}/env-lib.sh" ]]; then
@@ -78,10 +81,6 @@ if [[ ! -r "${ENV_FILE}" ]]; then
   echo "ERROR: missing production env file: ${ENV_FILE}" >&2
   exit 1
 fi
-if [[ -e "${RELEASE_DIR}" ]]; then
-  echo "ERROR: release directory already exists: ${RELEASE_DIR}" >&2
-  exit 1
-fi
 
 mkdir -p "${APP_ROOT}" "${RELEASES_DIR}"
 ops_acquire_lock "${APP_ROOT}/.ops.lock" "${INPARTNER_OPS_LOCK_WAIT:-30}" || exit 1
@@ -90,11 +89,28 @@ PREV_VERSION="none"
 if [[ -L "${CURRENT_LINK}" ]]; then
   PREV_VERSION="$(basename "$(readlink "${CURRENT_LINK}")")"
 fi
-if [[ "${PREV_VERSION}" == "${VERSION}" ]]; then
-  echo "ERROR: ${VERSION} is already the current release; refusing to redeploy over itself." >&2
+if [[ "${PREV_VERSION}" == "${VERSION}" && "${RETRY}" != "true" ]]; then
+  echo "ERROR: ${VERSION} is already the current release; refusing to redeploy over itself. Pass --retry to re-run migrate+restart+health for this exact release (e.g. after a failed health check)." >&2
   exit 1
 fi
-echo "[deploy] Deploying ${VERSION} (previous version: ${PREV_VERSION})."
+if [[ "${RETRY}" == "true" && "${PREV_VERSION}" != "${VERSION}" && ! -d "${RELEASE_DIR}" ]]; then
+  echo "[deploy] --retry given but ${VERSION} is neither current nor installed; proceeding as a fresh deploy."
+fi
+echo "[deploy] Deploying ${VERSION} (previous version: ${PREV_VERSION}, retry: ${RETRY})."
+
+# Artifact identity from the binaries themselves: a stamped artifact whose
+# stamp disagrees with the requested version is a mislabeled release.
+for bin in server ops; do
+  stamp="$(ops_binary_version "${ARTIFACT_DIR}/${bin}")"
+  if [[ -n "${stamp}" && "${stamp}" != "dev" && "${stamp}" != "${VERSION}" ]]; then
+    echo "ERROR: artifact ${bin} stamp is '${stamp}', not '${VERSION}'. Rebuild with: make build-linux VERSION=${VERSION}. Nothing changed." >&2
+    exit 1
+  fi
+  if [[ -z "${stamp}" || "${stamp}" == "dev" ]]; then
+    echo "[deploy] WARN: artifact ${bin} is unstamped (dev); release identity will fall back to the VERSION file. Prefer: make build-linux VERSION=${VERSION}" >&2
+  fi
+done
+ARTIFACT_EXPECTED_SCHEMA="$(ops_expected_schema "${ARTIFACT_DIR}/migrate")"
 
 APP_ENV_VARS=(
   APP_ADDR APP_BASE_URL APP_ENV APP_TIMEZONE APP_VERSION DATABASE_URL LOG_LEVEL
@@ -157,14 +173,40 @@ else
   echo "[deploy] WARN: --skip-backup given; no pre-deploy snapshot taken." >&2
 fi
 
-echo "[deploy] Installing binaries to ${RELEASE_DIR}..."
-mkdir -p "${RELEASE_DIR}"
-for bin in server migrate seed ops; do
-  install -m 0750 "${ARTIFACT_DIR}/${bin}" "${RELEASE_DIR}/${bin}"
-done
-printf '%s\n' "${VERSION}" > "${RELEASE_DIR}/VERSION"
-chmod 0640 "${RELEASE_DIR}/VERSION"
-chown -R inpartner:inpartner "${RELEASE_DIR}" 2>/dev/null || true
+if [[ -d "${RELEASE_DIR}" ]]; then
+  # Retry/resume: an existing release dir is reused only when every binary
+  # is byte-identical to the artifact. Releases are immutable; a differing
+  # artifact under the same version is refused, never overwritten in place.
+  identical=true
+  for bin in server migrate seed ops; do
+    if [[ ! -f "${RELEASE_DIR}/${bin}" ]] \
+        || [[ "$(ops_sha256_file "${RELEASE_DIR}/${bin}")" != "$(ops_sha256_file "${ARTIFACT_DIR}/${bin}")" ]]; then
+      identical=false
+    fi
+  done
+  if [[ "${identical}" != "true" ]]; then
+    echo "ERROR: release directory ${RELEASE_DIR} already exists with DIFFERENT binaries. Releases are immutable: deploy under a new version. Nothing changed." >&2
+    exit 1
+  fi
+  echo "[deploy] Release ${VERSION} already installed with identical binaries; reusing (retry/resume)."
+else
+  echo "[deploy] Installing binaries to ${RELEASE_DIR}..."
+  tmp_release="${RELEASES_DIR}/.tmp-${VERSION}.$$"
+  rm -rf "${tmp_release}"
+  mkdir -p "${tmp_release}"
+  for bin in server migrate seed ops; do
+    install -m 0750 "${ARTIFACT_DIR}/${bin}" "${tmp_release}/${bin}"
+  done
+  printf '%s\n' "${VERSION}" > "${tmp_release}/VERSION"
+  chmod 0640 "${tmp_release}/VERSION"
+  if ! ops_chown_app -r "${tmp_release}"; then
+    rm -rf "${tmp_release}"
+    echo "ERROR: could not chown release to ${INPARTNER_APP_USER:-inpartner}; aborting before activation." >&2
+    exit 1
+  fi
+  mv "${tmp_release}" "${RELEASE_DIR}"
+  ops_fsync_dir "${RELEASES_DIR}"
+fi
 
 load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
 SCHEMA_BEFORE="unknown"
@@ -179,7 +221,15 @@ SERVICE_WAS_ACTIVE=false
 if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
   SERVICE_WAS_ACTIVE=true
   echo "[deploy] Stopping ${SERVICE_NAME} for migration..."
-  systemctl stop "${SERVICE_NAME}"
+  systemctl stop "${SERVICE_NAME}" || true
+  for _ in 1 2 3 4 5; do
+    systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null || break
+    sleep 1
+  done
+  if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
+    echo "ERROR: ${SERVICE_NAME} is still active; refusing to migrate under a live app. Nothing was migrated or switched." >&2
+    exit 1
+  fi
 fi
 
 echo "[deploy] Running Goose migrations (migrate up) with the app stopped..."
@@ -195,10 +245,18 @@ if ! "${RELEASE_DIR}/migrate" up; then
 fi
 SCHEMA_AFTER="$(schema_version_of "${RELEASE_DIR}/migrate")"
 echo "[deploy] Schema version after migrate up: ${SCHEMA_AFTER}"
+if [[ -n "${ARTIFACT_EXPECTED_SCHEMA}" && "${SCHEMA_AFTER}" != "${ARTIFACT_EXPECTED_SCHEMA}" ]]; then
+  echo "ERROR: schema after migrate (${SCHEMA_AFTER}) != artifact expected schema (${ARTIFACT_EXPECTED_SCHEMA}). Refusing to activate an incompatible release." >&2
+  if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then
+    echo "[deploy] Restarting previous release ${PREV_VERSION}..." >&2
+    systemctl start "${SERVICE_NAME}" || true
+  fi
+  exit 1
+fi
 
-if [[ "${PREV_VERSION}" != "none" ]]; then
-  printf '%s\n' "${PREV_VERSION}" > "${PREV_FILE}"
-  printf '%s\n' "${SCHEMA_BEFORE}" > "${PREV_SCHEMA_FILE}"
+if [[ "${PREV_VERSION}" != "none" && "${PREV_VERSION}" != "${VERSION}" ]]; then
+  printf '%s\n' "${PREV_VERSION}" | ops_atomic_write "${PREV_FILE}" 640
+  printf '%s\n' "${SCHEMA_BEFORE}" | ops_atomic_write "${PREV_SCHEMA_FILE}" 640
 fi
 
 echo "[deploy] Switching current symlink -> ${RELEASE_DIR}"

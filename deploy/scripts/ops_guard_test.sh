@@ -183,7 +183,7 @@ case "${cmd}" in
     echo "active" > "${SERVICE_STATE}"
     ;;
   show)
-    echo "${FAKE_NRESTARTS:-0}"
+    if [[ "$*" == *"LoadState"* ]]; then echo "loaded"; else echo "${FAKE_NRESTARTS:-0}"; fi
     ;;
 esac
 exit 0
@@ -673,8 +673,18 @@ run_case -- bash "${SCRIPT_DIR}/restore.sh" \
 check_rc_zero "legacy --confirm accepted for *_drill_* scratch DB"
 
 echo "== rollback guards =="
-printf 'fake-backup-archive\n' > "${TMP}/predeploy.tar.enc"
+mkdir -p "${TMP}/predeploy_payload"
+printf 'fake-custom-dump\n' > "${TMP}/predeploy_payload/db.dump"
+printf 'storage' > "${TMP}/predeploy_payload/storage.tar.gz"
+printf 'timestamp_utc=%s\nmode=full\nhas_storage=true\nschema_version=9\n' \
+  "$(date -u +%Y%m%dT%H%M%SZ)" > "${TMP}/predeploy_payload/metadata.txt"
+(cd "${TMP}/predeploy_payload" && sha256sum db.dump storage.tar.gz metadata.txt > SHA256SUMS)
+tar -C "${TMP}/predeploy_payload" -cf "${TMP}/predeploy.tar" .
+"${OPS_BIN}" encrypt --passphrase-file "${TMP}/backup.key" \
+  --in "${TMP}/predeploy.tar" --out "${TMP}/predeploy.tar.enc"
 (cd "${TMP}" && sha256sum predeploy.tar.enc > predeploy.tar.enc.sha256)
+PREDEPLOY_SHA12="$(sha256sum "${TMP}/predeploy.tar.enc" | cut -c1-12)"
+printf 'BACKUP_ENCRYPTION_PASSPHRASE_FILE=%s\n' "${TMP}/backup.key" > "${TMP}/rollback_backup.env"
 printf 'fake-backup-archive\n' > "${TMP}/nosidecar2.tar.enc"
 cat > "${TMP}/prod.env" <<EOF
 APP_ENV=production
@@ -697,9 +707,17 @@ cat > "${APP_ROOT}/releases/v2.0.0/migrate" <<'EOF'
 #!/usr/bin/env bash
 echo "migrate $* ALLOW=${ALLOW_PRODUCTION_MIGRATE_DOWN:-}" >> "${STUB_LOG}"
 if [[ "$1" == "version" ]]; then echo "SCHEMA_VERSION=${FAKE_SCHEMA_VERSION:-9}"; fi
+if [[ "$1" == "expected" ]]; then echo "EXPECTED_SCHEMA=9"; fi
 exit 0
 EOF
-chmod +x "${APP_ROOT}/releases/v2.0.0/migrate"
+cat > "${APP_ROOT}/releases/v1.0.0/migrate" <<'EOF'
+#!/usr/bin/env bash
+echo "migrate-v1 $*" >> "${STUB_LOG}"
+if [[ "$1" == "version" ]]; then echo "SCHEMA_VERSION=${FAKE_SCHEMA_VERSION:-9}"; fi
+if [[ "$1" == "expected" ]]; then echo "EXPECTED_SCHEMA=7"; fi
+exit 0
+EOF
+chmod +x "${APP_ROOT}/releases/v2.0.0/migrate" "${APP_ROOT}/releases/v1.0.0/migrate"
 ln -sfn "${APP_ROOT}/releases/v2.0.0" "${APP_ROOT}/current"
 printf 'v1.0.0\n' > "${APP_ROOT}/.previous_release"
 echo "active" > "${SERVICE_STATE}"
@@ -723,10 +741,10 @@ log_not_contains "systemctl not called on refused migrate-down" 'systemctl'
 
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" -- \
   bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --migrate-down \
-  --schema-from 9 --schema-to 7 --confirm-schema-rollback wrong \
+  --schema-from 9 --schema-to 7 --confirm-schema-rollback wrong --backup-env-file "${TMP}/rollback_backup.env" \
   --backup-file "${TMP}/predeploy.tar.enc" --env-file "${TMP}/test.env"
 check_rc_nonzero "migrate-down with wrong confirm token refused"
-check_contains "expected token named" "${OUT}" 'v1.0.0:9->7'
+check_contains "expected token named" "${OUT}" "v1.0.0:9->7:${PREDEPLOY_SHA12}"
 
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" -- \
   bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --migrate-down \
@@ -736,23 +754,31 @@ check_rc_nonzero "schema rollback to 0 refused"
 
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" -- \
   bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --migrate-down \
-  --schema-from 9 --schema-to 7 --confirm-schema-rollback 'v1.0.0:9->7' \
+  --schema-from 9 --schema-to 7 --confirm-schema-rollback "v1.0.0:9->7:${PREDEPLOY_SHA12}" --backup-env-file "${TMP}/rollback_backup.env" \
   --backup-file "${TMP}/nosidecar2.tar.enc" --env-file "${TMP}/test.env"
 check_rc_nonzero "migrate-down without backup sidecar refused (mandatory)"
 
 clear_log
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" FAKE_SCHEMA_VERSION=8 -- \
   bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --migrate-down \
-  --schema-from 9 --schema-to 7 --confirm-schema-rollback 'v1.0.0:9->7' \
+  --schema-from 9 --schema-to 7 --confirm-schema-rollback "v1.0.0:9->7:${PREDEPLOY_SHA12}" --backup-env-file "${TMP}/rollback_backup.env" \
   --backup-file "${TMP}/predeploy.tar.enc" --env-file "${TMP}/test.env"
 check_rc_nonzero "schema-from mismatch with live schema refused"
 check_contains "live schema named" "${OUT}" 'live schema version is 8'
 log_not_contains "down-to not run on schema mismatch" 'down-to'
 
+# App-only rollback across a schema change is refused in preflight.
+clear_log
+run_case "INPARTNER_APP_ROOT=${APP_ROOT}" FAKE_SCHEMA_VERSION=9 -- \
+  bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --env-file "${TMP}/test.env"
+check_rc_nonzero "app-only rollback to incompatible schema refused"
+check_contains "incompatible named" "${OUT}" 'expects schema 7'
+log_not_contains "app not stopped on incompatible rollback" 'systemctl stop'
+
 clear_log
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" INPARTNER_HEALTH_ATTEMPTS=2 \
-  INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v1.0.0 -- \
-  bash "${SCRIPT_DIR}/rollback.sh" v1.0.0
+  INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v1.0.0 FAKE_SCHEMA_VERSION=7 -- \
+  bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --env-file "${TMP}/test.env"
 check_rc_zero "app-only rollback succeeds"
 check_contains "schema untouched stated" "${OUT}" 'Schema: NOT touched'
 log_order "stop before restart" 'systemctl stop' 'systemctl restart'
@@ -775,7 +801,7 @@ clear_log
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" INPARTNER_HEALTH_ATTEMPTS=2 \
   INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v1.0.0 FAKE_SCHEMA_VERSION=9 -- \
   bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --migrate-down \
-  --schema-from 9 --schema-to 7 --confirm-schema-rollback 'v1.0.0:9->7' \
+  --schema-from 9 --schema-to 7 --confirm-schema-rollback "v1.0.0:9->7:${PREDEPLOY_SHA12}" --backup-env-file "${TMP}/rollback_backup.env" \
   --backup-file "${TMP}/predeploy.tar.enc" --env-file "${TMP}/test.env"
 check_rc_zero "guarded migrate-down rollback succeeds"
 log_contains "down-to exact target with override token" \
@@ -786,8 +812,8 @@ log_order "schema down before restart" 'migrate down-to' 'systemctl restart'
 # Health identity: old version still answering fails the check.
 ln -sfn "${APP_ROOT}/releases/v2.0.0" "${APP_ROOT}/current"
 run_case "INPARTNER_APP_ROOT=${APP_ROOT}" INPARTNER_HEALTH_ATTEMPTS=2 \
-  INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v2.0.0 -- \
-  bash "${SCRIPT_DIR}/rollback.sh" v1.0.0
+  INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v2.0.0 FAKE_SCHEMA_VERSION=7 -- \
+  bash "${SCRIPT_DIR}/rollback.sh" v1.0.0 --env-file "${TMP}/test.env"
 check_rc_nonzero "rollback health check rejects wrong version identity"
 
 echo "== alert =="
@@ -859,6 +885,36 @@ run_case FAKE_NRESTARTS=10 -- bash "${SCRIPT_DIR}/monitor.sh" --env-file "${TMP}
 check_rc_nonzero "monitor alerts on crash loop (NRestarts jump)"
 check_contains "crash loop alert" "${OUT}" 'crash_loop'
 
+# Deep healthz failure alerts even though the service is "active".
+run_case FAKE_CURL_HEALTH=fail -- bash "${SCRIPT_DIR}/monitor.sh" --env-file "${TMP}/monitor.env"
+check_rc_nonzero "monitor alerts on healthz degraded"
+check_contains "healthz alert" "${OUT}" 'healthz_down'
+
+# Dedup: same failure twice -> one webhook; recovery -> one more.
+cat >> "${TMP}/monitor.env" <<EOF
+ALERT_WEBHOOK_URL=https://hooks.example.invalid/SECRETTOKEN
+MONITOR_DEADMAN_URL=https://deadman.example.invalid/PINGTOKEN
+EOF
+rm -f "${MON_DIR}/.monitor-state"
+clear_log
+run_case FAKE_CURL_HEALTH=fail -- bash "${SCRIPT_DIR}/monitor.sh" --env-file "${TMP}/monitor.env"
+check_rc_nonzero "monitor dedup first failure"
+run_case FAKE_CURL_HEALTH=fail -- bash "${SCRIPT_DIR}/monitor.sh" --env-file "${TMP}/monitor.env"
+check_rc_nonzero "monitor dedup second failure still fails"
+check_contains "second alert deduplicated" "${OUT}" 'deduplicated'
+webhook_count="$(grep -c 'SECRETTOKEN' "${CURL_STDIN_LOG}" || true)"
+if [[ "${webhook_count}" == "1" ]]; then
+  ok "exactly one webhook for repeated failure"
+else
+  not_ok "exactly one webhook for repeated failure (got ${webhook_count})"
+fi
+clear_log
+run_case -- bash "${SCRIPT_DIR}/monitor.sh" --env-file "${TMP}/monitor.env"
+check_rc_zero "monitor recovers"
+check_contains "recovery reported" "${OUT}" 'recovered: healthz_down'
+check_contains "dead-man ping on healthy run" "${OUT}" 'dead-man ping delivered'
+log_not_contains "dead-man URL not in argv" 'PINGTOKEN'
+
 echo "== drill guards =="
 run_case "DATABASE_URL=${DB_URL}" APP_ENV=production \
   "BACKUP_ENCRYPTION_PASSPHRASE_FILE=${TMP}/missing.key" -- \
@@ -913,6 +969,7 @@ cat > "${TMP}/artifact/migrate" <<'EOF'
 #!/usr/bin/env bash
 echo "artifact-migrate $*" >> "${STUB_LOG}"
 if [[ "$1" == "version" ]]; then echo "SCHEMA_VERSION=9"; fi
+if [[ "$1" == "expected" ]]; then echo "EXPECTED_SCHEMA=9"; fi
 exit 0
 EOF
 chmod +x "${DEPLOY_ROOT}/scripts/backup.sh" "${TMP}/artifact/server" \
@@ -978,6 +1035,13 @@ check_rc_nonzero "deploy refused while ops lock held"
 check_contains "lock message" "${OUT}" 'another ops process holds'
 kill "${LOCK_PID}" 2>/dev/null || true
 wait "${LOCK_PID}" 2>/dev/null || true
+
+# Retry the failed v3.0.0 deploy: identical release reused, health passes.
+clear_log
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v3.0.0 -- \
+  bash "${SCRIPT_DIR}/deploy-release.sh" v3.0.0 "${TMP}/artifact" --retry
+check_rc_zero "deploy --retry of current release succeeds"
+check_contains "identical release reused" "${OUT}" 'already installed with identical binaries'
 
 echo
 echo "ops_guard_test: ${PASS} passed, ${FAIL} failed"

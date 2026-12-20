@@ -45,6 +45,7 @@ OFFSITE_MODE=false
 ARCHIVE_ARG=""
 SERVER_BIN_ARG=""
 ALLOW_EPHEMERAL=false
+STRICT=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -53,6 +54,7 @@ while [[ $# -gt 0 ]]; do
     --archive) ARCHIVE_ARG="${2:-}"; shift 2 ;;
     --server-bin) SERVER_BIN_ARG="${2:-}"; shift 2 ;;
     --allow-ephemeral-key) ALLOW_EPHEMERAL=true; shift ;;
+    --strict) STRICT=true; shift ;;
     -h|--help) echo "Usage: $0 [--env-file <path>] [--offsite] [--archive <file>] [--server-bin <path>] [--allow-ephemeral-key]"; exit 0 ;;
     *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
   esac
@@ -67,7 +69,7 @@ DRILL_ENV_VARS=(
   AWS_ENDPOINT_URL AWS_REGION AWS_DEFAULT_REGION AWS_PROFILE
   AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
   AWS_SHARED_CREDENTIALS_FILE AWS_CONFIG_FILE RCLONE_CONFIG RCLONE_CACHE_DIR
-  DRILL_LOGIN_EMAIL DRILL_LOGIN_PASSWORD
+  DRILL_LOGIN_EMAIL DRILL_LOGIN_PASSWORD DRILL_MAX_AGE_HOURS
 )
 if [[ -n "${ENV_FILE}" ]]; then
   if [[ ! -r "${ENV_FILE}" ]]; then
@@ -122,6 +124,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Strict mode (implied by --offsite, the production gate): PASS requires
+# archive freshness, boot, login, material and certificate PDF all proven.
+# Anything SKIPPED is a failure, never a pass with an asterisk.
+if [[ "${OFFSITE_MODE}" == "true" ]]; then
+  STRICT=true
+fi
+strict_fail() {
+  echo "ERROR: strict drill FAILED: $1" >&2
+  exit 1
+}
+
 # --- Passphrase: real one required except explicit ephemeral CI mode. ---
 KEY_FILE="${BACKUP_ENCRYPTION_PASSPHRASE_FILE:-}"
 if [[ -n "${KEY_FILE}" && ! -r "${KEY_FILE}" ]]; then
@@ -164,7 +177,8 @@ elif [[ "${OFFSITE_MODE}" == "true" ]]; then
     rclone)
       export RCLONE_CONFIG="${RCLONE_CONFIG:-/opt/inpartner-lms/.config/rclone/rclone.conf}"
       export RCLONE_CACHE_DIR="${RCLONE_CACHE_DIR:-/opt/inpartner-lms/.cache/rclone}"
-      newest="$(rclone lsf "${OFFSITE_REMOTE}" --include 'inpartner-lms-*.tar.enc' 2>/dev/null | sort | tail -n 1)"
+      ops_validate_rclone_remote "${OFFSITE_REMOTE}" || exit 1
+      newest="$(rclone lsf "${OFFSITE_REMOTE}" --include 'inpartner-lms-*.tar.enc' 2>/dev/null | grep -E '^inpartner-lms-[0-9]{8}T[0-9]{6}Z\.tar\.enc$' | sort | tail -n 1)"
       if [[ -z "${newest}" ]]; then
         echo "ERROR: no inpartner-lms-*.tar.enc archive found at offsite remote ${OFFSITE_REMOTE}" >&2
         exit 1
@@ -183,13 +197,37 @@ elif [[ "${OFFSITE_MODE}" == "true" ]]; then
       [[ -n "${AWS_DEFAULT_REGION:-}" ]] && export AWS_DEFAULT_REGION || true
       aws_args=()
       [[ -n "${AWS_ENDPOINT_URL:-}" ]] && aws_args+=(--endpoint-url "${AWS_ENDPOINT_URL}")
-      remote_key="${OFFSITE_REMOTE#s3://}"
-      remote_bucket="${remote_key%%/*}"
-      remote_prefix="${remote_key#*/}"
-      newest_key="$(aws "${aws_args[@]}" s3api list-objects-v2 \
-        --bucket "${remote_bucket}" --prefix "${remote_prefix}/inpartner-lms-" \
-        --query "sort_by(Contents[?ends_with(Key, '.tar.enc')], &LastModified)[-1].Key" \
-        --output text)"
+      ops_parse_s3_remote "${OFFSITE_REMOTE}" || exit 1
+      remote_bucket="${OPS_S3_BUCKET}"
+      # Paginate the listing: newest-by-LastModified over only the first
+      # 1000 keys can pick a stale archive once the bucket grows.
+      newest_key=""
+      newest_ts=""
+      continuation=""
+      page=0
+      while [[ ${page} -lt 100 ]]; do
+        page=$((page + 1))
+        list_args=(s3api list-objects-v2 --bucket "${remote_bucket}" \
+          --prefix "$(ops_s3_key "inpartner-lms-")")
+        if [[ -n "${continuation}" ]]; then
+          list_args+=(--continuation-token "${continuation}")
+        fi
+        page_rows="$(aws "${aws_args[@]}" "${list_args[@]}" \
+          --query "Contents[?ends_with(Key, '.tar.enc')].[LastModified,Key]" \
+          --output text)"
+        while IFS=$'\t' read -r ts key; do
+          [[ -n "${key}" ]] || continue
+          if [[ -z "${newest_ts}" || "${ts}" > "${newest_ts}" ]]; then
+            newest_ts="${ts}"
+            newest_key="${key}"
+          fi
+        done <<< "${page_rows}"
+        continuation="$(aws "${aws_args[@]}" "${list_args[@]}" \
+          --query "NextContinuationToken" --output text 2>/dev/null || true)"
+        if [[ -z "${continuation}" || "${continuation}" == "None" ]]; then
+          break
+        fi
+      done
       if [[ -z "${newest_key}" || "${newest_key}" == "None" ]]; then
         echo "ERROR: no archive found at ${OFFSITE_REMOTE}" >&2
         exit 1
@@ -238,6 +276,19 @@ if [[ "${META_HAS_STORAGE}" != "true" ]]; then
   echo "ERROR: drill archive has_storage=${META_HAS_STORAGE:-unknown}; a full archive with storage is required to prove restore." >&2
   exit 1
 fi
+META_TS="$(meta_get TIMESTAMP_UTC)"
+if [[ "${STRICT}" == "true" && "${OFFSITE_MODE}" == "true" ]]; then
+  meta_epoch="$(ops_backup_ts_epoch "${META_TS}")"
+  max_age="${DRILL_MAX_AGE_HOURS:-48}"
+  if [[ ! "${meta_epoch}" =~ ^[0-9]+$ ]]; then
+    strict_fail "archive timestamp_utc='${META_TS}' unparseable; freshness unproven"
+  fi
+  age_hours=$(( ($(date -u +%s) - meta_epoch) / 3600 ))
+  echo "[drill] Archive age: ${age_hours}h (strict max ${max_age}h)"
+  if [[ "${age_hours}" -gt "${max_age}" ]]; then
+    strict_fail "newest offsite archive is ${age_hours}h old (max ${max_age}h): backup pipeline is stale, restore proof would be meaningless"
+  fi
+fi
 
 # --- Scratch database (CREATEDB preflight with an actionable message). ---
 echo "[drill] 2/6 Creating isolated scratch database ${SCRATCH_DB}..."
@@ -263,10 +314,9 @@ SCRATCH_TARGET="${SOURCE_HOST:-127.0.0.1}:${SOURCE_PORT}/${SCRATCH_DB}"
 
 echo "[drill] 3/6 Restoring archive into scratch database and staging storage..."
 RESTORED_STORAGE="${DRILL_DIR}/restored_storage"
-"${SCRIPT_DIR}/restore.sh" \
+INPARTNER_RESTORE_DATABASE_URL="${SCRATCH_DSN}" "${SCRIPT_DIR}/restore.sh" \
   --archive "${ARCHIVE_PATH}" \
   --passphrase-file "${KEY_FILE}" \
-  --database-url "${SCRATCH_DSN}" \
   --confirm-target "${SCRATCH_TARGET}" \
   --storage-dir "${RESTORED_STORAGE}" \
   --pre-restore-backup-dir "${DRILL_DIR}/pre-restore"
@@ -321,12 +371,17 @@ fi
 
 # Material + certificate PDF existence from restored DB rows.
 material_key="$(psql -v ON_ERROR_STOP=1 -tAc "SELECT storage_key FROM lesson_materials ORDER BY id LIMIT 1;" | tr -d '[:space:]')"
+case "${material_key}" in
+  *..*|/*) echo "ERROR: material storage_key escapes storage: ${material_key}" >&2; exit 1 ;;
+esac
 if [[ -n "${material_key}" ]]; then
   if [[ ! -f "${RESTORED_STORAGE}/${material_key}" ]]; then
     echo "ERROR: material file missing in restored storage: ${material_key}" >&2
     exit 1
   fi
   echo "  - material file present: ${material_key}"
+elif [[ "${STRICT}" == "true" ]]; then
+  strict_fail "no lesson_materials rows: material restore unproven (seed a material or run non-strict locally)"
 else
   echo "  - material file: no lesson_materials rows (skipped)"
 fi
@@ -341,6 +396,8 @@ if [[ -n "${pdf_key}" ]]; then
     exit 1
   fi
   echo "  - certificate PDF present and valid: ${pdf_key}"
+elif [[ "${STRICT}" == "true" ]]; then
+  strict_fail "no rendered certificate PDFs in archive: PDF restore unproven"
 else
   echo "  - certificate PDF: no rendered PDFs in archive (skipped)"
 fi
@@ -353,6 +410,23 @@ if [[ -z "${SERVER_BIN}" ]]; then
 fi
 BOOT_RESULT="SKIPPED (no server binary found; pass --server-bin)"
 LOGIN_RESULT="SKIPPED (boot skipped)"
+# Bring the scratch schema up to the server binary's expectation before
+# boot, exactly like a real restore of an older archive; deep /healthz
+# refuses a mismatched schema.
+MIGRATE_BIN="$(ops_find_binary migrate "${SCRIPT_DIR}" || true)"
+if [[ -n "${MIGRATE_BIN}" && -x "${MIGRATE_BIN}" ]]; then
+  echo "[drill] Migrating scratch schema up with ${MIGRATE_BIN}..."
+  DATABASE_URL="${SCRATCH_DSN}" APP_ENV="test" "${MIGRATE_BIN}" up >/dev/null
+  DATABASE_URL="${SCRATCH_DSN}" APP_ENV="test" "${MIGRATE_BIN}" compat
+elif [[ "${STRICT}" == "true" ]]; then
+  strict_fail "no migrate binary found; schema compatibility unproven (install the full release)"
+fi
+if [[ "${STRICT}" == "true" && ( -z "${SERVER_BIN}" || ! -x "${SERVER_BIN}" ) ]]; then
+  strict_fail "no server binary; boot unproven (pass --server-bin)"
+fi
+if [[ "${STRICT}" == "true" && ( -z "${DRILL_LOGIN_EMAIL:-}" || -z "${DRILL_LOGIN_PASSWORD:-}" ) ]]; then
+  strict_fail "DRILL_LOGIN_EMAIL/DRILL_LOGIN_PASSWORD not set; login unproven"
+fi
 if [[ -n "${SERVER_BIN}" && -x "${SERVER_BIN}" ]]; then
   DRILL_PORT="${INPARTNER_DRILL_PORT:-18099}"
   APP_ENV="test" \
@@ -412,6 +486,11 @@ fi
 echo "[PASS] Restore drill verified: archive AEAD+checksums, DB restore, storage manifest, schema ${scratch_schema}."
 echo "[PASS] boot: ${BOOT_RESULT}"
 echo "[PASS] login: ${LOGIN_RESULT}"
+if [[ "${STRICT}" == "true" ]]; then
+  echo "[PASS] strict mode: freshness/boot/login/material/PDF all proven."
+else
+  echo "[drill] NOTE: non-strict drill; SKIPPED items above are unproven. Production gate is --offsite (strict)."
+fi
 if [[ "${OFFSITE_MODE}" == "true" ]]; then
   echo "[PASS] offsite archive + real passphrase + credentials proven."
 fi

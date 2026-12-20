@@ -41,15 +41,15 @@ Unit aplikasi mengurutkan diri setelah `postgresql.service` **dan** `postgresql@
 
 ```bash
 sudo -u postgres psql <<'SQL'
-CREATE USER inpartner WITH PASSWORD 'CHANGE_ME_STRONG_DB_VALUE';
-CREATE DATABASE inpartner_lms OWNER inpartner ENCODING 'UTF8';
+CREATE USER inpartner_migrate WITH PASSWORD 'CHANGE_ME_STRONG_DB_VALUE';
+CREATE DATABASE inpartner_lms OWNER inpartner_migrate ENCODING 'UTF8';
 REVOKE ALL ON DATABASE inpartner_lms FROM PUBLIC;
--- Wajib untuk restore drill (database scratch):
-ALTER USER inpartner CREATEDB;
 SQL
+# Setelah migration pertama, buat role least-privilege (app + backup):
+sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
 ```
 
-Tanpa `CREATEDB`, `restore-drill.sh` gagal di preflight dengan pesan yang menyebut perintah di atas. Alternatif yang lebih ketat: user drill khusus dengan `CREATEDB` saja, dipakai hanya di `backup.env` saat drill.
+**Tiga role, bukan satu owner untuk semua** (`deploy/sql/roles.sql`, jalankan ulang setelah deploy yang menambah tabel): `inpartner_migrate` pemilik skema (hanya deploy/migrate/restore), `inpartner_app` DML aplikasi dengan `audit_logs` hanya `SELECT+INSERT` (tidak bisa UPDATE/DELETE/TRUNCATE audit, tidak bisa menonaktifkan trigger append-only), `inpartner_backup` SELECT-only + `CREATEDB` untuk scratch drill. Tanpa pemisahan ini, kredensial aplikasi sendiri bisa merusak rantai audit dan hash chain hanya membuktikan integritas terhadap pihak lain. `DATABASE_URL` di `env` menunjuk `inpartner_app`, di `backup.env` menunjuk `inpartner_backup`; `backup.sh` memperingatkan bila role backup ternyata superuser/owner/bisa menulis audit. Tanpa `CREATEDB` pada role backup, `restore-drill.sh` gagal di preflight dengan pesan yang menyebut perintah grant-nya.
 
 ---
 
@@ -77,7 +77,7 @@ Path config rclone/AWS di atas adalah yang diizinkan sandbox systemd unit backup
 make build-linux VERSION=v1.0.0
 ```
 
-Menghasilkan **empat** binary statis Linux amd64 di `bin/linux-amd64/`: `server`, `migrate`, `seed`, **`ops`** (helper arsip AEAD untuk script backup/restore; `openssl enc` tidak mendukung cipher AEAD). `VERSION` di-stamp ke binary dan juga ditulis `deploy-release.sh` sebagai file `VERSION` di direktori rilis; `/healthz` melaporkan identitas versi ini.
+Menghasilkan **empat** binary statis Linux amd64 di `bin/linux-amd64/`: `server`, `migrate`, `seed`, **`ops`** (helper arsip AEAD untuk script backup/restore; `openssl enc` tidak mendukung cipher AEAD). `VERSION` di-stamp ke binary dan **itulah identitas rilis yang otoritatif** (`server version` / `ops version`); file `VERSION` di direktori rilis hanya fallback untuk binary lama tanpa stamp dan tidak pernah menimpa stamp. `deploy-release.sh` menolak artifact yang stamp-nya tidak cocok dengan versi yang di-deploy, dan metadata backup mengambil identitas dari binary terpasang, bukan file.
 
 ```bash
 scp bin/linux-amd64/{server,migrate,seed,ops} user@vps:/tmp/inpartner-release/
@@ -96,13 +96,13 @@ rm -rf /tmp/inpartner-scripts
 
 Variabel offsite/alert yang diisi di file aplikasi **tidak berpengaruh apa-apa** — script hanya membacanya dari `backup.env`. Kedua template sudah memuat `APP_TIMEZONE=Asia/Jakarta`; tidak ada lagi variabel yang harus ditambahkan manual.
 
-Pastikan di `/etc/inpartner-lms/env`: `APP_ENV=production`, `APP_BASE_URL=https://lms.inpartner.co.id`, `APP_TIMEZONE=Asia/Jakarta`, `API_DOCS_ENABLED=false`, `DATABASE_URL=postgres://inpartner:<password>@127.0.0.1:5432/inpartner_lms?sslmode=disable`, `STORAGE_DIR=/var/lib/inpartner-lms/storage`, `TRUSTED_PROXIES=127.0.0.1,::1`. Keduanya `chown root:inpartner`, `chmod 0640`.
+Pastikan di `/etc/inpartner-lms/env`: `APP_ENV=production`, `APP_BASE_URL=https://lms.inpartner.co.id`, `APP_TIMEZONE=Asia/Jakarta`, `API_DOCS_ENABLED=false`, `DATABASE_URL=postgres://inpartner_app:<password>@127.0.0.1:5432/inpartner_lms?sslmode=disable`, `STORAGE_DIR=/var/lib/inpartner-lms/storage`, `TRUSTED_PROXIES=127.0.0.1,::1`. Keduanya `chown root:inpartner`, `chmod 0640`.
 
 Variabel aplikasi terkini (template `production.env.example` adalah sumber kebenarannya): `APP_ENV`, `APP_ADDR`, `APP_BASE_URL`, `APP_TIMEZONE`, `LOG_LEVEL`, `DATABASE_URL`, `STORAGE_DIR`, `SESSION_COOKIE_NAME`, `SESSION_TTL_HOURS`, `SESSION_IDLE_TIMEOUT_MINUTES`, `TRUSTED_PROXIES`, `API_DOCS_ENABLED`, dan seed awal `SEED_ADMIN_*` (hapus passwordnya setelah login pertama). Variabel operasi di `backup.env`: `BACKUP_*`, `OFFSITE_*`, kredensial `AWS_*`/`RCLONE_*`, `ALERT_WEBHOOK_URL`, `MONITOR_*`, `DRILL_LOGIN_*` (lihat template `backup.env.example`).
 
 **Cookie `__Host-`:** di production aplikasi otomatis memberi prefix `__Host-` pada `SESSION_COOKIE_NAME` (mis. `inpartner_session` menjadi `__Host-inpartner_session`); jangan menulis prefix itu manual di env. Deploy pertama yang memperkenalkan prefix ini membuat semua user **logout sekali** (cookie lama tidak lagi dibaca) — umumkan ke pengguna, ini bukan insiden.
 
-**Urutan migration:** jalankan SEMUA migration `00003`–`00010` sampai versi terakhir **sebelum** binary baru melayani traffic (`deploy-release.sh` menghentikan aplikasi selama `migrate up`). Catat `migrate version` sebelum dan sesudah.
+**Urutan migration:** jalankan SEMUA migration `00003`–`00011` sampai versi terakhir **sebelum** binary baru melayani traffic (`deploy-release.sh` menghentikan aplikasi selama `migrate up`). Catat `migrate version` sebelum dan sesudah.
 
 ### Inisialisasi rilis pertama
 
@@ -136,20 +136,31 @@ curl -fsS http://127.0.0.1:8080/healthz   # {"database":"up","status":"ok","vers
 
 Unit aplikasi: sandbox (`ProtectSystem=strict`, hanya storage yang writable), `StartLimitBurst=5/300s` sebagai guard crash-loop, `OnFailure=inpartner-lms-alert.service`.
 
-Nginx + TLS:
+Nginx + TLS — **urutan bootstrap wajib**: site penuh mereferensikan file sertifikat yang belum ada, jadi memasangnya sebelum certbot membuat `nginx -t` gagal (chicken-and-egg). Pakai site HTTP-only dulu:
 
 ```bash
 sudo mkdir -p /var/www/certbot
-sudo certbot certonly --nginx -d lms.inpartner.co.id
-sudo cp deploy/nginx/inpartner-lms.conf /etc/nginx/sites-available/inpartner-lms
+# 1. Site bootstrap HTTP-only (hanya acme-challenge):
+sudo cp deploy/nginx/inpartner-lms-bootstrap.conf /etc/nginx/sites-available/inpartner-lms
 sudo ln -sfn /etc/nginx/sites-available/inpartner-lms /etc/nginx/sites-enabled/inpartner-lms
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
+# 2. Terbitkan sertifikat via webroot:
+sudo certbot certonly --webroot -w /var/www/certbot -d lms.inpartner.co.id
+# 3. Ganti dengan site penuh, validasi, reload:
+sudo cp deploy/nginx/inpartner-lms.conf /etc/nginx/sites-available/inpartner-lms
+sudo nginx -t && sudo systemctl reload nginx
 curl -I https://lms.inpartner.co.id/
+# 4. Renewal harus terbukti sebelum go-live (webroot tetap bekerja lewat
+#    location acme-challenge di server port-80 site penuh):
 sudo certbot renew --dry-run
 ```
 
-Konfigurasi Nginx termasuk OCSP stapling dan `access_log off` pada `/verify` serta `/api/v1/certificates/verify` (token verifikasi di URL tidak boleh masuk log). Selalu `nginx -t` sebelum reload; verifikasi stapling dengan `openssl s_client -connect lms.inpartner.co.id:443 -status`.
+Validasi artefak deploy tanpa VPS: `make validate-deploy` (`nginx -t` kedua site dengan sertifikat dummy + `systemd-analyze verify` semua unit; CI menjalankannya dengan `VALIDATE_DEPLOY_REQUIRE=1`).
+
+Konfigurasi Nginx termasuk OCSP stapling dan `access_log off` pada `/verify` serta `/api/v1/certificates/verify` (token verifikasi di URL tidak boleh masuk log). Header `Host` dipaku ke `$server_name` (tidak memantulkan Host dari request), location aplikasi memakai `proxy_buffering off` + `proxy_cache off` (unduhan besar/HTMX tidak ditahan buffer disk), dan `/static/` mengeluarkan tepat satu `Cache-Control` (`immutable` hanya untuk `?v=<hash>` berbentuk hex; header dari Go disembunyikan). Selalu `nginx -t` sebelum reload; verifikasi stapling dengan `openssl s_client -connect lms.inpartner.co.id:443 -status`.
+
+**Health check dalam (`/healthz`):** `status:ok` hanya bila DB menjawab, versi skema hidup **persis** sama dengan skema yang diharapkan binary (`expected_schema`), transaksi tulis yang di-rollback berhasil, dan storage bisa ditulis user aplikasi. Skema tak cocok / storage milik root / jalur tulis rusak = `503 degraded` dengan field `schema`/`storage`/`write` — rollback atau restore yang setengah benar tidak lagi dinyatakan sehat.
 
 ---
 
@@ -163,7 +174,11 @@ Jaminan `backup.sh`:
 - Ditulis ke nama temp, **diverifikasi dengan dekripsi penuh** (checksum dalam + metadata), lalu rename atomik; sidecar ditulis dengan cara yang sama. Arsip parsial tidak pernah terlihat dengan nama final.
 - Serialisasi `flock` terhadap backup/deploy/rollback/restore lain.
 - Secret tidak pernah di argv: kredensial DB via env `PG*`, URL webhook via stdin config curl, passphrase via file, kredensial offsite via env.
-- Upload offsite **diverifikasi balik dari remote** (ukuran; untuk aws juga checksum SHA-256), dan retensi offsite (`OFFSITE_RETENTION_DAYS`) memangkas arsip lama. Retensi lokal selalu menyisakan 3 arsip terbaru.
+- Upload offsite **diverifikasi balik dari remote**: aws wajib ukuran + checksum SHA-256 (tanpa checksum dari endpoint = gagal, bukan lolos diam-diam; prefix S3 boleh kosong), rclone ukuran via `lsjson --stat` + `hashsum` bila backend mendukung. Retensi offsite (`OFFSITE_RETENTION_DAYS`) memangkas arsip lama dengan **pagination** listing S3. Retensi lokal selalu menyisakan 3 arsip terbaru.
+- Manifest storage dihitung dari **byte `storage.tar.gz` di dalam arsip**, bukan walk ulang direktori hidup sesudah tar — file yang berubah di tengah backup tidak lagi membuat backup sukses gagal restore. Symlink/file non-reguler di storage **menolak backup sebelum dump** (arsip seperti itu tidak akan pernah bisa di-restore; dereference ditolak karena bisa menarik file di luar storage).
+- Passphrase minimum **16 karakter** untuk arsip baru (preflight sebelum dump; arsip lama ber-passphrase pendek tetap bisa di-restore, dengan peringatan rotasi).
+- **Drift env**: bila env aplikasi terbaca, `backup.sh` membandingkan identitas target (`DATABASE_URL` host/port/db, `STORAGE_DIR`, `APP_ENV`) antara `backup.env` dan `env`; tidak cocok = gagal sebelum dump (`BACKUP_ALLOW_ENV_DRIFT=1` hanya untuk pengecualian disadari). File env bersifat otoritatif: variabel warisan shell operator dibersihkan sebelum parsing.
+- Publish arsip/marker atomik + fsync direktori + chown ke user aplikasi; direktori kerja plaintext berada di bawah direktori backup (0700), dan verifikasi arsip bersifat streaming tanpa salinan plaintext kedua di disk. Ekstraksi arsip/storage dibatasi kuota (file/total) agar arsip korup/hostile tidak memenuhi disk sebelum verifikasi selesai.
 - Sukses menulis `.last-backup-success` (dipakai monitor untuk alert backup basi) dan menghapus marker gagal; gagal menulis `.last-backup-failed` + webhook generik.
 
 Catatan konsistensi: dump DB diambil sebelum tar storage, jadi baris di dump menunjuk file yang ada saat dump; file yang dihapus persis di tengah backup masih bisa balapan. Manifest hash di metadata membuat isi arsip selalu dapat dibuktikan persis.
@@ -210,7 +225,9 @@ sudo -u inpartner /opt/inpartner-lms/scripts/restore-drill.sh \
   --env-file /etc/inpartner-lms/backup.env --offsite
 ```
 
-Drill memverifikasi: sidecar + AEAD + checksum dalam + metadata, manifest hash storage, `schema_version` scratch = metadata arsip, file material dan PDF sertifikat dari DB ada di storage hasil restore (PDF berawalan `%PDF`), aplikasi boot di atas DB scratch dan `/healthz` menjawab versi `drill`, serta login smoke (alur CSRF asli) bila `DRILL_LOGIN_*` diisi — bila tidak, dilaporkan `SKIPPED`, bukan lulus.
+Drill memverifikasi: sidecar + AEAD + checksum dalam + metadata, manifest hash storage, `schema_version` scratch = metadata arsip, file material dan PDF sertifikat dari DB ada di storage hasil restore (PDF berawalan `%PDF`), skema scratch di-`migrate up` + `compat` terhadap binary, aplikasi boot di atas DB scratch dan `/healthz` dalam menjawab versi `drill`, serta login smoke (alur CSRF asli) bila `DRILL_LOGIN_*` diisi — bila tidak, dilaporkan `SKIPPED`, bukan lulus.
+
+**Mode strict** (`--strict`, otomatis untuk `--offsite`): PASS wajib membuktikan semuanya — arsip offsite terbaru berumur ≤ `DRILL_MAX_AGE_HOURS` (default 48), boot lulus, login lulus, material dan PDF ada. Item `SKIPPED` adalah **kegagalan**, bukan lulus berbintang. CI menjalankan drill `--strict` dengan baris material/sertifikat asli.
 
 Mode lain: tanpa flag = backup lokal segar lalu restore (bukti jalur lokal); `--archive <file>` = arsip tertentu. Passphrase yang terkonfigurasi tapi tidak terbaca = **gagal** (tidak ada substitusi ephemeral diam-diam). Kunci ephemeral hanya dengan `--allow-ephemeral-key` di luar production (CI memakai `APP_ENV=test`) dan tidak pernah untuk `--offsite`/`--archive`. User DB butuh `CREATEDB` (§2).
 
@@ -219,12 +236,13 @@ Mode lain: tanpa flag = backup lokal segar lalu restore (bukti jalur lokal); `--
 Konfirmasi mengikat **host, port, database, dan path storage absolut**:
 
 ```bash
-# Validasi dulu tanpa mengubah apa pun:
+# Validasi dulu tanpa mengubah apa pun. DSN dibaca dari env file, TIDAK
+# lewat argv (password di --database-url terlihat di ps/history; opsi itu
+# tetap ada dengan peringatan keras, atau pakai INPARTNER_RESTORE_DATABASE_URL):
 sudo /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
-  --database-url "postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable" \
-  --storage-dir /var/lib/inpartner-lms/storage \
+  --env-file /etc/inpartner-lms/env \
   --confirm-target 127.0.0.1:5432/inpartner_lms \
   --confirm-storage /var/lib/inpartner-lms/storage \
   --dry-run
@@ -232,15 +250,17 @@ sudo /opt/inpartner-lms/scripts/restore.sh \
 sudo /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
-  --database-url "postgres://inpartner:<DB_PASS>@127.0.0.1:5432/inpartner_lms?sslmode=disable" \
-  --storage-dir /var/lib/inpartner-lms/storage \
+  --env-file /etc/inpartner-lms/env \
   --migrate-bin /opt/inpartner-lms/current/migrate \
   --confirm-target 127.0.0.1:5432/inpartner_lms \
   --confirm-storage /var/lib/inpartner-lms/storage
 sudo systemctl start inpartner-lms.service
+curl -fsS http://127.0.0.1:8080/healthz  # wajib status ok + schema/storage/write ok
 ```
 
-Pengaman `restore.sh`: parameter query DSN yang bisa mengalihkan target ditolak (tidak dibuang diam-diam); sidecar `.sha256` **wajib**; ekstraksi tar aman (allowlist, tanpa symlink/hardlink/path-escape) ke staging dan manifest storage diverifikasi **sebelum** DB disentuh; backup pre-restore **terenkripsi AEAD** + sidecar diambil dulu (gagal = batal); `pg_restore --single-transaction --exit-on-error` (gagal = rollback transaksi, bukan setengah ter-restore); swap storage berupa rename setelah DB sukses. `--confirm` polos hanya untuk DB scratch `*_drill_*`/`*_test`.
+Pengaman `restore.sh`: parameter query DSN yang bisa mengalihkan target ditolak (tidak dibuang diam-diam); sidecar `.sha256` **wajib**; ekstraksi tar aman (allowlist, tanpa symlink/hardlink/path-escape, kuota ukuran) ke staging `mktemp` dan manifest storage diverifikasi **sebelum** DB disentuh; backup pre-restore **terenkripsi AEAD** + sidecar diambil dulu (gagal = batal); `pg_restore --single-transaction --exit-on-error` (gagal = rollback transaksi, bukan setengah ter-restore); swap storage berupa rename setelah DB sukses. `--confirm` polos hanya untuk DB scratch `*_drill_*`/`*_test`, dan restore scratch ke path storage production tetap wajib `--confirm-storage`.
+
+**Fail-closed & kompatibilitas:** tanpa systemd/unit tidak ditemukan, restore non-scratch **ditolak** (tidak bisa membuktikan aplikasi berhenti; `--allow-no-systemd` hanya bila aplikasi terbukti berhenti dengan cara lain). Target storage berupa symlink ditolak. Dengan `--migrate-bin`, preflight membandingkan `schema_version` arsip vs skema yang diharapkan binary (`migrate expected`): arsip lebih baru = ditolak sebelum target disentuh; arsip lebih lama di-`migrate up` sesudah restore lalu `migrate compat` wajib lulus sebelum aplikasi boleh start. **Ownership:** storage hasil restore di-chown rekursif ke user aplikasi dan dibuktikan bisa ditulis **sebagai user itu** (`runuser`/`sudo -u`); gagal = restore dinyatakan gagal, bukan sukses — restore sebagai root tidak lagi meninggalkan storage milik root yang membuat aplikasi tidak bisa menulis.
 
 ---
 
@@ -252,7 +272,9 @@ Pengaman `restore.sh`: parameter query DSN yang bisa mengalihkan target ditolak 
 sudo /opt/inpartner-lms/scripts/deploy-release.sh v1.0.1 /tmp/inpartner-release
 ```
 
-Urutan (terserialisasi flock operasi): snapshot pra-deploy **penuh** → verifikasi metadata snapshot (`mode=full`, `has_storage=true`, sidecar) → instal rilis (4 binary + `VERSION`) → **stop aplikasi** → `migrate up` → switch symlink → start → health check yang **wajib melaporkan `version=v1.0.1`** (binary lama yang masih menjawab = gagal). Migration tidak pernah berjalan saat binary lama melayani traffic. Bila `migrate up` gagal, rilis lama di-start ulang utuh. Bila health check gagal, tidak ada auto-rollback (terutama skema tidak pernah di-rollback otomatis); pesan error menyebut versi sebelumnya, versi skema sebelum/sesudah, dan perintah rollback manual yang persis.
+Urutan (terserialisasi flock operasi): snapshot pra-deploy **penuh** → verifikasi metadata snapshot (`mode=full`, `has_storage=true`, sidecar) → verifikasi stamp artifact = versi tujuan → instal rilis via direktori temp + rename (rilis immutable) → **stop aplikasi dan verifikasi inactive** → `migrate up` (timeout 30 menit, `MIGRATE_TIMEOUT_SECONDS`) → skema sesudah wajib persis `EXPECTED_SCHEMA` artifact → switch symlink → start → health check dalam yang **wajib melaporkan `version=v1.0.1`** (binary lama yang masih menjawab = gagal). Migration tidak pernah berjalan saat binary lama melayani traffic. Bila `migrate up` gagal, rilis lama di-start ulang utuh. Bila health check gagal, tidak ada auto-rollback (terutama skema tidak pernah di-rollback otomatis); pesan error menyebut versi sebelumnya, versi skema sebelum/sesudah, dan perintah rollback manual yang persis.
+
+**Retry deploy:** `deploy-release.sh v1.0.1 <artifact> --retry` melanjutkan deploy versi yang sama sesudah kegagalan (health check/crash di tengah): direktori rilis yang sudah ada dipakai ulang hanya bila keempat binary **byte-identical** dengan artifact; berbeda = ditolak (naikkan versi). Tanpa `--retry`, deploy ulang versi yang sedang berjalan tetap ditolak.
 
 ### Rollback aplikasi
 
@@ -262,23 +284,26 @@ Target **eksplisit wajib**; rollback ke versi yang sedang berjalan ditolak, sehi
 sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0
 ```
 
-Urutan: stop → switch symlink → start → health check versi target. `.previous_release` diperbarui ke versi asal rollback. Tanpa `--migrate-down`, skema tidak disentuh.
+Urutan: **preflight kompatibilitas** → stop → switch symlink → start → health check dalam versi target. Preflight membaca skema yang diharapkan binary target (`migrate expected`): rollback aplikasi-saja melintasi perubahan skema **ditolak sebelum apa pun dihentikan** (binary lama tidak akan bisa melayani skema baru dengan benar), lengkap dengan perintah `--migrate-down` yang benar. Binary lama tanpa `expected` wajib ack eksplisit `--ack-schema-compat <target>:<skema-hidup>`. `.previous_release` diperbarui ke versi asal rollback. Tanpa `--migrate-down`, skema tidak disentuh.
 
 ### Rollback skema (hanya bila memang perlu)
 
 ```bash
+# Token ack mengikat backup yang terverifikasi: <target>:<from>-><to>:<sha256[0:12]>
+# (script mencetak token persisnya di preflight bila belum cocok)
 sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down \
-  --schema-from 10 --schema-to 9 \
-  --confirm-schema-rollback 'v1.0.0:10->9' \
+  --schema-from 11 --schema-to 10 \
+  --confirm-schema-rollback 'v1.0.0:11->10:0123abcd4567' \
   --backup-file /var/backups/inpartner-lms/pre-deploy/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc
 ```
 
-Syarat semuanya: `--schema-from` cocok dengan versi skema **hidup** (`migrate version`), token konfirmasi persis `<target>:<from>-><to>`, backup dengan sidecar terverifikasi (wajib di semua environment). Urutan: stop aplikasi → `migrate down-to 9` memakai binary rilis **saat ini** → switch symlink → start → health versi. Rollback skema ke `0` ditolak (down `00001` menghapus 23 tabel; restore backup adalah jalurnya). Di sisi Go, `migrate down`/`down-to` production ditolak tanpa token `ALLOW_PRODUCTION_MIGRATE_DOWN` yang hanya diset `rollback.sh` setelah guard di atas.
+Syarat semuanya: `--schema-from` cocok dengan versi skema **hidup** (`migrate version`) dan `--schema-to` persis skema yang diharapkan binary target, token ack persis `<target>:<from>-><to>:<sha12 backup>`, dan backup **terverifikasi penuh** — bukan hanya sidecar: dekripsi AEAD + checksum dalam + metadata `mode=full`, `has_storage=true`, `schema_version` = `--schema-from`, umur ≤ `ROLLBACK_BACKUP_MAX_AGE_HOURS` (default 168 jam). Urutan: stop aplikasi → `migrate down-to 9` memakai binary rilis **saat ini** → switch symlink → start → health versi. Rollback skema ke `0` ditolak (down `00001` menghapus 23 tabel; restore backup adalah jalurnya). Di sisi Go, `migrate down`/`down-to` production ditolak tanpa token `ALLOW_PRODUCTION_MIGRATE_DOWN` yang hanya diset `rollback.sh` setelah guard di atas.
 
 **Kebenaran down migration per versi** (jangan berasumsi reversibel):
 
 | Down | Akibat |
 |---|---|
+| `00011` | Membuang constraint hash v2 + trigger no-truncate audit (rantai kembali format lama; verifikasi `migrate verify-audit` sesudahnya). |
 | `00010` | Reversibel: composite FK progres/jawaban/draft diganti FK lama dan trigger DELETE audit dibuang (baris audit kembali dapat dihapus; integritas lintas-course/asesmen kembali dijaga aplikasi saja). |
 | `00009` | Reversibel: composite FK diganti FK lama; integritas lintas-course kembali dijaga aplikasi saja. |
 | `00008` | **Irreversibel**: plaintext token verifikasi sertifikat tidak bisa dipulihkan dari hash — semua link/QR lama mati, token baru acak diterbitkan; rantai hash audit + trigger append-only dibuang. Guard: menolak bila ada sertifikat/audit kecuali ack `allow_destructive_migration_down='00008'` di `system_settings` (baris ack dikonsumsi). Lebih baik roll-forward. |
@@ -304,7 +329,7 @@ API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan
 
 ## 9. Monitoring & Checklist Go-Live
 
-`inpartner-lms-monitor.timer` menjalankan `monitor.sh` tiap 15 menit: service aktif + deteksi crash-loop (delta `NRestarts`), disk `MONITOR_DISK_PATHS` di bawah `MONITOR_DISK_MAX_PCT`, masa berlaku sertifikat TLS minimal `MONITOR_TLS_MIN_DAYS`, dan kesegaran backup (`.last-backup-success` lebih muda dari `BACKUP_MAX_AGE_HOURS`, tanpa marker gagal). Kegagalan = log journal keras + webhook generik + exit nonzero (memicu `OnFailure` alert). File sertifikat TLS harus terbaca user `inpartner` (direktori `archive/` certbot biasanya 0700 root — beri ACL baca pada `fullchain.pem` atau arahkan `MONITOR_TLS_CERT_FILE` ke salinan terbaca); bila tidak terbaca monitor mengalert `tls_missing`, bukan diam. RPO saat ini ±24 jam (backup harian); naikkan frekuensi timer backup bila organisasi butuh RPO lebih kecil.
+`inpartner-lms-monitor.timer` menjalankan `monitor.sh` tiap 15 menit: service aktif + deteksi crash-loop (delta `NRestarts`), **`/healthz` dalam** (`MONITOR_HEALTH_URL`, default loopback; kosong menonaktifkan), disk `MONITOR_DISK_PATHS` di bawah `MONITOR_DISK_MAX_PCT`, masa berlaku sertifikat TLS minimal `MONITOR_TLS_MIN_DAYS`, dan kesegaran backup (`.last-backup-success` lebih muda dari `BACKUP_MAX_AGE_HOURS`, tanpa marker gagal). Webhook **ter-dedup per check**: kegagalan berulang hanya mengalert sekali lalu maksimal tiap `MONITOR_ALERT_REPEAT_HOURS` (default 6), plus satu notifikasi **recovery** saat check lulus lagi. `MONITOR_DEADMAN_URL` (opsional) di-ping hanya pada run yang sepenuhnya sehat — layanan eksternal mengalert saat ping berhenti, satu-satunya mode gagal (host/monitor mati) yang tidak bisa dilaporkan monitor lokal sendiri. Kegagalan = log journal keras + exit nonzero (memicu `OnFailure` alert). Unit oneshot punya `TimeoutStartSec` (backup 4 jam, monitor 5 menit, alert 2 menit) dan path cache sandbox eksplisit (`XDG_CACHE_HOME`/`AWS_CLI_CACHE_DIR` di bawah `/opt/inpartner-lms/.cache`). File sertifikat TLS harus terbaca user `inpartner` (direktori `archive/` certbot biasanya 0700 root — beri ACL baca pada `fullchain.pem` atau arahkan `MONITOR_TLS_CERT_FILE` ke salinan terbaca); bila tidak terbaca monitor mengalert `tls_missing`, bukan diam. RPO saat ini ±24 jam (backup harian); naikkan frekuensi timer backup bila organisasi butuh RPO lebih kecil.
 
 - [ ] `APP_ENV=production`, `APP_BASE_URL=https://...`, `API_DOCS_ENABLED=false` di `/etc/inpartner-lms/env` (0640); variabel offsite/alert hanya di `backup.env`.
 - [ ] Kredensial Super Admin awal diganti, `SEED_ADMIN_PASSWORD` dihapus dari env.
@@ -312,7 +337,7 @@ API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan
 - [ ] Timer backup + monitor aktif; upload offsite terverifikasi dari remote; `OFFSITE_TOOL` eksplisit, `BACKUP_REQUIRE_OFFSITE=1`.
 - [ ] `ALERT_WEBHOOK_URL` terisi di `backup.env` (atau keputusan journal-only disadari).
 - [ ] `backup.key` tersimpan di luar VPS.
-- [ ] Migration `00003`–`00010` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
+- [ ] Migration `00003`–`00011` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
 - [ ] `restore-drill.sh --offsite` lulus di VPS target termasuk boot (dan login bila `DRILL_LOGIN_*` diisi) — gate ADR-002.
 - [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy (termasuk `/healthz`, login, katalog, `/api/v1/health`, dan `/api/docs` 404 di production).
 - [ ] Pengguna diberi tahu kemungkinan logout sekali bila ini deploy pertama dengan cookie `__Host-`.

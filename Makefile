@@ -1,4 +1,4 @@
-.PHONY: db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration gofmt-check staticcheck govulncheck shellcheck npm-audit lint
+.PHONY: validate-deploy db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration gofmt-check staticcheck govulncheck shellcheck npm-audit lint
 
 db-up:
 	docker compose up -d
@@ -52,6 +52,9 @@ build-linux: templ assets
 verify-scripts:
 	bash -n deploy/scripts/*.sh
 	bash deploy/scripts/ops_guard_test.sh
+
+validate-deploy:
+	bash deploy/scripts/validate-deploy.sh
 
 restore-drill:
 	./deploy/scripts/restore-drill.sh
