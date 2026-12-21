@@ -2,7 +2,7 @@ package auth
 
 import "inpartner-lms/internal/web"
 
-templ LoginPage(email, errMsg, notice string) {
+templ LoginPage(email, nextPath, errMsg, notice string) {
 	@web.CatalogLayout("Masuk") {
 		<section class="bg-white border-b border-inp-border flex-1">
 			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
@@ -74,8 +74,11 @@ templ LoginPage(email, errMsg, notice string) {
 								</div>
 							}
 
-							<form method="post" action="/login" class="mt-6 flex flex-col gap-4">
+							<form method="post" action="/login" data-submit-once class="mt-6 flex flex-col gap-4">
 								<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+								if nextPath != "" {
+									<input type="hidden" name="next" value={ nextPath }/>
+								}
 								<div>
 									<label for="login-email" class="block text-sm font-semibold text-inp-ink leading-5">
 										Email
@@ -86,6 +89,8 @@ templ LoginPage(email, errMsg, notice string) {
 										name="email"
 										value={ email }
 										required
+										maxlength="254"
+										autofocus?={ email == "" }
 										autocomplete="email"
 										placeholder="nama@perusahaan.co.id"
 										class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
@@ -96,21 +101,37 @@ templ LoginPage(email, errMsg, notice string) {
 									<label for="login-password" class="block text-sm font-semibold text-inp-ink leading-5">
 										Kata Sandi
 									</label>
-									<input
-										id="login-password"
-										type="password"
-										name="password"
-										required
-										autocomplete="current-password"
-										placeholder="Masukkan kata sandi"
-										class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
-									/>
+									<div class="mt-1.5 relative flex items-center">
+										<input
+											id="login-password"
+											type="password"
+											name="password"
+											required
+											autofocus?={ email != "" }
+											autocomplete="current-password"
+											placeholder="Masukkan kata sandi"
+											class="w-full min-h-[48px] pl-3.5 pr-16 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+										/>
+										<button
+											type="button"
+											data-toggle-password="login-password"
+											aria-pressed="false"
+											aria-label="Tampilkan kata sandi"
+											class="absolute right-1 min-w-[44px] min-h-[44px] px-2 rounded-md text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:bg-inp-sky-50 transition-colors"
+										>
+											Lihat
+										</button>
+									</div>
 								</div>
 
-								<button type="submit" class="w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors mt-1">
+								<button type="submit" data-loading-label="Memproses..." class="w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark disabled:opacity-60 text-white text-sm font-bold rounded-lg transition-colors mt-1">
 									Masuk ke Portal
 								</button>
 							</form>
+
+							<p class="mt-4 text-xs text-center text-inp-muted">
+								Lupa kata sandi? Hubungi administrator pembelajaran untuk melakukan reset akses.
+							</p>
 
 							<div class="mt-6 pt-5 border-t border-inp-border text-sm text-center text-inp-body">
 								Peserta eksternal belum memiliki akun?

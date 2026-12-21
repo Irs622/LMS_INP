@@ -424,4 +424,35 @@
       });
     });
   }
+
+  document.addEventListener("click", function (evt) {
+    var btn = evt.target && evt.target.closest ? evt.target.closest("[data-toggle-password]") : null;
+    if (!btn) return;
+    var inputId = btn.getAttribute("data-toggle-password");
+    if (!inputId) return;
+    var input = document.getElementById(inputId);
+    if (!input) return;
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", show ? "true" : "false");
+    btn.setAttribute("aria-label", show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi");
+    btn.textContent = show ? "Tutup" : "Lihat";
+  });
+
+  document.addEventListener("submit", function (evt) {
+    var form = evt.target;
+    if (!form || !form.matches || !form.matches("form[data-submit-once]")) return;
+    var submitBtn = form.querySelector('button[type="submit"]');
+    if (!submitBtn) return;
+    if (submitBtn.disabled) {
+      evt.preventDefault();
+      return;
+    }
+    var loadingLabel = submitBtn.getAttribute("data-loading-label");
+    submitBtn.disabled = true;
+    submitBtn.setAttribute("aria-busy", "true");
+    if (loadingLabel) {
+      submitBtn.textContent = loadingLabel;
+    }
+  });
 })();

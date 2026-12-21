@@ -36,6 +36,11 @@ func NewHandler(svc *Service, rateLimiter *web.LoginRateLimiter, cookieName stri
 	}
 }
 
+// ChangeLimiter returns the password-change rate limiter so the server can run periodic cleanup.
+func (h *Handler) ChangeLimiter() *web.RateLimiter {
+	return h.changeLimiter
+}
+
 // RegisterRoutes mounts auth routes onto r.
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/login", h.showLogin)
@@ -58,28 +63,48 @@ func (h *Handler) showLogin(w http.ResponseWriter, r *http.Request) {
 		notice = "Anda telah berhasil keluar."
 	case "registered":
 		notice = "Pendaftaran berhasil dikirim. Akun Anda akan aktif setelah disetujui oleh administrator."
+	case "session_expired":
+		notice = "Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan."
 	}
 
-	web.Render(w, r, http.StatusOK, LoginPage("", "", notice))
+	nextPath := sanitizeNextPath(r.URL.Query().Get("next"))
+	web.Render(w, r, http.StatusOK, LoginPage("", nextPath, "", notice))
 }
 
 func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		web.Render(w, r, http.StatusBadRequest, LoginPage("", "Permintaan tidak valid.", ""))
+		web.Render(w, r, http.StatusBadRequest, LoginPage("", "", "Permintaan tidak valid.", ""))
 		return
 	}
 
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
+	nextPath := sanitizeNextPath(r.FormValue("next"))
 	ip := web.ClientIP(r)
 	ipKey := "ip:" + ip
+	emailForKey := email
+	if len(emailForKey) > 254 {
+		emailForKey = emailForKey[:254]
+	}
 	// IP+email, never email alone: an attacker must not lock the victim
 	// out from everywhere by failing logins with the victim's email.
-	emailKey := "ipemail:" + ip + ":" + email
+	emailKey := "ipemail:" + ip + ":" + emailForKey
 
-	if !h.rateLimiter.TryAcquire(ipKey) || (email != "" && !h.rateLimiter.TryAcquire(emailKey)) {
+	if !h.rateLimiter.TryAcquire(ipKey) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(ipKey).Seconds())+1))
 		web.Render(w, r, http.StatusTooManyRequests, LoginPage(
 			email,
+			nextPath,
+			"Terlalu banyak percobaan masuk yang gagal. Silakan tunggu beberapa menit sebelum mencoba lagi.",
+			"",
+		))
+		return
+	}
+	if emailForKey != "" && !h.rateLimiter.TryAcquire(emailKey) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(emailKey).Seconds())+1))
+		web.Render(w, r, http.StatusTooManyRequests, LoginPage(
+			email,
+			nextPath,
 			"Terlalu banyak percobaan masuk yang gagal. Silakan tunggu beberapa menit sebelum mencoba lagi.",
 			"",
 		))
@@ -108,7 +133,7 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 			msg = "Terjadi kesalahan sistem saat memproses login."
 		}
 
-		web.Render(w, r, status, LoginPage(email, msg, ""))
+		web.Render(w, r, status, LoginPage(email, nextPath, msg, ""))
 		return
 	}
 
@@ -129,7 +154,30 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 		web.Redirect(w, r, "/profile/change-password")
 		return
 	}
+	if nextPath != "" {
+		web.Redirect(w, r, nextPath)
+		return
+	}
 	web.Redirect(w, r, "/dashboard")
+}
+
+// sanitizeNextPath allows only same-origin relative paths after login,
+// blocking open redirects (absolute URLs, protocol-relative //, backslashes,
+// control chars, and auth loop targets).
+func sanitizeNextPath(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || len(s) > 512 || !strings.HasPrefix(s, "/") || strings.HasPrefix(s, "//") {
+		return ""
+	}
+	if strings.ContainsAny(s, "\\\r\n\t") {
+		return ""
+	}
+	pathOnly, _, _ := strings.Cut(s, "?")
+	switch pathOnly {
+	case "/login", "/logout", "/register":
+		return ""
+	}
+	return s
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
