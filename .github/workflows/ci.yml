@@ -17,7 +17,7 @@ concurrency:
 jobs:
   lint-and-build:
     name: Lint, Vet, Scripts & Linux Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -87,7 +87,7 @@ jobs:
 
   test-and-restore-drill:
     name: Unit, Integration (PostgreSQL 16) & Restore Drill
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93

@@ -26,6 +26,10 @@ if command -v nginx >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1; then
   for conf in inpartner-lms.conf inpartner-lms-bootstrap.conf; do
     sed -e "s|/etc/letsencrypt/live/lms.inpartner.co.id|${TMP}/certs|g" \
         -e "s|/var/www/certbot|${TMP}/www|g" \
+        -e 's|listen 80\([^0-9]\)|listen 18080\1|g' \
+        -e 's|listen \[::\]:80\([^0-9]\)|listen [::]:18080\1|g' \
+        -e 's|listen 443\([^0-9]\)|listen 18443\1|g' \
+        -e 's|listen \[::\]:443\([^0-9]\)|listen [::]:18443\1|g' \
         "${DEPLOY_DIR}/nginx/${conf}" > "${TMP}/site.conf"
     cat > "${TMP}/nginx.conf" <<EOF
 pid ${TMP}/nginx.pid;
