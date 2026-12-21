@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+bin
+node_modules
+storage
+anti-slop
+*.log
+.DS_Store

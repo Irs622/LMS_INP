@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: inpartner-lms
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      # Uses "development" for Render preview/demo because APP_ENV=production
+      # enforces a loopback-only APP_ADDR (designed for local Nginx VPS).
+      - key: APP_ENV
+        value: development
+      - key: APP_TIMEZONE
+        value: Asia/Jakarta
+      - key: STORAGE_DIR
+        value: /tmp/storage
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      # Set these manually in the Render dashboard:
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
