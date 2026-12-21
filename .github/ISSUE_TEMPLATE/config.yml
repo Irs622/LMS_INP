@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Laporkan Kerentanan Keamanan
+    url: https://github.com/inpartnerhub/LMS_INP/security/advisories/new
+    about: Jangan buat Issue publik untuk celah keamanan. Gunakan jalur privat ini sesuai SECURITY.md.

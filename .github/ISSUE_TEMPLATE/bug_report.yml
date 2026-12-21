@@ -1,0 +1,76 @@
+name: Laporan Bug
+description: Laporkan bug atau perilaku tidak sesuai pada INPARTNER LMS (jangan gunakan untuk celah keamanan).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih telah melaporkan bug. **Untuk kerentanan keamanan, jangan buat Issue publik** — ikuti prosedur di [SECURITY.md](../../SECURITY.md).
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ringkasan Bug
+      description: Jelaskan singkat masalah yang terjadi.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah Reproduksi
+      description: Urutan langkah untuk memicu bug.
+      placeholder: |
+        1. Login sebagai ...
+        2. Buka halaman ...
+        3. Klik tombol ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Perilaku yang Diharapkan
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Perilaku yang Terjadi
+    validations:
+      required: true
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role Akun
+      options:
+        - Tidak login / Publik
+        - Peserta Internal
+        - Peserta Eksternal
+        - Instruktur
+        - Admin Pembelajaran
+        - Super Admin
+        - Tidak relevan
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Lingkungan
+      options:
+        - Lokal (development)
+        - Staging
+        - Production
+        - CI (GitHub Actions)
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log / Tangkapan Layar (Opsional)
+      description: Pastikan tidak menyertakan password, token sesi, `.env`, atau data pribadi nyata.
