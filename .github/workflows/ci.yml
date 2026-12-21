@@ -161,10 +161,10 @@ jobs:
             RETURNING id),
           module AS (
             INSERT INTO course_modules (course_id, title, sort_order)
-            SELECT id, 'Modul CI', 1 FROM course RETURNING id),
+            SELECT id, 'Modul CI', 1 FROM course RETURNING id, course_id),
           lesson AS (
-            INSERT INTO lessons (module_id, title, content_type, sort_order)
-            SELECT id, 'Pelajaran CI', 'document', 1 FROM module RETURNING id),
+            INSERT INTO lessons (module_id, course_id, title, content_type, sort_order)
+            SELECT id, course_id, 'Pelajaran CI', 'document', 1 FROM module RETURNING id),
           material AS (
             INSERT INTO lesson_materials (lesson_id, title, original_filename, storage_key, mime_type, size_bytes)
             SELECT id, 'Materi CI', 'sample.pdf', 'materials/sample.pdf', 'application/pdf', 15 FROM lesson RETURNING id),
