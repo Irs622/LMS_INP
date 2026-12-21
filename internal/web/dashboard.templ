@@ -53,13 +53,13 @@ templ DashboardPage(p *Principal, stats DashboardStats) {
 	}
 }
 
-func dashboardHeroAccent(p *Principal) string {
+func dashboardHeroAccent(p *Principal, stats DashboardStats) string {
 	switch {
 	case p.HasRole(RoleSuperAdmin):
 		return "Kendali sistem dan tata kelola."
 	case p.HasRole(RoleLearningAdmin):
 		return "Operasional pelatihan hari ini."
-	case p.HasRole(RoleInstructor):
+	case stats.HasInstructor:
 		return "Kelas dan sesi mengajar Anda."
 	default:
 		return "Lanjutkan belajar hari ini."
@@ -98,7 +98,7 @@ templ dashboardWelcomeBand(p *Principal, stats DashboardStats) {
 			<div class="min-w-0">
 				<h1 class="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-inp-ink leading-snug">
 					Halo, { p.FirstName() }.
-					<span class="block sm:inline inp-serif font-medium text-inp-blue">{ dashboardHeroAccent(p) }</span>
+					<span class="block sm:inline inp-serif font-medium text-inp-blue">{ dashboardHeroAccent(p, stats) }</span>
 				</h1>
 				<div class="mt-2 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-inp-muted">
 					for _, code := range p.Roles {
@@ -127,7 +127,7 @@ templ dashboardWelcomeBand(p *Principal, stats DashboardStats) {
 							Buka laporan
 						</a>
 					}
-				} else if p.HasRole(RoleInstructor) {
+				} else if stats.HasInstructor {
 					<a href="/instructor/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
 						Kelola kelas diampu
 					</a>
@@ -137,7 +137,11 @@ templ dashboardWelcomeBand(p *Principal, stats DashboardStats) {
 				} else {
 					if len(stats.LearnerEnrolls) > 0 {
 						<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", stats.LearnerEnrolls[0].CourseID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
-							Lanjutkan belajar
+							if stats.LearnerEnrolls[0].Status == "completed" {
+								Tinjau materi
+							} else {
+								Lanjutkan belajar
+							}
 						</a>
 						<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
 							Katalog kursus
@@ -174,7 +178,7 @@ templ dashboardAdminPriorityStrip(stats DashboardStats) {
 				</a>
 			}
 			if stats.FailedCertPDFs > 0 {
-				<a href="/admin/certificates" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-gold-dark bg-white hover:bg-inp-gold-bg text-inp-gold-dark text-sm font-bold transition-colors">
+				<a href="/admin/certificates?pdf_status=failed" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-gold-dark bg-white hover:bg-inp-gold-bg text-inp-gold-dark text-sm font-bold transition-colors">
 					Periksa sertifikat
 				</a>
 			}
@@ -260,10 +264,17 @@ templ dashboardAdminSection(p *Principal, stats DashboardStats) {
 					</p>
 				</div>
 				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/admin/certificates" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Kelola sertifikat</span>
-						@dashIconChevron()
-					</a>
+					if stats.FailedCertPDFs > 0 {
+						<a href="/admin/certificates?pdf_status=failed" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
+							<span>Periksa PDF gagal</span>
+							@dashIconChevron()
+						</a>
+					} else {
+						<a href="/admin/certificates" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
+							<span>Kelola sertifikat</span>
+							@dashIconChevron()
+						</a>
+					}
 				</div>
 			</section>
 		</div>
@@ -363,6 +374,7 @@ templ dashboardAdminSection(p *Principal, stats DashboardStats) {
 						@dashboardListLink("/admin/courses", "Manajemen Kursus", fmt.Sprintf("%d terbit, %d draf", stats.PublishedCourses, stats.DraftCourses))
 						@dashboardListLink("/admin/schedules", "Jadwal & Absensi Pelatihan", fmt.Sprintf("%d jadwal mendatang", stats.UpcomingSchedules))
 						@dashboardListLink("/admin/enrollments", "Manajemen Enrollment", fmt.Sprintf("%d peserta aktif", stats.ActiveEnrollments))
+						@dashboardListLink("/admin/certificates", "Manajemen Sertifikat", fmt.Sprintf("%d sertifikat aktif", stats.ActiveCertificates))
 						@dashboardListLink("/admin/reports", "Laporan & Ekspor CSV", "Analitik kelulusan dan unduh CSV")
 					</div>
 				</section>
@@ -413,7 +425,13 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 				</div>
 				<div>
 					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorCourseCount) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Kelas yang ditugaskan</p>
+					<p class="mt-1.5 text-xs text-inp-muted">Kelas aktif yang ditugaskan</p>
+				</div>
+				<div class="pt-2.5 border-t border-inp-border">
+					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
+						<span>Lihat semua kelas</span>
+						@dashIconChevron()
+					</a>
 				</div>
 			</section>
 
@@ -428,6 +446,12 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorActiveLearners) }</p>
 					<p class="mt-1.5 text-xs text-inp-muted">Sedang belajar</p>
 				</div>
+				<div class="pt-2.5 border-t border-inp-border">
+					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
+						<span>Buka portal instruktur</span>
+						@dashIconChevron()
+					</a>
+				</div>
 			</section>
 
 			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
@@ -440,6 +464,12 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 				<div>
 					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorCompletedLearners) }</p>
 					<p class="mt-1.5 text-xs text-inp-muted">Total kelulusan</p>
+				</div>
+				<div class="pt-2.5 border-t border-inp-border">
+					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
+						<span>Pantau peserta</span>
+						@dashIconChevron()
+					</a>
 				</div>
 			</section>
 
@@ -459,6 +489,12 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 				<div>
 					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorUpcomingCount) }</p>
 					<p class="mt-1.5 text-xs text-inp-muted">Jadwal aktif terdekat</p>
+				</div>
+				<div class="pt-2.5 border-t border-inp-border">
+					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
+						<span>Kelola sesi</span>
+						@dashIconChevron()
+					</a>
 				</div>
 			</section>
 		</div>
@@ -607,7 +643,7 @@ templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
 				</div>
 				<div>
 					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.LearnerCompleted) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Telah lulus modul</p>
+					<p class="mt-1.5 text-xs text-inp-muted">Memenuhi syarat selesai</p>
 				</div>
 				<div class="pt-2.5 border-t border-inp-border">
 					<a href="/my-progress" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
@@ -642,7 +678,7 @@ templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 			<section class="lg:col-span-8 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0">
 				<div class="px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0">
-					<h2 class="text-[15px] font-bold text-inp-ink">Kursus Aktif Anda</h2>
+					<h2 class="text-[15px] font-bold text-inp-ink">Kursus Saya Terbaru</h2>
 					<a href="/my-courses" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
 						Lihat semua kursus
 					</a>
@@ -676,15 +712,19 @@ templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
 										<p class="text-xs text-inp-muted mt-0.5">Jadwal: { item.ScheduleTitle }</p>
 									}
 									<div class="mt-2.5 flex items-center gap-3">
-										<progress
-											value={ fmt.Sprintf("%d", item.ProgressPct) }
-											max="100"
-											aria-label={ fmt.Sprintf("Progres %s: %d persen", item.CourseTitle, item.ProgressPct) }
-											class="progress progress-primary flex-1 h-2"
-										></progress>
-										<span class="text-xs font-semibold text-inp-body inp-tabular shrink-0">
-											{ fmt.Sprintf("%d/%d materi (%d%%)", item.CompletedLessons, item.TotalLessons, item.ProgressPct) }
-										</span>
+										if item.TotalLessons == 0 && item.Status != "completed" {
+											<span class="text-xs font-medium text-inp-muted">Belum ada materi wajib yang dipublikasikan.</span>
+										} else {
+											<progress
+												value={ fmt.Sprintf("%d", item.ProgressPct) }
+												max="100"
+												aria-label={ fmt.Sprintf("Progres %s: %d persen", item.CourseTitle, item.ProgressPct) }
+												class="progress progress-primary flex-1 h-2"
+											></progress>
+											<span class="text-xs font-semibold text-inp-body inp-tabular shrink-0">
+												{ fmt.Sprintf("%d/%d materi (%d%%)", item.CompletedLessons, item.TotalLessons, item.ProgressPct) }
+											</span>
+										}
 									</div>
 								</div>
 								<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold shrink-0 transition-colors">
