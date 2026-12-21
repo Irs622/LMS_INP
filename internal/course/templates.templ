@@ -930,7 +930,7 @@ templ CreateCoursePage(in SaveInput, errMsg string) {
 	}
 }
 
-templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligible []InstructorInfo, errMsg, flash string) {
+templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligible []InstructorInfo, warnings []string, errMsg, flash string) {
 	@web.BaseLayout("Kelola Kursus") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -950,6 +950,16 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 			}
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
+			}
+			if len(warnings) > 0 {
+				<div class="rounded-xl border border-inp-gold-soft bg-inp-gold-bg px-5 py-4 text-sm text-inp-gold-dark flex flex-col gap-1.5" role="note">
+					<div class="font-bold">Periksa kesiapan syarat kelulusan</div>
+					<ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm">
+						for _, w := range warnings {
+							<li>{ w }</li>
+						}
+					</ul>
+				</div>
 			}
 
 			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

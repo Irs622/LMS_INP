@@ -518,6 +518,30 @@ templ lessonTypeIcon(kind string, active bool) {
 	}
 }
 
+func moduleAssessments(assessments []CourseAssessmentItem, moduleID int64) []CourseAssessmentItem {
+	var out []CourseAssessmentItem
+	for _, a := range assessments {
+		if a.ModuleID != nil && *a.ModuleID == moduleID {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func finalAssessments(assessments []CourseAssessmentItem, curriculum []lesson.CurriculumModule) []CourseAssessmentItem {
+	publishedModules := make(map[int64]bool, len(curriculum))
+	for _, mod := range curriculum {
+		publishedModules[mod.Module.ID] = true
+	}
+	var out []CourseAssessmentItem
+	for _, a := range assessments {
+		if a.ModuleID == nil || !publishedModules[*a.ModuleID] {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func nextAssessmentTarget(assessments []CourseAssessmentItem) *CourseAssessmentItem {
 	for i := range assessments {
 		if !assessments[i].HasPassed {
@@ -703,24 +727,52 @@ templ LearningPlayerPage(vm PlayerVM) {
 													}
 												</a>
 											}
+											for _, qa := range moduleAssessments(vm.Assessments, mod.Module.ID) {
+												<a
+													href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", vm.Course.ID, qa.ID)) }
+													class="px-5 py-3 min-h-[48px] hover:bg-inp-sky-50/50 transition-colors flex items-center gap-3 border-l-[3px] border-l-transparent"
+												>
+													<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-inp-blue shrink-0" aria-hidden="true">
+														<path stroke-linecap="round" stroke-linejoin="round" d="M5.5 3.5h5M4.5 2h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"></path>
+														<path stroke-linecap="round" stroke-linejoin="round" d="M5.75 8.5 7.25 10l3-3"></path>
+													</svg>
+													<div class="flex-1 min-w-0">
+														<div class="text-[13px] font-medium text-inp-ink truncate">{ qa.Title }</div>
+														<div class="text-[11px] text-inp-muted inp-tabular">
+															Kuis modul &middot; { fmt.Sprintf("Min. %.0f%%", qa.PassingScore) }
+															if qa.BestPercentage != nil {
+																&middot; { fmt.Sprintf("Nilai %.0f%%", *qa.BestPercentage) }
+															}
+														</div>
+													</div>
+													if qa.HasPassed {
+														<span class="text-[11px] font-bold text-inp-success shrink-0">Lulus</span>
+													} else if qa.HasInProgress {
+														<span class="text-[11px] font-bold text-inp-gold-dark shrink-0">Berjalan</span>
+													} else if qa.AttemptsUsed > 0 {
+														<span class="text-[11px] font-bold text-inp-danger shrink-0">Belum cukup</span>
+													}
+												</a>
+											}
 										</div>
 									</details>
 								}
 							}
 
-							if len(vm.Assessments) > 0 {
+							{{ finals := finalAssessments(vm.Assessments, vm.Curriculum) }}
+							if len(finals) > 0 {
 								<details class="group border-t border-inp-border" open>
 									<summary class="inp-summary list-none cursor-pointer select-none px-5 py-3.5 flex items-center justify-between gap-2 bg-white hover:bg-inp-sky-50/50 transition-colors">
 										<div class="flex items-center gap-2 min-w-0">
 											<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5 text-inp-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true">
 												<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5 10.5 8 6 12.5"></path>
 											</svg>
-											<span class="text-xs font-bold text-inp-ink">Evaluasi Pilihan Ganda</span>
+											<span class="text-xs font-bold text-inp-ink">Evaluasi Akhir</span>
 										</div>
-										<span class="text-[11px] font-medium text-inp-muted inp-tabular shrink-0">{ fmt.Sprintf("%d", len(vm.Assessments)) }</span>
+										<span class="text-[11px] font-medium text-inp-muted inp-tabular shrink-0">{ fmt.Sprintf("%d", len(finals)) }</span>
 									</summary>
 									<div class="divide-y divide-inp-border/50 border-t border-inp-border/50 bg-white">
-										for _, a := range vm.Assessments {
+										for _, a := range finals {
 											<a
 												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", vm.Course.ID, a.ID)) }
 												class="px-5 py-3 min-h-[48px] hover:bg-inp-sky-50/50 transition-colors flex items-center gap-3"

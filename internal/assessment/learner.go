@@ -16,7 +16,7 @@ import (
 // ListLearnerAssessments implements enrollment.AssessmentReader for the learning player sidebar.
 func (s *Service) ListLearnerAssessments(ctx context.Context, enrollmentID, courseID int64) ([]enrollment.CourseAssessmentItem, error) {
 	const q = `
-		SELECT a.id, a.title, a.is_required, a.time_limit_minutes, a.max_attempts, a.passing_score::float8,
+		SELECT a.id, a.module_id, a.title, a.is_required, a.time_limit_minutes, a.max_attempts, a.passing_score::float8,
 		       COUNT(aa.id)::int AS attempts_used,
 		       MAX(aa.percentage) FILTER (WHERE aa.status = 'submitted')::float8 AS best_pct,
 		       BOOL_OR(COALESCE(aa.passed, FALSE)) FILTER (WHERE aa.status = 'submitted') AS has_passed,
@@ -42,7 +42,7 @@ func (s *Service) ListLearnerAssessments(ctx context.Context, enrollmentID, cour
 		var it enrollment.CourseAssessmentItem
 		var hasPassed *bool
 		if err := rows.Scan(
-			&it.ID, &it.Title, &it.IsRequired, &it.TimeLimitMinutes, &it.MaxAttempts, &it.PassingScore,
+			&it.ID, &it.ModuleID, &it.Title, &it.IsRequired, &it.TimeLimitMinutes, &it.MaxAttempts, &it.PassingScore,
 			&it.AttemptsUsed, &it.BestPercentage, &hasPassed, &it.InProgressID,
 		); err != nil {
 			return nil, fmt.Errorf("scan learner assessment item: %w", err)
@@ -154,17 +154,75 @@ func (s *Service) GetOverviewForLearner(ctx context.Context, userID, courseID, a
 		remaining = 0
 	}
 
+	prereqMet, totalMandatory, remainingMandatory, err := checkMandatoryLessonsPrerequisite(ctx, s.pool, enrollmentID, courseID, a.ModuleID)
+	if err != nil {
+		return LearnerAssessmentOverview{}, err
+	}
+
 	return LearnerAssessmentOverview{
-		CourseID:       courseID,
-		CourseTitle:    courseTitle,
-		EnrollmentID:   enrollmentID,
-		Assessment:     a,
-		Attempts:       attempts,
-		InProgressID:   inProgressID,
-		AttemptsUsed:   used,
-		CanStartNew:    inProgressID == 0 && used < a.MaxAttempts && a.QuestionCount > 0,
-		RemainingTries: remaining,
+		CourseID:                  courseID,
+		CourseTitle:               courseTitle,
+		EnrollmentID:              enrollmentID,
+		Assessment:                a,
+		Attempts:                  attempts,
+		InProgressID:              inProgressID,
+		AttemptsUsed:              used,
+		CanStartNew:               prereqMet && inProgressID == 0 && used < a.MaxAttempts && a.QuestionCount > 0,
+		RemainingTries:            remaining,
+		PrerequisitesMet:          prereqMet,
+		RemainingMandatoryLessons: remainingMandatory,
+		TotalMandatoryLessons:     totalMandatory,
 	}, nil
+}
+
+type prereqQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// checkMandatoryLessonsPrerequisite returns whether the learner may start a new
+// assessment attempt under the course's require_mandatory_lessons policy.
+// Module-bound quizzes require completion of mandatory lessons in that module
+// only; course-level assessments (moduleID == nil) require all mandatory
+// lessons across the course.
+func checkMandatoryLessonsPrerequisite(ctx context.Context, q prereqQuerier, enrollmentID, courseID int64, moduleID *int64) (met bool, totalMandatory int, remaining int, err error) {
+	const sql = `
+		SELECT
+			c.require_mandatory_lessons,
+			(SELECT COUNT(*)::int
+			 FROM lessons l
+			 JOIN course_modules cm ON cm.id = l.module_id
+			 WHERE cm.course_id = c.id
+			   AND cm.is_published = TRUE
+			   AND l.is_published = TRUE
+			   AND l.is_mandatory = TRUE
+			   AND ($3::bigint IS NULL OR l.module_id = $3::bigint)) AS total_mandatory,
+			(SELECT COUNT(*)::int
+			 FROM lessons l
+			 JOIN course_modules cm ON cm.id = l.module_id
+			 JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = $1 AND lp.status = 'completed'
+			 WHERE cm.course_id = c.id
+			   AND cm.is_published = TRUE
+			   AND l.is_published = TRUE
+			   AND l.is_mandatory = TRUE
+			   AND ($3::bigint IS NULL OR l.module_id = $3::bigint)) AS completed_mandatory
+		FROM courses c
+		WHERE c.id = $2
+	`
+	var (
+		requireMandatory bool
+		completed        int
+	)
+	if err := q.QueryRow(ctx, sql, enrollmentID, courseID, moduleID).Scan(&requireMandatory, &totalMandatory, &completed); err != nil {
+		return false, 0, 0, fmt.Errorf("check assessment lesson prerequisites: %w", err)
+	}
+	if !requireMandatory || totalMandatory == 0 {
+		return true, totalMandatory, 0, nil
+	}
+	remaining = totalMandatory - completed
+	if remaining < 0 {
+		remaining = 0
+	}
+	return remaining == 0, totalMandatory, remaining, nil
 }
 
 // StartAttempt resumes an active attempt or creates a new timed attempt within max_attempts.
@@ -199,14 +257,15 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 			timeLimit   int
 			maxAttempts int
 			isPublished bool
+			moduleID    *int64
 		)
 		const assessQ = `
-			SELECT time_limit_minutes, max_attempts, is_published
+			SELECT time_limit_minutes, max_attempts, is_published, module_id
 			FROM assessments
 			WHERE id = $1 AND course_id = $2
 			FOR SHARE
 		`
-		if err := tx.QueryRow(ctx, assessQ, assessmentID, courseID).Scan(&timeLimit, &maxAttempts, &isPublished); err != nil {
+		if err := tx.QueryRow(ctx, assessQ, assessmentID, courseID).Scan(&timeLimit, &maxAttempts, &isPublished, &moduleID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -262,6 +321,14 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("check active attempt: %w", err)
+		}
+
+		prereqMet, _, _, err := checkMandatoryLessonsPrerequisite(ctx, tx, enrollmentID, courseID, moduleID)
+		if err != nil {
+			return err
+		}
+		if !prereqMet {
+			return ErrPrerequisitesNotMet
 		}
 
 		// The limit is on the COUNT of attempts (matching the overview's

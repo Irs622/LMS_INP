@@ -422,9 +422,26 @@ templ LearnerOverviewPage(ov LearnerAssessmentOverview, errMsg string) {
 					</div>
 				</div>
 
+				if !ov.PrerequisitesMet && ov.InProgressID == 0 {
+					<div class="rounded-lg border border-inp-gold-soft bg-inp-gold-bg px-4 py-3 text-sm text-inp-gold-dark flex flex-wrap items-center justify-between gap-3" role="note">
+						<span>
+							if ov.Assessment.ModuleID != nil {
+								{ fmt.Sprintf("Selesaikan %d materi wajib tersisa pada modul ini sebelum memulai kuis.", ov.RemainingMandatoryLessons) }
+							} else {
+								{ fmt.Sprintf("Selesaikan %d materi wajib tersisa sebelum memulai evaluasi ini.", ov.RemainingMandatoryLessons) }
+							}
+						</span>
+						<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", ov.CourseID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold transition-colors shrink-0">
+							Kembali ke materi
+						</a>
+					</div>
+				}
+
 				<div class="flex flex-wrap gap-3 justify-end">
 					if ov.InProgressID > 0 {
 						<a href={ templ.SafeURL(fmt.Sprintf("/learn/attempts/%d", ov.InProgressID)) } class="btn btn-warning min-h-[44px]">Lanjutkan Percobaan Aktif</a>
+					} else if !ov.PrerequisitesMet {
+						<span class="badge badge-ghost">Terkunci: materi wajib belum selesai</span>
 					} else if ov.CanStartNew {
 						<form method="post" action={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d/start", ov.CourseID, ov.Assessment.ID)) }>
 							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>

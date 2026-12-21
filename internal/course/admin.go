@@ -82,6 +82,47 @@ func (s *Service) ListAllMinimal(ctx context.Context) ([]Course, error) {
 	return scanCourses(rows)
 }
 
+// CompletionPolicyWarnings returns actionable warnings when a course's
+// completion policy cannot currently be satisfied by learners (for example,
+// requiring assessments when zero required assessments are published).
+func (s *Service) CompletionPolicyWarnings(ctx context.Context, c Course) ([]string, error) {
+	if !c.RequireMandatoryLessons && !c.RequireAssessments && !c.RequireAttendance {
+		return []string{"Minimal satu syarat kelulusan harus diaktifkan agar peserta dapat lulus."}, nil
+	}
+
+	var (
+		mandatoryLessons    int
+		requiredAssessments int
+	)
+	const q = `
+		SELECT
+			(SELECT COUNT(*)::int
+			 FROM lessons l
+			 JOIN course_modules cm ON cm.id = l.module_id
+			 WHERE cm.course_id = $1
+			   AND cm.is_published = TRUE
+			   AND l.is_published = TRUE
+			   AND l.is_mandatory = TRUE),
+			(SELECT COUNT(*)::int
+			 FROM assessments a
+			 WHERE a.course_id = $1
+			   AND a.is_published = TRUE
+			   AND a.is_required = TRUE)
+	`
+	if err := s.pool.QueryRow(ctx, q, c.ID).Scan(&mandatoryLessons, &requiredAssessments); err != nil {
+		return nil, fmt.Errorf("check course publish readiness: %w", err)
+	}
+
+	var warnings []string
+	if c.RequireMandatoryLessons && mandatoryLessons == 0 {
+		warnings = append(warnings, "Kebijakan kelulusan mewajibkan materi wajib, tetapi kursus ini belum memiliki pelajaran wajib yang dipublikasikan. Peserta belum dapat lulus.")
+	}
+	if c.RequireAssessments && requiredAssessments == 0 {
+		warnings = append(warnings, "Kebijakan kelulusan mewajibkan asesmen, tetapi kursus ini belum memiliki asesmen wajib yang dipublikasikan. Peserta belum dapat lulus.")
+	}
+	return warnings, nil
+}
+
 // Create creates a new course with completion policy settings.
 func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip string) (int64, error) {
 	parsed, minScore, err := normalizeAndValidate(in)

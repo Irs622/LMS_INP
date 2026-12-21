@@ -76,11 +76,15 @@ func (h *Handler) renderEditPage(w http.ResponseWriter, r *http.Request, courseI
 		renderCourse500(w, r, "Gagal memuat daftar instruktur.", "/admin/courses")
 		return false
 	}
+	warnings, err := h.svc.CompletionPolicyWarnings(r.Context(), c)
+	if err != nil {
+		slog.Warn("load course policy warnings failed", "course_id", courseID, "error", err)
+	}
 	input := courseToInput(c)
 	if in != nil {
 		input = *in
 	}
-	web.Render(w, r, status, EditCoursePage(c, input, instructors, eligible, errMsg, flash))
+	web.Render(w, r, status, EditCoursePage(c, input, instructors, eligible, warnings, errMsg, flash))
 	return true
 }
 

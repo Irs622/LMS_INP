@@ -15,6 +15,7 @@ var (
 	ErrAssessmentNotReady    = errors.New("asesmen belum siap dipublikasikan (wajib memiliki minimal 1 soal dengan tepat 1 jawaban benar)")
 	ErrLastQuestionPublished = errors.New("tidak dapat menghapus soal terakhir pada asesmen yang sedang dipublikasikan")
 	ErrMaxAttemptsReached    = errors.New("batas maksimal percobaan asesmen telah tercapai")
+	ErrPrerequisitesNotMet   = errors.New("selesaikan seluruh materi wajib terlebih dahulu sebelum memulai evaluasi")
 	ErrAttemptExpired        = errors.New("waktu pengerjaan asesmen telah habis")
 	ErrAttemptClosed         = errors.New("percobaan asesmen sudah dikirim atau tidak lagi aktif")
 	ErrAttemptNotSubmitted   = errors.New("hasil belum tersedia karena percobaan belum dikirim")
@@ -133,9 +134,12 @@ type LearnerAssessmentOverview struct {
 	Assessment     Assessment
 	Attempts       []LearnerAttemptSummary
 	InProgressID   int64
-	AttemptsUsed   int
-	CanStartNew    bool
-	RemainingTries int
+	AttemptsUsed              int
+	CanStartNew               bool
+	RemainingTries            int
+	PrerequisitesMet          bool
+	RemainingMandatoryLessons int
+	TotalMandatoryLessons     int
 }
 
 // LearnerOption contains ONLY learner-safe option fields (strictly no IsCorrect).

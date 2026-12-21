@@ -104,6 +104,7 @@ type CourseProgressSnapshot struct {
 // CourseAssessmentItem summarizes a published assessment for an enrolled learner.
 type CourseAssessmentItem struct {
 	ID               int64
+	ModuleID         *int64
 	Title            string
 	IsRequired       bool
 	TimeLimitMinutes int
