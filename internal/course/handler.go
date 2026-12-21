@@ -215,9 +215,11 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 			heading = "404: Kursus Tidak Ditemukan"
 			msg = "Kursus tidak tersedia atau belum dipublikasikan."
 		} else if errors.Is(err, ErrForbidden) {
-			status = http.StatusForbidden
-			heading = "403: Khusus Pengguna Internal"
-			msg = "Kursus ini hanya tersedia untuk pengguna internal PT Inpartner Optima Integra."
+			// Indistinguishable from a nonexistent slug: a distinct 403
+			// would let anyone enumerate internal-only course slugs.
+			status = http.StatusNotFound
+			heading = "404: Kursus Tidak Ditemukan"
+			msg = "Kursus tidak tersedia atau belum dipublikasikan."
 		}
 		if status == http.StatusInternalServerError {
 			slog.Error("load course detail failed", "slug", slug, "error", err)

@@ -45,6 +45,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		authGroup.Use(web.RequireAuth)
 		authGroup.Get("/my-certificates", h.myCertificates)
 		authGroup.Get("/certificates/{id}/download", h.download)
+		authGroup.Post("/certificates/{id}/regenerate-token", h.regenerateToken)
 	})
 
 	r.Group(func(mgr chi.Router) {
@@ -62,6 +63,10 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 }
 
 func (h *Handler) verifyForm(w http.ResponseWriter, r *http.Request) {
+	if !h.verifyLimiter.TryAcquire("verify:" + web.ClientIP(r)) {
+		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
+		return
+	}
 	if tok := strings.TrimSpace(r.URL.Query().Get("token")); tok != "" {
 		web.Redirect(w, r, "/verify/"+url.PathEscape(tok))
 		return
@@ -94,6 +99,10 @@ func (h *Handler) verifySubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) verifyToken(w http.ResponseWriter, r *http.Request) {
+	if !h.verifyLimiter.TryAcquire("verify:" + web.ClientIP(r)) {
+		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
+		return
+	}
 	token := strings.TrimSpace(chi.URLParam(r, "token"))
 	cert, err := h.svc.GetByVerificationToken(r.Context(), token)
 	if err != nil {
@@ -116,7 +125,37 @@ func (h *Handler) myCertificates(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat daftar sertifikat Anda.", "/dashboard"))
 		return
 	}
-	web.Render(w, r, http.StatusOK, MyCertificatesPage(items))
+	web.Render(w, r, http.StatusOK, MyCertificatesPage(items, ""))
+}
+
+// regenerateToken issues a fresh verification link for the owner's
+// certificate and shows it exactly once (only the hash is stored).
+func (h *Handler) regenerateToken(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || certID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID sertifikat tidak valid.", "/my-certificates"))
+		return
+	}
+	token, err := h.svc.RegenerateVerificationToken(r.Context(), p.UserID, certID, web.ClientIP(r))
+	if err != nil {
+		status := mapErrorStatus(err)
+		msg := err.Error()
+		if status >= 500 {
+			slog.Error("regenerate verification token failed", "cert_id", certID, "error", err)
+			msg = "Gagal membuat tautan verifikasi baru."
+		}
+		web.Render(w, r, status, web.ErrorPage("Gagal Membuat Tautan Verifikasi", msg, "/my-certificates"))
+		return
+	}
+	items, err := h.svc.ListLearnerCertificates(r.Context(), p.UserID)
+	if err != nil {
+		slog.Error("list learner certificates failed", "user_id", p.UserID, "error", err)
+		items = nil
+	}
+	flash := "Tautan verifikasi baru (hanya ditampilkan sekali, simpan sekarang): /verify/" + token +
+		" — tautan lama tidak berlaku lagi."
+	web.Render(w, r, http.StatusOK, MyCertificatesPage(items, flash))
 }
 
 func (h *Handler) courseCertificates(w http.ResponseWriter, r *http.Request) {
@@ -293,14 +332,22 @@ func (h *Handler) issueManual(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menerbitkan Sertifikat", err.Error(), "/admin/certificates"))
 		return
 	}
-	switch {
-	case result.Outcome == IssueOutcomeAlreadyActive:
+	if result.Outcome == IssueOutcomeAlreadyActive {
 		web.Redirect(w, r, "/admin/certificates?flash=already_active")
-	case result.PDFError != nil:
-		web.Redirect(w, r, "/admin/certificates?flash=issued_pdf_failed")
-	default:
-		web.Redirect(w, r, "/admin/certificates?flash=issued")
+		return
 	}
+	// Show the verification link exactly once (only its hash is stored);
+	// never put the token in a redirect URL where it would land in logs.
+	items, total, _ := h.svc.ListAdmin(r.Context(), "all", "all", "", 1, 20)
+	eligible, _ := h.svc.ListCompletedWithoutCertificate(r.Context())
+	flash := "Sertifikat berhasil diterbitkan. Tautan verifikasi (hanya ditampilkan sekali): /verify/" + result.VerificationToken
+	if result.PDFError != nil {
+		flash += " PDF-nya gagal dibuat dan akan dicoba lagi secara otomatis."
+	}
+	web.Render(w, r, http.StatusOK, AdminCertificatesPage(AdminCertificatesVM{
+		Items: items, Eligible: eligible, StatusFilter: "all", PDFStatusFilter: "all",
+		Page: 1, PageSize: 20, Total: total, Flash: flash,
+	}))
 }
 
 func (h *Handler) retryPDF(w http.ResponseWriter, r *http.Request) {

@@ -494,6 +494,11 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 							</div>
 						</div>
 
+					<label class="form-control w-full">
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila memberi role admin)</span></div>
+						<input type="password" name="actor_password" autocomplete="current-password" class="input input-bordered w-full"/>
+					</label>
+
 					<div class="flex justify-end gap-2 pt-2">
 						<a href="/admin/users" class="btn btn-ghost btn-sm">Batal</a>
 						<button type="submit" class="btn btn-primary">Buat Akun Internal</button>
@@ -555,6 +560,11 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 								}
 							</div>
 						</div>
+
+					<label class="form-control w-full">
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila mengubah role admin)</span></div>
+						<input type="password" name="actor_password" autocomplete="current-password" class="input input-bordered w-full"/>
+					</label>
 
 					<div class="flex justify-end gap-2 pt-2">
 						<a href="/admin/users" class="btn btn-ghost btn-sm">Batal</a>

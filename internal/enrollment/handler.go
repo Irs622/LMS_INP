@@ -137,11 +137,16 @@ func (h *Handler) enrollByAdmin(w http.ResponseWriter, r *http.Request) {
 
 	if _, err := h.svc.Enroll(r.Context(), p.UserID, userID, courseID, scheduleID, false, web.ClientIP(r)); err != nil {
 		status := mapErrorStatus(err)
+		msg := err.Error()
+		if status >= 500 {
+			slog.Error("admin enroll failed", "error", err)
+			msg = "Terjadi kesalahan sistem. Silakan coba lagi."
+		}
 		if web.IsHTMX(r) {
-			http.Error(w, err.Error(), status)
+			http.Error(w, msg, status)
 			return
 		}
-		web.Render(w, r, status, web.ErrorPage("Gagal Mendaftarkan Peserta", err.Error(), "/admin/enrollments"))
+		web.Render(w, r, status, web.ErrorPage("Gagal Mendaftarkan Peserta", msg, "/admin/enrollments"))
 		return
 	}
 

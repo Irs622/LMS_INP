@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -137,6 +139,25 @@ func main() {
 		},
 		RegisterAPIRoutes: func(r chi.Router) {
 			apiHandler.RegisterRoutes(r)
+		},
+		// Per-course upload authorization BEFORE the CSRF middleware
+		// spools a 52 MiB multipart body to disk.
+		UploadAuthorizer: func(r *http.Request, p *web.Principal) bool {
+			rest := strings.TrimPrefix(r.URL.Path, "/manage/lessons/")
+			idStr, ok := strings.CutSuffix(rest, "/materials")
+			if !ok {
+				return false
+			}
+			lessonID, err := strconv.ParseInt(idStr, 10, 64)
+			if err != nil || lessonID <= 0 {
+				return false
+			}
+			l, err := lessonSvc.GetLesson(r.Context(), lessonID)
+			if err != nil {
+				return false
+			}
+			allowed, err := courseSvc.CanManageCourse(r.Context(), p, l.CourseID)
+			return err == nil && allowed
 		},
 	})
 

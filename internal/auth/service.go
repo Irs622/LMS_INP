@@ -450,10 +450,26 @@ func truncateString(s string, maxLen int) string {
 	return s[:maxLen]
 }
 
+// reauthLimiter caps re-authentication guesses per actor+IP across every
+// sensitive action. Without it, a hijacked admin session could brute-force
+// the actor password through revoke/reset/settings forms at full speed
+// (each guess also burning an argon2 verification).
+var reauthLimiter = web.NewRateLimiter(5, 15*time.Minute)
+
+// ErrReauthRateLimited is returned when re-authentication attempts for an
+// actor are exhausted; callers surface it as a validation-style error.
+var ErrReauthRateLimited = errors.New("terlalu banyak percobaan konfirmasi kata sandi; silakan tunggu beberapa menit")
+
 // VerifyActorPassword re-authenticates an actor for sensitive actions
-// (settings change, admin password reset, certificate revoke) so a hijacked
-// session alone is not enough.
-func VerifyActorPassword(ctx context.Context, pool *pgxpool.Pool, actorID int64, password string) error {
+// (settings change, admin password reset, certificate revoke, creating or
+// promoting admins) so a hijacked session alone is not enough. Attempts
+// are rate-limited per actor+IP; a successful verification resets the
+// counter. ip may be empty for internal callers (actor-only key).
+func VerifyActorPassword(ctx context.Context, pool *pgxpool.Pool, actorID int64, password, ip string) error {
+	key := fmt.Sprintf("reauth:%d:%s", actorID, ip)
+	if !reauthLimiter.TryAcquire(key) {
+		return ErrReauthRateLimited
+	}
 	if strings.TrimSpace(password) == "" {
 		return ErrInvalidCredentials
 	}
@@ -465,5 +481,6 @@ func VerifyActorPassword(ctx context.Context, pool *pgxpool.Pool, actorID int64,
 	if err != nil || !ok {
 		return ErrInvalidCredentials
 	}
+	reauthLimiter.Reset(key)
 	return nil
 }

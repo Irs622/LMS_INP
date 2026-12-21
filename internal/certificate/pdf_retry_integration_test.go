@@ -373,12 +373,19 @@ func TestIssueManualPDFRenderFailureSurfaced(t *testing.T) {
 		t.Fatalf("first retry in %v, want ~1m", d)
 	}
 
-	// Second enrollment through the handler: issued but PDF failed flash.
+	// Second enrollment through the handler: issued, PDF failed, and the
+	// verification link is shown once on the rendered page (never in a
+	// redirect URL).
 	_, enroll2 := env.completedEnrollment(t)
-	h := &Handler{svc: env.svc}
+	h := &Handler{svc: env.svc, verifyLimiter: web.NewRateLimiter(30, time.Minute)}
 	rec := postIssueManual(t, h, env.adminID, enroll2)
-	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "flash=issued_pdf_failed") {
-		t.Fatalf("handler pdf-failed redirect = %q (code %d), want flash=issued_pdf_failed", loc, rec.Code)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "PDF-nya gagal dibuat") ||
+		!strings.Contains(body, "/verify/") {
+		t.Fatalf("handler pdf-failed page = code %d, want 200 with PDF failure + one-time verify link; body=%s", rec.Code, body)
+	}
+	if loc := rec.Header().Get("Location"); strings.Contains(loc, "/verify/") {
+		t.Fatalf("verification token leaked into redirect Location %q", loc)
 	}
 }
 
@@ -694,4 +701,68 @@ func getDownload(t *testing.T, h *Handler, userID, certID int64) *httptest.Respo
 	rec := httptest.NewRecorder()
 	h.download(rec, req.WithContext(ctx))
 	return rec
+}
+
+// Certificate-number collisions must not block issuance/completion: the
+// issuer retries with the next sequence number. The owner can regenerate
+// a verification token (shown once); the old link dies immediately and a
+// stranger cannot regenerate someone else's.
+func TestIssueNumberCollisionAndTokenRegeneration(t *testing.T) {
+	env := setupCertTestEnv(t)
+	stubGeneratePDF(t, okPDF)
+	ctx := context.Background()
+
+	// Block the next sequence number with an unrelated certificate.
+	_, blockerEnroll := env.completedEnrollment(t)
+	year := time.Now().UTC().Year()
+	var lastSeq int
+	_ = env.pool.QueryRow(ctx, `SELECT COALESCE((SELECT last_number FROM certificate_sequences WHERE year = $1), 0)`, year).Scan(&lastSeq)
+	prefix := loadSettingPool(ctx, env.pool, "certificate_number_prefix", "INP/CERT")
+	blockedNumber := FormatCertificateNumber(prefix, year, lastSeq+1)
+	env.exec(t, `
+		INSERT INTO certificates (enrollment_id, certificate_number, verification_token_hash,
+			recipient_name_snapshot, course_title_snapshot, signatory_name_snapshot, signatory_title_snapshot,
+			status, pdf_status)
+		VALUES ($1, $2, $3, 'Pemblokir', 'Kursus Uji', 'Direktur', 'Direktur', 'active', 'pending')
+	`, blockerEnroll, blockedNumber, HashVerificationToken("blocker-token-"+env.prefix))
+
+	learnerID, enrollID := env.completedEnrollment(t)
+	res, err := env.svc.IssueManual(ctx, env.adminID, enrollID, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("IssueManual with colliding next number: %v", err)
+	}
+	if res.VerificationToken == "" {
+		t.Fatal("fresh issuance must return the raw verification token once")
+	}
+	cert, err := env.svc.GetByID(ctx, res.CertificateID)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if cert.CertificateNumber == blockedNumber {
+		t.Fatalf("issued number %q collides with blocker", cert.CertificateNumber)
+	}
+	if _, err := env.svc.GetByVerificationToken(ctx, res.VerificationToken); err != nil {
+		t.Fatalf("issued token does not verify: %v", err)
+	}
+
+	// Owner regenerates: new token works, old dies.
+	newToken, err := env.svc.RegenerateVerificationToken(ctx, learnerID, res.CertificateID, "127.0.0.1")
+	if err != nil {
+		t.Fatalf("owner regenerate: %v", err)
+	}
+	if _, err := env.svc.GetByVerificationToken(ctx, newToken); err != nil {
+		t.Fatalf("regenerated token does not verify: %v", err)
+	}
+	if _, err := env.svc.GetByVerificationToken(ctx, res.VerificationToken); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("old token after regeneration: err = %v, want ErrNotFound", err)
+	}
+	// Stranger cannot regenerate.
+	strangerID := env.insertUser(t, "stranger")
+	if _, err := env.svc.RegenerateVerificationToken(ctx, strangerID, res.CertificateID, "127.0.0.1"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("stranger regenerate: err = %v, want ErrForbidden", err)
+	}
+	// Number+name verification tolerates extra whitespace/case.
+	if _, err := env.svc.GetByNumberAndRecipient(ctx, cert.CertificateNumber, "  pengguna   UJI "); err != nil {
+		t.Fatalf("number+name verify with whitespace/case: %v", err)
+	}
 }

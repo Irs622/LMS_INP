@@ -125,6 +125,9 @@ type Dependencies struct {
 	// session loading: no CSRF, no web password-change redirect, no
 	// branding — the API answers every failure as JSON itself.
 	RegisterAPIRoutes func(r chi.Router)
+	// UploadAuthorizer authorizes large multipart uploads per target
+	// course before the CSRF middleware spools the body.
+	UploadAuthorizer UploadAuthorizer
 }
 
 // NewRouter constructs the root Chi router with baseline middleware, auth/CSRF layers, static assets, and routes.
@@ -156,10 +159,11 @@ func NewRouter(deps Dependencies) http.Handler {
 	}
 
 	r.Group(func(webRouter chi.Router) {
+		webRouter.Use(PublicRateLimitMiddleware())
 		webRouter.Use(TrackCurrentPath)
 		webRouter.Use(LoadBranding(deps.Branding))
 		webRouter.Use(LoadSession(deps.SessionCookieName, deps.SessionResolver))
-		webRouter.Use(CSRFMiddleware(deps.IsProduction))
+		webRouter.Use(CSRFMiddleware(deps.IsProduction, deps.UploadAuthorizer))
 		webRouter.Use(RequirePasswordChanged)
 
 		webRouter.Get("/", func(w http.ResponseWriter, r *http.Request) {

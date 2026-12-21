@@ -8,9 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/testdb"
 	"inpartner-lms/internal/web"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Integration: AssignRolesTx replaces a user's roles atomically, refuses
@@ -60,6 +63,12 @@ func TestAssignRolesTxIntegration(t *testing.T) {
 		t.Fatalf("begin tx: %v", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// Manual transactions that write audit entries take the chain lock
+	// before row locks (global lock order; database.WithTx does this
+	// automatically).
+	if err := audit.AcquireChainLock(ctx, tx); err != nil {
+		t.Fatalf("acquire chain lock: %v", err)
+	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	var targetID int64
@@ -70,7 +79,22 @@ func TestAssignRolesTxIntegration(t *testing.T) {
 	`, "role_"+suffix+"@example.test").Scan(&targetID); err != nil {
 		t.Fatalf("insert target user: %v", err)
 	}
-	actorID := targetID // assigned_by/audit actor FKs just need a real user.
+	// The actor must REALLY hold super_admin in the DB: AssignRolesTx
+	// verifies the caller bool against actual roles (analisis ketiga).
+	var actorID int64
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO users (email, password_hash, full_name, category, status, organization_name)
+		VALUES ($1, 'test-hash', 'Super Admin Uji', 'internal', 'active', 'PT Uji')
+		RETURNING id
+	`, "role_actor_"+suffix+"@example.test").Scan(&actorID); err != nil {
+		t.Fatalf("insert actor user: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO user_roles (user_id, role_id)
+		SELECT $1, id FROM roles WHERE code = 'super_admin'
+	`, actorID); err != nil {
+		t.Fatalf("grant actor super_admin: %v", err)
+	}
 
 	currentRoles := func() []string {
 		t.Helper()
@@ -140,5 +164,73 @@ func TestAssignRolesTxIntegration(t *testing.T) {
 	}
 	if auditRows != 2 {
 		t.Errorf("role.assigned audit rows = %d, want 2 (successful assigns only)", auditRows)
+	}
+}
+
+// Integration: revoking the instructor role clears course assignments and
+// schedule instructor links in the same transaction, so a stale assignment
+// cannot keep granting internal-course access / meeting links.
+func TestAssignRolesRevokingInstructorClearsAssignments(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool, err := database.Connect(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("connect test database: %v", err)
+	}
+	defer pool.Close()
+	svc := NewService(pool)
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	rollback := errors.New("rollback")
+	err = database.WithTx(ctx, pool, func(tx pgx.Tx) error {
+		var userID, courseID, scheduleID int64
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO users (email, password_hash, full_name, category, status, organization_name)
+			VALUES ($1, 'test-hash', 'Instruktur Uji', 'external', 'active', 'PT Uji') RETURNING id
+		`, "inst_"+suffix+"@example.test").Scan(&userID); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO courses (code, slug, title, status, audience, created_by)
+			VALUES ($1, $2, 'Kursus Uji', 'published', 'internal_only', $3) RETURNING id
+		`, "INST"+suffix, "inst-"+suffix, userID).Scan(&courseID); err != nil {
+			return err
+		}
+		if err := svc.AssignRolesTx(ctx, tx, userID, false, userID, []string{web.RoleInstructor}, "127.0.0.1"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO course_instructors (course_id, user_id, assigned_by) VALUES ($1, $2, $2)`, courseID, userID); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO training_schedules (course_id, instructor_id, title, delivery_mode, starts_at, ends_at, status, created_by)
+			VALUES ($1, $2, 'Sesi Uji', 'online', NOW() + INTERVAL '1 day', NOW() + INTERVAL '1 day 2 hours', 'scheduled', $2)
+			RETURNING id
+		`, courseID, userID).Scan(&scheduleID); err != nil {
+			return err
+		}
+		// Revoke instructor role.
+		if err := svc.AssignRolesTx(ctx, tx, userID, false, userID, []string{web.RoleLearner}, "127.0.0.1"); err != nil {
+			return err
+		}
+		var assignments int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM course_instructors WHERE user_id = $1`, userID).Scan(&assignments); err != nil {
+			return err
+		}
+		if assignments != 0 {
+			t.Errorf("course_instructors after role revocation = %d, want 0", assignments)
+		}
+		var schedInstructor *int64
+		if err := tx.QueryRow(ctx, `SELECT instructor_id FROM training_schedules WHERE id = $1`, scheduleID).Scan(&schedInstructor); err != nil {
+			return err
+		}
+		if schedInstructor != nil {
+			t.Errorf("schedule instructor after revocation = %v, want NULL", *schedInstructor)
+		}
+		return rollback
+	})
+	if err != nil && !errors.Is(err, rollback) {
+		t.Fatalf("WithTx: %v", err)
 	}
 }

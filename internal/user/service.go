@@ -59,6 +59,9 @@ type CreateInternalInput struct {
 	OrganizationName string
 	TempPassword     string
 	Roles            []string
+	// ActorPassword re-authenticates the acting admin when the new
+	// account receives an admin role (super/learning admin).
+	ActorPassword string
 }
 
 // UpdateInput holds admin-editable profile and role fields.
@@ -67,6 +70,9 @@ type UpdateInput struct {
 	Phone            string
 	OrganizationName string
 	Roles            []string
+	// ActorPassword re-authenticates the acting admin when admin roles
+	// are granted or revoked by this update.
+	ActorPassword string
 }
 
 // Service manages internal user creation, admin user updates, status/session control, and profile edits.
@@ -233,6 +239,13 @@ func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSupe
 	if slices.Contains(in.Roles, web.RoleSuperAdmin) && !actorIsSuperAdmin {
 		return 0, ErrForbiddenEscalation
 	}
+	// Creating an admin account requires re-authentication: a hijacked
+	// admin session alone must not mint new admins.
+	if hasAdminRole(in.Roles) {
+		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, in.ActorPassword, ip); err != nil {
+			return 0, fmt.Errorf("%w: kata sandi Anda tidak sesuai; akun admin tidak dibuat", ErrValidation)
+		}
+	}
 
 	passwordHash, err := auth.HashPassword(ctx, in.TempPassword)
 	if err != nil {
@@ -241,6 +254,13 @@ func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSupe
 
 	var newUserID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		// Actor rights are derived from the DB; the bool parameter only
+		// ever restricts, it never grants.
+		actorSuper, err := ensureActorAdminTx(ctx, tx, actorID)
+		if err != nil {
+			return err
+		}
+		actorIsSuperAdmin = actorIsSuperAdmin && actorSuper
 		const insertQ = `
 			INSERT INTO users (email, password_hash, full_name, category, status, organization_name, phone, must_change_password, created_by)
 			VALUES ($1, $2, $3, 'internal', 'active', $4, $5, TRUE, $6)
@@ -288,7 +308,24 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 		return err
 	}
 
+	// Granting or revoking admin roles requires re-authentication.
+	current, err := s.GetByID(ctx, targetID)
+	if err != nil {
+		return err
+	}
+	if hasAdminRole(in.Roles) != hasAdminRole(current.Roles) ||
+		slices.Contains(in.Roles, web.RoleSuperAdmin) != slices.Contains(current.Roles, web.RoleSuperAdmin) {
+		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, in.ActorPassword, ip); err != nil {
+			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; perubahan role admin tidak dilakukan", ErrValidation)
+		}
+	}
+
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		actorSuper, err := ensureActorAdminTx(ctx, tx, actorID)
+		if err != nil {
+			return err
+		}
+		actorIsSuperAdmin = actorIsSuperAdmin && actorSuper
 		// Take the super-admin guard before any user row lock: role changes
 		// here can remove a super admin, and acquiring the guard after the
 		// row lock deadlocks against a concurrent admin transaction (audit
@@ -297,7 +334,7 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 			return err
 		}
 		var exists int64
-		err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&exists)
+		err = tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&exists)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrUserNotFound
 		}
@@ -342,6 +379,11 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		actorSuper, err := ensureActorAdminTx(ctx, tx, actorID)
+		if err != nil {
+			return err
+		}
+		actorIsSuperAdmin = actorIsSuperAdmin && actorSuper
 		if newStatus != "active" {
 			// Guard first, before the user row lock, for the same
 			// deadlock-avoidance reason as UpdateByAdmin.
@@ -350,7 +392,7 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 			}
 		}
 		var oldStatus string
-		err := tx.QueryRow(ctx, `SELECT status FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&oldStatus)
+		err = tx.QueryRow(ctx, `SELECT status FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&oldStatus)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrUserNotFound
 		}
@@ -416,7 +458,7 @@ func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actor
 	}
 	// Re-authentication is mandatory at the service boundary: a hijacked
 	// admin session alone must not reset other accounts' passwords.
-	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword); err != nil {
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
 		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; reset tidak dilakukan", ErrValidation)
 	}
 
@@ -434,8 +476,13 @@ func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actor
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		actorSuper, err := ensureActorAdminTx(ctx, tx, actorID)
+		if err != nil {
+			return err
+		}
+		actorIsSuperAdmin = actorIsSuperAdmin && actorSuper
 		var lockID int64
-		err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&lockID)
+		err = tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&lockID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrUserNotFound
 		}
@@ -530,6 +577,33 @@ func (s *Service) loadRolesByUserIDs(ctx context.Context, userIDs []int64) (map[
 		res[uid] = append(res[uid], code)
 	}
 	return res, rows.Err()
+}
+
+func hasAdminRole(codes []string) bool {
+	return slices.Contains(codes, web.RoleSuperAdmin) || slices.Contains(codes, web.RoleLearningAdmin)
+}
+
+// ensureActorAdminTx verifies from the database (never a caller bool) that
+// the actor is an active admin, returning whether they are a super admin.
+func ensureActorAdminTx(ctx context.Context, tx pgx.Tx, actorID int64) (bool, error) {
+	var isAdmin, isSuper bool
+	err := tx.QueryRow(ctx, `
+		SELECT
+		  EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id
+		          JOIN roles r ON r.id = ur.role_id
+		          WHERE u.id = $1 AND u.status = 'active'
+		            AND r.code IN ('super_admin', 'learning_admin')),
+		  EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.user_id = u.id
+		          JOIN roles r ON r.id = ur.role_id
+		          WHERE u.id = $1 AND u.status = 'active' AND r.code = 'super_admin')
+	`, actorID).Scan(&isAdmin, &isSuper)
+	if err != nil {
+		return false, fmt.Errorf("recheck actor admin rights: %w", err)
+	}
+	if !isAdmin {
+		return false, ErrForbiddenEscalation
+	}
+	return isSuper, nil
 }
 
 func userHasRoleTx(ctx context.Context, tx pgx.Tx, userID int64, roleCode string) (bool, error) {

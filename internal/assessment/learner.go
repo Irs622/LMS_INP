@@ -225,7 +225,6 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 			SELECT id FROM assessment_attempts
 			WHERE assessment_id = $1 AND enrollment_id = $2
 			  AND ((status = 'in_progress' AND expires_at <= NOW()) OR status = 'expired')
-			  AND NOT EXISTS (SELECT 1 FROM assessment_answers ans WHERE ans.attempt_id = assessment_attempts.id)
 			ORDER BY id ASC
 			FOR UPDATE
 		`, assessmentID, enrollmentID)
@@ -264,15 +263,19 @@ func (s *Service) StartAttempt(ctx context.Context, userID, courseID, assessment
 			return fmt.Errorf("check active attempt: %w", err)
 		}
 
-		var lastNum int
+		// The limit is on the COUNT of attempts (matching the overview's
+		// AttemptsUsed), not MAX(attempt_number): a deleted attempt
+		// leaves a numbering gap that must not eat a remaining try.
+		// The new attempt_number still continues from MAX to stay unique.
+		var usedCount, lastNum int
 		if err := tx.QueryRow(ctx, `
-			SELECT COALESCE(MAX(attempt_number), 0)::int
+			SELECT COUNT(*)::int, COALESCE(MAX(attempt_number), 0)::int
 			FROM assessment_attempts
 			WHERE assessment_id = $1 AND enrollment_id = $2
-		`, assessmentID, enrollmentID).Scan(&lastNum); err != nil {
+		`, assessmentID, enrollmentID).Scan(&usedCount, &lastNum); err != nil {
 			return fmt.Errorf("count prior attempts: %w", err)
 		}
-		if lastNum >= maxAttempts {
+		if usedCount >= maxAttempts {
 			return ErrMaxAttemptsReached
 		}
 
@@ -304,6 +307,7 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 		view            LearnerAttemptView
 		ownerUserID     int64
 		enrollStatus    string
+		courseStatus    string
 		status          string
 		isExpired       bool
 		audienceAllowed bool
@@ -312,7 +316,7 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 		SELECT aa.id, aa.assessment_id, e.course_id, c.title,
 		       a.title, a.description, aa.attempt_number, a.max_attempts, a.passing_score::float8,
 		       aa.started_at, aa.expires_at, aa.status, (NOW() > aa.expires_at) AS is_expired,
-		       e.user_id, e.status, ` + web.AudienceAccessSQL("c", "u") + `
+		       e.user_id, e.status, c.status, ` + web.AudienceAccessSQL("c", "u") + `
 		FROM assessment_attempts aa
 		JOIN assessments a ON a.id = aa.assessment_id
 		JOIN enrollments e ON e.id = aa.enrollment_id
@@ -324,7 +328,7 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 		&view.AttemptID, &view.AssessmentID, &view.CourseID, &view.CourseTitle,
 		&view.Title, &view.Description, &view.AttemptNumber, &view.MaxAttempts, &view.PassingScore,
 		&view.StartedAt, &view.ExpiresAt, &status, &isExpired,
-		&ownerUserID, &enrollStatus, &audienceAllowed,
+		&ownerUserID, &enrollStatus, &courseStatus, &audienceAllowed,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return LearnerAttemptView{}, ErrNotFound
@@ -344,6 +348,9 @@ func (s *Service) GetAttemptForTaking(ctx context.Context, userID, attemptID int
 	}
 	if status != "in_progress" {
 		return LearnerAttemptView{}, ErrAttemptClosed
+	}
+	if courseStatus != "published" {
+		return LearnerAttemptView{}, ErrForbidden
 	}
 
 	// Strictly omit is_correct from the SQL query and DTOs.
@@ -771,10 +778,16 @@ func (s *Service) gradeAndStoreTx(ctx context.Context, tx pgx.Tx, attemptID, ass
 	if err != nil {
 		return false, err
 	}
+	// Replace any pre-existing (partial/legacy) answers: ON CONFLICT DO
+	// NOTHING silently kept stale rows while the stored score came from
+	// the new grading, so answers and score disagreed. The attempt row
+	// lock held by callers makes delete+insert atomic here.
+	if _, err := tx.Exec(ctx, `DELETE FROM assessment_answers WHERE attempt_id = $1`, attemptID); err != nil {
+		return false, fmt.Errorf("clear prior assessment answers: %w", err)
+	}
 	const insAnsQ = `
 		INSERT INTO assessment_answers (attempt_id, question_id, assessment_id, selected_option_id, is_correct, points_awarded)
 		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (attempt_id, question_id) DO NOTHING
 	`
 	for _, ans := range outcome.Answers {
 		if _, err := tx.Exec(ctx, insAnsQ, attemptID, ans.QuestionID, assessmentID, ans.SelectedOptionID, ans.IsCorrect, ans.PointsAwarded); err != nil {
@@ -862,16 +875,19 @@ func (s *Service) finalizeExpiredAttempt(ctx context.Context, attemptID int64, i
 		var assessmentID int64
 		var status string
 		var isExpired bool
-		var hasAnswers bool
 		const lockQ = `
-			SELECT assessment_id, status, (NOW() > expires_at),
-			       EXISTS (SELECT 1 FROM assessment_answers WHERE attempt_id = $1)
+			SELECT assessment_id, status, (NOW() > expires_at)
 			FROM assessment_attempts WHERE id = $1 FOR UPDATE
 		`
-		if err := tx.QueryRow(ctx, lockQ, attemptID).Scan(&assessmentID, &status, &isExpired, &hasAnswers); err != nil {
+		if err := tx.QueryRow(ctx, lockQ, attemptID).Scan(&assessmentID, &status, &isExpired); err != nil {
 			return fmt.Errorf("lock attempt for auto-submit: %w", err)
 		}
-		if hasAnswers || !((status == "in_progress" && isExpired) || status == "expired") {
+		// Partial pre-existing answers must not block auto-submit forever;
+		// gradeAndStoreTx replaces them from the draft. Completion is
+		// separately guarded (dropped enrollment / archived course /
+		// audience) in progress.evaluateCompletionTx, so grading here
+		// records the truth without issuing anything.
+		if !((status == "in_progress" && isExpired) || status == "expired") {
 			return nil
 		}
 		var err error
@@ -898,7 +914,6 @@ func (s *Service) finalizeExpiredFor(ctx context.Context, enrollmentID, assessme
 		SELECT aa.id FROM assessment_attempts aa
 		WHERE aa.enrollment_id = $1 AND aa.assessment_id = $2
 		  AND ((aa.status = 'in_progress' AND aa.expires_at <= NOW()) OR aa.status = 'expired')
-		  AND NOT EXISTS (SELECT 1 FROM assessment_answers ans WHERE ans.attempt_id = aa.id)
 		ORDER BY aa.id ASC
 	`, enrollmentID, assessmentID)
 	if err != nil {
@@ -934,7 +949,6 @@ func (s *Service) FinalizeExpiredAttempts(ctx context.Context, limit int) (int, 
 	rows, err := s.pool.Query(ctx, `
 		SELECT aa.id FROM assessment_attempts aa
 		WHERE ((aa.status = 'in_progress' AND aa.expires_at <= NOW()) OR aa.status = 'expired')
-		  AND NOT EXISTS (SELECT 1 FROM assessment_answers ans WHERE ans.attempt_id = aa.id)
 		ORDER BY aa.expires_at ASC, aa.id ASC
 		LIMIT $1
 	`, limit)

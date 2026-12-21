@@ -167,6 +167,7 @@ func (h *Handler) createInternal(w http.ResponseWriter, r *http.Request) {
 		OrganizationName: r.FormValue("organization_name"),
 		TempPassword:     r.FormValue("temp_password"),
 		Roles:            r.Form["roles"],
+		ActorPassword:    r.FormValue("actor_password"),
 	}
 
 	if _, err := h.svc.CreateInternal(r.Context(), p.UserID, actorIsSuper, in, web.ClientIP(r)); err != nil {
@@ -230,6 +231,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		Phone:            r.FormValue("phone"),
 		OrganizationName: r.FormValue("organization_name"),
 		Roles:            r.Form["roles"],
+		ActorPassword:    r.FormValue("actor_password"),
 	}
 
 	if err := h.svc.UpdateByAdmin(r.Context(), p.UserID, actorIsSuper, targetID, in, web.ClientIP(r)); err != nil {

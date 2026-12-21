@@ -20,8 +20,18 @@ const (
 	maxMultipartMemory     int64 = 8 << 20  // 8 MiB RAM buffer before spilling to temp files
 )
 
+// UploadAuthorizer decides, BEFORE a large multipart body is parsed
+// (spooled to temp files), whether the principal may upload to the target
+// of this specific request (per-course authorization, not just role).
+// Returning false rejects without spooling. Nil falls back to role checks.
+type UploadAuthorizer func(r *http.Request, p *Principal) bool
+
 // CSRFMiddleware enforces Go CrossOriginProtection plus per-session / double-submit synchronizer tokens.
-func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
+func CSRFMiddleware(isProd bool, uploadAuthorizer ...UploadAuthorizer) func(http.Handler) http.Handler {
+	var authorizeUpload UploadAuthorizer
+	if len(uploadAuthorizer) > 0 {
+		authorizeUpload = uploadAuthorizer[0]
+	}
 	crossOrigin := http.NewCrossOriginProtection()
 
 	return func(next http.Handler) http.Handler {
@@ -88,7 +98,7 @@ func CSRFMiddleware(isProd bool) func(http.Handler) http.Handler {
 						// Only parse a large upload body to find the form token
 						// when the principal could plausibly use that route;
 						// everyone else is rejected without spooling temp files.
-						if limit <= maxFormBodyBytes || mayUseLargeUploadRoute(principal, r) {
+						if limit <= maxFormBodyBytes || mayUseLargeUploadRoute(principal, r, authorizeUpload) {
 							if err := r.ParseMultipartForm(maxMultipartMemory); err != nil {
 								var maxErr *http.MaxBytesError
 								if errors.As(err, &maxErr) {
@@ -148,9 +158,18 @@ func bodyLimitForRequest(r *http.Request) int64 {
 // mayUseLargeUploadRoute reports whether the principal holds a role that the
 // target upload route requires, mirroring the route-group RBAC so a large
 // multipart body is never parsed for users who would be rejected anyway.
-func mayUseLargeUploadRoute(p *Principal, r *http.Request) bool {
+func mayUseLargeUploadRoute(p *Principal, r *http.Request, authorize UploadAuthorizer) bool {
 	if isLessonMaterialUploadPath(r.URL.Path) {
-		return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin, RoleInstructor)
+		if !p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin, RoleInstructor) {
+			return false
+		}
+		// Per-course authorization before spooling up to 52 MiB: an
+		// instructor assigned to a different course gets rejected
+		// without the body ever hitting disk.
+		if authorize != nil {
+			return authorize(r, p)
+		}
+		return true
 	}
 	if isCourseThumbnailPath(r.URL.Path) {
 		return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin)

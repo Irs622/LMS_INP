@@ -269,7 +269,10 @@ func validateEnrollTx(ctx context.Context, tx pgx.Tx, targetUserID, courseID int
 	}
 	// ADR-009: assigned instructor cannot enroll as a learner in the same course without an explicit learner role.
 	var isAssignedInstructor bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors WHERE course_id = $1 AND user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_instructors ci
+		JOIN user_roles ur ON ur.user_id = ci.user_id
+		JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
+		WHERE ci.course_id = $1 AND ci.user_id = $2)`, courseID, targetUserID).Scan(&isAssignedInstructor); err != nil {
 		return fmt.Errorf("check course instructor conflict: %w", err)
 	}
 	if audience == web.AudienceInternalOnly && userCategory != "internal" && !isAssignedInstructor {

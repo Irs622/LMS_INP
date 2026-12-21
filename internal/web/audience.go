@@ -40,7 +40,8 @@ func (p *Principal) ViewerCategory() string {
 // AudienceAccessSQL returns a SQL predicate enforcing course audience for a
 // query that joins courses as courseAlias and users as userAlias. Access is
 // granted when the course is unrestricted, the user is internal, the user is
-// an administrator, or the user is an instructor assigned to the course.
+// an administrator, or the user is an ACTIVE instructor (role still held)
+// assigned to the course — a stale assignment alone grants nothing.
 // Aliases must be fixed identifiers from the calling query, never user input.
 func AudienceAccessSQL(courseAlias, userAlias string) string {
 	return fmt.Sprintf(`(%[1]s.audience <> 'internal_only'
@@ -48,5 +49,8 @@ func AudienceAccessSQL(courseAlias, userAlias string) string {
 		OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
 			WHERE ur.user_id = %[2]s.id AND r.code IN ('super_admin', 'learning_admin'))
 		OR EXISTS (SELECT 1 FROM course_instructors ci
-			WHERE ci.course_id = %[1]s.id AND ci.user_id = %[2]s.id))`, courseAlias, userAlias)
+			JOIN user_roles ur2 ON ur2.user_id = ci.user_id
+			JOIN roles r2 ON r2.id = ur2.role_id AND r2.code = 'instructor'
+			WHERE ci.course_id = %[1]s.id AND ci.user_id = %[2]s.id
+			  AND %[2]s.status = 'active'))`, courseAlias, userAlias)
 }

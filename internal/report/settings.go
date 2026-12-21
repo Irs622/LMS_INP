@@ -80,7 +80,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 	if len(cleaned) == 0 {
 		return fmt.Errorf("%w: tidak ada pengaturan yang diubah", ErrValidation)
 	}
-	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword); err != nil {
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
 		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; pengaturan tidak diubah", ErrValidation)
 	}
 
