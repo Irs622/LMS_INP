@@ -15,12 +15,17 @@
 //	ops verify-archive   --passphrase-file F --in FILE              (decrypt to temp + verify; prints metadata)
 //	ops extract-storage  --in storage.tar.gz --dest DIR
 //	ops manifest         --dir DIR                                  (prints MANIFEST_SHA256=.. FILES=..)
+//	ops manifest-tar     --in storage.tar.gz                        (manifest of the archived bytes)
+//	ops sha256           --in FILE                                  (prints SHA256_HEX=.. SHA256_B64=..)
+//	ops fsync-dir        --dir DIR                                  (durability barrier after rename)
 //
 // The passphrase is the first line of the passphrase file (same semantics
 // as openssl -pass file:), never taken from argv or the environment.
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"flag"
 	"fmt"
 	"io"
@@ -53,6 +58,9 @@ func readPassphrase(path string) []byte {
 	line = strings.TrimSuffix(line, "\r")
 	if line == "" {
 		fail("passphrase file %s is empty", path)
+	}
+	if len(line) < opsarchive.MinPassphraseLen {
+		fmt.Fprintf(os.Stderr, "WARN: passphrase is only %d chars (minimum %d for new archives); rotate it: openssl rand -base64 48\n", len(line), opsarchive.MinPassphraseLen)
 	}
 	return []byte(line)
 }
@@ -92,13 +100,26 @@ func createOut(path string) (*os.File, func() error, func()) {
 		if err := tmp.Close(); err != nil {
 			return err
 		}
-		return os.Rename(tmp.Name(), path)
+		if err := os.Rename(tmp.Name(), path); err != nil {
+			return err
+		}
+		return fsyncDir(dir)
 	}
 	abort := func() {
 		tmp.Close()
 		os.Remove(tmp.Name())
 	}
 	return tmp, commit, abort
+}
+
+// fsyncDir makes a rename inside dir durable across a crash/power loss.
+func fsyncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 func printMetadata(meta map[string]string) {
@@ -151,7 +172,7 @@ func extractAndVerify(passphrase []byte, inPath, dest string) map[string]string 
 
 func main() {
 	if len(os.Args) < 2 {
-		fail("usage: ops <version|encrypt|decrypt|extract-archive|verify-archive|extract-storage|manifest> [flags]")
+		fail("usage: ops <version|encrypt|decrypt|extract-archive|verify-archive|extract-storage|manifest|manifest-tar|sha256|fsync-dir> [flags]")
 	}
 	cmd := os.Args[1]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
@@ -202,12 +223,34 @@ func main() {
 		meta := extractAndVerify(readPassphrase(*passFile), *inPath, *dest)
 		printMetadata(meta)
 	case "verify-archive":
-		tmp, err := os.MkdirTemp("", "ops-verify-*")
-		if err != nil {
-			fail("temp dir: %v", err)
+		// Streaming verify: decrypt -> tar -> hash in memory. No plaintext
+		// copy of the database ever lands on disk for a mere verification.
+		pass := readPassphrase(*passFile)
+		in := openIn(*inPath)
+		defer in.Close()
+		pr, pw := io.Pipe()
+		decErr := make(chan error, 1)
+		legacy := false
+		go func() {
+			var err error
+			legacy, err = opsarchive.Decrypt(pw, in, pass)
+			pw.CloseWithError(err)
+			decErr <- err
+		}()
+		meta, verifyErr := opsarchive.VerifyArchiveStream(pr)
+		io.Copy(io.Discard, pr)
+		if err := <-decErr; err != nil {
+			fail("decrypt archive: %v", err)
 		}
-		defer os.RemoveAll(tmp)
-		meta := extractAndVerify(readPassphrase(*passFile), *inPath, filepath.Join(tmp, "x"))
+		if verifyErr != nil {
+			fail("verify archive: %v", verifyErr)
+		}
+		if legacy {
+			fmt.Println("LEGACY_CBC=1")
+			fmt.Fprintln(os.Stderr, "WARN: legacy AES-256-CBC archive (unauthenticated); integrity rests on checksums only. New backups use AEAD.")
+		} else {
+			fmt.Println("LEGACY_CBC=0")
+		}
 		printMetadata(meta)
 	case "extract-storage":
 		if *dest == "" {
@@ -229,6 +272,30 @@ func main() {
 			fail("manifest: %v", err)
 		}
 		fmt.Printf("MANIFEST_SHA256=%s\nFILES=%d\n", sum, n)
+	case "manifest-tar":
+		in := openIn(*inPath)
+		defer in.Close()
+		sum, n, err := opsarchive.ManifestStorageTarGz(in)
+		if err != nil {
+			fail("manifest-tar: %v", err)
+		}
+		fmt.Printf("MANIFEST_SHA256=%s\nFILES=%d\n", sum, n)
+	case "sha256":
+		in := openIn(*inPath)
+		defer in.Close()
+		h := sha256.New()
+		if _, err := io.Copy(h, in); err != nil {
+			fail("sha256: %v", err)
+		}
+		sum := h.Sum(nil)
+		fmt.Printf("SHA256_HEX=%x\nSHA256_B64=%s\n", sum, base64.StdEncoding.EncodeToString(sum))
+	case "fsync-dir":
+		if *dir == "" {
+			fail("--dir is required")
+		}
+		if err := fsyncDir(*dir); err != nil {
+			fail("fsync-dir: %v", err)
+		}
 	default:
 		fail("unknown command %q", cmd)
 	}

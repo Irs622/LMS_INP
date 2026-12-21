@@ -21,11 +21,11 @@ func TestEncryptDecryptRoundTrip(t *testing.T) {
 		plain := make([]byte, size)
 		rand.Read(plain)
 		var enc bytes.Buffer
-		if err := Encrypt(&enc, bytes.NewReader(plain), []byte("correct horse")); err != nil {
+		if err := Encrypt(&enc, bytes.NewReader(plain), []byte("correct horse battery")); err != nil {
 			t.Fatalf("size %d encrypt: %v", size, err)
 		}
 		var dec bytes.Buffer
-		legacy, err := Decrypt(&dec, bytes.NewReader(enc.Bytes()), []byte("correct horse"))
+		legacy, err := Decrypt(&dec, bytes.NewReader(enc.Bytes()), []byte("correct horse battery"))
 		if err != nil || legacy {
 			t.Fatalf("size %d decrypt: legacy=%v err=%v", size, legacy, err)
 		}
@@ -38,24 +38,24 @@ func TestEncryptDecryptRoundTrip(t *testing.T) {
 func TestDecryptRejectsTamperTruncateWrongPass(t *testing.T) {
 	plain := bytes.Repeat([]byte("data"), 1000)
 	var enc bytes.Buffer
-	if err := Encrypt(&enc, bytes.NewReader(plain), []byte("pw")); err != nil {
+	if err := Encrypt(&enc, bytes.NewReader(plain), []byte("pw-long-enough-123")); err != nil {
 		t.Fatal(err)
 	}
 	good := enc.Bytes()
 
 	tampered := append([]byte(nil), good...)
 	tampered[len(tampered)-20] ^= 0xff
-	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(tampered), []byte("pw")); err == nil {
+	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(tampered), []byte("pw-long-enough-123")); err == nil {
 		t.Fatal("tampered archive decrypted")
 	}
-	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(good[:len(good)-10]), []byte("pw")); err == nil {
+	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(good[:len(good)-10]), []byte("pw-long-enough-123")); err == nil {
 		t.Fatal("truncated archive decrypted")
 	}
 	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(good), []byte("wrong")); err == nil {
 		t.Fatal("wrong passphrase decrypted")
 	}
 	extra := append(append([]byte(nil), good...), 0x42)
-	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(extra), []byte("pw")); err == nil {
+	if _, err := Decrypt(&bytes.Buffer{}, bytes.NewReader(extra), []byte("pw-long-enough-123")); err == nil {
 		t.Fatal("archive with trailing garbage decrypted")
 	}
 }
@@ -210,5 +210,79 @@ func TestVerifyArchiveDirAndManifest(t *testing.T) {
 	sum2, _, _ := DirManifest(storage)
 	if sum1 == sum2 {
 		t.Fatal("manifest did not change with content")
+	}
+}
+
+func TestManifestTarMatchesDirAndStreamVerify(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "materials"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "materials", "a.pdf"), []byte("%PDF-x"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "cert.txt"), []byte("cert"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	dirSum, dirN, err := DirManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tarBuf bytes.Buffer
+	gz := gzip.NewWriter(&tarBuf)
+	tw := tar.NewWriter(gz)
+	for name, body := range map[string]string{"./materials/a.pdf": "%PDF-x", "./cert.txt": "cert"} {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o640, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tw.Close()
+	gz.Close()
+	tarSum, tarN, err := ManifestStorageTarGz(bytes.NewReader(tarBuf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tarSum != dirSum || tarN != dirN {
+		t.Fatalf("manifest mismatch tar=%s/%d dir=%s/%d", tarSum, tarN, dirSum, dirN)
+	}
+	// Symlink entry in storage tar is refused at manifest time.
+	var linkBuf bytes.Buffer
+	gz2 := gzip.NewWriter(&linkBuf)
+	tw2 := tar.NewWriter(gz2)
+	_ = tw2.WriteHeader(&tar.Header{Name: "./evil", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"})
+	tw2.Close()
+	gz2.Close()
+	if _, _, err := ManifestStorageTarGz(bytes.NewReader(linkBuf.Bytes())); err == nil {
+		t.Fatal("symlink storage entry accepted")
+	}
+}
+
+func TestVerifyArchiveStreamAndShortPassphrase(t *testing.T) {
+	if err := Encrypt(&bytes.Buffer{}, strings.NewReader("x"), []byte("short")); err == nil {
+		t.Fatal("short passphrase accepted for new archive")
+	}
+	meta := "mode=full\nhas_storage=true\n"
+	dump := "fake-dump"
+	sums := fmt.Sprintf("%x  db.dump\n%x  metadata.txt\n", sha256.Sum256([]byte(dump)), sha256.Sum256([]byte(meta)))
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	for name, body := range map[string]string{"db.dump": dump, "metadata.txt": meta, "SHA256SUMS": sums} {
+		if err := tw.WriteHeader(&tar.Header{Name: "./" + name, Mode: 0o600, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tw.Close()
+	got, err := VerifyArchiveStream(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["mode"] != "full" {
+		t.Fatalf("meta=%v", got)
 	}
 }

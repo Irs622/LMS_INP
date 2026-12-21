@@ -222,3 +222,33 @@ func (s *LocalStore) resolvePath(storageKey string) (string, error) {
 	}
 	return fullPath, nil
 }
+
+// CheckWritable proves the storage root and every bucket accept a new file
+// as the current user. /healthz uses it so a restore that left storage
+// owned by root (unwritable by the app user) reports degraded instead of ok.
+func (s *LocalStore) CheckWritable() error {
+	dirs := []string{s.rootDir}
+	for bucket := range allowedBuckets {
+		dirs = append(dirs, filepath.Join(s.rootDir, bucket))
+	}
+	for _, dir := range dirs {
+		f, err := os.CreateTemp(dir, ".healthz-probe-*")
+		if err != nil {
+			return fmt.Errorf("storage dir %s not writable: %w", dir, err)
+		}
+		name := f.Name()
+		if _, err := f.WriteString("ok"); err != nil {
+			f.Close()
+			os.Remove(name)
+			return fmt.Errorf("storage dir %s write failed: %w", dir, err)
+		}
+		if err := f.Close(); err != nil {
+			os.Remove(name)
+			return fmt.Errorf("storage dir %s close failed: %w", dir, err)
+		}
+		if err := os.Remove(name); err != nil {
+			return fmt.Errorf("storage dir %s probe cleanup failed: %w", dir, err)
+		}
+	}
+	return nil
+}

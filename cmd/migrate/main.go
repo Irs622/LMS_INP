@@ -9,11 +9,12 @@ import (
 	"time"
 
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/buildinfo"
 	"inpartner-lms/internal/config"
 	"inpartner-lms/internal/database"
 )
 
-const usage = "usage: migrate <up|down|down-to <version>|status|version|verify-audit>"
+const usage = "usage: migrate <up|down|down-to <version>|status|version|expected|compat|verify-audit>"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -23,7 +24,7 @@ func main() {
 	direction := os.Args[1]
 	var downToTarget int64
 	switch direction {
-	case "up", "down", "status", "version", "verify-audit":
+	case "up", "down", "status", "version", "expected", "compat", "verify-audit":
 		if len(os.Args) != 2 {
 			fmt.Fprintln(os.Stderr, usage)
 			os.Exit(2)
@@ -42,6 +43,15 @@ func main() {
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
+	}
+
+	if direction == "expected" {
+		// Identity + schema expectation of THIS binary, without touching
+		// config or the database: rollback/restore preflight uses it to
+		// refuse an incompatible binary before anything is stopped.
+		fmt.Printf("BINARY_VERSION=%s\n", buildinfo.Version)
+		fmt.Printf("EXPECTED_SCHEMA=%d\n", database.ExpectedSchemaVersion())
+		return
 	}
 
 	cfg, err := config.Load()
@@ -64,7 +74,19 @@ func main() {
 	}
 
 	logger := cfg.NewLogger()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	timeout := 60 * time.Second
+	if direction == "up" || direction == "down" || direction == "down-to" {
+		timeout = 30 * time.Minute
+	}
+	if raw := os.Getenv("MIGRATE_TIMEOUT_SECONDS"); raw != "" {
+		secs, err := strconv.Atoi(raw)
+		if err != nil || secs <= 0 {
+			logger.Error("invalid MIGRATE_TIMEOUT_SECONDS", "value", raw)
+			os.Exit(2)
+		}
+		timeout = time.Duration(secs) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	pool, err := database.Connect(ctx, cfg.DatabaseURL)
@@ -75,6 +97,21 @@ func main() {
 	defer pool.Close()
 
 	switch direction {
+	case "compat":
+		// Exit 0 only when the live schema is exactly what this binary
+		// expects. Scripts gate rollback/restore completion on this.
+		live, err := database.SchemaVersion(ctx, pool)
+		if err != nil {
+			logger.Error("read schema version failed", "error", err)
+			os.Exit(1)
+		}
+		expected := database.ExpectedSchemaVersion()
+		fmt.Printf("SCHEMA_VERSION=%d\nEXPECTED_SCHEMA=%d\nBINARY_VERSION=%s\n", live, expected, buildinfo.Version)
+		if live != expected {
+			logger.Error("schema incompatible with this binary", "live", live, "expected", expected)
+			os.Exit(1)
+		}
+		return
 	case "verify-audit":
 		rep, err := audit.VerifyChain(ctx, pool)
 		if err != nil {

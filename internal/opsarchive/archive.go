@@ -43,6 +43,24 @@ import (
 	"strings"
 )
 
+// MinPassphraseLen is the minimum length for NEW archives. PBKDF2 slows
+// guessing but cannot save a short passphrase; legacy archives with shorter
+// passphrases stay decryptable (restore must never be blocked by this).
+const MinPassphraseLen = 16
+
+// Extraction quotas: a backup archive is trusted only after AEAD +
+// checksums, but a corrupt/hostile archive must not fill the disk before
+// verification completes. Caps are generous for this LMS (52 MiB uploads)
+// and overridable for storage via OPS_MAX_STORAGE_BYTES in cmd/ops.
+const (
+	MaxArchiveEntryBytes = 8 << 30  // per file inside the outer tar
+	MaxArchiveTotalBytes = 16 << 30 // whole outer tar payload
+	MaxStorageFiles      = 200000
+	MaxStorageFileBytes  = 2 << 30
+	MaxStorageTotalBytes = 20 << 30
+	maxMetadataBytes     = 1 << 20
+)
+
 const (
 	magicV2        = "INPBAK2\n"
 	saltLen        = 16
@@ -66,8 +84,8 @@ func deriveKey(passphrase, salt []byte, iter int) []byte {
 
 // Encrypt streams plaintext from r to w as a v2 AEAD archive.
 func Encrypt(w io.Writer, r io.Reader, passphrase []byte) error {
-	if len(passphrase) == 0 {
-		return errors.New("empty passphrase")
+	if len(passphrase) < MinPassphraseLen {
+		return fmt.Errorf("passphrase too short for a new archive: %d chars, minimum %d (generate one with: openssl rand -base64 48)", len(passphrase), MinPassphraseLen)
 	}
 	salt := make([]byte, saltLen)
 	noncePrefix := make([]byte, noncePrefixLen)
@@ -326,6 +344,7 @@ func ExtractArchive(r io.Reader, destDir string) ([]string, error) {
 	}
 	tr := tar.NewReader(r)
 	var written []string
+	var total int64
 	seen := map[string]bool{}
 	for {
 		hdr, err := tr.Next()
@@ -356,11 +375,28 @@ func ExtractArchive(r io.Reader, destDir string) ([]string, error) {
 			return written, fmt.Errorf("duplicate archive entry %q", hdr.Name)
 		}
 		seen[clean] = true
+		limit := int64(MaxArchiveEntryBytes)
+		if clean == "metadata.txt" || clean == "SHA256SUMS" {
+			limit = maxMetadataBytes
+		}
+		if hdr.Size < 0 || hdr.Size > limit {
+			return written, fmt.Errorf("archive entry %q size %d exceeds quota %d", hdr.Name, hdr.Size, limit)
+		}
+		total += hdr.Size
+		if total > MaxArchiveTotalBytes {
+			return written, fmt.Errorf("archive payload exceeds total quota %d bytes", MaxArchiveTotalBytes)
+		}
 		out, err := os.OpenFile(filepath.Join(destDir, clean), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			return written, err
 		}
-		if _, err := io.Copy(out, tr); err != nil {
+		// Explicit chmod: the caller's umask must not widen or narrow this.
+		_ = out.Chmod(0o600)
+		n, err := io.Copy(out, io.LimitReader(tr, limit+1))
+		if err == nil && n > limit {
+			err = fmt.Errorf("archive entry %q exceeds quota %d bytes", hdr.Name, limit)
+		}
+		if err != nil {
 			out.Close()
 			return written, fmt.Errorf("extract %s: %w", clean, err)
 		}
@@ -392,6 +428,13 @@ func ExtractStorageTarGz(r io.Reader, destDir string) (int, error) {
 	}
 	tr := tar.NewReader(gz)
 	files := 0
+	var totalBytes int64
+	maxTotal := int64(MaxStorageTotalBytes)
+	if raw := os.Getenv("OPS_MAX_STORAGE_BYTES"); raw != "" {
+		if v, err := strconv.ParseInt(raw, 10, 64); err == nil && v > 0 {
+			maxTotal = v
+		}
+	}
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -421,6 +464,9 @@ func ExtractStorageTarGz(r io.Reader, destDir string) (int, error) {
 			if err := os.MkdirAll(target, 0o750); err != nil {
 				return files, err
 			}
+			// Explicit chmod defeats a restrictive caller umask (restore
+			// runs umask 077; dirs must stay group-readable for the app).
+			_ = os.Chmod(target, 0o750)
 		case tar.TypeReg, 0: // 0 = legacy TypeRegA regular file
 			if err := ensureNoSymlinkParents(root, filepath.Dir(target)); err != nil {
 				return files, err
@@ -431,11 +477,26 @@ func ExtractStorageTarGz(r io.Reader, destDir string) (int, error) {
 			if fi, err := os.Lstat(target); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 				return files, fmt.Errorf("storage entry %q would overwrite a symlink", hdr.Name)
 			}
+			if files >= MaxStorageFiles {
+				return files, fmt.Errorf("storage archive exceeds file-count quota %d", MaxStorageFiles)
+			}
+			if hdr.Size < 0 || hdr.Size > MaxStorageFileBytes {
+				return files, fmt.Errorf("storage entry %q size %d exceeds per-file quota %d", hdr.Name, hdr.Size, MaxStorageFileBytes)
+			}
+			totalBytes += hdr.Size
+			if totalBytes > maxTotal {
+				return files, fmt.Errorf("storage archive exceeds total quota %d bytes (raise OPS_MAX_STORAGE_BYTES if this backup is legitimate)", maxTotal)
+			}
 			out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o640)
 			if err != nil {
 				return files, err
 			}
-			if _, err := io.Copy(out, tr); err != nil {
+			_ = out.Chmod(0o640)
+			n, err := io.Copy(out, io.LimitReader(tr, MaxStorageFileBytes+1))
+			if err == nil && n > MaxStorageFileBytes {
+				err = fmt.Errorf("storage entry %q exceeds per-file quota", hdr.Name)
+			}
+			if err != nil {
 				out.Close()
 				return files, fmt.Errorf("extract storage %s: %w", clean, err)
 			}
@@ -620,4 +681,214 @@ func DirManifest(root string) (string, int, error) {
 		io.WriteString(h, l)
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), len(lines), nil
+}
+
+// ManifestStorageTarGz computes the storage manifest from the tar.gz stream
+// itself — the exact bytes that will be restored — instead of re-walking
+// the live storage directory after tar ran. Files created/deleted between
+// tar and a directory walk used to make a successful backup fail restore
+// with a manifest mismatch. Line format matches DirManifest; duplicate tar
+// entries resolve last-wins, matching extraction. Symlink entries are
+// rejected: storage must hold regular files only (backup preflight refuses
+// symlinks so they never reach an archive; a hand-made archive with one is
+// not restorable and must say so here, not halfway through restore).
+func ManifestStorageTarGz(r io.Reader) (string, int, error) {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return "", 0, fmt.Errorf("storage tar gzip: %w", err)
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	lines := map[string]string{}
+	var total int64
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return "", 0, fmt.Errorf("read storage tar: %w", err)
+		}
+		name := strings.TrimPrefix(hdr.Name, "./")
+		if name == "" || name == "." {
+			continue
+		}
+		clean, err := cleanEntryName(name)
+		if err != nil {
+			return "", 0, err
+		}
+		switch hdr.Typeflag {
+		case tar.TypeDir:
+			continue
+		case tar.TypeReg, 0:
+			if hdr.Size < 0 || hdr.Size > MaxStorageFileBytes {
+				return "", 0, fmt.Errorf("storage entry %q size %d exceeds per-file quota", hdr.Name, hdr.Size)
+			}
+			total += hdr.Size
+			if total > MaxStorageTotalBytes {
+				return "", 0, fmt.Errorf("storage archive exceeds total quota %d bytes", MaxStorageTotalBytes)
+			}
+			h := sha256.New()
+			n, err := io.Copy(h, io.LimitReader(tr, MaxStorageFileBytes+1))
+			if err != nil {
+				return "", 0, fmt.Errorf("hash storage %s: %w", clean, err)
+			}
+			if n != hdr.Size {
+				return "", 0, fmt.Errorf("storage entry %q truncated: header %d bytes, read %d", hdr.Name, hdr.Size, n)
+			}
+			lines[clean] = clean + "\x00" + strconv.FormatInt(n, 10) + "\x00" + fmt.Sprintf("%x", h.Sum(nil)) + "\n"
+			if len(lines) > MaxStorageFiles {
+				return "", 0, fmt.Errorf("storage archive exceeds file-count quota %d", MaxStorageFiles)
+			}
+		default:
+			return "", 0, fmt.Errorf("storage entry %q has forbidden type %d (symlinks/links/devices are never backed up or restored)", hdr.Name, hdr.Typeflag)
+		}
+	}
+	sorted := make([]string, 0, len(lines))
+	for _, l := range lines {
+		sorted = append(sorted, l)
+	}
+	sort.Strings(sorted)
+	h := sha256.New()
+	for _, l := range sorted {
+		io.WriteString(h, l)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), len(sorted), nil
+}
+
+// VerifyArchiveStream verifies a plaintext backup tar from a stream without
+// writing plaintext to disk: entry allowlist, quotas, inner SHA256SUMS
+// coverage + hashes, metadata parse. Returns metadata. backup.sh uses it
+// so verify-before-publish no longer leaves a second plaintext copy of the
+// database on disk.
+func VerifyArchiveStream(r io.Reader) (map[string]string, error) {
+	tr := tar.NewReader(r)
+	hashes := map[string]string{}
+	var metaRaw, sumsRaw []byte
+	var total int64
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read archive tar: %w", err)
+		}
+		name := strings.TrimPrefix(hdr.Name, "./")
+		if name == "" || name == "." {
+			if hdr.Typeflag == tar.TypeDir {
+				continue
+			}
+			return nil, fmt.Errorf("unexpected archive entry %q", hdr.Name)
+		}
+		clean, err := cleanEntryName(name)
+		if err != nil {
+			return nil, err
+		}
+		if !ArchiveEntries[clean] {
+			return nil, fmt.Errorf("archive entry %q is not in the backup allowlist", hdr.Name)
+		}
+		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != 0 {
+			return nil, fmt.Errorf("archive entry %q is not a regular file (type %d)", hdr.Name, hdr.Typeflag)
+		}
+		if _, dup := hashes[clean]; dup {
+			return nil, fmt.Errorf("duplicate archive entry %q", hdr.Name)
+		}
+		limit := int64(MaxArchiveEntryBytes)
+		if clean == "metadata.txt" || clean == "SHA256SUMS" {
+			limit = maxMetadataBytes
+		}
+		if hdr.Size < 0 || hdr.Size > limit {
+			return nil, fmt.Errorf("archive entry %q size %d exceeds quota %d", hdr.Name, hdr.Size, limit)
+		}
+		total += hdr.Size
+		if total > MaxArchiveTotalBytes {
+			return nil, fmt.Errorf("archive payload exceeds total quota %d bytes", MaxArchiveTotalBytes)
+		}
+		h := sha256.New()
+		var sink io.Writer = h
+		var buf *bytes.Buffer
+		if clean == "metadata.txt" || clean == "SHA256SUMS" {
+			buf = &bytes.Buffer{}
+			sink = io.MultiWriter(h, buf)
+		}
+		n, err := io.Copy(sink, io.LimitReader(tr, limit+1))
+		if err != nil {
+			return nil, fmt.Errorf("read archive entry %s: %w", clean, err)
+		}
+		if n > limit {
+			return nil, fmt.Errorf("archive entry %q exceeds quota %d bytes", hdr.Name, limit)
+		}
+		hashes[clean] = fmt.Sprintf("%x", h.Sum(nil))
+		if buf != nil && clean == "metadata.txt" {
+			metaRaw = buf.Bytes()
+		}
+		if buf != nil && clean == "SHA256SUMS" {
+			sumsRaw = buf.Bytes()
+		}
+	}
+	if sumsRaw == nil {
+		return nil, errors.New("archive missing SHA256SUMS manifest")
+	}
+	if metaRaw == nil {
+		return nil, errors.New("archive missing metadata.txt")
+	}
+	expected := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(sumsRaw)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			return nil, fmt.Errorf("malformed SHA256SUMS line %q", line)
+		}
+		name := strings.TrimPrefix(strings.TrimPrefix(fields[1], "*"), "./")
+		if !ArchiveEntries[name] || name == "SHA256SUMS" {
+			return nil, fmt.Errorf("SHA256SUMS lists unexpected file %q", name)
+		}
+		if len(fields[0]) != 64 {
+			return nil, fmt.Errorf("SHA256SUMS hash for %s is not SHA-256 hex", name)
+		}
+		expected[name] = strings.ToLower(fields[0])
+	}
+	for _, required := range []string{"db.dump", "metadata.txt"} {
+		if _, ok := expected[required]; !ok {
+			return nil, fmt.Errorf("SHA256SUMS does not cover %s", required)
+		}
+	}
+	for name, got := range hashes {
+		if name == "SHA256SUMS" {
+			continue
+		}
+		want, ok := expected[name]
+		if !ok {
+			return nil, fmt.Errorf("archive file %s is not covered by SHA256SUMS", name)
+		}
+		if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+			return nil, fmt.Errorf("checksum mismatch for %s", name)
+		}
+		delete(expected, name)
+	}
+	if len(expected) > 0 {
+		missing := make([]string, 0, len(expected))
+		for k := range expected {
+			missing = append(missing, k)
+		}
+		sort.Strings(missing)
+		return nil, fmt.Errorf("SHA256SUMS lists files missing from archive: %s", strings.Join(missing, ", "))
+	}
+	meta := map[string]string{}
+	for _, line := range strings.Split(string(metaRaw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("malformed metadata line %q", line)
+		}
+		meta[strings.TrimSpace(k)] = strings.TrimSpace(v)
+	}
+	return meta, nil
 }

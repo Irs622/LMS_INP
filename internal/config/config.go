@@ -146,11 +146,15 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		cfg.APIDocsEnabled = parsed
 	}
 
-	// Release identity for /healthz: explicit APP_VERSION wins, then the
-	// VERSION file deploy-release.sh writes into the release directory
-	// (APP_VERSION_FILE, default alongside the binary's release dir),
-	// then the build-time stamp.
+	// Release identity for /healthz: explicit APP_VERSION wins (restore
+	// drill), then the build-time stamp baked into the binary. The VERSION
+	// file is only a fallback for unstamped ("dev") builds: a file in the
+	// release directory can be stale or edited and must never override the
+	// identity of the binary that is actually running.
 	cfg.AppVersion = strings.TrimSpace(getenv("APP_VERSION"))
+	if cfg.AppVersion == "" && buildinfo.Version != "" && buildinfo.Version != "dev" {
+		cfg.AppVersion = buildinfo.Version
+	}
 	if cfg.AppVersion == "" {
 		versionFile := strings.TrimSpace(getenv("APP_VERSION_FILE"))
 		if versionFile == "" {

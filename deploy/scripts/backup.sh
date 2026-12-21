@@ -57,8 +57,7 @@ record_failure() {
       echo "hostname=$(hostname 2>/dev/null || echo unknown)"
       echo "stage=${BACKUP_STAGE}"
       echo "exit_code=${rc}"
-    } > "${marker}" 2>/dev/null || true
-    chmod 600 "${marker}" 2>/dev/null || true
+    } | ops_atomic_write "${marker}" 600 2>/dev/null || true
   fi
   echo "ERROR: backup FAILED at stage '${BACKUP_STAGE}' (exit ${rc}); failure marker: ${marker}" >&2
   ops_send_webhook "backup_failed" "${BACKUP_STAGE}" "${rc}" || true
@@ -110,7 +109,7 @@ BACKUP_ENV_VARS=(
   AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
   AWS_SHARED_CREDENTIALS_FILE AWS_CONFIG_FILE
   RCLONE_CONFIG RCLONE_CACHE_DIR
-  ALERT_WEBHOOK_URL APP_ENV APP_TIMEZONE APP_VERSION
+  ALERT_WEBHOOK_URL APP_ENV APP_TIMEZONE BACKUP_ALLOW_ENV_DRIFT
 )
 if [[ -n "${ENV_FILE}" ]]; then
   if [[ ! -r "${ENV_FILE}" ]]; then
@@ -174,6 +173,10 @@ unset DATABASE_URL
 if [[ -z "${BACKUP_ENCRYPTION_PASSPHRASE_FILE:-}" || ! -r "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" ]]; then
   fail "BACKUP_ENCRYPTION_PASSPHRASE_FILE is missing or unreadable"
 fi
+pass_len="$(ops_passphrase_length "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}")"
+if [[ "${pass_len}" -lt 16 ]]; then
+  fail "backup passphrase is only ${pass_len} chars (minimum 16 for new archives). Rotate it: openssl rand -base64 48 > ${BACKUP_ENCRYPTION_PASSPHRASE_FILE} (keep the old key until old archives expire)."
+fi
 key_mode="$(stat -c '%a' "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" 2>/dev/null || stat -f '%Lp' "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" 2>/dev/null || echo "")"
 if [[ -n "${key_mode}" && "${key_mode}" != "600" && "${key_mode}" != "400" ]]; then
   echo "WARN: encryption key file permissions (${key_mode}) should be 600 or 400: ${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" >&2
@@ -193,6 +196,20 @@ if [[ "${DB_ONLY}" != "true" ]]; then
   if [[ ! -d "${STORAGE_PATH}" ]]; then
     fail "full backup requires STORAGE_DIR to exist as a directory: ${STORAGE_PATH} does not. Refusing to silently produce a DB-only archive."
   fi
+  if [[ -L "${STORAGE_PATH}" ]]; then
+    fail "STORAGE_DIR is a symlink (${STORAGE_PATH} -> $(readlink "${STORAGE_PATH}")): point STORAGE_DIR at the real directory so backup/restore agree on the target."
+  fi
+  # Symlinks inside storage used to produce archives that could never be
+  # restored (safe extraction rejects links). Refuse before dumping, and
+  # name the offenders: storage must hold regular files only. Dereferencing
+  # is not an option (a link could pull secrets from outside storage into
+  # the backup).
+  bad_entries="$(find "${STORAGE_PATH}" \( -type l -o \( ! -type f ! -type d \) \) -print 2>/dev/null | head -n 20)"
+  if [[ -n "${bad_entries}" ]]; then
+    echo "ERROR: storage contains symlinks or non-regular files; refusing to create an unrestorable archive:" >&2
+    printf '%s\n' "${bad_entries}" >&2
+    fail "remove/replace the entries above with regular files, then re-run backup"
+  fi
 fi
 
 # Offsite credentials preflight (before dump): prove the tool can see its
@@ -205,20 +222,15 @@ if [[ "${OFFSITE_BACKEND}" == "rclone" ]]; then
   if [[ ! -r "${RCLONE_CONFIG}" ]]; then
     fail "rclone config not readable: ${RCLONE_CONFIG} (set RCLONE_CONFIG in backup.env to the config owned by the backup user; see docs/deployment.md)"
   fi
+  ops_validate_rclone_remote "${OFFSITE_REMOTE}" || fail "invalid OFFSITE_REMOTE for rclone (see above)"
   remote_name="${OFFSITE_REMOTE%%:*}"
-  if [[ "${OFFSITE_REMOTE}" != *:* || -z "${remote_name}" ]]; then
-    fail "OFFSITE_REMOTE for rclone must look like <remote>:<path>, got: ${OFFSITE_REMOTE}"
-  fi
   if ! rclone listremotes 2>/dev/null | grep -Fxq "${remote_name}:"; then
     fail "rclone remote '${remote_name}:' not found in ${RCLONE_CONFIG} (check RCLONE_CONFIG and the remote name)"
   fi
   export RCLONE_CACHE_DIR="${RCLONE_CACHE_DIR:-/opt/inpartner-lms/.cache/rclone}"
 elif [[ "${OFFSITE_BACKEND}" == "aws" ]]; then
   BACKUP_STAGE="validate-offsite-credentials"
-  case "${OFFSITE_REMOTE}" in
-    s3://*) ;;
-    *) fail "OFFSITE_REMOTE for aws must look like s3://<bucket>/<prefix>, got: ${OFFSITE_REMOTE}" ;;
-  esac
+  ops_parse_s3_remote "${OFFSITE_REMOTE}" || fail "invalid OFFSITE_REMOTE for aws (see above)"
   # Credentials via environment only (never argv): either explicit keys in
   # backup.env, or a profile/shared-credentials file the backup user can read.
   export AWS_SHARED_CREDENTIALS_FILE="${AWS_SHARED_CREDENTIALS_FILE:-/opt/inpartner-lms/.aws/credentials}"
@@ -244,6 +256,38 @@ fi
 
 mkdir -p "${OUT_DIR}"
 chmod 750 "${OUT_DIR}" || true
+ops_chown_app "${OUT_DIR}" || true
+
+# Env drift guard: backup.env duplicates DATABASE_URL/STORAGE_DIR/APP_ENV
+# from the app env. If they drift, the nightly backup silently protects the
+# wrong database/storage. When the app env is readable, cross-check the
+# target identity (host/port/db/user, storage path, APP_ENV) and fail on
+# mismatch unless explicitly waived.
+APP_ENV_FILE_CHECK="${INPARTNER_ENV_FILE:-/etc/inpartner-lms/env}"
+if [[ -r "${APP_ENV_FILE_CHECK}" && "${BACKUP_ALLOW_ENV_DRIFT:-}" != "1" ]]; then
+  drift=""
+  app_storage="$(ops_env_file_get "${APP_ENV_FILE_CHECK}" STORAGE_DIR)"
+  if [[ -n "${app_storage}" && -n "${STORAGE_PATH:-}" && "${app_storage%/}" != "${STORAGE_PATH%/}" ]]; then
+    drift="${drift} STORAGE_DIR(backup=${STORAGE_PATH} app=${app_storage})"
+  fi
+  app_env_val="$(ops_env_file_get "${APP_ENV_FILE_CHECK}" APP_ENV)"
+  if [[ -n "${app_env_val}" && -n "${APP_ENV:-}" && "${app_env_val}" != "${APP_ENV}" ]]; then
+    drift="${drift} APP_ENV(backup=${APP_ENV} app=${app_env_val})"
+  fi
+  app_dsn="$(ops_env_file_get "${APP_ENV_FILE_CHECK}" DATABASE_URL)"
+  if [[ -n "${app_dsn}" ]]; then
+    app_target="$(
+      ops_parse_database_url "${app_dsn}" >/dev/null 2>&1 && ops_target_id
+    )"
+    if [[ -n "${app_target}" && "${app_target}" != "$(ops_target_id)" ]]; then
+      drift="${drift} DATABASE_URL(backup=$(ops_target_id) app=${app_target})"
+    fi
+    unset app_dsn
+  fi
+  if [[ -n "${drift}" ]]; then
+    fail "backup.env has drifted from app env ${APP_ENV_FILE_CHECK}:${drift}. Align the files (docs/deployment.md) or set BACKUP_ALLOW_ENV_DRIFT=1 for a deliberate exception."
+  fi
+fi
 
 # Serialize against other backups and deploy/rollback/restore operations.
 BACKUP_STAGE="lock"
@@ -262,7 +306,7 @@ if [[ -d "${APP_ROOT}" && "${INPARTNER_OPS_LOCK_HELD:-}" != "1" ]]; then
   fi
 fi
 
-WORK_DIR="$(mktemp -d)"
+WORK_DIR="$(mktemp -d "${OUT_DIR}/.work.XXXXXX")"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 MODE="full"
 [[ "${DB_ONLY}" == "true" ]] && MODE="db-only"
@@ -274,9 +318,25 @@ if command -v psql >/dev/null 2>&1; then
   SCHEMA_VERSION="$(psql -v ON_ERROR_STOP=1 -tAc "SELECT COALESCE(MAX(version_id),0) FROM goose_db_version WHERE is_applied" 2>/dev/null | tr -d '[:space:]' || echo unknown)"
   [[ "${SCHEMA_VERSION}" =~ ^[0-9]+$ ]] || SCHEMA_VERSION="unknown"
 fi
-RELEASE_VERSION="${APP_VERSION:-unknown}"
-if [[ -r "${APP_ROOT}/current/VERSION" ]]; then
-  RELEASE_VERSION="$(tr -d '[:space:]' < "${APP_ROOT}/current/VERSION")"
+# Release identity from the installed binary's stamp, not the VERSION file
+# (a stale/edited file must not mislabel the archive). File is only a
+# fallback for unstamped legacy builds.
+RELEASE_VERSION="$(ops_binary_version "${APP_ROOT}/current/ops")"
+if [[ -z "${RELEASE_VERSION}" || "${RELEASE_VERSION}" == "dev" ]]; then
+  if [[ -r "${APP_ROOT}/current/VERSION" ]]; then
+    RELEASE_VERSION="$(tr -d '[:space:]' < "${APP_ROOT}/current/VERSION")"
+  else
+    RELEASE_VERSION="unknown"
+  fi
+fi
+# Least-privilege audit: warn when the backup DB role can destroy the audit
+# trail (superuser, table owner, or TRUNCATE/UPDATE/DELETE on audit_logs).
+# See deploy/sql/roles.sql for the split-role setup.
+if command -v psql >/dev/null 2>&1; then
+  role_risk="$(psql -v ON_ERROR_STOP=1 -tAc "SELECT CASE WHEN (SELECT rolsuper FROM pg_roles WHERE rolname=current_user) THEN 'superuser' WHEN pg_get_userbyid((SELECT relowner FROM pg_class WHERE relname='audit_logs')) = current_user THEN 'audit_logs-owner' WHEN has_table_privilege(current_user,'audit_logs','TRUNCATE') OR has_table_privilege(current_user,'audit_logs','UPDATE') OR has_table_privilege(current_user,'audit_logs','DELETE') THEN 'audit_logs-write' ELSE 'ok' END" 2>/dev/null | tr -d '[:space:]' || echo unknown)"
+  if [[ -n "${role_risk}" && "${role_risk}" != "ok" && "${role_risk}" != "unknown" ]]; then
+    echo "[backup] WARN: database role '${OPS_DB_USER:-current}' is ${role_risk}: it can tamper with audit_logs. Split roles per deploy/sql/roles.sql (app/backup roles without audit write)." >&2
+  fi
 fi
 
 BACKUP_STAGE="dump"
@@ -300,7 +360,10 @@ if [[ "${DB_ONLY}" != "true" ]]; then
   # and the drill prove exactly which files the archive holds.
   tar -C "${STORAGE_PATH}" -czf "${WORK_DIR}/storage.tar.gz" .
   HAS_STORAGE=true
-  manifest_out="$("${OPS_BIN}" manifest --dir "${STORAGE_PATH}")"
+  # Manifest of the archived bytes themselves, not a second walk of the
+  # live directory: files changing between tar and walk used to make a
+  # successful backup fail restore with a manifest mismatch.
+  manifest_out="$("${OPS_BIN}" manifest-tar --in "${WORK_DIR}/storage.tar.gz")" 
   STORAGE_MANIFEST="$(printf '%s\n' "${manifest_out}" | sed -n 's/^MANIFEST_SHA256=//p')"
   STORAGE_FILES="$(printf '%s\n' "${manifest_out}" | sed -n 's/^FILES=//p')"
 fi
@@ -368,6 +431,8 @@ mv "${TMP_ARCHIVE}" "${ARCHIVE_PATH}"
 TMP_ARCHIVE=""
 mv "${TMP_SIDECAR}" "${ARCHIVE_PATH}.sha256"
 TMP_SIDECAR=""
+ops_fsync_dir "${OUT_DIR}"
+ops_chown_app "${ARCHIVE_PATH}" "${ARCHIVE_PATH}.sha256" || true
 ops_verify_sidecar "${ARCHIVE_PATH}" || fail "published archive sidecar verification failed"
 
 if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
@@ -379,12 +444,23 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
       rclone copy "${ARCHIVE_PATH}" "${OFFSITE_REMOTE}"
       rclone copy "${ARCHIVE_PATH}.sha256" "${OFFSITE_REMOTE}"
       # Verify back from the remote: size must match exactly.
-      remote_size="$(rclone lsjson "${OFFSITE_REMOTE%/}/${ARCHIVE_NAME}" 2>/dev/null \
-        | sed -n 's/.*"Size":\([0-9]*\).*/\1/p' | head -n 1)"
+      remote_size="$(rclone lsjson --stat "${OFFSITE_REMOTE%/}/${ARCHIVE_NAME}" 2>/dev/null \
+        | sed -n 's/.*"Size": *\([0-9]*\).*/\1/p' | head -n 1)"
       if [[ "${remote_size}" != "${archive_size}" ]]; then
         fail "offsite verification failed: remote size '${remote_size}' != local size '${archive_size}' for ${ARCHIVE_NAME}"
       fi
-      echo "[backup] Offsite copy verified (size ${archive_size})."
+      # Checksum when the backend supports it: mismatch is fatal, an
+      # unsupported hashsum only warns (size + AEAD still protect restore).
+      remote_sha="$(rclone hashsum SHA-256 "${OFFSITE_REMOTE%/}/${ARCHIVE_NAME}" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+      if [[ "${remote_sha}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+        if [[ "${remote_sha,,}" != "${archive_sha,,}" ]]; then
+          fail "offsite verification failed: remote SHA-256 does not match local archive"
+        fi
+        echo "[backup] Offsite copy verified (size ${archive_size}, SHA-256 match)."
+      else
+        echo "[backup] WARN: rclone backend did not return a SHA-256 hashsum; verified by size only." >&2
+        echo "[backup] Offsite copy verified (size ${archive_size})."
+      fi
       ;;
     aws)
       echo "[backup] Uploading archive to offsite S3 target: ${OFFSITE_REMOTE}"
@@ -394,9 +470,8 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
         --checksum-algorithm SHA256
       aws "${aws_args[@]}" s3 cp "${ARCHIVE_PATH}.sha256" "${OFFSITE_REMOTE%/}/${ARCHIVE_NAME}.sha256"
       # Verify back from the remote: size + SHA-256 checksum.
-      remote_key="${OFFSITE_REMOTE#s3://}"
-      remote_bucket="${remote_key%%/*}"
-      remote_object="${remote_key#*/}/${ARCHIVE_NAME}"
+      remote_bucket="${OPS_S3_BUCKET}"
+      remote_object="$(ops_s3_key "${ARCHIVE_NAME}")"
       head_out="$(aws "${aws_args[@]}" s3api head-object \
         --bucket "${remote_bucket}" --key "${remote_object}" \
         --checksum-mode ENABLED --output json)"
@@ -405,13 +480,14 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
         fail "offsite verification failed: remote size '${remote_size}' != local size '${archive_size}' for ${ARCHIVE_NAME}"
       fi
       remote_sha_b64="$(printf '%s' "${head_out}" | sed -n 's/.*"ChecksumSHA256": *"\([^"]*\)".*/\1/p' | head -n 1)"
-      if [[ -n "${remote_sha_b64}" ]]; then
-        local_sha_b64="$(printf '%s' "${archive_sha}" | xxd -r -p 2>/dev/null | base64 | tr -d '\n' || true)"
-        if [[ -n "${local_sha_b64}" && "${remote_sha_b64}" != "${local_sha_b64}" ]]; then
-          fail "offsite verification failed: remote SHA-256 checksum does not match local archive"
-        fi
+      if [[ -z "${remote_sha_b64}" ]]; then
+        fail "offsite verification failed: S3 did not return a SHA-256 checksum for ${ARCHIVE_NAME} (endpoint may not support checksums; refusing size-only verification for aws)"
       fi
-      echo "[backup] Offsite copy verified (size ${archive_size})."
+      local_sha_b64="$("${OPS_BIN}" sha256 --in "${ARCHIVE_PATH}" | sed -n 's/^SHA256_B64=//p')"
+      if [[ -z "${local_sha_b64}" || "${remote_sha_b64}" != "${local_sha_b64}" ]]; then
+        fail "offsite verification failed: remote SHA-256 checksum does not match local archive"
+      fi
+      echo "[backup] Offsite copy verified (size ${archive_size}, SHA-256 match)."
       ;;
   esac
 
@@ -428,12 +504,28 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
       aws)
         cutoff="$(date -u -d "-${OFFSITE_RETENTION_DAYS} days" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null \
           || date -u -v-"${OFFSITE_RETENTION_DAYS}"d +%Y-%m-%dT%H:%M:%SZ)"
-        remote_key="${OFFSITE_REMOTE#s3://}"
-        remote_bucket="${remote_key%%/*}"
-        remote_prefix="${remote_key#*/}"
-        old_keys="$(aws "${aws_args[@]}" s3api list-objects-v2 \
-          --bucket "${remote_bucket}" --prefix "${remote_prefix}/inpartner-lms-" \
-          --query "Contents[?LastModified<='${cutoff}'].Key" --output text || true)"
+        remote_bucket="${OPS_S3_BUCKET}"
+        remote_prefix="$(ops_s3_key "inpartner-lms-")"
+        # Paginate: list-objects-v2 returns at most 1000 keys per call;
+        # a single call silently stopped pruning beyond the first page.
+        old_keys=""
+        continuation=""
+        page=0
+        while [[ ${page} -lt 100 ]]; do
+          page=$((page + 1))
+          list_args=(s3api list-objects-v2 --bucket "${remote_bucket}" --prefix "${remote_prefix}")
+          if [[ -n "${continuation}" ]]; then
+            list_args+=(--continuation-token "${continuation}")
+          fi
+          page_keys="$(aws "${aws_args[@]}" "${list_args[@]}" \
+            --query "Contents[?LastModified<='${cutoff}'].Key" --output text || true)"
+          old_keys="${old_keys} ${page_keys}"
+          continuation="$(aws "${aws_args[@]}" "${list_args[@]}" \
+            --query "NextContinuationToken" --output text 2>/dev/null || true)"
+          if [[ -z "${continuation}" || "${continuation}" == "None" ]]; then
+            break
+          fi
+        done
         for key in ${old_keys}; do
           case "${key}" in
             *.tar.enc|*.tar.enc.sha256)
@@ -471,8 +563,7 @@ rm -f "${BACKUP_FAILURE_MARKER:-${OUT_DIR}/.last-backup-failed}" 2>/dev/null || 
   echo "mode=${MODE}"
   echo "has_storage=${HAS_STORAGE}"
   echo "offsite_tool=${OFFSITE_BACKEND}"
-} > "${OUT_DIR}/.last-backup-success"
-chmod 600 "${OUT_DIR}/.last-backup-success" || true
+} | ops_atomic_write "${OUT_DIR}/.last-backup-success" 600
 
 echo "BACKUP_FILE=${ARCHIVE_PATH}"
 echo "BACKUP_SHA256=${archive_sha}"
