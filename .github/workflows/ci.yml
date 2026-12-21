@@ -172,11 +172,12 @@ jobs:
             INSERT INTO enrollments (user_id, course_id, status, completed_at)
             SELECT admin.id, course.id, 'completed', NOW() FROM admin, course RETURNING id)
           INSERT INTO certificates (
-            enrollment_id, certificate_number, verification_token,
+            enrollment_id, certificate_number, verification_token_hash,
             recipient_name_snapshot, course_title_snapshot,
             signatory_name_snapshot, signatory_title_snapshot,
             pdf_status, pdf_storage_key)
-          SELECT id, 'CI-DRILL-0001', 'ci-drill-verification-token-0123456789',
+          SELECT id, 'CI-DRILL-0001',
+                 encode(sha256(convert_to('ci-drill-verification-token-0123456789', 'UTF8')), 'hex'),
                  'CI Super Admin', 'CI Drill Course', 'CI', 'Admin',
                  'generated', 'certificates/cert.pdf'
           FROM enrollment;
