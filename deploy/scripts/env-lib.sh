@@ -693,3 +693,14 @@ ops_clear_pg_env() {
     PGSERVICEFILE PGSSLMODE PGSSLCERT PGSSLKEY PGSSLROOTCERT \
     PGCONNECT_TIMEOUT PGAPPNAME PGOPTIONS 2>/dev/null || true
 }
+
+# ops_backup_ts_epoch <YYYYMMDDTHHMMSSZ|ISO8601>: epoch seconds or empty.
+ops_backup_ts_epoch() {
+  local ts="$1" iso=""
+  if [[ "${ts}" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$ ]]; then
+    iso="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}T${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}Z"
+  else
+    iso="${ts}"
+  fi
+  date -u -d "${iso}" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "${iso}" +%s 2>/dev/null || true
+}

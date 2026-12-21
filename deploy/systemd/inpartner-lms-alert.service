@@ -11,6 +11,8 @@ Group=inpartner
 EnvironmentFile=-/etc/inpartner-lms/backup.env
 ExecStart=/opt/inpartner-lms/scripts/alert.sh --event service_failed --unit inpartner-lms.service
 UMask=0077
+TimeoutStartSec=2m
+Environment=HOME=/opt/inpartner-lms
 
 NoNewPrivileges=true
 PrivateTmp=true

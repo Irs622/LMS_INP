@@ -55,6 +55,8 @@ SCHEMA_FROM=""
 SCHEMA_TO=""
 CONFIRM_SCHEMA_ROLLBACK=""
 BACKUP_FILE=""
+BACKUP_ENV_FILE="${INPARTNER_BACKUP_ENV:-/etc/inpartner-lms/backup.env}"
+ACK_SCHEMA_COMPAT=""
 
 usage() {
   echo "Usage: $0 <target_version> [--env-file <path>]"
@@ -68,6 +70,8 @@ while [[ $# -gt 0 ]]; do
     --schema-to) SCHEMA_TO="${2:-}"; shift 2 ;;
     --confirm-schema-rollback) CONFIRM_SCHEMA_ROLLBACK="${2:-}"; shift 2 ;;
     --backup-file) BACKUP_FILE="${2:-}"; shift 2 ;;
+    --backup-env-file) BACKUP_ENV_FILE="${2:-}"; shift 2 ;;
+    --ack-schema-compat) ACK_SCHEMA_COMPAT="${2:-}"; shift 2 ;;
     --env-file) ENV_FILE="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 1 ;;
@@ -141,11 +145,6 @@ if [[ "${MIGRATE_DOWN}" == "true" ]]; then
     echo "ERROR: schema rollback to 0 is refused (down 00001 drops all tables). Restore a verified backup instead. Nothing was changed." >&2
     exit 1
   fi
-  EXPECTED_CONFIRM="${TARGET_VERSION}:${SCHEMA_FROM}->${SCHEMA_TO}"
-  if [[ "${CONFIRM_SCHEMA_ROLLBACK}" != "${EXPECTED_CONFIRM}" ]]; then
-    echo "ERROR: --confirm-schema-rollback must be exactly '${EXPECTED_CONFIRM}'. Nothing was changed." >&2
-    exit 1
-  fi
   if [[ -z "${BACKUP_FILE}" ]]; then
     echo "ERROR: --migrate-down requires --backup-file <path> (verified backup taken before schema rollback). Nothing was changed." >&2
     exit 1
@@ -154,9 +153,53 @@ if [[ "${MIGRATE_DOWN}" == "true" ]]; then
     echo "ERROR: --backup-file does not exist or is empty: ${BACKUP_FILE}. Nothing was changed." >&2
     exit 1
   fi
-  # Checksum sidecar is mandatory in every environment now.
+  # Guard is more than a sidecar: decrypt-verify the whole archive and
+  # require metadata proving it is a FULL backup of THIS schema, fresh
+  # enough to be a meaningful safety net.
   if ! ops_verify_sidecar "${BACKUP_FILE}"; then
     echo "ERROR: backup verification failed. Nothing was changed." >&2
+    exit 1
+  fi
+  OPS_BIN="$(ops_require_binary ops "${SCRIPT_DIR}")" || exit 1
+  load_env_file "${BACKUP_ENV_FILE}" BACKUP_ENCRYPTION_PASSPHRASE_FILE ROLLBACK_BACKUP_MAX_AGE_HOURS 2>/dev/null || true
+  if [[ -z "${BACKUP_ENCRYPTION_PASSPHRASE_FILE:-}" || ! -r "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" ]]; then
+    echo "ERROR: cannot verify --backup-file contents: BACKUP_ENCRYPTION_PASSPHRASE_FILE unreadable (from ${BACKUP_ENV_FILE}). A sidecar alone does not prove a restorable backup. Nothing was changed." >&2
+    exit 1
+  fi
+  if ! backup_verify_out="$("${OPS_BIN}" verify-archive \
+      --passphrase-file "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" --in "${BACKUP_FILE}")"; then
+    echo "ERROR: backup archive failed AEAD/checksum/metadata verification. Nothing was changed." >&2
+    exit 1
+  fi
+  backup_meta() { printf '%s\n' "${backup_verify_out}" | sed -n "s/^METADATA_$1=//p" | tail -n 1; }
+  if [[ "$(backup_meta MODE)" != "full" || "$(backup_meta HAS_STORAGE)" != "true" ]]; then
+    echo "ERROR: --backup-file is not a full backup with storage (mode=$(backup_meta MODE) has_storage=$(backup_meta HAS_STORAGE)). Schema rollback requires a full pre-rollback snapshot. Nothing was changed." >&2
+    exit 1
+  fi
+  backup_schema="$(backup_meta SCHEMA_VERSION)"
+  if [[ "${backup_schema}" != "${SCHEMA_FROM}" ]]; then
+    echo "ERROR: --backup-file schema_version=${backup_schema:-unknown} != --schema-from ${SCHEMA_FROM}: the safety backup does not match the schema being rolled back. Nothing was changed." >&2
+    exit 1
+  fi
+  backup_ts="$(backup_meta TIMESTAMP_UTC)"
+  backup_epoch="$(ops_backup_ts_epoch "${backup_ts}")"
+  max_age_hours="${ROLLBACK_BACKUP_MAX_AGE_HOURS:-168}"
+  if [[ "${backup_epoch}" =~ ^[0-9]+$ && "${max_age_hours}" =~ ^[0-9]+$ ]]; then
+    backup_age_hours=$(( ($(date -u +%s) - backup_epoch) / 3600 ))
+    if [[ "${backup_age_hours}" -gt "${max_age_hours}" ]]; then
+      echo "ERROR: --backup-file is ${backup_age_hours}h old (max ${max_age_hours}h, ROLLBACK_BACKUP_MAX_AGE_HOURS). Take a fresh full backup first. Nothing was changed." >&2
+      exit 1
+    fi
+  else
+    echo "ERROR: --backup-file metadata timestamp_utc='${backup_ts}' is unparseable; cannot prove freshness. Nothing was changed." >&2
+    exit 1
+  fi
+  # Ack token binds target, schema move, AND the exact verified backup.
+  backup_sha12="$(ops_sha256_file "${BACKUP_FILE}" | cut -c1-12)"
+  EXPECTED_CONFIRM="${TARGET_VERSION}:${SCHEMA_FROM}->${SCHEMA_TO}:${backup_sha12}"
+  echo "[rollback] Preflight: backup verified full+storage, schema=${backup_schema}, age=${backup_age_hours}h, sha256[0:12]=${backup_sha12}."
+  if [[ "${CONFIRM_SCHEMA_ROLLBACK}" != "${EXPECTED_CONFIRM}" ]]; then
+    echo "ERROR: --confirm-schema-rollback must be exactly '${EXPECTED_CONFIRM}' (ack binds the verified backup). Nothing was changed." >&2
     exit 1
   fi
   if [[ ! -r "${ENV_FILE}" ]]; then
@@ -179,6 +222,49 @@ if [[ "${MIGRATE_DOWN}" == "true" ]]; then
     echo "       Re-check with: ${CURRENT_LINK}/migrate version" >&2
     exit 1
   fi
+fi
+
+# Binary<->schema compatibility preflight (before stopping anything): the
+# target binary must expect exactly the schema it will serve. Known
+# mismatch is refused outright; unknown expectation (legacy binary) needs
+# an explicit ack naming the live schema.
+TARGET_EXPECTED=""
+if [[ -x "${TARGET_DIR}/migrate" ]]; then
+  TARGET_EXPECTED="$(ops_expected_schema "${TARGET_DIR}/migrate")"
+fi
+LIVE_SCHEMA_NOW=""
+if [[ -r "${ENV_FILE}" && -x "${CURRENT_LINK}/migrate" ]]; then
+  load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
+  LIVE_SCHEMA_NOW="$("${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)"
+  [[ "${LIVE_SCHEMA_NOW}" =~ ^[0-9]+$ ]] || LIVE_SCHEMA_NOW=""
+fi
+SCHEMA_AFTER_ROLLBACK="${LIVE_SCHEMA_NOW}"
+if [[ "${MIGRATE_DOWN}" == "true" ]]; then
+  SCHEMA_AFTER_ROLLBACK="${SCHEMA_TO}"
+fi
+if [[ -n "${TARGET_EXPECTED}" && -n "${SCHEMA_AFTER_ROLLBACK}" ]]; then
+  if [[ "${TARGET_EXPECTED}" != "${SCHEMA_AFTER_ROLLBACK}" ]]; then
+    echo "ERROR: target release ${TARGET_VERSION} expects schema ${TARGET_EXPECTED}, but after this rollback the schema would be ${SCHEMA_AFTER_ROLLBACK}. Refusing an incompatible rollback; nothing was changed." >&2
+    if [[ "${MIGRATE_DOWN}" != "true" ]]; then
+      echo "       Add --migrate-down --schema-from ${SCHEMA_AFTER_ROLLBACK} --schema-to ${TARGET_EXPECTED} with a verified full backup, or roll forward instead." >&2
+    fi
+    exit 1
+  fi
+  echo "[rollback] Preflight: target expects schema ${TARGET_EXPECTED}; schema after rollback ${SCHEMA_AFTER_ROLLBACK}. Compatible."
+else
+  expected_ack="${TARGET_VERSION}:${SCHEMA_AFTER_ROLLBACK:-unknown}"
+  if [[ "${ACK_SCHEMA_COMPAT}" != "${expected_ack}" ]]; then
+    echo "ERROR: cannot prove schema compatibility (target expected='${TARGET_EXPECTED:-unknown}', schema after='${SCHEMA_AFTER_ROLLBACK:-unknown}')." >&2
+    echo "       Verify manually (target migrate expected vs live migrate version), then ack exactly: --ack-schema-compat ${expected_ack}. Nothing was changed." >&2
+    exit 1
+  fi
+  echo "[rollback] Preflight: schema compatibility acked by operator (${expected_ack}); deep /healthz remains the final gate."
+fi
+# Target identity from the binary stamp, not the directory name alone.
+TARGET_STAMP="$(ops_binary_version "${TARGET_DIR}/server")"
+if [[ -n "${TARGET_STAMP}" && "${TARGET_STAMP}" != "dev" && "${TARGET_STAMP}" != "${TARGET_VERSION}" ]]; then
+  echo "ERROR: target server binary stamp is '${TARGET_STAMP}', not '${TARGET_VERSION}'. Refusing to roll back to a mislabeled release. Nothing was changed." >&2
+  exit 1
 fi
 
 echo "[rollback] Application rollback: ${CURRENT_VERSION} -> ${TARGET_VERSION} (stop + symlink + start + version health check)."
@@ -215,9 +301,12 @@ fi
 
 echo "[rollback] Switching ${CURRENT_LINK} -> ${TARGET_DIR}"
 ln -sfn "${TARGET_DIR}" "${CURRENT_LINK}"
-# Ensure the VERSION identity file matches the target (older releases may
-# predate it); health check below proves this identity is serving.
-printf '%s\n' "${TARGET_VERSION}" > "${TARGET_DIR}/VERSION" 2>/dev/null || true
+if [[ -z "${TARGET_STAMP}" || "${TARGET_STAMP}" == "dev" ]]; then
+  # Legacy unstamped binary: VERSION file is its only identity source.
+  echo "[rollback] WARN: target binary is unstamped; identity falls back to VERSION file." >&2
+  printf '%s\n' "${TARGET_VERSION}" > "${TARGET_DIR}/VERSION" 2>/dev/null || true
+  ops_chown_app "${TARGET_DIR}/VERSION" || true
+fi
 
 echo "[rollback] Starting ${SERVICE_NAME}..."
 systemctl restart "${SERVICE_NAME}"
@@ -228,9 +317,9 @@ if body="$(ops_health_check "${HEALTH_URL}" "${TARGET_VERSION}" "${HEALTH_ATTEMP
   # a second identical rollback now targets the current version and is
   # refused above).
   if [[ "${CURRENT_VERSION}" != "unknown" ]]; then
-    printf '%s\n' "${CURRENT_VERSION}" > "${PREV_FILE}"
+    printf '%s\n' "${CURRENT_VERSION}" | ops_atomic_write "${PREV_FILE}" 640
     if [[ "${MIGRATE_DOWN}" == "true" ]]; then
-      printf '%s\n' "${SCHEMA_FROM}" > "${PREV_SCHEMA_FILE}"
+      printf '%s\n' "${SCHEMA_FROM}" | ops_atomic_write "${PREV_SCHEMA_FILE}" 640
     fi
   fi
   echo "[rollback] Rolled back cleanly to ${TARGET_VERSION}: ${body}"

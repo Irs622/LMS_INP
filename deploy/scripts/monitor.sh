@@ -39,6 +39,7 @@ if [[ -r "${ENV_FILE}" ]]; then
     ALERT_WEBHOOK_URL APP_ENV APP_TIMEZONE BACKUP_LOCAL_DIR BACKUP_FAILURE_MARKER \
     BACKUP_MAX_AGE_HOURS MONITOR_DISK_PATHS MONITOR_DISK_MAX_PCT \
     MONITOR_TLS_CERT_FILE MONITOR_TLS_MIN_DAYS MONITOR_SERVICE_NAME MONITOR_STATE_FILE \
+    MONITOR_HEALTH_URL MONITOR_DEADMAN_URL MONITOR_ALERT_REPEAT_HOURS \
     || echo "WARN: could not parse ${ENV_FILE}; using process environment/defaults" >&2
 fi
 
@@ -50,13 +51,24 @@ TLS_MIN_DAYS="${MONITOR_TLS_MIN_DAYS:-14}"
 BACKUP_MAX_AGE_HOURS="${BACKUP_MAX_AGE_HOURS:-30}"
 BACKUP_DIR="${BACKUP_LOCAL_DIR:-/var/backups/inpartner-lms}"
 STATE_FILE="${MONITOR_STATE_FILE:-${BACKUP_DIR}/.monitor-state}"
+HEALTH_URL="${MONITOR_HEALTH_URL-http://127.0.0.1:8080/healthz}"
+DEADMAN_URL="${MONITOR_DEADMAN_URL:-}"
+ALERT_REPEAT_HOURS="${MONITOR_ALERT_REPEAT_HOURS:-6}"
 
 FAILURES=0
+FAILED_CHECKS=""
+NRESTARTS_NOW=""
+PREV_ALERTS=""
+if [[ -r "${STATE_FILE}" ]]; then
+  PREV_ALERTS="$(sed -n 's/^alert_\([A-Za-z0-9_]*\)=\([0-9]*\)$/\1:\2/p' "${STATE_FILE}")"
+fi
 alert() {
-  # $1 = check name, $2 = detail (no secrets)
+  # $1 = check name, $2 = detail (no secrets). Webhook delivery is decided
+  # at the end (dedup): a check that keeps failing alerts once, then at
+  # most every MONITOR_ALERT_REPEAT_HOURS, and once more on recovery.
   FAILURES=$((FAILURES + 1))
+  FAILED_CHECKS="${FAILED_CHECKS} $1"
   echo "ALERT: monitor check '$1' FAILED: $2" >&2
-  ops_send_webhook "monitor_$1" "$1" 1 || true
 }
 ok() { echo "[monitor] ok: $1"; }
 
@@ -78,8 +90,7 @@ if command -v systemctl >/dev/null 2>&1; then
     else
       ok "no crash loop (NRestarts=${nrestarts})"
     fi
-    mkdir -p "$(dirname "${STATE_FILE}")" 2>/dev/null || true
-    printf 'nrestarts=%s\nchecked_utc=%s\n' "${nrestarts}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${STATE_FILE}" 2>/dev/null || true
+    NRESTARTS_NOW="${nrestarts}"
   fi
 else
   echo "[monitor] WARN: systemctl not available; service checks skipped" >&2
@@ -121,7 +132,23 @@ if [[ -n "${TLS_CERT_FILE}" ]]; then
   fi
 fi
 
-# 4. Backup freshness.
+# 4. Deep health endpoint: service-active alone does not prove the app can
+# serve (schema mismatch / root-owned storage / broken write path all
+# report degraded here while systemd still says active).
+if [[ -n "${HEALTH_URL}" ]]; then
+  if command -v curl >/dev/null 2>&1; then
+    health_body="$(curl -fsS --max-time 5 "${HEALTH_URL}" 2>/dev/null || true)"
+    if [[ "${health_body}" == *'"status":"ok"'* ]]; then
+      ok "healthz ok (${HEALTH_URL})"
+    else
+      alert "healthz_down" "${HEALTH_URL} did not report status ok: ${health_body:-<no response>}"
+    fi
+  else
+    echo "[monitor] WARN: curl not available; healthz check skipped" >&2
+  fi
+fi
+
+# 5. Backup freshness.
 FAIL_MARKER="${BACKUP_FAILURE_MARKER:-${BACKUP_DIR}/.last-backup-failed}"
 SUCCESS_MARKER="${BACKUP_DIR}/.last-backup-success"
 if [[ -f "${FAIL_MARKER}" ]]; then
@@ -144,9 +171,62 @@ else
   alert "backup_stale" "no successful backup recorded (${SUCCESS_MARKER} missing)"
 fi
 
+# --- Alert dedup / recovery / dead-man / state -------------------------------
+now_epoch="$(date -u +%s)"
+repeat_secs=$((ALERT_REPEAT_HOURS * 3600))
+new_state=""
+if [[ -n "${NRESTARTS_NOW}" ]]; then
+  new_state="${new_state}nrestarts=${NRESTARTS_NOW}
+"
+fi
+new_state="${new_state}checked_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+"
+for check in ${FAILED_CHECKS}; do
+  prev_epoch="$(printf '%s\n' "${PREV_ALERTS}" | sed -n "s/^${check}:\([0-9]*\)$/\1/p" | tail -n 1)"
+  if [[ -z "${prev_epoch}" ]]; then
+    ops_send_webhook "monitor_${check}" "${check}" 1 || true
+    new_state="${new_state}alert_${check}=${now_epoch}
+"
+  elif [[ $((now_epoch - prev_epoch)) -ge ${repeat_secs} ]]; then
+    ops_send_webhook "monitor_${check}_still_failing" "${check}" 1 || true
+    new_state="${new_state}alert_${check}=${now_epoch}
+"
+  else
+    echo "[monitor] alert for '${check}' deduplicated (last sent $(( (now_epoch - prev_epoch) / 60 ))m ago, repeat after ${ALERT_REPEAT_HOURS}h)" >&2
+    new_state="${new_state}alert_${check}=${prev_epoch}
+"
+  fi
+done
+# Recovery: previously alerting, now passing.
+for entry in ${PREV_ALERTS}; do
+  prev_check="${entry%%:*}"
+  case " ${FAILED_CHECKS} " in
+    *" ${prev_check} "*) ;;
+    *)
+      echo "[monitor] recovered: ${prev_check}"
+      ops_send_webhook "monitor_${prev_check}_recovered" "${prev_check}" 0 || true
+      ;;
+  esac
+done
+mkdir -p "$(dirname "${STATE_FILE}")" 2>/dev/null || true
+printf '%s' "${new_state}" | ops_atomic_write "${STATE_FILE}" 600 2>/dev/null || true
+
 if [[ "${FAILURES}" -gt 0 ]]; then
   echo "[monitor] ${FAILURES} check(s) FAILED" >&2
   exit 1
+fi
+# Dead-man switch: ping only on a fully healthy run. If the monitor, the
+# host, or the network dies, the external service alerts on the silence —
+# the one failure mode a local monitor can never report itself.
+if [[ -n "${DEADMAN_URL}" ]]; then
+  esc_url="${DEADMAN_URL//\\/\\\\}"
+  esc_url="${esc_url//\"/\\\"}"
+  if printf 'url = "%s"\nmax-time = 10\nfail\nsilent\nshow-error\n' "${esc_url}" \
+      | curl --config - >/dev/null 2>&1; then
+    ok "dead-man ping delivered"
+  else
+    echo "[monitor] WARN: dead-man ping failed (external switch will alert on silence)" >&2
+  fi
 fi
 echo "[monitor] all checks passed"
 exit 0

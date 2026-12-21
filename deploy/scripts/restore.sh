@@ -56,9 +56,12 @@ PRE_RESTORE_BACKUP_BASE=""
 DRY_RUN=false
 SERVICE_NAME="${INPARTNER_SERVICE_NAME:-inpartner-lms.service}"
 APP_ROOT="${INPARTNER_APP_ROOT:-/opt/inpartner-lms}"
+RESTORE_ENV_FILE=""
+ALLOW_NO_SYSTEMD=false
 
 usage() {
-  echo "Usage: $0 --archive <file.tar.enc> --passphrase-file <key> --database-url <dsn> --confirm-target <host:port/dbname> [--confirm-storage <abs path>] [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] [--service-name <unit>] [--pre-restore-backup-dir <dir>] [--dry-run]"
+  echo "Usage: $0 --archive <file.tar.enc> --passphrase-file <key> --env-file /etc/inpartner-lms/env --confirm-target <host:port/dbname> [--confirm-storage <abs path>] [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] [--service-name <unit>] [--pre-restore-backup-dir <dir>] [--dry-run]"
+  echo "       DSN source, safest first: --env-file (DATABASE_URL/STORAGE_DIR), INPARTNER_RESTORE_DATABASE_URL env, --database-url (WARN: visible in ps/history)."
   echo "       Legacy --confirm alone is accepted only for *_drill_* / *_test databases."
 }
 
@@ -66,13 +69,18 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --archive) ARCHIVE="${2:-}"; shift 2 ;;
     --passphrase-file) PASSPHRASE_FILE="${2:-}"; shift 2 ;;
-    --database-url) TARGET_DB_URL="${2:-}"; shift 2 ;;
+    --database-url)
+      TARGET_DB_URL="${2:-}"; shift 2
+      echo "WARN: --database-url puts the database password in process argv and shell history. Prefer --env-file /etc/inpartner-lms/env." >&2
+      ;;
     --storage-dir) TARGET_STORAGE_DIR="${2:-}"; shift 2 ;;
     --migrate-bin) MIGRATE_BIN="${2:-}"; shift 2 ;;
     --confirm-target) CONFIRM_TARGET="${2:-}"; shift 2 ;;
     --confirm-storage) CONFIRM_STORAGE="${2:-}"; shift 2 ;;
     --pre-restore-backup-dir) PRE_RESTORE_BACKUP_BASE="${2:-}"; shift 2 ;;
     --service-name) SERVICE_NAME="${2:-}"; shift 2 ;;
+    --env-file) RESTORE_ENV_FILE="${2:-}"; shift 2 ;;
+    --allow-no-systemd) ALLOW_NO_SYSTEMD=true; shift ;;
     --db-only) DB_ONLY=true; shift ;;
     --confirm) CONFIRMED=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
@@ -89,8 +97,24 @@ if [[ -z "${PASSPHRASE_FILE}" || ! -r "${PASSPHRASE_FILE}" ]]; then
   echo "ERROR: --passphrase-file is missing or unreadable" >&2
   exit 1
 fi
+if [[ -n "${RESTORE_ENV_FILE}" ]]; then
+  if [[ ! -r "${RESTORE_ENV_FILE}" ]]; then
+    echo "ERROR: --env-file not readable: ${RESTORE_ENV_FILE}" >&2
+    exit 1
+  fi
+  load_env_file "${RESTORE_ENV_FILE}" DATABASE_URL STORAGE_DIR
+  TARGET_DB_URL="${DATABASE_URL:-}"
+  unset DATABASE_URL
+  if [[ -z "${TARGET_STORAGE_DIR}" && -n "${STORAGE_DIR:-}" ]]; then
+    TARGET_STORAGE_DIR="${STORAGE_DIR}"
+  fi
+  unset STORAGE_DIR
+elif [[ -z "${TARGET_DB_URL}" && -n "${INPARTNER_RESTORE_DATABASE_URL:-}" ]]; then
+  TARGET_DB_URL="${INPARTNER_RESTORE_DATABASE_URL}"
+fi
+unset INPARTNER_RESTORE_DATABASE_URL
 if [[ -z "${TARGET_DB_URL}" ]]; then
-  echo "ERROR: --database-url is required" >&2
+  echo "ERROR: database target required: pass --env-file <app env> (preferred), set INPARTNER_RESTORE_DATABASE_URL, or --database-url <dsn>" >&2
   exit 1
 fi
 
@@ -159,6 +183,22 @@ if [[ "${DB_ONLY}" != "true" && -n "${STORAGE_ABS}" && "${is_scratch_db}" != "tr
     echo "ERROR: storage restore requires --confirm-storage ${STORAGE_ABS} (exact absolute path that will be replaced)." >&2
     exit 1
   fi
+fi
+
+if [[ -n "${STORAGE_ABS}" && -L "${STORAGE_ABS}" ]]; then
+  echo "ERROR: storage target ${STORAGE_ABS} is a symlink to $(readlink "${STORAGE_ABS}"); refusing to swap through a link. Pass the real directory." >&2
+  exit 1
+fi
+# A scratch-DB restore must not silently replace production storage.
+if [[ "${is_scratch_db}" == "true" && "${DB_ONLY}" != "true" && -n "${STORAGE_ABS}" ]]; then
+  case "${STORAGE_ABS}" in
+    /var/lib/inpartner-lms|/var/lib/inpartner-lms/*)
+      if [[ "${CONFIRM_STORAGE}" != "${STORAGE_ABS}" ]]; then
+        echo "ERROR: scratch restore into production-like storage ${STORAGE_ABS} requires --confirm-storage ${STORAGE_ABS}." >&2
+        exit 1
+      fi
+      ;;
+  esac
 fi
 
 require_cmd() {
@@ -237,8 +277,13 @@ fi
 # Extract storage to staging (same filesystem as target) and verify its
 # manifest BEFORE the database is touched.
 if [[ "${DB_ONLY}" != "true" && "${ARCHIVE_HAS_STORAGE}" == "true" ]]; then
-  STAGING_STORAGE="${STORAGE_ABS}.restore-staging.$$"
-  rm -rf "${STAGING_STORAGE}"
+  storage_parent="$(dirname "${STORAGE_ABS}")"
+  if [[ ! -d "${storage_parent}" || ! -w "${storage_parent}" ]]; then
+    echo "ERROR: storage parent ${storage_parent} is not a writable directory; cannot stage the swap. Target untouched." >&2
+    exit 1
+  fi
+  STAGING_STORAGE="$(mktemp -d "${STORAGE_ABS}.restore-staging.XXXXXX")"
+  chmod 750 "${STAGING_STORAGE}" || true
   echo "[restore] Extracting storage to staging ${STAGING_STORAGE} (safe extraction, no links)..."
   "${OPS_BIN}" extract-storage --in "${ARCHIVE_DIR}/storage.tar.gz" --dest "${STAGING_STORAGE}"
   if [[ -n "${META_MANIFEST}" && "${META_MANIFEST}" != "none" ]]; then
@@ -265,6 +310,29 @@ fi
 echo "[restore]   5. Sanity check roles count (+ migrate status if --migrate-bin given)"
 echo "[restore]   Archive schema_version=${META_SCHEMA:-unknown} mode=${META_MODE:-unknown}"
 
+# Binary<->schema compatibility preflight: an archive newer than the
+# installed binary can never be served by it; an older archive must be
+# migrated up after restore before the app starts.
+EXPECTED_SCHEMA=""
+if [[ -n "${MIGRATE_BIN}" ]]; then
+  if [[ ! -x "${MIGRATE_BIN}" ]]; then
+    echo "ERROR: --migrate-bin not executable: ${MIGRATE_BIN}. Target untouched." >&2
+    exit 1
+  fi
+  EXPECTED_SCHEMA="$(ops_expected_schema "${MIGRATE_BIN}")"
+  if [[ -n "${EXPECTED_SCHEMA}" && "${META_SCHEMA:-}" =~ ^[0-9]+$ ]]; then
+    if [[ "${META_SCHEMA}" -gt "${EXPECTED_SCHEMA}" ]]; then
+      echo "ERROR: archive schema_version=${META_SCHEMA} is NEWER than this binary expects (${EXPECTED_SCHEMA}). Deploy a newer release first; restoring now would leave an unservable database. Target untouched." >&2
+      exit 1
+    fi
+    if [[ "${META_SCHEMA}" -lt "${EXPECTED_SCHEMA}" ]]; then
+      echo "[restore] Archive schema ${META_SCHEMA} < binary expected ${EXPECTED_SCHEMA}: migrate up will run after restore, before the app may start."
+    fi
+  fi
+elif [[ "${is_scratch_db}" != "true" ]]; then
+  echo "[restore] WARN: no --migrate-bin given: schema compatibility with the installed binary is NOT verified. /healthz will report degraded until schema and binary match." >&2
+fi
+
 if [[ "${DRY_RUN}" == "true" ]]; then
   echo "[restore] DRY-RUN OK: archive, target, confirmation and plan validated; nothing was changed."
   exit 0
@@ -277,6 +345,19 @@ fi
 
 # --- Force the application to stop (non-scratch targets). ---
 SERVICE_WAS_ACTIVE=false
+if [[ "${is_scratch_db}" != "true" && "${ALLOW_NO_SYSTEMD}" != "true" ]]; then
+  # Fail closed: without systemd we cannot prove the app is stopped, and
+  # restoring under a live app corrupts the pairing of DB and storage.
+  if ! command -v systemctl >/dev/null 2>&1; then
+    echo "ERROR: systemctl not available; cannot prove ${SERVICE_NAME} is stopped. Restore ABORTED. Pass --allow-no-systemd only if the app is provably stopped by other means." >&2
+    exit 1
+  fi
+  load_state="$(systemctl show "${SERVICE_NAME}" -p LoadState --value 2>/dev/null || echo "")"
+  if [[ "${load_state}" == "not-found" || "${load_state}" == "error" ]]; then
+    echo "ERROR: systemd unit ${SERVICE_NAME} is ${load_state}; refusing to guess whether the app is running. Fix --service-name or pass --allow-no-systemd if the app is provably stopped." >&2
+    exit 1
+  fi
+fi
 if [[ "${is_scratch_db}" != "true" ]] && command -v systemctl >/dev/null 2>&1; then
   if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
     SERVICE_WAS_ACTIVE=true
@@ -327,7 +408,7 @@ if [[ -n "${STORAGE_ABS}" && -d "${STORAGE_ABS}" ]]; then
   tar -C "${STORAGE_ABS}" -czf "${PRE_WORK}/storage.tar.gz" . \
     || pre_restore_fail "tar of target storage dir"
   PRE_HAS_STORAGE=true
-  pre_manifest_out="$("${OPS_BIN}" manifest --dir "${STORAGE_ABS}")"
+  pre_manifest_out="$("${OPS_BIN}" manifest-tar --in "${PRE_WORK}/storage.tar.gz")" 
   PRE_MANIFEST="$(printf '%s\n' "${pre_manifest_out}" | sed -n 's/^MANIFEST_SHA256=//p')"
   PRE_FILES="$(printf '%s\n' "${pre_manifest_out}" | sed -n 's/^FILES=//p')"
 elif [[ -n "${STORAGE_ABS}" ]]; then
@@ -361,8 +442,11 @@ tar -C "${PRE_WORK}" -cf - . | "${OPS_BIN}" encrypt \
   --in /dev/stdin --out "${PRE_ARCHIVE}.tmp.$$" \
   || pre_restore_fail "encrypt safety backup"
 mv "${PRE_ARCHIVE}.tmp.$$" "${PRE_ARCHIVE}"
-printf '%s  %s\n' "$(ops_sha256_file "${PRE_ARCHIVE}")" "${PRE_NAME}" > "${PRE_ARCHIVE}.sha256"
-chmod 600 "${PRE_ARCHIVE}" "${PRE_ARCHIVE}.sha256"
+printf '%s  %s\n' "$(ops_sha256_file "${PRE_ARCHIVE}")" "${PRE_NAME}" > "${PRE_ARCHIVE}.sha256.tmp.$$"
+chmod 600 "${PRE_ARCHIVE}" "${PRE_ARCHIVE}.sha256.tmp.$$"
+mv "${PRE_ARCHIVE}.sha256.tmp.$$" "${PRE_ARCHIVE}.sha256"
+ops_fsync_dir "${PRE_RESTORE_BACKUP_BASE}"
+ops_chown_app "${PRE_ARCHIVE}" "${PRE_ARCHIVE}.sha256" || true
 "${OPS_BIN}" verify-archive --passphrase-file "${PASSPHRASE_FILE}" --in "${PRE_ARCHIVE}" >/dev/null \
   || pre_restore_fail "verify safety backup"
 echo "[restore] Encrypted pre-restore safety backup ready: ${PRE_ARCHIVE}"
@@ -411,6 +495,27 @@ if [[ "${DB_ONLY}" != "true" && "${ARCHIVE_HAS_STORAGE}" == "true" ]]; then
   fi
   STAGING_STORAGE=""
   chmod 750 "${STORAGE_ABS}" || true
+  # Ownership: restore usually runs as root, the app as inpartner. Hand the
+  # whole tree over and prove writability as the app user; a root-owned
+  # storage tree is a failed restore even if every byte is correct.
+  if ! ops_chown_app -r "${STORAGE_ABS}"; then
+    fail_after_backup "could not chown restored storage ${STORAGE_ABS} to ${INPARTNER_APP_USER:-inpartner}; fix ownership before starting the app (sudo chown -R ${INPARTNER_APP_USER:-inpartner}:${INPARTNER_APP_GROUP:-inpartner} ${STORAGE_ABS})."
+  fi
+  if [[ "$(id -u)" == "0" ]] && id "${INPARTNER_APP_USER:-inpartner}" >/dev/null 2>&1; then
+    probe_ok=false
+    if command -v runuser >/dev/null 2>&1; then
+      runuser -u "${INPARTNER_APP_USER:-inpartner}" -- sh -c 'f=$(mktemp "$1/.restore-probe.XXXXXX") && rm -f "$f"' _ "${STORAGE_ABS}" 2>/dev/null && probe_ok=true
+    elif command -v sudo >/dev/null 2>&1; then
+      sudo -u "${INPARTNER_APP_USER:-inpartner}" sh -c 'f=$(mktemp "$1/.restore-probe.XXXXXX") && rm -f "$f"' _ "${STORAGE_ABS}" 2>/dev/null && probe_ok=true
+    else
+      probe_ok=true
+      echo "[restore] WARN: no runuser/sudo to probe storage writability as ${INPARTNER_APP_USER:-inpartner}; ownership was set, /healthz will verify." >&2
+    fi
+    if [[ "${probe_ok}" != "true" ]]; then
+      fail_after_backup "restored storage ${STORAGE_ABS} is not writable by ${INPARTNER_APP_USER:-inpartner}; do not start the app until ownership/permissions are fixed."
+    fi
+    echo "[restore] Storage ownership verified writable by ${INPARTNER_APP_USER:-inpartner}."
+  fi
 fi
 
 echo "[restore] Verifying restored database schema..."
@@ -422,10 +527,18 @@ if [[ -z "${role_count}" || ! "${role_count}" =~ ^[0-9]+$ || "${role_count}" -lt
 fi
 
 if [[ -n "${MIGRATE_BIN}" ]]; then
-  echo "[restore] Checking Goose migration status..."
   # Hand the DSN to the migrate binary via its environment, never argv.
-  if ! DATABASE_URL="${RESTORE_DSN}" "${MIGRATE_BIN}" status >/dev/null; then
-    fail_after_backup "migrate status check failed."
+  # Bring an older archive up to this binary's schema, then prove exact
+  # compatibility: the app must never start against a mismatched schema.
+  echo "[restore] Running migrate up to this binary's schema (expected ${EXPECTED_SCHEMA:-unknown})..."
+  if ! DATABASE_URL="${RESTORE_DSN}" "${MIGRATE_BIN}" up; then
+    fail_after_backup "migrate up after restore failed; do not start the app. Check schema state with ${MIGRATE_BIN} version."
+  fi
+  if [[ -n "${EXPECTED_SCHEMA}" ]]; then
+    if ! DATABASE_URL="${RESTORE_DSN}" "${MIGRATE_BIN}" compat; then
+      fail_after_backup "restored schema is not compatible with this binary (expected ${EXPECTED_SCHEMA}); do not start the app."
+    fi
+    echo "[restore] Schema compatibility verified (schema=${EXPECTED_SCHEMA})."
   fi
 fi
 
