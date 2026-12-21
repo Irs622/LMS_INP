@@ -37,10 +37,15 @@ jobs:
       - name: Validate deployment shell scripts
         run: make verify-scripts
 
-      - name: Install shellcheck
+      - name: Install shellcheck and nginx
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck
+          sudo apt-get install -y shellcheck nginx
+
+      - name: Validate nginx and systemd deployment artifacts
+        env:
+          VALIDATE_DEPLOY_REQUIRE: "1"
+        run: make validate-deploy
 
       # Lint/audit gate (Batch 4): the same make targets run locally.
       # Tool versions are pinned in the Makefile; actions above are
@@ -66,6 +71,12 @@ jobs:
       - name: Audit frontend dependencies
         run: make npm-audit
 
+      - name: Frontend JS behaviour and a11y checks
+        run: make frontend-check
+
+      - name: Generated files match sources (templ, CSS, HTMX)
+        run: make generated-check
+
       - name: Build Linux amd64 static binaries
         run: |
           make build-linux
@@ -79,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_DB: inpartner_lms_ci_test
           POSTGRES_USER: inpartner
@@ -129,11 +140,47 @@ jobs:
       - name: Run full unit and integration test suite with race detector
         run: go test -race -count=1 -p 1 ./...
 
-      - name: Build ops + server binaries for the restore drill
+      - name: Build ops + server + migrate binaries for the restore drill
         run: |
           mkdir -p bin
           go build -o bin/ops ./cmd/ops
           go build -o bin/server ./cmd/server
+          go build -o bin/migrate ./cmd/migrate
+
+      # Strict drill proves material + certificate PDF restore, so the
+      # scratch source needs real rows pointing at real storage files.
+      - name: Seed material and certificate rows for strict drill
+        env:
+          PGPASSWORD: inpartner_ci_ephemeral
+        run: |
+          psql -h 127.0.0.1 -U inpartner -d inpartner_lms_ci_test -v ON_ERROR_STOP=1 <<'SQL'
+          WITH admin AS (SELECT id FROM users WHERE email = 'ci-admin@inpartner.co.id'),
+          course AS (
+            INSERT INTO courses (code, slug, title, status)
+            VALUES ('CI-DRILL', 'ci-drill', 'CI Drill Course', 'published')
+            RETURNING id),
+          module AS (
+            INSERT INTO course_modules (course_id, title, sort_order)
+            SELECT id, 'Modul CI', 1 FROM course RETURNING id),
+          lesson AS (
+            INSERT INTO lessons (module_id, title, content_type, sort_order)
+            SELECT id, 'Pelajaran CI', 'document', 1 FROM module RETURNING id),
+          material AS (
+            INSERT INTO lesson_materials (lesson_id, title, original_filename, storage_key, mime_type, size_bytes)
+            SELECT id, 'Materi CI', 'sample.pdf', 'materials/sample.pdf', 'application/pdf', 15 FROM lesson RETURNING id),
+          enrollment AS (
+            INSERT INTO enrollments (user_id, course_id, status, completed_at)
+            SELECT admin.id, course.id, 'completed', NOW() FROM admin, course RETURNING id)
+          INSERT INTO certificates (
+            enrollment_id, certificate_number, verification_token,
+            recipient_name_snapshot, course_title_snapshot,
+            signatory_name_snapshot, signatory_title_snapshot,
+            pdf_status, pdf_storage_key)
+          SELECT id, 'CI-DRILL-0001', 'ci-drill-verification-token-0123456789',
+                 'CI Super Admin', 'CI Drill Course', 'CI', 'Admin',
+                 'generated', 'certificates/cert.pdf'
+          FROM enrollment;
+          SQL
 
       - name: Run end-to-end encrypted backup & restore drill
         env:
@@ -145,5 +192,6 @@ jobs:
           trap 'rm -rf "$storage_tmp"' EXIT
           mkdir -p "$storage_tmp/materials" "$storage_tmp/certificates" "$storage_tmp/thumbnails"
           printf '%%PDF-1.4\n%%EOF\n' > "$storage_tmp/materials/sample.pdf"
+          printf '%%PDF-1.4\n%%EOF\n' > "$storage_tmp/certificates/cert.pdf"
           INPARTNER_OPS_BIN="$PWD/bin/ops" STORAGE_DIR="$storage_tmp" \
-            ./deploy/scripts/restore-drill.sh --server-bin "$PWD/bin/server"
+            ./deploy/scripts/restore-drill.sh --strict --server-bin "$PWD/bin/server"
