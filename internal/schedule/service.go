@@ -134,7 +134,7 @@ func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, s
 	const listQ = `
 		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		JOIN courses c ON c.id = ts.course_id
 		LEFT JOIN users u ON u.id = ts.instructor_id
@@ -166,7 +166,7 @@ func (s *Service) ListAll(ctx context.Context, courseID int64, statusFilter stri
 	const q = `
 		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		JOIN courses c ON c.id = ts.course_id
 		LEFT JOIN users u ON u.id = ts.instructor_id
@@ -189,7 +189,7 @@ func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Schedule,
 	const q = `
 		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		JOIN courses c ON c.id = ts.course_id
 		LEFT JOIN users u ON u.id = ts.instructor_id
@@ -232,7 +232,7 @@ func (s *Service) ListAdminPaged(ctx context.Context, courseID int64, statusFilt
 	const listQ = `
 		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		JOIN courses c ON c.id = ts.course_id
 		LEFT JOIN users u ON u.id = ts.instructor_id
@@ -274,7 +274,7 @@ func (s *Service) ListForViewer(ctx context.Context, courseID int64, viewer *web
 	const q = `
 		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count,
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count,
 		       ($3::bool
 		        OR (EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
 		                    WHERE ur.user_id = $2 AND r.code = 'instructor')
@@ -329,7 +329,7 @@ func (s *Service) GetByID(ctx context.Context, id int64) (Schedule, error) {
 	const q = `
 		SELECT ts.id, ts.course_id, c.title, c.code, ts.instructor_id, COALESCE(u.full_name, ''),
 		       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at, ts.capacity, ts.status,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		JOIN courses c ON c.id = ts.course_id
 		LEFT JOIN users u ON u.id = ts.instructor_id
@@ -368,6 +368,9 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 			}
 			return fmt.Errorf("lock course for schedule create: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, in.CourseID); err != nil {
+			return err
+		}
 		if err := validateInstructorEligibleTx(ctx, tx, in.InstructorID); err != nil {
 			return err
 		}
@@ -384,9 +387,6 @@ func (s *Service) Create(ctx context.Context, actorID int64, in SaveInput, ip st
 				return fmt.Errorf("%w: kursus atau instruktur tidak valid", ErrValidation)
 			}
 			return fmt.Errorf("insert schedule: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, in.CourseID); err != nil {
-			return err
 		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -418,6 +418,9 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 			}
 			return fmt.Errorf("lock schedule for update: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, curCourseID); err != nil {
+			return err
+		}
 		if in.CourseID != curCourseID {
 			return fmt.Errorf("%w: jadwal tidak dapat dipindahkan ke kursus lain", ErrValidation)
 		}
@@ -447,9 +450,6 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 		`
 		if _, err := tx.Exec(ctx, q, in.InstructorID, title, in.DeliveryMode, loc, startsAt, endsAt, capacity, in.Status, scheduleID); err != nil {
 			return fmt.Errorf("update schedule: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, curCourseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -489,14 +489,14 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, n
 			}
 			return fmt.Errorf("lock schedule for status update: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if !validScheduleTransition(curStatus, newStatus) {
 			return fmt.Errorf("%w: transisi status jadwal %s ke %s tidak diizinkan", ErrValidation, curStatus, newStatus)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE training_schedules SET status = $1, updated_at = NOW() WHERE id = $2`, newStatus, scheduleID); err != nil {
 			return fmt.Errorf("update schedule status: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
