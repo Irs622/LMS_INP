@@ -128,12 +128,12 @@ type LearnerAttemptSummary struct {
 
 // LearnerAssessmentOverview provides assessment metadata and the learner's attempt history.
 type LearnerAssessmentOverview struct {
-	CourseID       int64
-	CourseTitle    string
-	EnrollmentID   int64
-	Assessment     Assessment
-	Attempts       []LearnerAttemptSummary
-	InProgressID   int64
+	CourseID                  int64
+	CourseTitle               string
+	EnrollmentID              int64
+	Assessment                Assessment
+	Attempts                  []LearnerAttemptSummary
+	InProgressID              int64
 	AttemptsUsed              int
 	CanStartNew               bool
 	RemainingTries            int
