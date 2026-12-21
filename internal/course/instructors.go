@@ -15,7 +15,7 @@ func (s *Service) ListInstructors(ctx context.Context, courseID int64) ([]Instru
 	const q = `
 		SELECT u.id, u.full_name, u.email
 		FROM course_instructors ci
-		JOIN users u ON u.id = ci.user_id
+		JOIN users u ON u.id = ci.user_id AND u.status = 'active'
 		JOIN user_roles ur ON ur.user_id = ci.user_id
 		JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 		WHERE ci.course_id = $1

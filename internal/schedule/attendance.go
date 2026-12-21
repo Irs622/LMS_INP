@@ -76,6 +76,9 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			}
 			return fmt.Errorf("lookup schedule course: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, scheduleCourseID); err != nil {
+			return err
+		}
 		if scheduleStatus == "cancelled" {
 			return ErrCancelled
 		}
@@ -123,9 +126,6 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 			return fmt.Errorf("upsert schedule attendance: %w", err)
 		}
 
-		if err := ensureCanManageTx(ctx, tx, actorID, scheduleCourseID); err != nil {
-			return err
-		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.attendance_marked",

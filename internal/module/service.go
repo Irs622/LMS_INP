@@ -129,6 +129,9 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, title, de
 			}
 			return fmt.Errorf("lock course for module create: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		const q = `
 			INSERT INTO course_modules (course_id, title, description, sort_order, is_published)
 			VALUES ($1, $2, $3, $4, $5)
@@ -139,9 +142,6 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, title, de
 				return ErrNotFound
 			}
 			return fmt.Errorf("insert module: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -180,6 +180,9 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 			}
 			return fmt.Errorf("lock module for update: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		const q = `
 			UPDATE course_modules
 			SET title = $1, description = $2, sort_order = $3, is_published = $4, updated_at = NOW()
@@ -187,9 +190,6 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 		`
 		if _, err := tx.Exec(ctx, q, cleanTitle, strings.TrimSpace(description), sortOrder, isPublished, moduleID); err != nil {
 			return fmt.Errorf("update module: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -223,6 +223,9 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 			}
 			return fmt.Errorf("lock module for delete: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `
 			SELECT lm.storage_key
 			FROM lesson_materials lm
@@ -254,9 +257,6 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 				return ErrInUse
 			}
 			return fmt.Errorf("delete module: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,

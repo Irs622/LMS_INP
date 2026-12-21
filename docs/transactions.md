@@ -30,8 +30,7 @@ Dokumen ini mendefinisikan batas transaksi PostgreSQL, urutan penguncian baris (
        - Cek permintaan terakhir: `SELECT status FROM registration_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`.
        - Jika sudah ada baris `pending` (atau `uq_registration_requests_one_pending_per_user` terpicu `23505`) → **Tolak** (`Pendaftaran Anda masih menunggu persetujuan admin`).
        - Jika akun `external` berstatus `inactive` dan permintaan sebelumnya `rejected`:
-         - `UPDATE users SET password_hash = $1, full_name = $2, organization_name = $3, phone = $4, must_change_password = FALSE, updated_at = NOW() WHERE id = $5`
-         - `INSERT INTO registration_requests (user_id, status, applicant_notes) VALUES ($5, 'pending', $6)`
+         - **Jangan** menimpa baris `users` sebelum disetujui admin. Simpan data baru pada kolom *staging* di `registration_requests` (`is_reapplication = TRUE`, `pending_full_name`, `pending_organization_name`, `pending_phone`, `pending_password_hash`). Data tersebut baru diterapkan ke `users` saat admin melakukan **Approve** (`pending_password_hash` dikosongkan baik saat Approve maupun Reject).
      - `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata, ip_address)` (`registration.submitted`)
   4. `COMMIT`.
 
@@ -97,7 +96,7 @@ Dokumen ini mendefinisikan batas transaksi PostgreSQL, urutan penguncian baris (
      - Jika `schedule_id IS NOT NULL`:
        - `SELECT id, course_id, capacity, status FROM training_schedules WHERE id = $schedule_id FOR UPDATE`
        - Wajib `course_id == $course_id` dan `status IN ('scheduled', 'ongoing')`.
-       - Jika `capacity IS NOT NULL`: hitung `SELECT COUNT(*) FROM enrollments WHERE schedule_id = $schedule_id AND status IN ('active', 'completed')`. Jika `>= capacity`, **Tolak** (`Kuota jadwal pelatihan sudah penuh`).
+       - Jika `capacity IS NOT NULL`: hitung `SELECT COUNT(*) FROM enrollments WHERE schedule_id = $schedule_id AND status = 'active'` (peserta `completed` tidak memblokir kursi baru). Jika `>= capacity`, **Tolak** (`Kuota jadwal pelatihan sudah penuh`).
      - `INSERT INTO enrollments (user_id, course_id, schedule_id, status, enrolled_by) VALUES (...)`
        - Jika melanggar `UNIQUE (user_id, course_id)` (`SQLSTATE 23505`) → **Tolak** dengan pesan ramah (`Pengguna sudah terdaftar pada course ini`).
      - `INSERT INTO audit_logs` (`enrollment.created`).

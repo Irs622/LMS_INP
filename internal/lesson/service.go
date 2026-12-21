@@ -258,6 +258,9 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 			}
 			return fmt.Errorf("lock module for lesson create: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		const q = `
 			INSERT INTO lessons (module_id, course_id, title, content_type, body_markdown, video_url, external_url, sort_order, is_mandatory, is_published)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -271,9 +274,6 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 				return ErrNotFound
 			}
 			return fmt.Errorf("insert lesson: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -315,6 +315,9 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 			}
 			return fmt.Errorf("lock lesson for update: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		const q = `
 			UPDATE lessons
 			SET title = $1, content_type = $2, body_markdown = $3, video_url = $4, external_url = $5,
@@ -326,9 +329,6 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 			clean.SortOrder, clean.IsMandatory, clean.IsPublished, lessonID,
 		); err != nil {
 			return fmt.Errorf("update lesson: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -367,6 +367,9 @@ func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip 
 			}
 			return fmt.Errorf("lookup lesson course: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 
 		rows, err := tx.Query(ctx, `SELECT storage_key FROM lesson_materials WHERE lesson_id = $1`, lessonID)
 		if err != nil {
@@ -392,9 +395,6 @@ func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip 
 			return fmt.Errorf("delete lesson: %w", err)
 		}
 
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
-		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "lesson.deleted",

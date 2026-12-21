@@ -52,7 +52,7 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 			COALESCE((
 				SELECT STRING_AGG(u.full_name, ', ' ORDER BY u.full_name)
 				FROM course_instructors ci
-				JOIN users u ON u.id = ci.user_id
+				JOIN users u ON u.id = ci.user_id AND u.status = 'active'
 				JOIN user_roles ur ON ur.user_id = ci.user_id
 				JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 				WHERE ci.course_id = c.id
@@ -70,7 +70,7 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 			LEFT JOIN LATERAL (
 				SELECT COUNT(*)::int AS enrolled_cnt
 				FROM enrollments e
-				WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
+				WHERE e.schedule_id = ts.id AND e.status = 'active'
 			) ec ON TRUE
 			WHERE ts.course_id = c.id
 			  AND ts.status IN ('scheduled', 'ongoing')
@@ -229,7 +229,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				LEFT JOIN LATERAL (
 					SELECT COUNT(*)::int AS enrolled_cnt
 					FROM enrollments e
-					WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
+					WHERE e.schedule_id = ts.id AND e.status = 'active'
 				) ec ON TRUE
 				WHERE ts.course_id = c.id
 				  AND ts.status IN ('scheduled', 'ongoing')
@@ -247,7 +247,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				OR EXISTS (
 					SELECT 1
 					FROM course_instructors ci
-					JOIN users u ON u.id = ci.user_id
+					JOIN users u ON u.id = ci.user_id AND u.status = 'active'
 					JOIN user_roles ur ON ur.user_id = ci.user_id
 					JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
@@ -317,7 +317,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				LEFT JOIN LATERAL (
 					SELECT COUNT(*)::int AS enrolled_cnt
 					FROM enrollments e
-					WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')
+					WHERE e.schedule_id = ts.id AND e.status = 'active'
 				) ec ON TRUE
 				WHERE ts.course_id = c.id
 				  AND ts.status IN ('scheduled', 'ongoing')
@@ -339,7 +339,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 				OR EXISTS (
 					SELECT 1
 					FROM course_instructors ci
-					JOIN users u ON u.id = ci.user_id
+					JOIN users u ON u.id = ci.user_id AND u.status = 'active'
 					JOIN user_roles ur ON ur.user_id = ci.user_id
 					JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 					WHERE ci.course_id = c.id AND LOWER(u.full_name) LIKE $4
@@ -361,7 +361,7 @@ func (s *Service) ListCatalogCards(ctx context.Context, viewer *web.Principal, f
 			COALESCE((
 				SELECT STRING_AGG(u.full_name, ', ' ORDER BY u.full_name)
 				FROM course_instructors ci
-				JOIN users u ON u.id = ci.user_id
+				JOIN users u ON u.id = ci.user_id AND u.status = 'active'
 				JOIN user_roles ur ON ur.user_id = ci.user_id
 				JOIN roles r ON r.id = ur.role_id AND r.code = 'instructor'
 				WHERE ci.course_id = p.id

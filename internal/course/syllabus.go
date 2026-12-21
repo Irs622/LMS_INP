@@ -68,7 +68,7 @@ func (s *Service) GetPublicSyllabus(ctx context.Context, courseID int64) ([]Cata
 func (s *Service) ListOpenSchedulesPreview(ctx context.Context, courseID int64) ([]CatalogSchedulePreview, error) {
 	const q = `
 		SELECT ts.id, ts.title, ts.delivery_mode, ts.starts_at, ts.ends_at, ts.capacity,
-		       COUNT(e.id) FILTER (WHERE e.status IN ('active', 'completed'))::int AS enrolled_count
+		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		LEFT JOIN enrollments e ON e.schedule_id = ts.id
 		WHERE ts.course_id = $1 AND ts.status IN ('scheduled', 'ongoing')

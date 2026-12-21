@@ -90,6 +90,9 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, in SaveAs
 
 	var id int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if err := validateModuleBelongsToCourseTx(ctx, tx, courseID, clean.ModuleID); err != nil {
 			return err
 		}
@@ -112,9 +115,6 @@ func (s *Service) Create(ctx context.Context, actorID, courseID int64, in SaveAs
 			return fmt.Errorf("insert assessment: %w", err)
 		}
 
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
-		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.created",
@@ -151,6 +151,9 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 				return ErrNotFound
 			}
 			return fmt.Errorf("lock assessment for update: %w", err)
+		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
 		}
 
 		// Grading-affecting settings freeze once attempts exist; title,
@@ -191,9 +194,6 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 			return fmt.Errorf("update assessment: %w", err)
 		}
 
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
-		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.updated",
@@ -221,17 +221,20 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip string) (courseID int64, err error) {
 	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `DELETE FROM assessments WHERE id = $1 RETURNING course_id`, assessmentID).Scan(&courseID); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT course_id FROM assessments WHERE id = $1 FOR UPDATE`, assessmentID).Scan(&courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
+			return fmt.Errorf("lock assessment for delete: %w", err)
+		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM assessments WHERE id = $1`, assessmentID); err != nil {
 			if database.IsForeignKeyViolation(err) {
 				return ErrInUse
 			}
 			return fmt.Errorf("delete assessment: %w", err)
-		}
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
 		}
 		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
@@ -268,6 +271,9 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 			}
 			return fmt.Errorf("lock assessment for question insert: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
 			return err
 		}
@@ -298,9 +304,6 @@ func (s *Service) AddQuestion(ctx context.Context, actorID, assessmentID int64, 
 			}
 		}
 
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
-		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.question_added",
@@ -331,6 +334,9 @@ func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64,
 			}
 			return fmt.Errorf("lock question for delete: %w", err)
 		}
+		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
 
 		if err := ensureAssessmentMutableTx(ctx, tx, assessmentID); err != nil {
 			return err
@@ -353,9 +359,6 @@ func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID int64,
 			return fmt.Errorf("delete question: %w", err)
 		}
 
-		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
-			return err
-		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "assessment.question_deleted",

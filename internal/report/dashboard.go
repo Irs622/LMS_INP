@@ -189,7 +189,7 @@ func (s *Service) GetDashboardStats(ctx context.Context, p *web.Principal) (web.
 				ts.title,
 				ts.delivery_mode,
 				ts.starts_at,
-				(SELECT COUNT(*)::int FROM enrollments e WHERE e.schedule_id = ts.id AND e.status IN ('active', 'completed')) AS enrolled_count
+				(SELECT COUNT(*)::int FROM enrollments e WHERE e.schedule_id = ts.id AND e.status = 'active') AS enrolled_count
 			FROM training_schedules ts
 			JOIN courses c ON c.id = ts.course_id
 			WHERE (ts.instructor_id = $1 OR EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = ts.course_id AND ci.user_id = $1))

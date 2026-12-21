@@ -581,7 +581,7 @@ func (s *Service) ListLearnerCourses(ctx context.Context, userID int64) ([]Learn
 
 // GetActiveEnrollment verifies userID has an active/completed enrollment in a published course.
 func (s *Service) GetActiveEnrollment(ctx context.Context, userID, courseID int64) (EnrollmentRow, error) {
-	const q = `
+	q := `
 		SELECT e.id, e.user_id, u.full_name, u.email, u.category,
 		       e.course_id, c.code, c.slug, c.title,
 		       e.schedule_id, COALESCE(ts.title, ''), e.status, e.enrolled_at, e.completed_at
@@ -592,6 +592,7 @@ func (s *Service) GetActiveEnrollment(ctx context.Context, userID, courseID int6
 		WHERE e.user_id = $1 AND e.course_id = $2
 		  AND e.status IN ('active', 'completed')
 		  AND c.status = 'published'
+		  AND ` + web.AudienceAccessSQL("c", "u") + `
 	`
 	var row EnrollmentRow
 	err := s.pool.QueryRow(ctx, q, userID, courseID).Scan(

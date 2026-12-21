@@ -406,8 +406,12 @@ func (s *Service) Reject(ctx context.Context, requestID, reviewerID int64, notes
 			return fmt.Errorf("lookup registration request user: %w", err)
 		}
 		// Same lock hierarchy as Approve (users -> registration_requests).
-		if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
+		var userCategory, userStatus string
+		if err := tx.QueryRow(ctx, `SELECT category, status FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&userCategory, &userStatus); err != nil {
 			return fmt.Errorf("lock applicant user: %w", err)
+		}
+		if userCategory != "external" || userStatus != "inactive" {
+			return fmt.Errorf("%w: status/kategori akun berubah sejak permohonan diajukan (kategori %s, status %s); periksa akun sebelum menolak", ErrRequestAlreadyProcessed, userCategory, userStatus)
 		}
 		var reqStatus string
 		const lockReqQ = `SELECT status FROM registration_requests WHERE id = $1 FOR UPDATE`

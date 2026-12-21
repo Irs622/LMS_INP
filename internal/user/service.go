@@ -412,11 +412,7 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 		}
 
 		if isTargetSuperAdmin && oldStatus == "active" && newStatus != "active" {
-			// Serialize against concurrent super-admin role revocation and
-			// deactivation so the remaining-count check below cannot race.
-			if err := role.LockSuperAdminGuardTx(ctx, tx); err != nil {
-				return err
-			}
+			// Guard lock is already held from before the user row lock above.
 			var otherActive int
 			const cntQ = `
 				SELECT COUNT(*)::int
@@ -456,6 +452,9 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID int64, actorIsSuperA
 
 // ResetPasswordByAdmin sets a temporary password, forces change on next login, and revokes active sessions.
 func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actorIsSuperAdmin bool, targetID int64, tempPassword, ip, actorPassword string) error {
+	if err := validate.MaxLen("kata sandi sementara", tempPassword, 128); err != nil {
+		return fmt.Errorf("%w: kata sandi sementara maksimal 128 karakter", ErrValidation)
+	}
 	if len(tempPassword) < 8 {
 		return fmt.Errorf("%w: kata sandi sementara minimal 8 karakter", ErrValidation)
 	}
