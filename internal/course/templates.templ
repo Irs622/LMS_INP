@@ -72,11 +72,13 @@ func catalogURLPartial(q, topic, audience, sortBy string, page int, cardsOnly bo
 }
 
 // HasNextPage reports whether another catalog page exists for the
-// infinite-scroll sentinel to load. HasMore is proven server-side by
-// fetching one row past the page; the page-count check keeps plain
-// pagination VMs (and tests) working.
+// infinite-scroll sentinel to load. Only HasMore counts: it is proven
+// server-side by fetching one row past the page (in OFFSET mode too).
+// Deriving it from TotalFiltered let a tampered client-carried total
+// resurrect the sentinel with an empty cursor, falling back to OFFSET
+// pages that duplicate/skip cards.
 func (v CatalogVM) HasNextPage() bool {
-	return v.Result.HasMore || (v.Result.TotalFiltered > 0 && v.Page < v.TotalPages())
+	return v.Result.HasMore
 }
 
 // NextPageURL is the plain (no-JS) link to the next catalog page.

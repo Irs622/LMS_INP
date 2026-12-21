@@ -152,3 +152,35 @@ func TestStaticHandlerImmutableETagAndGzip(t *testing.T) {
 		t.Fatalf("missing asset status = %d, want 404", rec4.Code)
 	}
 }
+
+func TestAcceptsGzipQValues(t *testing.T) {
+	cases := []struct {
+		header string
+		want   bool
+	}{
+		{"gzip", true},
+		{"gzip;q=0", false},
+		{"gzip;q=0.0", false},
+		{"gzip;q=0.000", false},
+		{"gzip;q=0.5", true}, // substring "q=0" must not refuse this
+		{"gzip;q=1.0", true},
+		{"br, gzip;q=0.8", true},
+		{"br", false},
+		{"*", true},
+		{"*;q=0", false},
+		{"*;q=0, gzip;q=1", true},  // explicit gzip wins over *
+		{"gzip;q=0, *;q=1", false}, // explicit refusal wins over *
+		{"GZIP ; q=0.25", true},
+		{"gzip;q=banana", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		if tc.header != "" {
+			req.Header.Set("Accept-Encoding", tc.header)
+		}
+		if got := acceptsGzip(req); got != tc.want {
+			t.Errorf("acceptsGzip(%q) = %v, want %v", tc.header, got, tc.want)
+		}
+	}
+}

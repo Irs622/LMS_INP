@@ -152,7 +152,15 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 		if err != nil {
 			return err
 		}
-		newKey, _, err = s.store.Save(storage.BucketThumbnails, ext, bytes.NewReader(thumb.Data))
+		// Normalize before storing: EXIF orientation applied, metadata
+		// stripped, animated images rejected, intrinsic width encoded
+		// in the key for honest srcset descriptors.
+		stored, storedExt, err := prepareThumbnailUpload(ext, thumb.Data)
+		if err != nil {
+			return err
+		}
+		thumb.Data = stored
+		newKey, _, err = s.store.Save(storage.BucketThumbnails, storedExt, bytes.NewReader(stored))
 		if err != nil {
 			return fmt.Errorf("save thumbnail file: %w", err)
 		}

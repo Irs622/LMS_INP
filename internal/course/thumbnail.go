@@ -3,6 +3,7 @@ package course
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"image"
@@ -11,6 +12,8 @@ import (
 	_ "image/png" // register PNG decoder for thumbnail variants
 	"io"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"inpartner-lms/internal/storage"
@@ -59,13 +62,61 @@ func ThumbnailURL(courseID int64, storageKey string, width int) string {
 	return url
 }
 
-// ThumbnailSrcSet builds the srcset for all generated variants.
+// thumbnailKeyWidthRe extracts the intrinsic (post-orientation,
+// post-normalization) width encoded in new storage keys
+// ("thumbnails/<rand>.w500.jpg"). Without it the render path cannot
+// know whether a 800w/1200w candidate is real or an upscale lie: a
+// 500px upload served at w=800 is still 500px wide.
+var thumbnailKeyWidthRe = regexp.MustCompile(`\.w(\d+)\.[^.]+$`)
+
+func thumbnailIntrinsicWidth(storageKey string) (int, bool) {
+	m := thumbnailKeyWidthRe.FindStringSubmatch(storageKey)
+	if m == nil {
+		return 0, false
+	}
+	w, err := strconv.Atoi(m[1])
+	return w, err == nil && w > 0
+}
+
+// ThumbnailSrcSet builds a srcset whose width descriptors are true:
+// variants narrower than the intrinsic width, plus the intrinsic
+// width itself (original) when it is within the variant range. WebP
+// originals are served as-is, so they get exactly one honest
+// candidate. Legacy keys without an encoded width keep the old
+// 400/800/1200 advertisement (their variants are backfilled
+// oriented/stripped on first request; descriptors may overstate).
 func ThumbnailSrcSet(courseID int64, storageKey string) string {
-	parts := make([]string, 0, len(thumbnailWidths))
+	if isWebPKey(storageKey) {
+		if w, ok := thumbnailIntrinsicWidth(storageKey); ok {
+			return fmt.Sprintf("%s %dw", ThumbnailURL(courseID, storageKey, 0), w)
+		}
+		return ""
+	}
+	intrinsic, known := thumbnailIntrinsicWidth(storageKey)
+	parts := make([]string, 0, len(thumbnailWidths)+1)
 	for _, w := range thumbnailWidths {
+		if known && w >= intrinsic {
+			continue
+		}
 		parts = append(parts, fmt.Sprintf("%s %dw", ThumbnailURL(courseID, storageKey, w), w))
 	}
+	if known && intrinsic <= thumbnailWidths[len(thumbnailWidths)-1] {
+		parts = append(parts, fmt.Sprintf("%s %dw", ThumbnailURL(courseID, storageKey, 0), intrinsic))
+	}
 	return strings.Join(parts, ", ")
+}
+
+// ThumbnailDisplayURL is the card/detail src: the 800w variant when it
+// really exists, otherwise the original (never a second URL serving
+// the same bytes as a srcset candidate).
+func ThumbnailDisplayURL(courseID int64, storageKey string) string {
+	if isWebPKey(storageKey) {
+		return ThumbnailURL(courseID, storageKey, 0)
+	}
+	if w, ok := thumbnailIntrinsicWidth(storageKey); ok && w <= 800 {
+		return ThumbnailURL(courseID, storageKey, 0)
+	}
+	return ThumbnailURL(courseID, storageKey, 800)
 }
 
 // fallbackImageWidths records the intrinsic widths of the bundled
@@ -149,13 +200,16 @@ func generateThumbnailVariants(store *storage.LocalStore, storageKey string, dat
 	if err != nil {
 		return err
 	}
+	img = applyEXIFOrientation(img, jpegEXIFOrientation(data))
 	for _, w := range thumbnailWidths {
-		variant, err := encodeResizedJPEG(img, w)
+		// Every width gets a re-encoded variant (capped at the
+		// intrinsic width, never upscaled) so no served candidate is
+		// the raw upload with its EXIF/GPS metadata or sideways
+		// orientation. SrcSet descriptors stay honest via the width
+		// encoded in the storage key.
+		variant, err := encodeJPEGAtWidth(img, w)
 		if err != nil {
 			return err
-		}
-		if variant == nil {
-			continue // original already narrower than this variant
 		}
 		if err := store.WriteKey(variantKey(storageKey, w), variant); err != nil {
 			return fmt.Errorf("save thumbnail variant w%d: %w", w, err)
@@ -229,6 +283,23 @@ func encodeResizedJPEG(img image.Image, width int) ([]byte, error) {
 		dstH = 1
 	}
 	dst := resizeBilinear(img, width, dstH)
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: thumbnailJPEGQuality}); err != nil {
+		return nil, fmt.Errorf("encode thumbnail variant: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// encodeJPEGAtWidth encodes img as JPEG at min(width, intrinsic)
+// width: downscale when wider, plain re-encode (metadata stripped,
+// orientation already applied) when narrower.
+func encodeJPEGAtWidth(img image.Image, width int) ([]byte, error) {
+	bounds := img.Bounds()
+	srcW, srcH := bounds.Dx(), bounds.Dy()
+	if srcW > width {
+		return encodeResizedJPEG(img, width)
+	}
+	dst := resizeBilinear(img, srcW, srcH)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: thumbnailJPEGQuality}); err != nil {
 		return nil, fmt.Errorf("encode thumbnail variant: %w", err)
@@ -332,6 +403,9 @@ func validateWebPThumbnail(data []byte) error {
 	if !ok || w <= 0 || h <= 0 || w > maxWebPDimension || h > maxWebPDimension {
 		return ErrInvalidThumbnail
 	}
+	if webPAnimated(data) {
+		return ErrInvalidThumbnail
+	}
 	return nil
 }
 
@@ -368,4 +442,226 @@ func webPDimensions(data []byte) (int, int, bool) {
 		return w, h, true
 	}
 	return 0, 0, false
+}
+
+// maxStoredThumbnailWidth caps the normalized stored original: cards
+// display at most 1200w, so keeping a 8000px original only wastes
+// storage and download bytes when it is the intrinsic candidate.
+const maxStoredThumbnailWidth = 1600
+
+// prepareThumbnailUpload validates and normalizes an upload before it
+// is stored, returning the bytes to store and the storage extension
+// (which encodes the intrinsic width for honest srcset descriptors).
+// PNG/JPEG become a metadata-stripped, EXIF-oriented JPEG capped at
+// maxStoredThumbnailWidth; animated PNG/WebP are rejected (a moving
+// thumbnail is never intended, and frame budgets cannot be verified
+// from headers alone); WebP keeps its bytes minus EXIF/XMP chunks.
+func prepareThumbnailUpload(ext string, data []byte) (stored []byte, storedExt string, err error) {
+	if ext == ".webp" {
+		if err := validateWebPThumbnail(data); err != nil {
+			return nil, "", err
+		}
+		// Chunk structure must parse exactly, otherwise metadata
+		// stripping could silently truncate the image.
+		covered := 12
+		for _, c := range webPChunks(data) {
+			covered += c[2].(int)
+		}
+		if covered != len(data) {
+			return nil, "", ErrInvalidThumbnail
+		}
+		w, _, _ := webPDimensions(data)
+		return stripWebPMetadata(data), fmt.Sprintf(".w%d.webp", w), nil
+	}
+	if ext == ".png" && pngAnimated(data) {
+		return nil, "", ErrInvalidThumbnail
+	}
+	img, err := decodeThumbnail(data)
+	if err != nil {
+		return nil, "", err
+	}
+	img = applyEXIFOrientation(img, jpegEXIFOrientation(data))
+	if img.Bounds().Dx() > maxStoredThumbnailWidth {
+		img = resizeBilinear(img, maxStoredThumbnailWidth,
+			max(1, img.Bounds().Dy()*maxStoredThumbnailWidth/img.Bounds().Dx()))
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 85}); err != nil {
+		return nil, "", ErrInvalidThumbnail
+	}
+	return buf.Bytes(), fmt.Sprintf(".w%d.jpg", img.Bounds().Dx()), nil
+}
+
+// pngAnimated reports whether a PNG carries an acTL chunk (APNG)
+// before the first IDAT.
+func pngAnimated(data []byte) bool {
+	if len(data) < 8 || string(data[1:4]) != "PNG" {
+		return false
+	}
+	for off := 8; off+8 <= len(data); {
+		size := int(binary.BigEndian.Uint32(data[off:]))
+		typ := string(data[off+4 : off+8])
+		if typ == "acTL" {
+			return true
+		}
+		if typ == "IDAT" || size < 0 {
+			return false
+		}
+		off += 12 + size
+	}
+	return false
+}
+
+// webPChunks iterates RIFF chunks: fourcc, payload offset, total size
+// including header and padding.
+func webPChunks(data []byte) [][3]any {
+	var chunks [][3]any
+	for off := 12; off+8 <= len(data); {
+		size := int(binary.LittleEndian.Uint32(data[off+4:]))
+		total := 8 + size + (size & 1)
+		if size < 0 || off+total > len(data) {
+			break
+		}
+		chunks = append(chunks, [3]any{string(data[off : off+4]), off, total})
+		off += total
+	}
+	return chunks
+}
+
+func webPAnimated(data []byte) bool {
+	for _, c := range webPChunks(data) {
+		switch c[0].(string) {
+		case "ANIM", "ANMF":
+			return true
+		case "VP8X":
+			off := c[1].(int)
+			if off+9 <= len(data) && data[off+8]&0x02 != 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// stripWebPMetadata removes EXIF/XMP chunks (GPS/camera metadata must
+// not be republished) and clears their VP8X feature flags.
+func stripWebPMetadata(data []byte) []byte {
+	var out bytes.Buffer
+	out.WriteString("RIFF")
+	out.Write([]byte{0, 0, 0, 0}) // size patched below
+	out.WriteString("WEBP")
+	for _, c := range webPChunks(data) {
+		typ, off, total := c[0].(string), c[1].(int), c[2].(int)
+		if typ == "EXIF" || typ == "XMP " {
+			continue
+		}
+		chunk := append([]byte{}, data[off:off+total]...)
+		if typ == "VP8X" && len(chunk) > 8 {
+			chunk[8] &^= 0x08 | 0x04 // EXIF | XMP flags
+		}
+		out.Write(chunk)
+	}
+	b := out.Bytes()
+	binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
+	return b
+}
+
+// jpegEXIFOrientation extracts the EXIF orientation (1-8) from a JPEG
+// APP1 segment, or 1 when absent/unparseable. Go's decoder ignores
+// orientation, so phone photos would otherwise publish sideways in
+// resized variants while browsers auto-orient the original.
+func jpegEXIFOrientation(data []byte) int {
+	if len(data) < 4 || data[0] != 0xff || data[1] != 0xd8 {
+		return 1
+	}
+	for off := 2; off+4 <= len(data); {
+		if data[off] != 0xff {
+			return 1
+		}
+		marker := data[off+1]
+		if marker == 0xda || marker == 0xd9 { // SOS / EOI
+			return 1
+		}
+		size := int(binary.BigEndian.Uint16(data[off+2:]))
+		if size < 2 || off+2+size > len(data) {
+			return 1
+		}
+		seg := data[off+4 : off+2+size]
+		if marker == 0xe1 && len(seg) > 14 && string(seg[:6]) == "Exif\x00\x00" {
+			return parseEXIFOrientation(seg[6:])
+		}
+		off += 2 + size
+	}
+	return 1
+}
+
+func parseEXIFOrientation(tiff []byte) int {
+	if len(tiff) < 8 {
+		return 1
+	}
+	var order binary.ByteOrder = binary.BigEndian
+	if string(tiff[:2]) == "II" {
+		order = binary.LittleEndian
+	} else if string(tiff[:2]) != "MM" {
+		return 1
+	}
+	if order.Uint16(tiff[2:]) != 42 {
+		return 1
+	}
+	ifd := int(order.Uint32(tiff[4:]))
+	if ifd+2 > len(tiff) {
+		return 1
+	}
+	count := int(order.Uint16(tiff[ifd:]))
+	for i := 0; i < count; i++ {
+		entry := ifd + 2 + i*12
+		if entry+12 > len(tiff) {
+			return 1
+		}
+		if order.Uint16(tiff[entry:]) == 0x0112 { // Orientation
+			if v := int(order.Uint16(tiff[entry+8:])); v >= 1 && v <= 8 {
+				return v
+			}
+			return 1
+		}
+	}
+	return 1
+}
+
+// applyEXIFOrientation returns img transformed to display orientation,
+// composited on white like the other thumbnail paths.
+func applyEXIFOrientation(img image.Image, orientation int) image.Image {
+	if orientation <= 1 || orientation > 8 {
+		return img
+	}
+	sb := img.Bounds()
+	w, h := sb.Dx(), sb.Dy()
+	dw, dh := w, h
+	if orientation >= 5 {
+		dw, dh = h, w
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, dw, dh))
+	for y := 0; y < dh; y++ {
+		for x := 0; x < dw; x++ {
+			var sx, sy int
+			switch orientation {
+			case 2:
+				sx, sy = w-1-x, y
+			case 3:
+				sx, sy = w-1-x, h-1-y
+			case 4:
+				sx, sy = x, h-1-y
+			case 5:
+				sx, sy = y, x
+			case 6:
+				sx, sy = y, h-1-x
+			case 7:
+				sx, sy = w-1-y, h-1-x
+			case 8:
+				sx, sy = w-1-y, x
+			}
+			dst.SetRGBA(x, y, rgbaAt(img, sb.Min.X+sx, sb.Min.Y+sy))
+		}
+	}
+	return dst
 }

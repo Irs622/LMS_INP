@@ -28,21 +28,41 @@ func compressibleContentType(ct string) bool {
 	return false
 }
 
-// acceptsGzip parses Accept-Encoding honouring an explicit gzip;q=0.
+// acceptsGzip parses Accept-Encoding with real q-values: an explicit
+// gzip entry wins over "*", q=0 (in any spelling: 0, 0.0, 0.000)
+// refuses, and any q>0 accepts. The previous substring check treated
+// "gzip;q=0.5" as a refusal because it contains "q=0".
 func acceptsGzip(r *http.Request) bool {
+	gzipQ, starQ := -1.0, -1.0
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
-		part = strings.TrimSpace(part)
-		name, params, _ := strings.Cut(part, ";")
-		if !strings.EqualFold(strings.TrimSpace(name), "gzip") &&
-			!strings.EqualFold(strings.TrimSpace(name), "*") {
+		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name != "gzip" && name != "*" {
 			continue
 		}
-		if strings.Contains(strings.ReplaceAll(params, " ", ""), "q=0") {
-			return false
+		q := 1.0
+		for _, param := range strings.Split(params, ";") {
+			key, value, found := strings.Cut(strings.TrimSpace(param), "=")
+			if found && strings.EqualFold(strings.TrimSpace(key), "q") {
+				parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+				if err != nil || parsed < 0 || parsed > 1 {
+					q = 0 // malformed q: do not compress on a guess
+				} else {
+					q = parsed
+				}
+			}
 		}
-		return true
+		if name == "gzip" && gzipQ < 0 {
+			gzipQ = q
+		}
+		if name == "*" && starQ < 0 {
+			starQ = q
+		}
 	}
-	return false
+	if gzipQ >= 0 {
+		return gzipQ > 0
+	}
+	return starQ > 0
 }
 
 // GzipMiddleware compresses compressible GET responses when the client
