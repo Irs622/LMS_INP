@@ -3,7 +3,6 @@ package web
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -194,15 +193,28 @@ func (l *LoginRateLimiter) pruneLocked(key string, now time.Time) []time.Time {
 }
 
 // PublicRateLimitMiddleware bounds general web traffic per IP so public
-// pages, the catalog, and session resolution cannot be hammered without
-// limit. Authenticated traffic gets a higher ceiling (HTMX partials);
-// anonymous traffic — landing, catalog, login, verify — a lower one.
-// Mutating routes keep their own stricter limiters (login, registration,
-// autosave, re-auth); this is the floor, not the ceiling, for those.
-// Static assets and /healthz are mounted outside this middleware.
-func PublicRateLimitMiddleware() func(http.Handler) http.Handler {
-	anon := NewRateLimiter(240, time.Minute)
-	authed := NewRateLimiter(600, time.Minute)
+// pages, the catalog, and session-backed views cannot be hammered without
+// limit. Authenticated traffic (validated session principal from LoadSession)
+// gets a higher ceiling (HTMX partials); anonymous traffic — landing, catalog,
+// login, verify — a lower one. Mutating routes keep their own stricter limiters
+// (login, registration, autosave, re-auth); this is the floor, not the ceiling,
+// for those. Static assets and /healthz are mounted outside this middleware.
+// Optional anon/authed limiters may be supplied so the caller can run periodic
+// cleanup; defaults are allocated when omitted.
+func PublicRateLimitMiddleware(limiters ...*RateLimiter) func(http.Handler) http.Handler {
+	var anon, authed *RateLimiter
+	if len(limiters) > 0 {
+		anon = limiters[0]
+	}
+	if len(limiters) > 1 {
+		authed = limiters[1]
+	}
+	if anon == nil {
+		anon = NewRateLimiter(240, time.Minute)
+	}
+	if authed == nil {
+		authed = NewRateLimiter(600, time.Minute)
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -211,14 +223,9 @@ func PublicRateLimitMiddleware() func(http.Handler) http.Handler {
 			}
 			limiter := anon
 			key := "pub:" + ClientIP(r)
-			// Session cookie presence (not validity) selects the higher
-			// bucket; LoadSession runs after this middleware.
-			for _, c := range r.Cookies() {
-				if strings.Contains(c.Name, "session") && c.Value != "" {
-					limiter = authed
-					key = "web:" + ClientIP(r)
-					break
-				}
+			if PrincipalFromContext(r.Context()) != nil {
+				limiter = authed
+				key = "web:" + ClientIP(r)
 			}
 			if !limiter.TryAcquire(key) {
 				w.Header().Set("Retry-After", strconv.Itoa(int(limiter.RetryAfter(key).Seconds())+1))

@@ -19,15 +19,29 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-// Connect initializes a pgxpool.Pool tuned for a single-VPS deployment and verifies connectivity.
+// Connect initializes a pgxpool.Pool with default single-VPS limits (10 max, 2 min) and verifies connectivity.
 func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+	return ConnectWithPoolConfig(ctx, databaseURL, 10, 2)
+}
+
+// ConnectWithPoolConfig initializes a pgxpool.Pool with explicit max/min connection limits and verifies connectivity.
+func ConnectWithPoolConfig(ctx context.Context, databaseURL string, maxConns, minConns int32) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database url: %w", err)
 	}
+	if maxConns <= 0 {
+		maxConns = 10
+	}
+	if minConns < 0 {
+		minConns = 0
+	}
+	if minConns > maxConns {
+		minConns = maxConns
+	}
 
-	cfg.MaxConns = 10
-	cfg.MinConns = 2
+	cfg.MaxConns = maxConns
+	cfg.MinConns = minConns
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute
 	cfg.HealthCheckPeriod = 30 * time.Second

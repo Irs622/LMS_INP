@@ -116,9 +116,14 @@ func (h *Handler) deleteAvatar(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveAvatar(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {
 		http.NotFound(w, r)
+		return
+	}
+	if p == nil || (p.UserID != id && !p.IsAdmin()) {
+		http.Error(w, "403: Akses Ditolak", http.StatusForbidden)
 		return
 	}
 	f, key, err := h.svc.OpenAvatar(r.Context(), id)
@@ -130,7 +135,7 @@ func (h *Handler) serveAvatar(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if v := r.URL.Query().Get("v"); v != "" && strings.Contains(web.AvatarURL(id, key), "v="+v) {
+	if v := r.URL.Query().Get("v"); v != "" && v == web.AvatarVersion(key) {
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "private, no-cache")

@@ -43,14 +43,23 @@ type Principal struct {
 	CSRFToken          string
 }
 
-// AvatarURL builds a versioned avatar URL for a user, or returns empty string when none is set.
-func AvatarURL(userID int64, storageKey string) string {
+// AvatarVersion returns the short content-hash version token for a user avatar storage key.
+func AvatarVersion(storageKey string) string {
 	key := strings.TrimSpace(storageKey)
-	if userID <= 0 || key == "" {
+	if key == "" {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(key))
-	return fmt.Sprintf("/users/%d/avatar?v=%s", userID, hex.EncodeToString(sum[:6]))
+	return hex.EncodeToString(sum[:6])
+}
+
+// AvatarURL builds a versioned avatar URL for a user, or returns empty string when none is set.
+func AvatarURL(userID int64, storageKey string) string {
+	v := AvatarVersion(storageKey)
+	if userID <= 0 || v == "" {
+		return ""
+	}
+	return fmt.Sprintf("/users/%d/avatar?v=%s", userID, v)
 }
 
 // HasRole reports whether the principal has the specified role code.
