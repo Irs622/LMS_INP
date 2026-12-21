@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/netip"
 	"os"
 	"strconv"
@@ -218,6 +219,19 @@ func (c Config) Validate() error {
 	}
 	if c.SessionTTL <= 0 {
 		return errors.New("SESSION_TTL must be positive")
+	}
+	if c.IsProduction() {
+		// The app must only be reachable through the local nginx
+		// reverse proxy (TLS, rate limits, security headers); a
+		// non-loopback bind would expose plain HTTP directly.
+		host, _, err := net.SplitHostPort(strings.TrimSpace(c.AppAddr))
+		if err != nil {
+			return fmt.Errorf("invalid APP_ADDR %q: %w", c.AppAddr, err)
+		}
+		ip := net.ParseIP(host)
+		if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return fmt.Errorf("APP_ADDR must bind a loopback address in production (got %q); expose the app only through the local reverse proxy", c.AppAddr)
+		}
 	}
 	if c.IsProduction() && !strings.HasPrefix(c.BaseURL, "https://") {
 		return fmt.Errorf("APP_BASE_URL must start with https:// in production (got %q)", c.BaseURL)

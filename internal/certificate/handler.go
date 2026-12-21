@@ -196,7 +196,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 
 	cert, err := h.svc.GetByID(r.Context(), certID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Sertifikat Tidak Ditemukan", err.Error(), "/my-certificates"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Sertifikat Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/my-certificates"))
 		return
 	}
 
@@ -329,7 +329,7 @@ func (h *Handler) issueManual(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Includes ErrAlreadyRevoked -> 409: a revoked certificate is
 		// not re-issued through this path.
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menerbitkan Sertifikat", err.Error(), "/admin/certificates"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menerbitkan Sertifikat", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/certificates"))
 		return
 	}
 	if result.Outcome == IssueOutcomeAlreadyActive {
@@ -358,7 +358,7 @@ func (h *Handler) retryPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.RetryPDF(r.Context(), p.UserID, certID, web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Membuat Ulang PDF", err.Error(), "/admin/certificates"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Membuat Ulang PDF", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/certificates"))
 		return
 	}
 	web.Redirect(w, r, "/admin/certificates?flash=retried")
@@ -373,7 +373,7 @@ func (h *Handler) revoke(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	if err := h.svc.Revoke(r.Context(), p.UserID, certID, r.FormValue("revocation_reason"), web.ClientIP(r), r.FormValue("actor_password")); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mencabut Sertifikat", err.Error(), "/admin/certificates"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mencabut Sertifikat", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/certificates"))
 		return
 	}
 	web.Redirect(w, r, "/admin/certificates?flash=revoked")

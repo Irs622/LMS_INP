@@ -1,4 +1,4 @@
-.PHONY: validate-deploy db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration gofmt-check staticcheck govulncheck shellcheck npm-audit lint
+.PHONY: frontend-check generated-check validate-deploy db-up db-down migrate-up migrate-down migrate-status templ css assets seed dev build build-linux verify-scripts restore-drill test test-integration gofmt-check staticcheck govulncheck shellcheck npm-audit lint
 
 db-up:
 	docker compose up -d
@@ -128,3 +128,15 @@ npm-audit:
 
 lint: gofmt-check staticcheck govulncheck shellcheck npm-audit
 	go vet ./...
+
+# JS syntax/behaviour (nav history purge, error-partial swap, focus,
+# autosave serialization) + static a11y checks over templ sources.
+frontend-check:
+	node scripts/check-frontend.mjs
+
+# Generated files must match their sources: templ output, built CSS,
+# vendored HTMX. Run on a clean tree (CI does); any drift fails.
+generated-check:
+	go tool templ generate
+	npm run build:assets
+	git diff --stat --exit-code -- internal web/static/css/app.css web/static/js/htmx.min.js

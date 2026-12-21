@@ -154,7 +154,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	id, err := h.svc.Create(r.Context(), p.UserID, courseID, in, web.ClientIP(r))
 	if err != nil {
 		modules, _ := h.moduleSvc.ListByCourse(r.Context(), courseID, false)
-		web.Render(w, r, mapErrorStatus(err), AssessmentFormPage(c, nil, in, modules, nil, err.Error(), ""))
+		web.Render(w, r, mapErrorStatus(err), AssessmentFormPage(c, nil, in, modules, nil, web.SafeErrorMessage(mapErrorStatus(err), err), ""))
 		return
 	}
 
@@ -171,7 +171,7 @@ func (h *Handler) showEdit(w http.ResponseWriter, r *http.Request) {
 
 	a, questions, err := h.svc.GetForManage(r.Context(), assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
@@ -208,7 +208,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	a, questions, err := h.svc.GetForManage(r.Context(), assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
@@ -222,7 +222,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Update(r.Context(), p.UserID, assessID, in, web.ClientIP(r)); err != nil {
 		c, _ := h.courseSvc.GetByID(r.Context(), a.CourseID)
 		modules, _ := h.moduleSvc.ListByCourse(r.Context(), a.CourseID, false)
-		web.Render(w, r, mapErrorStatus(err), AssessmentFormPage(c, &a, in, modules, questions, err.Error(), ""))
+		web.Render(w, r, mapErrorStatus(err), AssessmentFormPage(c, &a, in, modules, questions, web.SafeErrorMessage(mapErrorStatus(err), err), ""))
 		return
 	}
 
@@ -239,7 +239,7 @@ func (h *Handler) deleteAssessment(w http.ResponseWriter, r *http.Request) {
 
 	a, _, err := h.svc.GetForManage(r.Context(), assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
@@ -250,7 +250,7 @@ func (h *Handler) deleteAssessment(w http.ResponseWriter, r *http.Request) {
 
 	courseID, err := h.svc.Delete(r.Context(), p.UserID, assessID, web.ClientIP(r))
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Asesmen", err.Error(), fmt.Sprintf("/manage/courses/%d/assessments", a.CourseID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Asesmen", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/manage/courses/%d/assessments", a.CourseID)))
 		return
 	}
 
@@ -267,7 +267,7 @@ func (h *Handler) addQuestion(w http.ResponseWriter, r *http.Request) {
 
 	a, questions, err := h.svc.GetForManage(r.Context(), assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
@@ -281,7 +281,7 @@ func (h *Handler) addQuestion(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.svc.AddQuestion(r.Context(), p.UserID, assessID, qIn, web.ClientIP(r)); err != nil {
 		c, _ := h.courseSvc.GetByID(r.Context(), a.CourseID)
 		modules, _ := h.moduleSvc.ListByCourse(r.Context(), a.CourseID, false)
-		web.Render(w, r, mapErrorStatus(err), AssessmentFormPage(c, &a, assessmentToInput(a), modules, questions, err.Error(), ""))
+		web.Render(w, r, mapErrorStatus(err), AssessmentFormPage(c, &a, assessmentToInput(a), modules, questions, web.SafeErrorMessage(mapErrorStatus(err), err), ""))
 		return
 	}
 
@@ -304,7 +304,7 @@ func (h *Handler) deleteQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	a, _, err := h.svc.GetForManage(r.Context(), assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
@@ -314,7 +314,7 @@ func (h *Handler) deleteQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := h.svc.DeleteQuestion(r.Context(), p.UserID, questionID, web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Soal", err.Error(), fmt.Sprintf("/manage/assessments/%d/edit", assessID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Menghapus Soal", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/manage/assessments/%d/edit", assessID)))
 		return
 	}
 
@@ -331,7 +331,7 @@ func (h *Handler) resultsManage(w http.ResponseWriter, r *http.Request) {
 
 	a, rows, err := h.svc.ListResultsForManage(r.Context(), assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", err.Error(), "/dashboard"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
 	}
 	allowed, err := h.courseSvc.CanManageCourse(r.Context(), p, a.CourseID)
@@ -355,7 +355,7 @@ func (h *Handler) learnerOverview(w http.ResponseWriter, r *http.Request) {
 
 	ov, err := h.svc.GetOverviewForLearner(r.Context(), p.UserID, courseID, assessID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Tersedia", err.Error(), fmt.Sprintf("/learn/courses/%d", courseID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Tersedia", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/learn/courses/%d", courseID)))
 		return
 	}
 
@@ -373,7 +373,7 @@ func (h *Handler) startAttempt(w http.ResponseWriter, r *http.Request) {
 
 	attemptID, err := h.svc.StartAttempt(r.Context(), p.UserID, courseID, assessID, web.ClientIP(r))
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Tidak Dapat Memulai Asesmen", err.Error(), fmt.Sprintf("/learn/courses/%d/assessments/%d", courseID, assessID)))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Tidak Dapat Memulai Asesmen", web.SafeErrorMessage(mapErrorStatus(err), err), fmt.Sprintf("/learn/courses/%d/assessments/%d", courseID, assessID)))
 		return
 	}
 
@@ -390,7 +390,7 @@ func (h *Handler) takeAttempt(w http.ResponseWriter, r *http.Request) {
 
 	view, err := h.svc.GetAttemptForTaking(r.Context(), p.UserID, attemptID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Percobaan Tidak Dapat Diakses", err.Error(), "/my-courses"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Percobaan Tidak Dapat Diakses", web.SafeErrorMessage(mapErrorStatus(err), err), "/my-courses"))
 		return
 	}
 
@@ -417,7 +417,7 @@ func (h *Handler) submitAttempt(w http.ResponseWriter, r *http.Request) {
 		if courseID > 0 {
 			backURL = fmt.Sprintf("/learn/courses/%d", courseID)
 		}
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mengirim Jawaban", err.Error(), backURL))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mengirim Jawaban", web.SafeErrorMessage(mapErrorStatus(err), err), backURL))
 		return
 	}
 
@@ -504,7 +504,7 @@ func (h *Handler) attemptResult(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.svc.GetAttemptResult(r.Context(), p.UserID, attemptID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Hasil Tidak Tersedia", err.Error(), "/my-courses"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Hasil Tidak Tersedia", web.SafeErrorMessage(mapErrorStatus(err), err), "/my-courses"))
 		return
 	}
 

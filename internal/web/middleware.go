@@ -205,3 +205,19 @@ func Render(w http.ResponseWriter, r *http.Request, status int, c templ.Componen
 		slog.Error("write rendered response failed", "path", RedactSensitivePath(r.URL.Path), "error", err)
 	}
 }
+
+// SafeErrorMessage returns the message that may be shown to the user
+// for err at the given HTTP status. Domain (4xx) errors keep their
+// crafted message; internal (5xx) errors are logged with full detail
+// and shown generically so database/driver internals (constraint
+// names, SQL fragments, file paths) never reach the browser.
+func SafeErrorMessage(status int, err error) string {
+	if err == nil {
+		return ""
+	}
+	if status >= 500 {
+		slog.Error("internal handler error", "status", status, "error", err)
+		return "Terjadi kesalahan sistem. Silakan coba lagi."
+	}
+	return err.Error()
+}

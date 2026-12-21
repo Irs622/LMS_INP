@@ -770,3 +770,18 @@ func TestHistoryCacheOffOgAbsoluteAndNoScriptWorkspace(t *testing.T) {
 		}
 	}
 }
+
+func TestSafeErrorMessage(t *testing.T) {
+	domain := errors.New("jadwal sudah penuh")
+	if got := SafeErrorMessage(http.StatusConflict, domain); got != domain.Error() {
+		t.Errorf("domain message = %q, want preserved", got)
+	}
+	internal := errors.New("pq: duplicate key violates unique constraint \"users_email_key\"")
+	got := SafeErrorMessage(http.StatusInternalServerError, internal)
+	if strings.Contains(got, "constraint") || strings.Contains(got, "pq:") {
+		t.Errorf("internal message leaked detail: %q", got)
+	}
+	if SafeErrorMessage(500, nil) != "" {
+		t.Error("nil error must give empty message")
+	}
+}

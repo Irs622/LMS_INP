@@ -162,7 +162,7 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	if err := h.svc.UpdateStatus(r.Context(), p.UserID, enrollID, r.FormValue("status"), web.ClientIP(r)); err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mengubah Status Enrollment", err.Error(), "/admin/enrollments"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Gagal Mengubah Status Enrollment", web.SafeErrorMessage(mapErrorStatus(err), err), "/admin/enrollments"))
 		return
 	}
 	web.Redirect(w, r, "/admin/enrollments?flash=status")
@@ -186,10 +186,10 @@ func (h *Handler) selfEnroll(w http.ResponseWriter, r *http.Request) {
 		status := mapErrorStatus(err)
 		c, getErr := h.courseSvc.GetByID(r.Context(), courseID)
 		if getErr == nil && c.Status == "published" && !(c.Audience == "internal_only" && p.Category != "internal") && !web.IsHTMX(r) && status == http.StatusConflict {
-			web.Redirect(w, r, fmt.Sprintf("/courses/%s?err=%s", c.Slug, url.QueryEscape(err.Error())))
+			web.Redirect(w, r, fmt.Sprintf("/courses/%s?err=%s", c.Slug, url.QueryEscape(web.SafeErrorMessage(mapErrorStatus(err), err))))
 			return
 		}
-		web.Render(w, r, status, web.ErrorPage("Gagal Mendaftar Kursus", err.Error(), "/courses"))
+		web.Render(w, r, status, web.ErrorPage("Gagal Mendaftar Kursus", web.SafeErrorMessage(mapErrorStatus(err), err), "/courses"))
 		return
 	}
 
@@ -229,7 +229,7 @@ func (h *Handler) instructorParticipants(w http.ResponseWriter, r *http.Request)
 
 	c, err := h.courseSvc.GetByID(r.Context(), courseID)
 	if err != nil {
-		web.Render(w, r, http.StatusNotFound, web.ErrorPage("Kursus Tidak Ditemukan", err.Error(), "/instructor/courses"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Kursus Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/instructor/courses"))
 		return
 	}
 	participants, err := h.svc.ListByCourse(r.Context(), courseID)

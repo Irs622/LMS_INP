@@ -62,7 +62,7 @@ func (h *Handler) completeLesson(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusNotFound
 			heading = "404: Pelajaran Tidak Ditemukan"
 		}
-		web.Render(w, r, status, web.ErrorPage(heading, err.Error(), "/my-courses"))
+		web.Render(w, r, status, web.ErrorPage(heading, web.SafeErrorMessage(status, err), "/my-courses"))
 		return
 	}
 
