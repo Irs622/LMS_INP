@@ -2,6 +2,9 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net"
 	"net/http"
 	"slices"
@@ -33,10 +36,21 @@ type Principal struct {
 	FullName           string
 	Category           string
 	Status             string
+	AvatarStorageKey   string
 	MustChangePassword bool
 	Roles              []string
 	SessionID          int64
 	CSRFToken          string
+}
+
+// AvatarURL builds a versioned avatar URL for a user, or returns empty string when none is set.
+func AvatarURL(userID int64, storageKey string) string {
+	key := strings.TrimSpace(storageKey)
+	if userID <= 0 || key == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(key))
+	return fmt.Sprintf("/users/%d/avatar?v=%s", userID, hex.EncodeToString(sum[:6]))
 }
 
 // HasRole reports whether the principal has the specified role code.

@@ -16,12 +16,14 @@ const (
 	BucketMaterials    = "materials"
 	BucketCertificates = "certificates"
 	BucketThumbnails   = "thumbnails"
+	BucketAvatars      = "avatars"
 )
 
 var allowedBuckets = map[string]struct{}{
 	BucketMaterials:    {},
 	BucketCertificates: {},
 	BucketThumbnails:   {},
+	BucketAvatars:      {},
 }
 
 // LocalStore stores uploaded materials, thumbnails, and certificate PDFs outside the public web root.

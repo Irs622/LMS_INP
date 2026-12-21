@@ -494,56 +494,89 @@ templ VerifyResultPage(cert *Certificate, token string) {
 
 templ MyCertificatesPage(items []Certificate, flash string) {
 	@web.BaseLayout("Sertifikat Saya") {
-		<div class="flex flex-col gap-6">
+		<div class="w-full max-w-5xl mx-auto flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="inp-serif font-medium text-inp-blue">Saya</span></h1>
 					<p class="text-sm text-inp-body mt-1">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p>
 				</div>
-				<a href="/my-courses" class="btn btn-outline min-h-[44px]">Kursus Saya</a>
+				<a href="/my-courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors">Kursus Saya</a>
 			</section>
 
 			if flash != "" {
-				<div class="alert alert-success text-sm break-all" role="status">{ flash }</div>
+				<div class="rounded-xl border border-inp-success-border bg-inp-success-bg px-4 py-3 text-sm text-inp-success break-all" role="status">{ flash }</div>
 			}
 
 			if len(items) == 0 {
 				<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
 					<h2 class="text-base font-bold text-inp-ink">Belum ada sertifikat terbit</h2>
 					<p class="text-sm text-inp-body max-w-md">Sertifikat akan muncul otomatis di halaman ini setelah seluruh persyaratan kelulusan kursus terpenuhi.</p>
-					<a href="/my-progress" class="btn btn-primary min-h-[44px] mt-1">Lihat Progres Belajar</a>
+					<a href="/my-progress" class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors mt-1">Lihat Progres Belajar</a>
 				</div>
 			} else {
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 					for _, c := range items {
-						<article class={ "inp-surface p-5 flex flex-col gap-3", templ.KV("border-t-2 border-t-inp-gold", c.Status == "active") }>
-							<div class="flex items-center justify-between gap-2">
-								<span class="font-mono text-xs text-inp-body font-semibold">{ c.CertificateNumber }</span>
-								if c.Status == "active" {
-									<span class="badge badge-success badge-xs">Sah</span>
-								} else {
-									<span class="badge badge-error badge-xs">Dicabut</span>
-								}
+						<article class="bg-inp-sky-100 rounded-2xl border border-inp-border p-5 sm:p-6 flex flex-col gap-5">
+							<div class={ "bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]", templ.KV("opacity-85", c.Status != "active") }>
+								<div class={ "p-1 border-2", templ.KV("border-inp-ink", c.Status == "active"), templ.KV("border-inp-border-ui", c.Status != "active") }>
+									<div class={ "px-5 py-5 border flex flex-col items-center text-center", templ.KV("border-inp-gold", c.Status == "active"), templ.KV("border-inp-border-alt", c.Status != "active") }>
+										<div class="w-full flex items-center justify-between gap-2">
+											<div class="flex items-center gap-2 min-w-0">
+												<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="22" height="19" class="w-5 h-[18px] object-contain shrink-0"/>
+												<span class="text-xs font-extrabold text-inp-ink truncate">INPARTNER Academy</span>
+											</div>
+											if c.Status == "active" {
+												<span class="inline-flex items-center rounded-md bg-inp-success-bg px-2 py-0.5 text-[11px] font-bold text-inp-success shrink-0">Sah</span>
+											} else {
+												<span class="inline-flex items-center rounded-md bg-inp-danger-bg px-2 py-0.5 text-[11px] font-bold text-inp-danger shrink-0">Dicabut</span>
+											}
+										</div>
+
+										<p class="mt-4 inp-cert-serif text-xl sm:text-2xl text-inp-ink leading-tight">
+											Sertifikat Penyelesaian
+										</p>
+										<div class={ "mt-2 px-3 pb-1 border-b-2", templ.KV("border-inp-gold", c.Status == "active"), templ.KV("border-inp-border-alt", c.Status != "active") }>
+											<span class="inp-mono text-xs sm:text-sm text-inp-ink">{ c.CertificateNumber }</span>
+										</div>
+
+										<h2 class="mt-4 text-base font-bold text-inp-ink leading-snug line-clamp-2">
+											{ c.CourseTitleSnapshot }
+										</h2>
+
+										<div class={ "mt-4 pt-3 w-full border-t flex flex-wrap items-center justify-between gap-2 text-left", templ.KV("border-inp-gold-soft", c.Status == "active"), templ.KV("border-inp-border", c.Status != "active") }>
+											<div class="min-w-0">
+												<p class="text-[11px] text-inp-muted">Penerima</p>
+												<p class="text-xs font-semibold text-inp-ink truncate">{ c.RecipientNameSnapshot }</p>
+											</div>
+											<div class="text-right shrink-0">
+												<p class="text-[11px] text-inp-muted">Terbit</p>
+												<p class="text-xs font-semibold text-inp-body inp-tabular">{ FormatDateID(c.IssuedAt) }</p>
+											</div>
+										</div>
+									</div>
+								</div>
 							</div>
-							<h2 class="text-base font-bold text-inp-ink">{ c.CourseTitleSnapshot }</h2>
-							<p class="text-xs text-inp-muted">Diterbitkan: { FormatDateID(c.IssuedAt) }</p>
+
 							if c.Status == "revoked" && c.RevocationReason != "" {
-								<p class="text-xs text-inp-danger">Alasan dicabut: { c.RevocationReason }</p>
+								<p class="text-xs font-medium text-inp-danger px-1">Alasan dicabut: { c.RevocationReason }</p>
 							}
-							<div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-inp-border mt-auto">
-								<a href={ templ.SafeURL("/verify?number=" + c.CertificateNumber) } class="btn btn-outline btn-xs min-h-[44px]">Halaman Verifikasi</a>
-							if c.Status == "active" {
-								<form method="post" action={ templ.SafeURL(fmt.Sprintf("/certificates/%d/regenerate-token", c.ID)) } hx-boost="true" hx-confirm="Buat tautan verifikasi baru? Tautan lama tidak akan berlaku lagi.">
-									<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-									<button type="submit" class="btn btn-outline btn-xs min-h-[44px]">Tautan Verifikasi Baru</button>
-								</form>
-							}
-								if c.Status == "active" {
-									if c.PDFStatus == "generated" || c.PDFStatus == "pending" {
-										<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", c.ID)) } class="btn btn-primary btn-xs min-h-[44px]">Unduh PDF</a>
-									} else {
-										<span class="badge badge-warning badge-xs">PDF sedang diproses</span>
+
+							<div class="mt-auto flex flex-col gap-2">
+								<div class="flex flex-wrap items-center gap-2.5">
+									if c.Status == "active" {
+										if c.PDFStatus == "generated" || c.PDFStatus == "pending" {
+											<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", c.ID)) } class="inline-flex items-center justify-center flex-1 min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Unduh PDF</a>
+										} else {
+											<span class="inline-flex items-center justify-center flex-1 min-h-[44px] px-4 rounded-lg bg-inp-gold-bg text-inp-gold-dark text-xs font-semibold">PDF sedang diproses</span>
+										}
 									}
+									<a href={ templ.SafeURL("/verify?number=" + c.CertificateNumber) } class={ "inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-bold text-inp-ink transition-colors", templ.KV("flex-1", c.Status != "active") }>Verifikasi</a>
+								</div>
+								if c.Status == "active" {
+									<form method="post" action={ templ.SafeURL(fmt.Sprintf("/certificates/%d/regenerate-token", c.ID)) } hx-boost="true" hx-confirm="Buat tautan verifikasi baru? Tautan lama tidak akan berlaku lagi.">
+										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+										<button type="submit" class="inline-flex items-center min-h-[44px] px-1 text-xs font-semibold text-inp-body hover:text-inp-blue transition-colors">Buat tautan verifikasi baru</button>
+									</form>
 								}
 							</div>
 						</article>

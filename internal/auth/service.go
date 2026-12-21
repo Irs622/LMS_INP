@@ -224,7 +224,7 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 	var p web.Principal
 	var lastSeenAt time.Time
 	const q = `
-		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status, u.must_change_password, s.last_seen_at
+		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status, COALESCE(u.avatar_storage_key, ''), u.must_change_password, s.last_seen_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
@@ -239,6 +239,7 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 		&p.FullName,
 		&p.Category,
 		&p.Status,
+		&p.AvatarStorageKey,
 		&p.MustChangePassword,
 		&lastSeenAt,
 	)

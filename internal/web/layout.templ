@@ -569,9 +569,7 @@ templ workspaceShell(title string, p *Principal) {
 								aria-controls="workspace-user-menu"
 								class="min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2.5 hover:bg-inp-sky-50 transition-colors"
 							>
-								<span class="w-8 h-8 rounded-full bg-inp-blue text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
-									{ UserInitials(p.FullName) }
-								</span>
+								@UserAvatar(p.UserID, p.FullName, p.AvatarStorageKey, "w-8 h-8 text-xs")
 								<span class="hidden sm:inline text-sm font-bold text-inp-ink leading-5 max-w-[220px] truncate">
 									{ p.FullName }
 								</span>
@@ -683,6 +681,7 @@ templ workspaceSidebarContent(p *Principal, isMobile bool) {
 				@sidebarNavLink("/my-courses", "Kursus Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-courses"), "my-courses")
 				@sidebarNavLink("/my-progress", "Progres Belajar", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-progress"), "progress")
 				@sidebarNavLink("/my-certificates", "Sertifikat Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-certificates"), "certificate")
+				@sidebarNavLink("/profile", "Profil Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/profile"), "profile")
 			</div>
 		}
 
@@ -741,6 +740,9 @@ func isSidebarLinkActive(currentPath, target string) bool {
 	if target == "/my-courses" && strings.HasPrefix(currentPath, "/learn/") {
 		return true
 	}
+	if target == "/profile" && strings.HasPrefix(currentPath, "/profile/") {
+		return true
+	}
 	return false
 }
 
@@ -772,6 +774,8 @@ templ sidebarNavLink(href, label string, active bool, icon string) {
 			@wsIconProgress()
 		case "certificate":
 			@wsIconCertificate()
+		case "profile":
+			@wsIconProfile()
 		case "teaching":
 			@wsIconTeaching()
 		case "courses-manage":
@@ -797,12 +801,38 @@ templ sidebarNavLink(href, label string, active bool, icon string) {
 	</a>
 }
 
+// UserAvatar renders the user's uploaded profile photo, falling back to an initials circle.
+templ UserAvatar(userID int64, fullName, storageKey, sizeClass string) {
+	if url := AvatarURL(userID, storageKey); url != "" {
+		<img
+			src={ url }
+			alt=""
+			width="256"
+			height="256"
+			loading="lazy"
+			decoding="async"
+			class={ "rounded-full object-cover shrink-0 border border-inp-border bg-inp-sky-100", sizeClass }
+		/>
+	} else {
+		<span class={ "rounded-full bg-inp-blue text-white font-extrabold inline-flex items-center justify-center shrink-0", sizeClass } aria-hidden="true">
+			{ UserInitials(fullName) }
+		</span>
+	}
+}
+
 templ wsIconDashboard() {
 	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
 		<rect x="2" y="2" width="5" height="5" rx="1"></rect>
 		<rect x="9" y="2" width="5" height="5" rx="1"></rect>
 		<rect x="2" y="9" width="5" height="5" rx="1"></rect>
 		<rect x="9" y="9" width="5" height="5" rx="1"></rect>
+	</svg>
+}
+
+templ wsIconProfile() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.35" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<circle cx="8" cy="5.25" r="2.75"></circle>
+		<path stroke-linecap="round" stroke-linejoin="round" d="M2.75 13.5c0-2.485 2.35-4.5 5.25-4.5s5.25 2.015 5.25 4.5"></path>
 	</svg>
 }
 

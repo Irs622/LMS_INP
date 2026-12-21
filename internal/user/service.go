@@ -12,6 +12,7 @@ import (
 	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/role"
+	"inpartner-lms/internal/storage"
 	"inpartner-lms/internal/validate"
 	"inpartner-lms/internal/web"
 
@@ -37,6 +38,7 @@ type UserItem struct {
 	Status             string
 	OrganizationName   string
 	Phone              string
+	AvatarStorageKey   string
 	MustChangePassword bool
 	Roles              []string
 	CreatedAt          time.Time
@@ -79,6 +81,7 @@ type UpdateInput struct {
 type Service struct {
 	pool    *pgxpool.Pool
 	roleSvc *role.Service
+	store   *storage.LocalStore
 }
 
 // NewService constructs a user Service.
@@ -170,14 +173,14 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]UserItem, int, erro
 // GetByID fetches a single user and their assigned role codes.
 func (s *Service) GetByID(ctx context.Context, id int64) (UserItem, error) {
 	const q = `
-		SELECT id, email, full_name, category, status, organization_name, phone, must_change_password, created_at
+		SELECT id, email, full_name, category, status, organization_name, phone, COALESCE(avatar_storage_key, ''), must_change_password, created_at
 		FROM users
 		WHERE id = $1
 	`
 	var u UserItem
 	err := s.pool.QueryRow(ctx, q, id).Scan(
 		&u.ID, &u.Email, &u.FullName, &u.Category, &u.Status,
-		&u.OrganizationName, &u.Phone, &u.MustChangePassword, &u.CreatedAt,
+		&u.OrganizationName, &u.Phone, &u.AvatarStorageKey, &u.MustChangePassword, &u.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return UserItem{}, ErrUserNotFound

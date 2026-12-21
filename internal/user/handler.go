@@ -2,6 +2,7 @@ package user
 
 import (
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -31,6 +32,9 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		authGroup.Use(web.RequireAuth)
 		authGroup.Get("/profile", h.showProfile)
 		authGroup.Post("/profile", h.updateProfile)
+		authGroup.Post("/profile/avatar", h.uploadAvatar)
+		authGroup.Post("/profile/avatar/delete", h.deleteAvatar)
+		authGroup.Get("/users/{id}/avatar", h.serveAvatar)
 	})
 
 	r.Group(func(admin chi.Router) {
@@ -54,10 +58,84 @@ func (h *Handler) showProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	flash := ""
-	if r.URL.Query().Get("flash") == "updated" {
+	switch r.URL.Query().Get("flash") {
+	case "updated":
 		flash = "Profil berhasil diperbarui."
+	case "avatar_updated":
+		flash = "Foto profil berhasil diperbarui."
+	case "avatar_removed":
+		flash = "Foto profil berhasil dihapus."
 	}
 	web.Render(w, r, http.StatusOK, ProfilePage(u, "", flash))
+}
+
+func (h *Handler) uploadAvatar(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	r.Body = http.MaxBytesReader(w, r.Body, MaxAvatarBytes+(512<<10))
+	if err := r.ParseMultipartForm(MaxAvatarBytes); err != nil {
+		u, _ := h.svc.GetByID(r.Context(), p.UserID)
+		web.Render(w, r, http.StatusBadRequest, ProfilePage(u, "Ukuran file terlalu besar atau permintaan tidak valid (maks. 2 MB).", ""))
+		return
+	}
+	file, _, err := r.FormFile("avatar")
+	if err != nil {
+		u, _ := h.svc.GetByID(r.Context(), p.UserID)
+		web.Render(w, r, http.StatusBadRequest, ProfilePage(u, "Pilih file foto JPG atau PNG terlebih dahulu.", ""))
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	raw, err := io.ReadAll(io.LimitReader(file, MaxAvatarBytes+1))
+	if err != nil {
+		u, _ := h.svc.GetByID(r.Context(), p.UserID)
+		web.Render(w, r, http.StatusBadRequest, ProfilePage(u, "Gagal membaca file foto profil.", ""))
+		return
+	}
+	if err := h.svc.UpdateOwnAvatar(r.Context(), p.UserID, raw); err != nil {
+		u, _ := h.svc.GetByID(r.Context(), p.UserID)
+		status := http.StatusUnprocessableEntity
+		if !errors.Is(err, ErrValidation) {
+			slog.Error("update avatar failed", "user_id", p.UserID, "error", err)
+			status = http.StatusInternalServerError
+		}
+		web.Render(w, r, status, ProfilePage(u, web.SafeErrorMessage(status, err), ""))
+		return
+	}
+	web.Redirect(w, r, "/profile?flash=avatar_updated")
+}
+
+func (h *Handler) deleteAvatar(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	if err := h.svc.RemoveOwnAvatar(r.Context(), p.UserID); err != nil {
+		slog.Error("remove avatar failed", "user_id", p.UserID, "error", err)
+		u, _ := h.svc.GetByID(r.Context(), p.UserID)
+		web.Render(w, r, http.StatusInternalServerError, ProfilePage(u, "Gagal menghapus foto profil.", ""))
+		return
+	}
+	web.Redirect(w, r, "/profile?flash=avatar_removed")
+}
+
+func (h *Handler) serveAvatar(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	f, key, err := h.svc.OpenAvatar(r.Context(), id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = f.Close() }()
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if v := r.URL.Query().Get("v"); v != "" && strings.Contains(web.AvatarURL(id, key), "v="+v) {
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "private, no-cache")
+	}
+	_, _ = io.Copy(w, f)
 }
 
 func (h *Handler) updateProfile(w http.ResponseWriter, r *http.Request) {
