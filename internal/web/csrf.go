@@ -17,6 +17,7 @@ const (
 	maxFormBodyBytes       int64 = 1 << 20  // 1 MiB for regular forms and non-upload multipart
 	maxMultipartBodyBytes  int64 = 52 << 20 // 52 MiB: lesson-material upload route only (50 MiB cap + overhead)
 	maxThumbnailBodyBytes  int64 = 3 << 20  // 3 MiB: course-thumbnail route only (2 MiB cap + overhead)
+	maxAvatarBodyBytes     int64 = 3 << 20  // 3 MiB: profile-avatar route only (2 MiB cap + overhead)
 	maxMultipartMemory     int64 = 8 << 20  // 8 MiB RAM buffer before spilling to temp files
 )
 
@@ -152,6 +153,9 @@ func bodyLimitForRequest(r *http.Request) int64 {
 	if isCourseThumbnailPath(r.URL.Path) {
 		return maxThumbnailBodyBytes
 	}
+	if isProfileAvatarPath(r.URL.Path) {
+		return maxAvatarBodyBytes
+	}
 	return maxFormBodyBytes
 }
 
@@ -174,7 +178,15 @@ func mayUseLargeUploadRoute(p *Principal, r *http.Request, authorize UploadAutho
 	if isCourseThumbnailPath(r.URL.Path) {
 		return p.HasAnyRole(RoleSuperAdmin, RoleLearningAdmin)
 	}
+	if isProfileAvatarPath(r.URL.Path) {
+		return p != nil
+	}
 	return false
+}
+
+// isProfileAvatarPath matches POST /profile/avatar.
+func isProfileAvatarPath(path string) bool {
+	return path == "/profile/avatar"
 }
 
 // isLessonMaterialUploadPath matches POST /manage/lessons/{lessonID}/materials.

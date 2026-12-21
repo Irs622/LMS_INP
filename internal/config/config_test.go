@@ -395,3 +395,41 @@ func TestProductionRequiresLoopbackBind(t *testing.T) {
 		t.Errorf("development wide bind rejected: %v", err)
 	}
 }
+
+func TestDBPoolConfigValidation(t *testing.T) {
+	base := map[string]string{
+		"APP_ENV":      "development",
+		"DATABASE_URL": "postgres://inpartner:dev@127.0.0.1:5432/inpartner?sslmode=disable",
+	}
+	cfg, err := LoadFromEnv(func(k string) string { return base[k] })
+	if err != nil {
+		t.Fatalf("default pool config failed: %v", err)
+	}
+	if cfg.DBMaxConns != 10 || cfg.DBMinConns != 2 {
+		t.Fatalf("default pool = (%d, %d), want (10, 2)", cfg.DBMaxConns, cfg.DBMinConns)
+	}
+
+	custom := map[string]string{
+		"APP_ENV":      "development",
+		"DATABASE_URL": base["DATABASE_URL"],
+		"DB_MAX_CONNS": "25",
+		"DB_MIN_CONNS": "5",
+	}
+	cfg, err = LoadFromEnv(func(k string) string { return custom[k] })
+	if err != nil {
+		t.Fatalf("custom pool config failed: %v", err)
+	}
+	if cfg.DBMaxConns != 25 || cfg.DBMinConns != 5 {
+		t.Fatalf("custom pool = (%d, %d), want (25, 5)", cfg.DBMaxConns, cfg.DBMinConns)
+	}
+
+	bad := map[string]string{
+		"APP_ENV":      "development",
+		"DATABASE_URL": base["DATABASE_URL"],
+		"DB_MAX_CONNS": "4",
+		"DB_MIN_CONNS": "5",
+	}
+	if _, err := LoadFromEnv(func(k string) string { return bad[k] }); err == nil {
+		t.Fatal("expected error when DB_MIN_CONNS > DB_MAX_CONNS")
+	}
+}

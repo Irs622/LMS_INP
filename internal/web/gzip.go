@@ -3,10 +3,22 @@ package web
 import (
 	"bytes"
 	"compress/gzip"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 )
+
+var gzipWriterPool = sync.Pool{
+	New: func() any {
+		zw, err := gzip.NewWriterLevel(io.Discard, gzip.DefaultCompression)
+		if err != nil {
+			return gzip.NewWriter(io.Discard)
+		}
+		return zw
+	},
+}
 
 // gzipMinBytes is the smallest response worth compressing; below it the
 // gzip framing costs as much as it saves.
@@ -165,14 +177,16 @@ func (g *gzipResponseWriter) finish() {
 		return
 	}
 	var zipped bytes.Buffer
-	zw, err := gzip.NewWriterLevel(&zipped, gzip.DefaultCompression)
-	if err != nil {
+	zw := gzipWriterPool.Get().(*gzip.Writer)
+	zw.Reset(&zipped)
+	_, writeErr := zw.Write(body)
+	closeErr := zw.Close()
+	gzipWriterPool.Put(zw)
+	if writeErr != nil || closeErr != nil {
 		g.ResponseWriter.WriteHeader(g.status)
 		_, _ = g.ResponseWriter.Write(body)
 		return
 	}
-	_, _ = zw.Write(body)
-	_ = zw.Close()
 	if zipped.Len() >= len(body) {
 		g.ResponseWriter.WriteHeader(g.status)
 		_, _ = g.ResponseWriter.Write(body)

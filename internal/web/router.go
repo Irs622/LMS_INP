@@ -154,6 +154,10 @@ type Dependencies struct {
 	// UploadAuthorizer authorizes large multipart uploads per target
 	// course before the CSRF middleware spools the body.
 	UploadAuthorizer UploadAuthorizer
+	// Optional public web rate limiters so the server can periodically clean
+	// expired entries. When nil, defaults are created inside the router.
+	PublicAnonLimiter   *RateLimiter
+	PublicAuthedLimiter *RateLimiter
 }
 
 // NewRouter constructs the root Chi router with baseline middleware, auth/CSRF layers, static assets, and routes.
@@ -185,7 +189,6 @@ func NewRouter(deps Dependencies) http.Handler {
 	}
 
 	r.Group(func(webRouter chi.Router) {
-		webRouter.Use(PublicRateLimitMiddleware())
 		webRouter.Use(TrackCurrentPath)
 		webRouter.Use(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -194,6 +197,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		})
 		webRouter.Use(LoadBranding(deps.Branding))
 		webRouter.Use(LoadSession(deps.SessionCookieName, deps.SessionResolver))
+		webRouter.Use(PublicRateLimitMiddleware(deps.PublicAnonLimiter, deps.PublicAuthedLimiter))
 		webRouter.Use(CSRFMiddleware(deps.IsProduction, deps.UploadAuthorizer))
 		webRouter.Use(RequirePasswordChanged)
 

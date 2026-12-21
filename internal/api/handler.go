@@ -100,6 +100,11 @@ func NewHandler(deps Dependencies) *Handler {
 	return &Handler{deps: deps, limiter: web.NewRateLimiter(300, time.Minute)}
 }
 
+// Limiter returns the API rate limiter so the server can run periodic cleanup.
+func (h *Handler) Limiter() *web.RateLimiter {
+	return h.limiter
+}
+
 // Route describes one registered API operation. It is the single registry
 // behind the docs page and the contract test that keeps openapi.yaml in
 // sync with the router.

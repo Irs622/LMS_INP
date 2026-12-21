@@ -50,6 +50,8 @@ type Config struct {
 	AppAddr            string
 	BaseURL            string
 	DatabaseURL        string
+	DBMaxConns         int
+	DBMinConns         int
 	StorageDir         string
 	SessionCookieName  string
 	SessionTTL         time.Duration
@@ -135,6 +137,19 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("invalid SESSION_IDLE_TIMEOUT_MINUTES %q: must be 1..1440", idleMinutesStr)
 	}
 	cfg.SessionIdleTimeout = time.Duration(idleMinutes) * time.Minute
+
+	dbMaxStr := envOrDefault(getenv, "DB_MAX_CONNS", "10")
+	dbMax, err := strconv.Atoi(dbMaxStr)
+	if err != nil || dbMax < 1 || dbMax > 200 {
+		return Config{}, fmt.Errorf("invalid DB_MAX_CONNS %q: must be 1..200", dbMaxStr)
+	}
+	dbMinStr := envOrDefault(getenv, "DB_MIN_CONNS", "2")
+	dbMin, err := strconv.Atoi(dbMinStr)
+	if err != nil || dbMin < 0 || dbMin > dbMax {
+		return Config{}, fmt.Errorf("invalid DB_MIN_CONNS %q: must be 0..%d", dbMinStr, dbMax)
+	}
+	cfg.DBMaxConns = dbMax
+	cfg.DBMinConns = dbMin
 
 	// API docs default: enabled outside production, disabled in
 	// production unless explicitly turned on.

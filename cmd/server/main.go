@@ -62,7 +62,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := database.Connect(ctx, cfg.DatabaseURL)
+	pool, err := database.ConnectWithPoolConfig(ctx, cfg.DatabaseURL, int32(cfg.DBMaxConns), int32(cfg.DBMinConns))
 	if err != nil {
 		logger.Error("failed to connect to database", "error", err)
 		os.Exit(1)
@@ -97,6 +97,8 @@ func main() {
 	rateLimiter := web.NewLoginRateLimiter(5, 5*time.Minute)
 	// Public registration: at most 10 attempts/hour per IP and per email.
 	registrationLimiter := web.NewRateLimiter(10, time.Hour)
+	publicAnonLimiter := web.NewRateLimiter(240, time.Minute)
+	publicAuthedLimiter := web.NewRateLimiter(600, time.Minute)
 
 	roleHandler := role.NewHandler(roleSvc)
 	authHandler := auth.NewHandler(authSvc, rateLimiter, cfg.SessionCookieName, cfg.SessionTTL, cfg.IsProduction())
@@ -117,24 +119,36 @@ func main() {
 		DB: pool, DocsEnabled: cfg.APIDocsEnabled, Auditor: reportSvc,
 	})
 
-	go runSessionCleanupLoop(ctx, authSvc, logger)
-	go runRateLimiterCleanupLoop(ctx, rateLimiter, registrationLimiter)
-	go runCertificatePDFWorker(ctx, certSvc, logger)
-	go runAssessmentExpiryLoop(ctx, assessmentSvc, logger)
+	var workers sync.WaitGroup
+	startWorker := func(fn func()) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			fn()
+		}()
+	}
+	startWorker(func() { runSessionCleanupLoop(ctx, authSvc, logger) })
+	startWorker(func() {
+		runRateLimiterCleanupLoop(ctx, rateLimiter, registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
+	})
+	startWorker(func() { runCertificatePDFWorker(ctx, certSvc, logger) })
+	startWorker(func() { runAssessmentExpiryLoop(ctx, assessmentSvc, logger) })
 
 	router := web.NewRouter(web.Dependencies{
-		Logger:            logger,
-		IsProduction:      cfg.IsProduction(),
-		SessionCookieName: cfg.SessionCookieName,
-		TrustedProxies:    cfg.TrustedProxies,
-		DB:                pool,
-		HealthCheck:       deepHealthCheck(pool, store),
-		Version:           cfg.AppVersion,
-		BaseURL:           cfg.BaseURL,
-		SessionResolver:   authSvc,
-		DashboardStats:    reportSvc,
-		Branding:          reportSvc,
-		LandingCourses:    courseSvc,
+		Logger:              logger,
+		IsProduction:        cfg.IsProduction(),
+		SessionCookieName:   cfg.SessionCookieName,
+		TrustedProxies:      cfg.TrustedProxies,
+		DB:                  pool,
+		HealthCheck:         deepHealthCheck(pool, store),
+		Version:             cfg.AppVersion,
+		BaseURL:             cfg.BaseURL,
+		SessionResolver:     authSvc,
+		DashboardStats:      reportSvc,
+		Branding:            reportSvc,
+		LandingCourses:      courseSvc,
+		PublicAnonLimiter:   publicAnonLimiter,
+		PublicAuthedLimiter: publicAuthedLimiter,
 		RegisterRoutes: func(r chi.Router) {
 			authHandler.RegisterRoutes(r)
 			regHandler.RegisterRoutes(r)
@@ -205,6 +219,16 @@ func main() {
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			logger.Error("graceful shutdown failed", "error", err)
 			os.Exit(1)
+		}
+		workersDone := make(chan struct{})
+		go func() {
+			workers.Wait()
+			close(workersDone)
+		}()
+		select {
+		case <-workersDone:
+		case <-shutdownCtx.Done():
+			logger.Warn("timed out waiting for background workers to stop")
 		}
 	}
 

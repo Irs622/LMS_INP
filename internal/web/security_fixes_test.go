@@ -1,0 +1,77 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestBodyLimitAllowsAvatarUpload(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/profile/avatar", nil)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=abc")
+
+	if got := bodyLimitForRequest(req); got != maxAvatarBodyBytes {
+		t.Fatalf("avatar body limit = %d, want %d", got, maxAvatarBodyBytes)
+	}
+	if mayUseLargeUploadRoute(nil, req, nil) {
+		t.Fatal("anonymous user must not use avatar upload route")
+	}
+	if !mayUseLargeUploadRoute(&Principal{UserID: 7, Status: "active"}, req, nil) {
+		t.Fatal("authenticated user must be allowed to reach avatar upload route")
+	}
+}
+
+func TestPublicRateLimitIgnoresFakeSessionCookie(t *testing.T) {
+	anon := NewRateLimiter(1, time.Minute)
+	authed := NewRateLimiter(10, time.Minute)
+	h := PublicRateLimitMiddleware(anon, authed)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// First anonymous request with a fake session cookie hits the anon bucket.
+	r1 := httptest.NewRequest(http.MethodGet, "/courses", nil)
+	r1.RemoteAddr = "198.51.100.10:1234"
+	r1.AddCookie(&http.Cookie{Name: "fake_session", Value: "bypass"})
+	w1 := httptest.NewRecorder()
+	h.ServeHTTP(w1, r1)
+	if w1.Code != http.StatusOK {
+		t.Fatalf("first anon request status = %d, want 200", w1.Code)
+	}
+
+	// Second request with the same fake cookie must be rate limited (429).
+	r2 := httptest.NewRequest(http.MethodGet, "/courses", nil)
+	r2.RemoteAddr = "198.51.100.10:1234"
+	r2.AddCookie(&http.Cookie{Name: "fake_session", Value: "bypass"})
+	w2 := httptest.NewRecorder()
+	h.ServeHTTP(w2, r2)
+	if w2.Code != http.StatusTooManyRequests {
+		t.Fatalf("second anon request with fake cookie status = %d, want 429", w2.Code)
+	}
+
+	// A validated Principal uses the authed bucket even after anon is exhausted.
+	r3 := httptest.NewRequest(http.MethodGet, "/courses", nil)
+	r3.RemoteAddr = "198.51.100.10:1234"
+	r3 = r3.WithContext(WithPrincipal(r3.Context(), &Principal{UserID: 1, Status: "active"}))
+	w3 := httptest.NewRecorder()
+	h.ServeHTTP(w3, r3)
+	if w3.Code != http.StatusOK {
+		t.Fatalf("authenticated request status = %d, want 200", w3.Code)
+	}
+}
+
+func TestAvatarVersionMatchesAvatarURL(t *testing.T) {
+	v := AvatarVersion("avatars/abc123.jpg")
+	if v == "" {
+		t.Fatal("AvatarVersion returned empty string")
+	}
+	u := AvatarURL(42, "avatars/abc123.jpg")
+	want := "/users/42/avatar?v=" + v
+	if u != want {
+		t.Fatalf("AvatarURL = %q, want %q", u, want)
+	}
+	if !strings.HasSuffix(u, "?v="+v) {
+		t.Fatalf("AvatarURL %q does not end with exact version token", u)
+	}
+}
