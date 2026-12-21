@@ -23,6 +23,7 @@ const (
 	csrfContextKey        contextKey = "inpartner_csrf_token"
 	currentPathContextKey contextKey = "inpartner_current_path"
 	sidebarCollapsedKey   contextKey = "inpartner_sidebar_collapsed"
+	baseURLContextKey     contextKey = "inpartner_base_url"
 )
 
 // Principal represents the authenticated, active user attached to a request context.
@@ -159,6 +160,18 @@ func WithCurrentPath(ctx context.Context, path string) context.Context {
 func CurrentPathFromContext(ctx context.Context) string {
 	p, _ := ctx.Value(currentPathContextKey).(string)
 	return p
+}
+
+// WithBaseURL stores the configured public base URL (APP_BASE_URL) so
+// templates can emit absolute URLs (og:image) without trusting Host.
+func WithBaseURL(ctx context.Context, base string) context.Context {
+	return context.WithValue(ctx, baseURLContextKey, strings.TrimRight(strings.TrimSpace(base), "/"))
+}
+
+// BaseURLFromContext returns the configured public base URL or "".
+func BaseURLFromContext(ctx context.Context) string {
+	base, _ := ctx.Value(baseURLContextKey).(string)
+	return base
 }
 
 // SidebarCollapsedCookie persists the desktop sidebar state so the

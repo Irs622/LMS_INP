@@ -570,11 +570,11 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 					<table class="table table-zebra text-sm">
 						<thead>
 							<tr>
-								<th>Nomor Sertifikat</th>
-								<th>Penerima</th>
-								<th>Tanggal Terbit</th>
-								<th>Status</th>
-								<th>Aksi</th>
+								<th scope="col">Nomor Sertifikat</th>
+								<th scope="col">Penerima</th>
+								<th scope="col">Tanggal Terbit</th>
+								<th scope="col">Status</th>
+								<th scope="col">Aksi</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -624,10 +624,10 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 			</section>
 
 			if vm.Flash != "" {
-				<div class="alert alert-success text-sm"><span>{ vm.Flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 			if vm.ErrorMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ vm.ErrorMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ vm.ErrorMsg }</span></div>
 			}
 
 			if len(vm.Eligible) > 0 {
@@ -698,11 +698,11 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th>Nomor &amp; Tanggal</th>
-							<th>Penerima &amp; Kursus</th>
-							<th>Status</th>
-							<th>PDF</th>
-							<th>Aksi</th>
+							<th scope="col">Nomor &amp; Tanggal</th>
+							<th scope="col">Penerima &amp; Kursus</th>
+							<th scope="col">Status</th>
+							<th scope="col">PDF</th>
+							<th scope="col">Aksi</th>
 						</tr>
 					</thead>
 					<tbody>

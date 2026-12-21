@@ -138,7 +138,10 @@ type Dependencies struct {
 	// Version is the deployed release identity reported by /healthz so
 	// deploy/rollback health checks can prove the NEW binary is serving,
 	// not merely that something answers on the port.
-	Version         string
+	Version string
+	// BaseURL is the configured public origin (APP_BASE_URL) used for
+	// absolute og:image URLs; never derived from the Host header.
+	BaseURL         string
 	SessionResolver SessionResolver
 	DashboardStats  DashboardStatsProvider
 	Branding        BrandingProvider
@@ -184,6 +187,11 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Group(func(webRouter chi.Router) {
 		webRouter.Use(PublicRateLimitMiddleware())
 		webRouter.Use(TrackCurrentPath)
+		webRouter.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				next.ServeHTTP(w, r.WithContext(WithBaseURL(r.Context(), deps.BaseURL)))
+			})
+		})
 		webRouter.Use(LoadBranding(deps.Branding))
 		webRouter.Use(LoadSession(deps.SessionCookieName, deps.SessionResolver))
 		webRouter.Use(CSRFMiddleware(deps.IsProduction, deps.UploadAuthorizer))

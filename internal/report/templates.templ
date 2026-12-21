@@ -183,11 +183,11 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th>Kursus</th>
-							<th>Enrollment</th>
-							<th>Selesai</th>
-							<th>Asesmen (Lulus/Total)</th>
-							<th>Sertifikat Aktif</th>
+							<th scope="col">Kursus</th>
+							<th scope="col">Enrollment</th>
+							<th scope="col">Selesai</th>
+							<th scope="col">Asesmen (Lulus/Total)</th>
+							<th scope="col">Sertifikat Aktif</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -220,11 +220,11 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th>Peserta</th>
-							<th>Kursus</th>
-							<th>Status</th>
-							<th>Tgl Daftar / Selesai</th>
-							<th>Sertifikat</th>
+							<th scope="col">Peserta</th>
+							<th scope="col">Kursus</th>
+							<th scope="col">Status</th>
+							<th scope="col">Tgl Daftar / Selesai</th>
+							<th scope="col">Sertifikat</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -382,12 +382,12 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 				<table class="table table-zebra text-xs">
 					<thead>
 						<tr>
-							<th>Waktu</th>
-							<th>Aktor</th>
-							<th>Aksi</th>
-							<th>Entitas</th>
-							<th>Metadata</th>
-							<th>IP</th>
+							<th scope="col">Waktu</th>
+							<th scope="col">Aktor</th>
+							<th scope="col">Aksi</th>
+							<th scope="col">Entitas</th>
+							<th scope="col">Metadata</th>
+							<th scope="col">IP</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -459,10 +459,10 @@ templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 			</section>
 
 			if flash != "" {
-				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 			if errMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
 
 			<div class="inp-surface p-5 sm:p-6">

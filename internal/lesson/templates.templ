@@ -43,7 +43,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 			</section>
 
 			if flash != "" {
-				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 
 			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
@@ -156,10 +156,10 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 			</section>
 
 			if flash != "" {
-				<div class="alert alert-success text-sm"><span>{ flash }</span></div>
+				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 			if errMsg != "" {
-				<div class="alert alert-error text-sm"><span>{ errMsg }</span></div>
+				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
 
 			<div class="inp-surface p-5 sm:p-6">

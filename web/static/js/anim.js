@@ -6,9 +6,10 @@
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Reveal hiding in CSS is gated on this class, so content stays fully
-  // visible when JavaScript is off or this script fails to load.
-  root.classList.add("inp-js");
+  // Reveal hiding in CSS is gated on this class (added only here, never
+  // by nav.js), so content stays fully visible when JavaScript is off
+  // or this script fails to load.
+  root.classList.add("inp-anim");
 
   /* Header shadow once the page scrolls. */
   var ticking = false;

@@ -39,37 +39,37 @@ templ RolesPage(roles []Role) {
 					<table class="table table-zebra text-sm">
 						<thead>
 							<tr>
-								<th>Kemampuan / Resource</th>
-								<th>Super Admin</th>
-								<th>Admin Pembelajaran</th>
-								<th>Instruktur</th>
-								<th>Peserta</th>
+								<th scope="col">Kemampuan / Resource</th>
+								<th scope="col">Super Admin</th>
+								<th scope="col">Admin Pembelajaran</th>
+								<th scope="col">Instruktur</th>
+								<th scope="col">Peserta</th>
 							</tr>
 						</thead>
 						<tbody>
 							<tr>
-								<td>Manajemen Role dan Pengaturan Sistem</td>
+								<th scope="row" class="font-medium">Manajemen Role dan Pengaturan Sistem</th>
 								<td><span class="badge badge-success badge-sm">Penuh</span></td>
 								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
 								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
 								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
 							</tr>
 							<tr>
-								<td>Manajemen User Non-Super Admin dan Approval Registrasi</td>
+								<th scope="row" class="font-medium">Manajemen User Non-Super Admin dan Approval Registrasi</th>
 								<td><span class="badge badge-success badge-sm">Penuh</span></td>
 								<td><span class="badge badge-info badge-sm">Kelola</span></td>
 								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
 								<td><span class="badge badge-ghost badge-sm">Profil Sendiri</span></td>
 							</tr>
 							<tr>
-								<td>Kursus, Modul, Materi, Jadwal, dan Enrollment</td>
+								<th scope="row" class="font-medium">Kursus, Modul, Materi, Jadwal, dan Enrollment</th>
 								<td><span class="badge badge-success badge-sm">Penuh</span></td>
 								<td><span class="badge badge-info badge-sm">Kelola</span></td>
 								<td><span class="badge badge-warning badge-sm">Kursus Ditugaskan</span></td>
 								<td><span class="badge badge-ghost badge-sm">Kursus Diikuti</span></td>
 							</tr>
 							<tr>
-								<td>Asesmen, Progres, Sertifikat, dan Laporan</td>
+								<th scope="row" class="font-medium">Asesmen, Progres, Sertifikat, dan Laporan</th>
 								<td><span class="badge badge-success badge-sm">Penuh</span></td>
 								<td><span class="badge badge-info badge-sm">Kelola</span></td>
 								<td><span class="badge badge-warning badge-sm">Kursus Ditugaskan</span></td>

@@ -129,6 +129,7 @@ func main() {
 		DB:                pool,
 		HealthCheck:       deepHealthCheck(pool, store),
 		Version:           cfg.AppVersion,
+		BaseURL:           cfg.BaseURL,
 		SessionResolver:   authSvc,
 		DashboardStats:    reportSvc,
 		Branding:          reportSvc,

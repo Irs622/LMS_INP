@@ -1,5 +1,37 @@
 (function () {
+  // inp-js only gates JS-only/no-JS visibility. Reveal hiding is gated
+  // on inp-anim (anim.js) so a failed anim.js can never hide content.
   document.documentElement.classList.add("inp-js");
+
+  // HTMX history snapshots are disabled in the htmx-config meta
+  // (historyCacheSize: 0); also purge snapshots written by older builds
+  // so an authenticated page can never reappear via Back after logout
+  // on a shared computer.
+  function clearHtmxHistoryCache() {
+    try {
+      var keys = [];
+      for (var i = 0; i < window.sessionStorage.length; i++) {
+        var key = window.sessionStorage.key(i);
+        if (key && key.indexOf("htmx-history-cache") === 0) keys.push(key);
+      }
+      keys.forEach(function (key) {
+        window.sessionStorage.removeItem(key);
+      });
+    } catch (_) {}
+  }
+  clearHtmxHistoryCache();
+  document.addEventListener(
+    "submit",
+    function (evt) {
+      var form = evt.target;
+      if (!form || typeof form.getAttribute !== "function") return;
+      var action = form.getAttribute("action") || "";
+      if (action === "/logout" || action.endsWith("/logout")) {
+        clearHtmxHistoryCache();
+      }
+    },
+    true
+  );
   var dropdownToggles = document.querySelectorAll("[data-dropdown-toggle]");
   var mobileOpenBtn = document.querySelector("[data-mobile-menu-open]");
   var mobileDrawer = document.getElementById("mobile-nav-drawer");
@@ -266,31 +298,126 @@
     });
   }
 
-  // Global HTMX request error banner (fallback outside catalog view)
+  // Global HTMX behaviour: error-partial swapping, aria-busy, focus
+  // restoration after swaps, and the fallback error banner.
   var globalHtmxError = document.getElementById("global-htmx-error");
-  if (globalHtmxError) {
-    function isCatalogScopedEvent(evt) {
-      if (!document.getElementById("catalog-error")) return false;
-      var target = evt.detail && evt.detail.elt;
-      if (!target || typeof target.closest !== "function") return false;
-      return Boolean(target.closest("#catalog-filter-form") || target.closest("#catalog-results"));
+
+  function isCatalogScopedEvent(evt) {
+    if (!document.getElementById("catalog-error")) return false;
+    var target = evt.detail && evt.detail.elt;
+    if (!target || typeof target.closest !== "function") return false;
+    return Boolean(target.closest("#catalog-filter-form") || target.closest("#catalog-results"));
+  }
+
+  function swapTarget(detail) {
+    if (!detail) return null;
+    return (
+      detail.target ||
+      (detail.requestConfig && detail.requestConfig.target) ||
+      null
+    );
+  }
+
+  // The element that had focus before a swap, when it lived inside the
+  // swapped region: if the swap removes it, focus would fall to <body>
+  // and keyboard/screen-reader users lose their place.
+  var focusInsideSwap = null;
+
+  document.body.addEventListener("htmx:beforeRequest", function (evt) {
+    if (globalHtmxError) globalHtmxError.classList.add("hidden");
+    var target = swapTarget(evt.detail);
+    if (target && typeof target.setAttribute === "function") {
+      target.setAttribute("aria-busy", "true");
     }
+  });
 
-    document.body.addEventListener("htmx:beforeRequest", function () {
-      globalHtmxError.classList.add("hidden");
-    });
-    document.body.addEventListener("htmx:afterSwap", function () {
-      globalHtmxError.classList.add("hidden");
-    });
-    document.body.addEventListener("htmx:responseError", function (evt) {
-      if (isCatalogScopedEvent(evt)) return;
-      globalHtmxError.classList.remove("hidden");
-    });
-    document.body.addEventListener("htmx:sendError", function (evt) {
-      if (isCatalogScopedEvent(evt)) return;
-      globalHtmxError.classList.remove("hidden");
-    });
+  document.body.addEventListener("htmx:beforeSwap", function (evt) {
+    var detail = evt.detail || {};
+    var target = swapTarget(detail);
+    var active = document.activeElement;
+    focusInsideSwap =
+      target && active && active !== document.body &&
+      typeof target.contains === "function" && target.contains(active)
+        ? target
+        : null;
 
+    // Error partials (a table/form fragment carrying its own alert,
+    // rendered with a 4xx/5xx status) must swap in so the user sees the
+    // real message; HTMX would otherwise drop them and only the generic
+    // "check your connection" banner would show. Full error documents
+    // and plain-text errors are never swapped into a fragment target.
+    var xhr = detail.xhr;
+    if (xhr && xhr.status >= 400) {
+      var contentType =
+        (typeof xhr.getResponseHeader === "function" &&
+          xhr.getResponseHeader("Content-Type")) ||
+        "";
+      var body = String(detail.serverResponse || "").replace(/^\s+/, "");
+      var isFragment =
+        contentType.indexOf("text/html") !== -1 &&
+        !/^<!doctype/i.test(body) &&
+        !/^<html[\s>]/i.test(body);
+      if (isFragment) {
+        detail.shouldSwap = true;
+        detail.isError = false;
+        detail.ignoreTitle = true;
+      }
+    }
+  });
+
+  document.body.addEventListener("htmx:afterSwap", function (evt) {
+    if (globalHtmxError) globalHtmxError.classList.add("hidden");
+    var detail = evt.detail || {};
+    var target = swapTarget(detail);
+    if (target && typeof target.removeAttribute === "function") {
+      target.removeAttribute("aria-busy");
+    }
+    var swapStyle =
+      detail.swapSpec && detail.swapSpec.swapStyle
+        ? detail.swapSpec.swapStyle
+        : "";
+    var appendSwap = swapStyle === "beforeend" || swapStyle === "afterend";
+    if (!focusInsideSwap || appendSwap) {
+      focusInsideSwap = null;
+      return;
+    }
+    var scope = focusInsideSwap;
+    focusInsideSwap = null;
+    if (!scope.isConnected && scope.id) {
+      scope = document.getElementById(scope.id) || scope;
+    }
+    var active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    var candidate =
+      (typeof scope.querySelector === "function" &&
+        (scope.querySelector("[data-focus-after-swap]") ||
+          scope.querySelector('[role="alert"]') ||
+          scope.querySelector("[data-catalog-summary]"))) ||
+      scope;
+    if (candidate && typeof candidate.focus === "function") {
+      if (!candidate.hasAttribute("tabindex")) {
+        candidate.setAttribute("tabindex", "-1");
+      }
+      candidate.focus({ preventScroll: true });
+    }
+  });
+
+  document.body.addEventListener("htmx:afterRequest", function (evt) {
+    var target = swapTarget(evt.detail);
+    if (target && typeof target.removeAttribute === "function") {
+      target.removeAttribute("aria-busy");
+    }
+  });
+
+  function showGlobalHtmxError(evt) {
+    if (!globalHtmxError || isCatalogScopedEvent(evt)) return;
+    globalHtmxError.classList.remove("hidden");
+  }
+  document.body.addEventListener("htmx:responseError", showGlobalHtmxError);
+  document.body.addEventListener("htmx:sendError", showGlobalHtmxError);
+  document.body.addEventListener("htmx:timeout", showGlobalHtmxError);
+
+  if (globalHtmxError) {
     globalHtmxError.querySelectorAll("[data-htmx-error-dismiss]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         globalHtmxError.classList.add("hidden");

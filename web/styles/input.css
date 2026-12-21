@@ -437,6 +437,12 @@
     padding-inline: 0.75rem;
   }
 
+  /* Radio/checkbox labels are the touch target for their control. */
+  main label:has(> input[type="radio"]),
+  main label:has(> input[type="checkbox"]) {
+    min-height: 2.75rem;
+  }
+
   .md-content {
     font-size: 0.9375rem;
     line-height: 1.65;
@@ -535,7 +541,7 @@
 /* Rules of the house:                                                 */
 /* - transform/opacity only, so animations never trigger layout.      */
 /* - Content is visible by default. Scroll-reveal hiding only applies */
-/*   under html.inp-js, which anim.js adds; without JS (or if the     */
+/*   under html.inp-anim, which only anim.js adds; without JS (or if  */
 /*   script fails) everything simply shows.                           */
 /* - prefers-reduced-motion is already honoured globally in the base  */
 /*   layer (durations collapse to ~0), so every rule below is safe.   */
@@ -646,16 +652,16 @@
   }
 
   /* --- Scroll reveal (driven by anim.js IntersectionObserver) --- */
-  html.inp-js [data-reveal] {
+  html.inp-anim [data-reveal] {
     opacity: 0;
   }
-  html.inp-js [data-reveal].inp-in {
+  html.inp-anim [data-reveal].inp-in {
     animation: inp-fade-up var(--inp-dur-reveal) var(--inp-ease-out) both;
     animation-delay: var(--inp-delay, 0ms);
   }
   /* Already in view when anim.js ran: show without animating, so
      above-the-fold content never flashes hidden-then-revealed. */
-  html.inp-js [data-reveal].inp-instant {
+  html.inp-anim [data-reveal].inp-instant {
     opacity: 1;
     animation: none;
   }
@@ -968,8 +974,10 @@
   }
 
   /* --- Lazy scrolling: JS/no-JS visibility, skeleton, lazy images --- */
-  /* html.inp-js is added by anim.js; without JS the pagination nav and
-     plain "Muat lagi" link show, with JS the infinite-scroll controls do. */
+  /* html.inp-js is added by nav.js; without JS the pagination nav and
+     plain "Muat lagi" link show, with JS the infinite-scroll controls do.
+     Reveal/lazy hiding uses html.inp-anim (anim.js only) instead, so a
+     failed anim.js leaves content visible and no-JS fallbacks in place. */
   .inp-js-only {
     display: none !important;
   }
@@ -992,13 +1000,13 @@
   }
 
   /* Lazy images fade in once loaded (anim.js adds .inp-loaded). Hiding
-     is gated on html.inp-js, so no-JS keeps every image visible, and
+     is gated on html.inp-anim, so no-JS keeps every image visible, and
      anim.js also reveals on error/timeout so nothing stays hidden. */
-  html.inp-js img.inp-lazy-img {
+  html.inp-anim img.inp-lazy-img {
     opacity: 0;
     transition: opacity var(--inp-dur-slow) var(--inp-ease-out);
   }
-  html.inp-js img.inp-lazy-img.inp-loaded {
+  html.inp-anim img.inp-lazy-img.inp-loaded {
     opacity: 1;
   }
 
