@@ -72,8 +72,21 @@ func (h *Handler) submitRegister(w http.ResponseWriter, r *http.Request) {
 	// TryAcquire reserves quota atomically for concurrent bursts.
 	ip := web.ClientIP(r)
 	ipKey := "register-ip:" + ip
-	emailKey := "register-ipemail:" + ip + ":" + strings.ToLower(strings.TrimSpace(in.Email))
-	if !h.rateLimiter.TryAcquire(ipKey) || (strings.TrimSpace(in.Email) != "" && !h.rateLimiter.TryAcquire(emailKey)) {
+	emailForKey := strings.ToLower(strings.TrimSpace(in.Email))
+	if len(emailForKey) > 254 {
+		emailForKey = emailForKey[:254]
+	}
+	emailKey := "register-ipemail:" + ip + ":" + emailForKey
+	if !h.rateLimiter.TryAcquire(ipKey) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(ipKey).Seconds())+1))
+		in.Password = ""
+		in.PasswordConfirm = ""
+		web.Render(w, r, http.StatusTooManyRequests, RegisterPage(in,
+			"Terlalu banyak percobaan pendaftaran. Silakan tunggu beberapa saat sebelum mencoba lagi.", false))
+		return
+	}
+	if emailForKey != "" && !h.rateLimiter.TryAcquire(emailKey) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(emailKey).Seconds())+1))
 		in.Password = ""
 		in.PasswordConfirm = ""
 		web.Render(w, r, http.StatusTooManyRequests, RegisterPage(in,

@@ -129,7 +129,7 @@ func main() {
 	}
 	startWorker(func() { runSessionCleanupLoop(ctx, authSvc, logger) })
 	startWorker(func() {
-		runRateLimiterCleanupLoop(ctx, rateLimiter, registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
+		runRateLimiterCleanupLoop(ctx, rateLimiter, authHandler.ChangeLimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
 	})
 	startWorker(func() { runCertificatePDFWorker(ctx, certSvc, logger) })
 	startWorker(func() { runAssessmentExpiryLoop(ctx, assessmentSvc, logger) })

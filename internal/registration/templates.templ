@@ -118,7 +118,7 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 									</div>
 								}
 
-								<form method="post" action="/register" class="mt-6 flex flex-col gap-4">
+								<form method="post" action="/register" data-submit-once class="mt-6 flex flex-col gap-4">
 									<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 									<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 										<div>
@@ -129,6 +129,7 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 												name="full_name"
 												value={ in.FullName }
 												required
+												autofocus?={ in.FullName == "" }
 												autocomplete="name"
 												placeholder="Nama sesuai identitas"
 												class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
@@ -143,6 +144,7 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 												name="email"
 												value={ in.Email }
 												required
+												maxlength="254"
 												autocomplete="email"
 												placeholder="nama@instansi.co.id"
 												class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
@@ -180,31 +182,55 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 
 									<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 										<div>
-											<label for="reg-pass" class="block text-sm font-semibold text-inp-ink leading-5">Kata Sandi (min. 8 karakter) *</label>
-											<input
-												id="reg-pass"
-												type="password"
-												name="password"
-												required
-												minlength="8"
-												autocomplete="new-password"
-												placeholder="Minimal 8 karakter"
-												class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
-											/>
+											<label for="reg-pass" class="block text-sm font-semibold text-inp-ink leading-5">Kata Sandi (8–128 karakter) *</label>
+											<div class="mt-1.5 relative flex items-center">
+												<input
+													id="reg-pass"
+													type="password"
+													name="password"
+													required
+													minlength="8"
+													maxlength="128"
+													autocomplete="new-password"
+													placeholder="Minimal 8 karakter"
+													class="w-full min-h-[48px] pl-3.5 pr-16 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+												/>
+												<button
+													type="button"
+													data-toggle-password="reg-pass"
+													aria-pressed="false"
+													aria-label="Tampilkan kata sandi"
+													class="absolute right-1 min-w-[44px] min-h-[44px] px-2 rounded-md text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:bg-inp-sky-50 transition-colors"
+												>
+													Lihat
+												</button>
+											</div>
 										</div>
 
 										<div>
 											<label for="reg-pass-confirm" class="block text-sm font-semibold text-inp-ink leading-5">Konfirmasi Kata Sandi *</label>
-											<input
-												id="reg-pass-confirm"
-												type="password"
-												name="password_confirm"
-												required
-												minlength="8"
-												autocomplete="new-password"
-												placeholder="Ulangi kata sandi"
-												class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
-											/>
+											<div class="mt-1.5 relative flex items-center">
+												<input
+													id="reg-pass-confirm"
+													type="password"
+													name="password_confirm"
+													required
+													minlength="8"
+													maxlength="128"
+													autocomplete="new-password"
+													placeholder="Ulangi kata sandi"
+													class="w-full min-h-[48px] pl-3.5 pr-16 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+												/>
+												<button
+													type="button"
+													data-toggle-password="reg-pass-confirm"
+													aria-pressed="false"
+													aria-label="Tampilkan konfirmasi kata sandi"
+													class="absolute right-1 min-w-[44px] min-h-[44px] px-2 rounded-md text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:bg-inp-sky-50 transition-colors"
+												>
+													Lihat
+												</button>
+											</div>
 										</div>
 									</div>
 
@@ -219,7 +245,7 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 										>{ in.ApplicantNotes }</textarea>
 									</div>
 
-									<button type="submit" class="w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors mt-1">
+									<button type="submit" data-loading-label="Mengirim..." class="w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark disabled:opacity-60 text-white text-sm font-bold rounded-lg transition-colors mt-1">
 										Kirim Permohonan Pendaftaran
 									</button>
 								</form>
