@@ -109,6 +109,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		mgr.Post("/manage/materials/{id}/delete", h.deleteMaterial)
 	})
 
+	r.With(web.RequireAuth).Get("/materials/{id}/view", h.viewMaterial)
 	r.With(web.RequireAuth).Get("/materials/{id}/download", h.downloadMaterial)
 }
 
@@ -412,6 +413,85 @@ func (h *Handler) deleteMaterial(w http.ResponseWriter, r *http.Request) {
 	web.Redirect(w, r, fmt.Sprintf("/manage/lessons/%d/edit?flash=mat_deleted", lessonID))
 }
 
+func (h *Handler) authorizeMaterialAccess(w http.ResponseWriter, r *http.Request, p *web.Principal, matID int64) (MaterialAccessInfo, bool, bool) {
+	info, err := h.svc.GetMaterialForDownload(r.Context(), matID)
+	if err != nil {
+		renderLoadError(w, r, err, "404: Materi Tidak Ditemukan", "/dashboard", ErrNotFound)
+		return MaterialAccessInfo{}, false, false
+	}
+
+	isManager := p.IsAdmin()
+	if !isManager && p.HasRole(web.RoleInstructor) {
+		assigned, err := h.courseSvc.IsInstructorAssigned(r.Context(), info.CourseID, p.UserID)
+		if err != nil {
+			slog.Error("check instructor assignment for material failed", "material_id", matID, "course_id", info.CourseID, "error", err)
+			renderLesson500(w, r, "Gagal memeriksa akses materi.", "/my-courses")
+			return MaterialAccessInfo{}, false, false
+		}
+		isManager = assigned
+	}
+	if isManager {
+		return info, true, true
+	}
+
+	canView := info.CourseStatus == "published" && info.ModulePublished && info.LessonPublished && p.CanAccessAudience(info.CourseAudience) && h.enrollChecker != nil
+	if canView {
+		enrolled, err := h.enrollChecker.IsEnrolled(r.Context(), p.UserID, info.CourseID)
+		if err != nil {
+			slog.Error("check enrollment for material failed", "material_id", matID, "course_id", info.CourseID, "error", err)
+			renderLesson500(w, r, "Gagal memeriksa akses materi.", "/my-courses")
+			return MaterialAccessInfo{}, false, false
+		}
+		canView = enrolled
+	}
+	if !canView {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda harus terdaftar pada kursus ini untuk mengakses materi pembelajaran.", "/my-courses"))
+		return MaterialAccessInfo{}, false, false
+	}
+	return info, false, true
+}
+
+func (h *Handler) viewMaterial(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || matID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID materi tidak valid.", "/dashboard"))
+		return
+	}
+
+	info, _, ok := h.authorizeMaterialAccess(w, r, p, matID)
+	if !ok {
+		return
+	}
+	if !strings.EqualFold(info.Material.MimeType, "application/pdf") && !strings.HasSuffix(strings.ToLower(info.Material.OriginalFilename), ".pdf") {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Pratinjau Tidak Didukung", "Pratinjau langsung di browser hanya tersedia untuk berkas PDF.", "/my-courses"))
+		return
+	}
+
+	rc, err := h.svc.OpenMaterial(info.Material.StorageKey)
+	if err != nil {
+		slog.Error("open material file for view failed", "material_id", matID, "error", err)
+		if errors.Is(err, fs.ErrNotExist) {
+			web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Berkas Tidak Ditemukan", "Berkas materi tidak tersedia di penyimpanan.", "/my-courses"))
+		} else {
+			renderLesson500(w, r, "Berkas materi gagal dibuka.", "/my-courses")
+		}
+		return
+	}
+	defer rc.Close()
+
+	safeName := sanitizeDownloadFilename(info.Material.OriginalFilename)
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`inline; filename="%s"`, safeName))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+	w.Header().Set("Cache-Control", "private, no-store")
+	if _, err := io.Copy(w, rc); err != nil {
+		slog.Error("stream material view failed", "material_id", matID, "error", err)
+	}
+}
+
 func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -420,34 +500,21 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	info, err := h.svc.GetMaterialForDownload(r.Context(), matID)
-	if err != nil {
-		renderLoadError(w, r, err, "404: Materi Tidak Ditemukan", "/dashboard", ErrNotFound)
+	info, isManager, ok := h.authorizeMaterialAccess(w, r, p, matID)
+	if !ok {
 		return
 	}
-
-	canDownload := p.IsAdmin()
-	if !canDownload && p.HasRole(web.RoleInstructor) {
-		assigned, err := h.courseSvc.IsInstructorAssigned(r.Context(), info.CourseID, p.UserID)
+	if !isManager {
+		unlocked, err := h.svc.HasCompletedAllCourseMaterials(r.Context(), p.UserID, info.CourseID)
 		if err != nil {
-			slog.Error("check instructor assignment for download failed", "material_id", matID, "course_id", info.CourseID, "error", err)
-			renderLesson500(w, r, "Gagal memeriksa akses materi.", "/my-courses")
+			slog.Error("check course completion for download failed", "material_id", matID, "course_id", info.CourseID, "error", err)
+			renderLesson500(w, r, "Gagal memeriksa progres kelengkapan materi.", "/my-courses")
 			return
 		}
-		canDownload = assigned
-	}
-	if !canDownload && info.CourseStatus == "published" && info.ModulePublished && info.LessonPublished && p.CanAccessAudience(info.CourseAudience) && h.enrollChecker != nil {
-		enrolled, err := h.enrollChecker.IsEnrolled(r.Context(), p.UserID, info.CourseID)
-		if err != nil {
-			slog.Error("check enrollment for download failed", "material_id", matID, "course_id", info.CourseID, "error", err)
-			renderLesson500(w, r, "Gagal memeriksa akses materi.", "/my-courses")
+		if !unlocked {
+			web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Unduhan Terkunci", "Seluruh materi pada kursus ini harus diselesaikan terlebih dahulu sebelum berkas dapat diunduh.", fmt.Sprintf("/learn/courses/%d/lessons/%d", info.CourseID, info.Material.LessonID)))
 			return
 		}
-		canDownload = enrolled
-	}
-	if !canDownload {
-		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Akses Ditolak", "Anda harus terdaftar pada kursus ini untuk mengunduh materi pembelajaran.", "/my-courses"))
-		return
 	}
 
 	rc, err := h.svc.OpenMaterial(info.Material.StorageKey)

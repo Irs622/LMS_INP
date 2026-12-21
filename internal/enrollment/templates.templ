@@ -2,6 +2,7 @@ package enrollment
 
 import (
 	"fmt"
+	"strings"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/lesson"
@@ -59,6 +60,34 @@ func enrollmentStatusLabel(s string) string {
 	default:
 		return s
 	}
+}
+
+type lessonNavLink struct {
+	ID    int64
+	Title string
+}
+
+func adjacentLessons(curriculum []lesson.CurriculumModule, activeID int64) (prev *lessonNavLink, next *lessonNavLink) {
+	var flat []lessonNavLink
+	for _, mod := range curriculum {
+		for _, l := range mod.Lessons {
+			flat = append(flat, lessonNavLink{ID: l.ID, Title: l.Title})
+		}
+	}
+	for i, item := range flat {
+		if item.ID == activeID {
+			if i > 0 {
+				p := flat[i-1]
+				prev = &p
+			}
+			if i+1 < len(flat) {
+				n := flat[i+1]
+				next = &n
+			}
+			return prev, next
+		}
+	}
+	return nil, nil
 }
 
 templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
@@ -401,236 +430,590 @@ templ MyCoursesPage(cards []LearnerCourseCard, progressMap map[int64]CourseProgr
 	}
 }
 
+func activeLessonModuleTitle(curriculum []lesson.CurriculumModule, activeID int64) string {
+	for _, mod := range curriculum {
+		for _, l := range mod.Lessons {
+			if l.ID == activeID {
+				return mod.Module.Title
+			}
+		}
+	}
+	return ""
+}
+
+func isPDFMaterial(mat lesson.Material) bool {
+	return strings.EqualFold(mat.MimeType, "application/pdf") || strings.HasSuffix(strings.ToLower(mat.OriginalFilename), ".pdf")
+}
+
+func canDownloadCourseMaterials(vm PlayerVM) bool {
+	if vm.Enrollment.Status == "completed" || vm.Progress.IsCompleted {
+		return true
+	}
+	return vm.Progress.TotalMandatoryLessons > 0 && vm.Progress.CompletedMandatoryLessons >= vm.Progress.TotalMandatoryLessons
+}
+
+func lessonKind(l lesson.Lesson) string {
+	switch {
+	case l.VideoURL != "" || l.ContentType == "video":
+		return "video"
+	case len(l.Materials) > 0:
+		for _, m := range l.Materials {
+			if isPDFMaterial(m) {
+				return "pdf"
+			}
+		}
+		return "file"
+	default:
+		return "reading"
+	}
+}
+
+func lessonKindLabel(kind string) string {
+	switch kind {
+	case "video":
+		return "Video"
+	case "pdf":
+		return "PDF"
+	case "file":
+		return "Berkas"
+	default:
+		return "Bacaan"
+	}
+}
+
+func moduleContainsLesson(mod lesson.CurriculumModule, lessonID int64) bool {
+	for _, l := range mod.Lessons {
+		if l.ID == lessonID {
+			return true
+		}
+	}
+	return false
+}
+
+func moduleCompletedCount(mod lesson.CurriculumModule, progress map[int64]string) int {
+	n := 0
+	for _, l := range mod.Lessons {
+		if progress[l.ID] == "completed" {
+			n++
+		}
+	}
+	return n
+}
+
+templ lessonTypeIcon(kind string, active bool) {
+	if kind == "video" {
+		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class={ "w-4 h-4 shrink-0", templ.KV("text-inp-blue", active), templ.KV("text-inp-muted", !active) } aria-hidden="true">
+			<circle cx="8" cy="8" r="6"></circle>
+			<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 5.75 10.5 8l-3.75 2.25v-4.5Z"></path>
+		</svg>
+	} else if kind == "pdf" || kind == "file" {
+		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class={ "w-4 h-4 shrink-0", templ.KV("text-inp-blue", active), templ.KV("text-inp-muted", !active) } aria-hidden="true">
+			<path stroke-linecap="round" stroke-linejoin="round" d="M9.5 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5V5.5L9.5 2Z"></path>
+			<path stroke-linecap="round" stroke-linejoin="round" d="M9.5 2v3.5H13M5.5 9h5M5.5 11.5h3.5"></path>
+		</svg>
+	} else {
+		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class={ "w-4 h-4 shrink-0", templ.KV("text-inp-blue", active), templ.KV("text-inp-muted", !active) } aria-hidden="true">
+			<path stroke-linecap="round" stroke-linejoin="round" d="M3 4.5h10M3 8h10M3 11.5h6.5"></path>
+		</svg>
+	}
+}
+
+func nextAssessmentTarget(assessments []CourseAssessmentItem) *CourseAssessmentItem {
+	for i := range assessments {
+		if !assessments[i].HasPassed {
+			return &assessments[i]
+		}
+	}
+	if len(assessments) > 0 {
+		return &assessments[0]
+	}
+	return nil
+}
+
+func lessonNumberMap(curriculum []lesson.CurriculumModule) map[int64]int {
+	nums := make(map[int64]int)
+	n := 1
+	for _, mod := range curriculum {
+		for _, l := range mod.Lessons {
+			nums[l.ID] = n
+			n++
+		}
+	}
+	return nums
+}
+
 templ LearningPlayerPage(vm PlayerVM) {
 	@web.BaseLayout(vm.Course.Title) {
-		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<span class="inline-block px-2 py-0.5 rounded-md bg-inp-sky-100 text-inp-blue-dark border border-inp-border text-xs inp-mono font-semibold">{ vm.Course.Code }</span>
-					<h1 class="inp-h1 text-inp-ink mt-1.5">{ vm.Course.Title }</h1>
-				</div>
-				<div class="flex flex-wrap items-center gap-2">
-					if vm.Enrollment.Status == "completed" {
-						<span class="badge badge-success">Kursus Selesai</span>
-						<a href="/my-certificates" class="btn btn-success btn-sm min-h-[44px]">Lihat Sertifikat</a>
-					}
-					<a href="/my-courses" class="btn btn-outline btn-sm min-h-[44px]">Kembali ke Kursus Saya</a>
-				</div>
-			</section>
-
+		{{
+			var activeID int64
+			if vm.ActiveLesson != nil {
+				activeID = vm.ActiveLesson.ID
+			}
+			activeModule := activeLessonModuleTitle(vm.Curriculum, activeID)
+			lessonNums := lessonNumberMap(vm.Curriculum)
+			isDone := vm.Progress.IsCompleted || vm.Enrollment.Status == "completed"
+		}}
+		<div class="flex flex-col gap-4">
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 
-			<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-				<aside class="lg:col-span-1 flex flex-col gap-4">
-					<div class={
-						"rounded-2xl p-5 flex flex-col gap-3",
-						templ.KV("bg-inp-sky-100 border border-inp-border border-t-2 border-t-inp-gold text-inp-ink", vm.Progress.IsCompleted || vm.Enrollment.Status == "completed"),
-						templ.KV("inp-dark-band text-white", !(vm.Progress.IsCompleted || vm.Enrollment.Status == "completed")),
-					}>
-						<div class="flex items-center justify-between gap-2">
-							<h2 class={
-								"font-bold text-xs uppercase tracking-wider",
-								templ.KV("text-inp-blue-dark", vm.Progress.IsCompleted || vm.Enrollment.Status == "completed"),
-								templ.KV("text-inp-sky", !(vm.Progress.IsCompleted || vm.Enrollment.Status == "completed")),
-							}>Progres &amp; Syarat Kelulusan</h2>
-							if vm.Progress.IsCompleted || vm.Enrollment.Status == "completed" {
-								<span class="inline-flex items-center rounded-md bg-inp-success-bg border border-inp-success-border px-2 py-0.5 text-[11px] font-bold text-inp-success">Lulus</span>
+			<!-- Single unified workspace container: compact course bar + split pane -->
+			<div class="bg-white rounded-xl border border-inp-border overflow-hidden">
+				<header class="px-5 py-4 sm:px-6 border-b border-inp-border flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white">
+					<div class="min-w-0 flex flex-col gap-1">
+						<div class="flex flex-wrap items-center gap-2 text-xs text-inp-muted">
+							<a href="/my-courses" class="inline-flex items-center gap-1 font-semibold text-inp-body hover:text-inp-blue transition-colors min-h-[28px]">
+								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-3.5 h-3.5" aria-hidden="true">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M10.5 3.5 6 8l4.5 4.5"></path>
+								</svg>
+								<span>Kursus Saya</span>
+							</a>
+							<span class="text-inp-border-alt" aria-hidden="true">/</span>
+							<span class="inp-mono text-[11px] font-medium text-inp-muted">{ vm.Course.Code }</span>
+							if isDone {
+								<span class="text-inp-border-alt" aria-hidden="true">&middot;</span>
+								<span class="font-bold text-inp-success">Lulus</span>
 							}
 						</div>
-						<div class="flex flex-col gap-1.5">
-							<div class="flex justify-between text-xs">
-								<span>Materi Wajib</span>
-								<span class="font-bold inp-tabular">{ fmt.Sprintf("%d/%d (%d%%)", vm.Progress.CompletedMandatoryLessons, vm.Progress.TotalMandatoryLessons, vm.Progress.LessonPercent) }</span>
-							</div>
-							<progress class="progress progress-primary w-full" value={ fmt.Sprintf("%d", vm.Progress.LessonPercent) } max="100"></progress>
-						</div>
-						if vm.Progress.RequireAssessments {
-							<div class={
-								"flex justify-between text-xs",
-								templ.KV("text-inp-body", vm.Progress.IsCompleted || vm.Enrollment.Status == "completed"),
-								templ.KV("text-inp-sky-100", !(vm.Progress.IsCompleted || vm.Enrollment.Status == "completed")),
-							}>
-								<span>Asesmen Wajib</span>
-								<span class="font-bold inp-tabular">{ fmt.Sprintf("%d/%d lulus", vm.Progress.PassedRequiredAssessments, vm.Progress.TotalRequiredAssessments) }</span>
-							</div>
-						}
-						if vm.Progress.RequireAttendance {
-							<div class={
-								"flex justify-between text-xs",
-								templ.KV("text-inp-body", vm.Progress.IsCompleted || vm.Enrollment.Status == "completed"),
-								templ.KV("text-inp-sky-100", !(vm.Progress.IsCompleted || vm.Enrollment.Status == "completed")),
-							}>
-								<span>Kehadiran</span>
-								if vm.Progress.AttendancePresent {
-									<span class="font-bold text-inp-success bg-inp-success-bg px-1.5 py-0.5 rounded">Hadir</span>
-								} else {
-									<span class="font-semibold text-inp-gold-dark bg-inp-gold-bg px-1.5 py-0.5 rounded">Belum Hadir</span>
-								}
-							</div>
-						}
+						<h1 class="text-lg sm:text-xl font-bold tracking-tight text-inp-ink leading-snug truncate">
+							{ vm.Course.Title }
+						</h1>
 					</div>
 
-					<div class="inp-surface p-4 flex flex-col gap-3">
-						<h2 class="font-bold text-xs uppercase tracking-wider text-inp-muted">Daftar Materi</h2>
-						if len(vm.Curriculum) == 0 {
-							<p class="text-xs text-inp-muted">Belum ada modul yang dipublikasikan.</p>
-						} else {
-							for _, mod := range vm.Curriculum {
-								<div class="flex flex-col gap-1">
-									<div class="font-bold text-xs text-inp-blue mt-2">{ mod.Module.Title }</div>
-									for _, l := range mod.Lessons {
-										if vm.ActiveLesson != nil && vm.ActiveLesson.ID == l.ID {
-											<a
-												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d", vm.Course.ID, l.ID)) }
-												aria-current="page"
-												class="px-3 py-2.5 min-h-[44px] rounded-lg text-xs transition-colors flex items-center justify-between gap-2 bg-inp-sky-100 text-inp-blue-dark font-bold border-l-[3px] border-inp-blue"
-											>
-												<span>{ l.Title }</span>
-												if vm.LessonProgress[l.ID] == "completed" {
-													<span class="badge badge-success badge-xs shrink-0">Selesai</span>
-												}
-											</a>
+					<div class="flex flex-wrap items-center gap-4 lg:gap-5 shrink-0">
+						<div class="flex flex-col gap-1.5 min-w-[200px] sm:min-w-[220px]">
+							<div class="flex items-baseline justify-between gap-3 text-xs">
+								<span class="text-inp-muted font-medium">Progres</span>
+								<span class="font-bold text-inp-ink inp-tabular">
+									{ fmt.Sprintf("%d/%d (%d%%)", vm.Progress.CompletedMandatoryLessons, vm.Progress.TotalMandatoryLessons, vm.Progress.LessonPercent) }
+								</span>
+							</div>
+							<div class="h-1.5 w-full rounded-full bg-inp-canvas overflow-hidden">
+								<div
+									class={
+										"h-full rounded-full transition-all",
+										templ.KV("bg-inp-success", isDone),
+										templ.KV("bg-inp-blue", !isDone),
+									}
+									style={ fmt.Sprintf("width: %d%%", vm.Progress.LessonPercent) }
+									role="progressbar"
+									aria-label="Progres materi wajib"
+									aria-valuenow={ fmt.Sprintf("%d", vm.Progress.LessonPercent) }
+									aria-valuemin="0"
+									aria-valuemax="100"
+								></div>
+							</div>
+							if (vm.Progress.RequireAssessments && vm.Progress.TotalRequiredAssessments > 0) || vm.Progress.RequireAttendance {
+								<div class="flex flex-wrap items-center gap-x-3 text-[11px] text-inp-muted inp-tabular">
+									if vm.Progress.RequireAssessments && vm.Progress.TotalRequiredAssessments > 0 {
+										<span>Asesmen { fmt.Sprintf("%d/%d", vm.Progress.PassedRequiredAssessments, vm.Progress.TotalRequiredAssessments) }</span>
+									}
+									if vm.Progress.RequireAttendance {
+										if vm.Progress.AttendancePresent {
+											<span class="text-inp-success font-medium">Hadir</span>
 										} else {
-											<a
-												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d", vm.Course.ID, l.ID)) }
-												class="px-3 py-2.5 min-h-[44px] rounded-lg text-xs transition-colors flex items-center justify-between gap-2 text-inp-body font-medium hover:bg-inp-sky-50 hover:text-inp-ink border-l-[3px] border-transparent"
-											>
-												<span>{ l.Title }</span>
-												if vm.LessonProgress[l.ID] == "completed" {
-													<span class="badge badge-success badge-xs shrink-0">Selesai</span>
-												}
-											</a>
+											<span class="text-inp-gold-dark font-medium">Belum hadir</span>
 										}
 									}
 								</div>
 							}
+						</div>
+
+						if isDone {
+							<a href="/my-certificates" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold transition-colors shrink-0">
+								Lihat sertifikat
+							</a>
 						}
 					</div>
+				</header>
 
-					if len(vm.Assessments) > 0 {
-						<div class="inp-surface p-4 flex flex-col gap-3">
-							<h3 class="font-bold text-xs uppercase tracking-wider text-inp-muted">Asesmen Kursus</h3>
-							<div class="flex flex-col gap-2">
-								for _, a := range vm.Assessments {
-									<a
-										href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", vm.Course.ID, a.ID)) }
-										class="border border-inp-border rounded-xl p-3 hover:border-inp-blue hover:bg-inp-sky-50/60 transition-colors flex flex-col gap-1 min-h-[44px]"
-									>
-										<div class="flex items-center justify-between gap-2">
-											<span class="font-semibold text-xs text-inp-ink">{ a.Title }</span>
-											if a.HasPassed {
-												<span class="badge badge-success badge-xs shrink-0">Lulus</span>
-											} else if a.HasInProgress {
-												<span class="badge badge-warning badge-xs shrink-0">Berjalan</span>
-											} else if a.IsRequired {
-												<span class="badge badge-info badge-xs shrink-0">Wajib</span>
-											}
-										</div>
-										<div class="text-[11px] text-inp-muted inp-tabular">
-											{ fmt.Sprintf("Percobaan: %d/%d", a.AttemptsUsed, a.MaxAttempts) }
-											if a.BestPercentage != nil {
-												&bull; { fmt.Sprintf("Terbaik: %.1f%%", *a.BestPercentage) }
-											}
-										</div>
-									</a>
-								}
+				<div class="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+					<!-- Left module accordion rail (NetAcad-style) -->
+					<aside class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-inp-border bg-white">
+						<div class="lg:sticky lg:top-16 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto">
+							<div class="px-5 py-3 border-b border-inp-border flex items-center justify-between gap-2 bg-white">
+								<h2 class="text-[11px] font-bold uppercase tracking-wider text-inp-muted">Silabus</h2>
+								<span class="text-[11px] text-inp-muted inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Curriculum)) }</span>
 							</div>
-						</div>
-					}
 
-					if len(vm.Schedules) > 0 {
-						<div class="inp-surface p-4 flex flex-col gap-2">
-							<h3 class="font-bold text-xs uppercase tracking-wider text-inp-muted">Jadwal Pelatihan</h3>
-							<div class="divide-y divide-inp-border">
-								for _, sc := range vm.Schedules {
-									<div class="text-xs py-2.5">
-										<div class="font-semibold text-inp-ink">{ sc.Title }</div>
-										<div class="text-inp-muted mt-0.5">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</div>
-										if sc.LocationOrLink != "" {
-											<div class="text-inp-muted truncate mt-0.5">{ sc.LocationOrLink }</div>
+							if len(vm.Curriculum) == 0 {
+								<p class="px-5 py-8 text-xs text-inp-muted">Belum ada modul yang dipublikasikan.</p>
+							} else {
+								for i, mod := range vm.Curriculum {
+									{{
+										modDone := moduleCompletedCount(mod, vm.LessonProgress)
+										modTotal := len(mod.Lessons)
+										modOpen := moduleContainsLesson(mod, activeID) || (activeID == 0 && i == 0)
+										modComplete := modTotal > 0 && modDone >= modTotal
+									}}
+									<details class={ "group", templ.KV("border-t border-inp-border", i > 0) } open?={ modOpen }>
+										<summary class="inp-summary list-none cursor-pointer select-none px-5 py-3.5 flex items-center justify-between gap-2 bg-white hover:bg-inp-sky-50/50 transition-colors">
+											<div class="flex items-center gap-2 min-w-0">
+												<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5 text-inp-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5 10.5 8 6 12.5"></path>
+												</svg>
+												<span class="text-xs font-bold text-inp-ink truncate">{ mod.Module.Title }</span>
+											</div>
+											if modComplete {
+												<span class="text-[11px] font-bold text-inp-success inp-tabular shrink-0">{ fmt.Sprintf("%d/%d", modDone, modTotal) }</span>
+											} else {
+												<span class="text-[11px] font-medium text-inp-muted inp-tabular shrink-0">{ fmt.Sprintf("%d/%d", modDone, modTotal) }</span>
+											}
+										</summary>
+										<div class="flex flex-col divide-y divide-inp-border/50 border-t border-inp-border/50 bg-white">
+											for _, l := range mod.Lessons {
+												{{
+													isActive := vm.ActiveLesson != nil && vm.ActiveLesson.ID == l.ID
+													isLessonDone := vm.LessonProgress[l.ID] == "completed"
+													kind := lessonKind(l)
+												}}
+												<a
+													href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d", vm.Course.ID, l.ID)) }
+													if isActive {
+														aria-current="page"
+													}
+													class={
+														"px-5 py-3 min-h-[48px] transition-colors flex items-center gap-3 border-l-[3px]",
+														templ.KV("bg-inp-sky-50 border-l-inp-blue text-inp-ink", isActive),
+														templ.KV("border-l-transparent hover:bg-inp-sky-50/40 text-inp-body hover:text-inp-ink", !isActive),
+													}
+												>
+													@lessonTypeIcon(kind, isActive)
+													<div class="flex-1 min-w-0">
+														<div class={
+															"text-[13px] leading-snug",
+															templ.KV("font-semibold text-inp-ink", isActive),
+															templ.KV("font-normal", !isActive),
+														}>{ l.Title }</div>
+														<div class="text-[11px] text-inp-muted">{ lessonKindLabel(kind) }</div>
+													</div>
+													if isLessonDone {
+														<span class="inline-flex items-center text-inp-success shrink-0" title="Selesai" aria-label="Selesai">
+															<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4" aria-hidden="true">
+																<path fill-rule="evenodd" d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14Zm3.844-8.791a.75.75 0 0 0-1.188-.918l-3.7 4.79-1.649-1.833a.75.75 0 1 0-1.114 1.004l2.25 2.5a.75.75 0 0 0 1.15-.043l4.25-5.5Z" clip-rule="evenodd"></path>
+															</svg>
+														</span>
+													} else {
+														<span class={
+															"w-3.5 h-3.5 rounded-full border-2 shrink-0",
+															templ.KV("border-inp-blue", isActive),
+															templ.KV("border-inp-border-alt", !isActive),
+														} aria-hidden="true"></span>
+													}
+												</a>
+											}
+										</div>
+									</details>
+								}
+							}
+
+							if len(vm.Assessments) > 0 {
+								<details class="group border-t border-inp-border" open>
+									<summary class="inp-summary list-none cursor-pointer select-none px-5 py-3.5 flex items-center justify-between gap-2 bg-white hover:bg-inp-sky-50/50 transition-colors">
+										<div class="flex items-center gap-2 min-w-0">
+											<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5 text-inp-muted shrink-0 transition-transform group-open:rotate-90" aria-hidden="true">
+												<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5 10.5 8 6 12.5"></path>
+											</svg>
+											<span class="text-xs font-bold text-inp-ink">Evaluasi Pilihan Ganda</span>
+										</div>
+										<span class="text-[11px] font-medium text-inp-muted inp-tabular shrink-0">{ fmt.Sprintf("%d", len(vm.Assessments)) }</span>
+									</summary>
+									<div class="divide-y divide-inp-border/50 border-t border-inp-border/50 bg-white">
+										for _, a := range vm.Assessments {
+											<a
+												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", vm.Course.ID, a.ID)) }
+												class="px-5 py-3 min-h-[48px] hover:bg-inp-sky-50/50 transition-colors flex items-center gap-3"
+											>
+												<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-inp-blue shrink-0" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" d="M5.5 3.5h5M4.5 2h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"></path>
+													<path stroke-linecap="round" stroke-linejoin="round" d="M5.75 8.5 7.25 10l3-3"></path>
+												</svg>
+												<div class="flex-1 min-w-0">
+													<div class="flex items-center justify-between gap-2">
+														<span class="font-medium text-[13px] text-inp-ink truncate">{ a.Title }</span>
+														if a.HasPassed {
+															<span class="text-[11px] font-bold text-inp-success shrink-0">Lulus</span>
+														} else if a.HasInProgress {
+															<span class="text-[11px] font-bold text-inp-gold-dark shrink-0">Berjalan</span>
+														} else if a.AttemptsUsed > 0 {
+															<span class="text-[11px] font-bold text-inp-danger shrink-0">Belum cukup</span>
+														}
+													</div>
+													<div class="text-[11px] text-inp-muted inp-tabular">
+														{ fmt.Sprintf("Min. %.0f%%", a.PassingScore) }
+														&middot; { fmt.Sprintf("Percobaan %d/%d", a.AttemptsUsed, a.MaxAttempts) }
+														if a.BestPercentage != nil {
+															&middot; { fmt.Sprintf("Nilai %.0f%%", *a.BestPercentage) }
+														}
+													</div>
+												</div>
+											</a>
 										}
 									</div>
+								</details>
+							}
+
+							<div class="border-t border-inp-border px-5 py-4 bg-inp-tint/40">
+								<div class="text-[11px] font-bold uppercase tracking-wider text-inp-muted">Status Kelulusan</div>
+								if isDone {
+									<p class="mt-1 text-xs font-bold text-inp-success">Lulus. Nilai dan materi sudah mencukupi.</p>
+									<a href="/my-certificates" class="mt-2 inline-flex items-center min-h-[36px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">
+										Buka sertifikat saya
+									</a>
+								} else {
+									<p class="mt-1 text-xs text-inp-body leading-relaxed">
+										if vm.Progress.CompletedMandatoryLessons < vm.Progress.TotalMandatoryLessons {
+											{ fmt.Sprintf("Selesaikan %d materi wajib tersisa", vm.Progress.TotalMandatoryLessons-vm.Progress.CompletedMandatoryLessons) }
+											if vm.Progress.RequireAssessments && vm.Progress.TotalRequiredAssessments > 0 {
+												<span> lalu kerjakan evaluasi pilihan ganda.</span>
+											} else {
+												<span> untuk menyelesaikan kursus.</span>
+											}
+										} else if vm.Progress.RequireAssessments && vm.Progress.PassedRequiredAssessments < vm.Progress.TotalRequiredAssessments {
+											<span>Materi selesai. Nilai evaluasi pilihan ganda belum mencukupi untuk lulus.</span>
+										} else {
+											<span>Belum memenuhi seluruh syarat kelulusan kursus.</span>
+										}
+									</p>
 								}
 							</div>
-						</div>
-					}
-				</aside>
 
-				<section class="lg:col-span-3">
-					if vm.ActiveLesson == nil {
-						<div class="inp-surface py-12 px-6 text-center text-inp-muted">
-							Belum ada pelajaran yang tersedia pada kursus ini.
-						</div>
-					} else {
-						<article class="inp-surface p-6 sm:p-8 flex flex-col gap-6">
-							<div class="flex flex-wrap items-center justify-between gap-2 border-b border-inp-border pb-4">
-								<h2 class="text-xl sm:text-2xl font-bold text-inp-ink leading-snug">{ vm.ActiveLesson.Title }</h2>
-								if vm.ActiveLesson.IsMandatory {
-									<span class="inline-flex items-center rounded-md bg-inp-sky-100 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-blue-dark">Materi Wajib</span>
-								}
-							</div>
-
-							if vm.EmbedURL != "" {
-								<div class="aspect-video w-full overflow-hidden rounded-xl border border-inp-border bg-inp-ink">
-									<iframe
-										src={ templ.SafeURL(vm.EmbedURL) }
-										title={ vm.ActiveLesson.Title }
-										class="w-full h-full"
-										loading="lazy"
-										allowfullscreen
-									></iframe>
-								</div>
-							} else if vm.ActiveLesson.VideoURL != "" {
-								<div class="rounded-xl border border-inp-border bg-inp-sky-50 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
-									<span class="text-inp-ink font-medium">Video Pembelajaran:</span>
-									<a href={ templ.SafeURL(vm.ActiveLesson.VideoURL) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">Buka Video Eksternal</a>
-								</div>
-							}
-
-							if vm.ActiveLesson.BodyMarkdown != "" {
-								@web.SafeMarkdown(vm.ActiveLesson.BodyMarkdown)
-							}
-
-							if vm.ActiveLesson.ExternalURL != "" {
-								<div class="border border-inp-border bg-inp-sky-50 rounded-xl px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
-									<span class="text-inp-ink font-medium">Tautan Referensi Tambahan</span>
-									<a href={ templ.SafeURL(vm.ActiveLesson.ExternalURL) } target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-xs min-h-[44px]">Buka Tautan</a>
-								</div>
-							}
-
-							if len(vm.ActiveLesson.Materials) > 0 {
-								<div class="border-t border-inp-border pt-5 flex flex-col gap-3">
-									<h3 class="font-bold text-sm text-inp-ink">Materi Unduhan</h3>
-									<div class="divide-y divide-inp-border border border-inp-border rounded-xl overflow-hidden">
-										for _, mat := range vm.ActiveLesson.Materials {
-											<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm bg-white">
-												<div>
-													<div class="font-semibold text-inp-ink">{ mat.Title }</div>
-													<div class="text-xs text-inp-muted">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
-												</div>
-												<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold transition-colors">Unduh</a>
+							if len(vm.Schedules) > 0 {
+								<div class="border-t border-inp-border">
+									<div class="px-5 pt-4 pb-2 text-[11px] font-bold uppercase tracking-wider text-inp-muted">Jadwal Pelatihan</div>
+									<div class="divide-y divide-inp-border/50">
+										for _, sc := range vm.Schedules {
+											<div class="px-5 py-3 text-xs">
+												<div class="font-semibold text-inp-ink">{ sc.Title }</div>
+												<div class="text-inp-muted mt-0.5">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</div>
+												if sc.LocationOrLink != "" {
+													<div class="text-inp-muted truncate mt-0.5">{ sc.LocationOrLink }</div>
+												}
 											</div>
 										}
 									</div>
 								</div>
 							}
+						</div>
+					</aside>
 
-							<div class="rounded-xl bg-inp-sky-50 border border-inp-border p-4 flex flex-wrap items-center justify-between gap-3">
-								if vm.LessonProgress[vm.ActiveLesson.ID] == "completed" {
-									<span class="inline-flex items-center rounded-md bg-inp-success-bg border border-inp-success-border px-3 py-1.5 text-xs font-bold text-inp-success">Pelajaran Selesai &#10003;</span>
-								} else {
-									<span class="text-xs text-inp-body">Selesaikan materi ini untuk mencatat progres belajar Anda.</span>
-									<form method="post" action={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d/complete", vm.Course.ID, vm.ActiveLesson.ID)) }>
-										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-										<button type="submit" class="btn btn-success btn-sm min-h-[44px]">Tandai Pelajaran Selesai</button>
-									</form>
+					<!-- Right reading & media stage -->
+					<section class="lg:col-span-8 min-w-0 bg-white flex flex-col">
+						if vm.ActiveLesson == nil {
+							<div class="py-16 px-8 text-center text-sm text-inp-muted">
+								Belum ada pelajaran yang tersedia pada kursus ini.
+							</div>
+						} else {
+							{{ prevLesson, nextLesson := adjacentLessons(vm.Curriculum, vm.ActiveLesson.ID) }}
+							{{ activeKind := lessonKind(*vm.ActiveLesson) }}
+							<article class="flex-1 flex flex-col px-6 py-7 sm:px-9 sm:py-8 lg:px-11 lg:py-9">
+								<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-inp-muted">
+									<span class="inp-mono font-semibold text-inp-blue inp-tabular">{ fmt.Sprintf("Pelajaran %02d", lessonNums[vm.ActiveLesson.ID]) }</span>
+									<span class="text-inp-border-alt" aria-hidden="true">&middot;</span>
+									<span>{ lessonKindLabel(activeKind) }</span>
+									if vm.ActiveLesson.IsMandatory {
+										<span class="text-inp-border-alt" aria-hidden="true">&middot;</span>
+										<span class="text-inp-body font-medium">Wajib</span>
+									}
+									if activeModule != "" {
+										<span class="text-inp-border-alt" aria-hidden="true">&middot;</span>
+										<span class="truncate">{ activeModule }</span>
+									}
+								</div>
+
+								<h2 class="mt-2.5 text-2xl sm:text-[28px] font-bold tracking-tight text-inp-ink leading-tight pb-5 border-b border-inp-border">
+									{ vm.ActiveLesson.Title }
+								</h2>
+
+							<div class="mt-7 flex flex-col gap-6 flex-1">
+								if vm.EmbedURL != "" {
+									<figure class="w-full flex flex-col gap-2.5">
+										<div class="aspect-video w-full overflow-hidden rounded-xl border border-inp-border bg-inp-ink">
+											<iframe
+												src={ templ.SafeURL(vm.EmbedURL) }
+												title={ vm.ActiveLesson.Title }
+												class="w-full h-full border-0"
+												loading="lazy"
+												referrerpolicy="strict-origin-when-cross-origin"
+												allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+												allowfullscreen
+											></iframe>
+										</div>
+										if vm.ActiveLesson.VideoURL != "" {
+											<figcaption class="flex flex-wrap items-center justify-between gap-2 text-xs text-inp-muted">
+												<span>Jika video tidak dapat diputar di halaman ini, buka langsung sumber aslinya.</span>
+												<a href={ templ.SafeURL(vm.ActiveLesson.VideoURL) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-bold text-inp-blue hover:text-inp-blue-dark">
+													<span>Buka di tab baru</span>
+													<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-3.5 h-3.5" aria-hidden="true">
+														<path stroke-linecap="round" stroke-linejoin="round" d="M6.667 3.333H4a1.333 1.333 0 0 0-1.333 1.334v7.333A1.333 1.333 0 0 0 4 13.333h7.333a1.333 1.333 0 0 0 1.334-1.333V9.333m-3.334-6h4m0 0v4m0-4L7.333 9.333"></path>
+													</svg>
+												</a>
+											</figcaption>
+										}
+									</figure>
+								} else if vm.ActiveLesson.VideoURL != "" {
+									<div class="rounded-lg border border-inp-border bg-inp-sky-50 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+										<span class="text-inp-ink font-medium">Video Pembelajaran</span>
+										<a href={ templ.SafeURL(vm.ActiveLesson.VideoURL) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">
+											<span>Buka Video Eksternal</span>
+										</a>
+									</div>
+								}
+
+								if vm.ActiveLesson.BodyMarkdown != "" {
+									@web.SafeMarkdown(vm.ActiveLesson.BodyMarkdown)
+								}
+
+								if vm.ActiveLesson.ExternalURL != "" {
+									<div class="border border-inp-border bg-inp-sky-50 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+										<span class="text-inp-ink font-medium">Tautan Referensi Tambahan</span>
+										<a href={ templ.SafeURL(vm.ActiveLesson.ExternalURL) } target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark">
+											<span>Buka tautan</span>
+											<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-3.5 h-3.5" aria-hidden="true">
+												<path stroke-linecap="round" stroke-linejoin="round" d="M3.333 8h9.334m0 0L8.667 4m4 4l-4 4"></path>
+											</svg>
+										</a>
+									</div>
+								}
+
+								if len(vm.ActiveLesson.Materials) > 0 {
+									{{ downloadUnlocked := canDownloadCourseMaterials(vm) }}
+									<div class="border-t border-inp-border pt-6 flex flex-col gap-5">
+										for _, mat := range vm.ActiveLesson.Materials {
+											if isPDFMaterial(mat) {
+												<figure class="w-full flex flex-col gap-2">
+													<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+														<span class="font-bold text-inp-ink">{ mat.Title }</span>
+														<span class="text-inp-muted">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</span>
+													</div>
+													<div class="w-full overflow-hidden rounded-xl border border-inp-border bg-inp-canvas">
+														<iframe
+															src={ templ.SafeURL(fmt.Sprintf("/materials/%d/view#toolbar=0&navpanes=0&view=FitH", mat.ID)) }
+															title={ "Pratinjau PDF: " + mat.Title }
+															class="w-full h-[640px] border-0 bg-white"
+															loading="lazy"
+														></iframe>
+													</div>
+													<figcaption class="text-xs text-inp-muted">
+														Dokumen ditinjau langsung di browser.
+														if !downloadUnlocked {
+															<span> Unduhan akan terbuka setelah seluruh materi wajib selesai.</span>
+														}
+													</figcaption>
+												</figure>
+											}
+										}
+
+										<div class="flex flex-col gap-3">
+											<div class="flex flex-wrap items-center justify-between gap-2">
+												<h3 class="text-xs font-bold uppercase tracking-wider text-inp-muted">Materi Unduhan</h3>
+												if !downloadUnlocked {
+													<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-inp-muted">
+														<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5" aria-hidden="true">
+															<path fill-rule="evenodd" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z" clip-rule="evenodd"></path>
+														</svg>
+														<span>Selesaikan seluruh materi untuk mengunduh</span>
+													</span>
+												}
+											</div>
+											<div class="divide-y divide-inp-border border-y border-inp-border">
+												for _, mat := range vm.ActiveLesson.Materials {
+													<div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+														<div>
+															<div class="font-semibold text-inp-ink">{ mat.Title }</div>
+															<div class="text-xs text-inp-muted">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
+														</div>
+														if downloadUnlocked {
+															<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold transition-colors">Unduh</a>
+														} else {
+															<span class="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg border border-inp-border bg-inp-sky-50 text-inp-muted text-xs font-semibold" aria-disabled="true">
+																<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5" aria-hidden="true">
+																	<path fill-rule="evenodd" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7A1.5 1.5 0 0 0 3 8.5v5A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11.5 7V4.5A3.5 3.5 0 0 0 8 1Zm2 6V4.5a2 2 0 1 0-4 0V7h4Z" clip-rule="evenodd"></path>
+																</svg>
+																<span>Terkunci</span>
+															</span>
+														}
+													</div>
+												}
+											</div>
+										</div>
+									</div>
+								}
+							</div>
+
+							<!-- Bottom editorial action & navigation rule -->
+							<div class="mt-10 pt-6 border-t border-inp-border flex flex-wrap items-center justify-between gap-4">
+								<div class="flex flex-wrap items-center gap-3">
+									if vm.LessonProgress[vm.ActiveLesson.ID] == "completed" {
+										<span class="inline-flex items-center gap-1.5 text-sm font-bold text-inp-success">
+											<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4" aria-hidden="true">
+												<path fill-rule="evenodd" d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14Zm3.844-8.791a.75.75 0 0 0-1.188-.918l-3.7 4.79-1.649-1.833a.75.75 0 1 0-1.114 1.004l2.25 2.5a.75.75 0 0 0 1.15-.043l4.25-5.5Z" clip-rule="evenodd"></path>
+											</svg>
+											<span>Pelajaran selesai</span>
+										</span>
+									} else {
+										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d/complete", vm.Course.ID, vm.ActiveLesson.ID)) }>
+											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+											<button type="submit" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-lg bg-inp-success hover:opacity-90 text-white text-sm font-bold transition-opacity">
+												<span>Tandai selesai</span>
+											</button>
+										</form>
+									}
+								</div>
+
+								{{ nextQuiz := nextAssessmentTarget(vm.Assessments) }}
+								if prevLesson != nil || nextLesson != nil || nextQuiz != nil || isDone {
+									<div class="flex flex-wrap items-center gap-3">
+										if prevLesson != nil {
+											<a
+												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d", vm.Course.ID, prevLesson.ID)) }
+												class="inline-flex items-center gap-2 min-h-[44px] px-3 text-sm font-bold text-inp-body hover:text-inp-ink transition-colors"
+												title={ prevLesson.Title }
+											>
+												<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" d="M12.667 8H3.333m0 0L7.333 4m-4 4 4 4"></path>
+												</svg>
+												<span>Sebelumnya</span>
+											</a>
+										}
+										if nextLesson != nil {
+											<a
+												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/lessons/%d", vm.Course.ID, nextLesson.ID)) }
+												class="inline-flex items-center justify-center gap-2.5 min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors"
+												title={ nextLesson.Title }
+											>
+												<span>Materi berikutnya</span>
+												<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" d="M3.333 8h9.334m0 0L8.667 4m4 4l-4 4"></path>
+												</svg>
+											</a>
+										} else if nextQuiz != nil {
+											<a
+												href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d/assessments/%d", vm.Course.ID, nextQuiz.ID)) }
+												class="inline-flex items-center justify-center gap-2.5 min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors"
+												title={ nextQuiz.Title }
+											>
+												<span>Lanjut ke evaluasi</span>
+												<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" d="M3.333 8h9.334m0 0L8.667 4m4 4l-4 4"></path>
+												</svg>
+											</a>
+										} else if isDone {
+											<a
+												href="/my-certificates"
+												class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors"
+											>
+												Lihat sertifikat
+											</a>
+										}
+									</div>
 								}
 							</div>
 						</article>
 					}
 				</section>
+				</div>
 			</div>
 		</div>
 	}

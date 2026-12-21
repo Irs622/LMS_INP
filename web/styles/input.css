@@ -232,6 +232,11 @@
     top: 0.75rem;
   }
 
+  /* Hide native WebKit disclosure triangle when a <summary> renders its own chevron. */
+  summary.inp-summary::-webkit-details-marker {
+    display: none;
+  }
+
   .inp-serif {
     font-family: "Source Serif 4", "Georgia", "Times New Roman", serif;
   }
@@ -495,10 +500,11 @@
   }
   .md-content blockquote {
     border-left: 3px solid var(--inp-blue-700);
-    background-color: var(--inp-sky-100);
+    background-color: var(--inp-sky-50);
     padding: 0.625rem 1rem;
     border-radius: 0 0.5rem 0.5rem 0;
     color: var(--inp-ink-body);
+    font-size: 0.875rem;
   }
   .md-content pre {
     background-color: var(--inp-sky-50);

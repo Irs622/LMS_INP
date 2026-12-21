@@ -257,6 +257,49 @@ func (s *Service) GetMaterialForDownload(ctx context.Context, materialID int64) 
 	return info, nil
 }
 
+// HasCompletedAllCourseMaterials reports whether userID has completed the
+// course enrollment or finished every published mandatory lesson in courseID.
+func (s *Service) HasCompletedAllCourseMaterials(ctx context.Context, userID, courseID int64) (bool, error) {
+	const q = `
+		SELECT
+			e.status = 'completed' AS enrollment_completed,
+			(SELECT COUNT(*)
+			 FROM lessons l
+			 JOIN course_modules cm ON cm.id = l.module_id
+			 WHERE cm.course_id = $2
+			   AND cm.is_published = TRUE
+			   AND l.is_published = TRUE
+			   AND l.is_mandatory = TRUE) AS total_mandatory,
+			(SELECT COUNT(*)
+			 FROM lessons l
+			 JOIN course_modules cm ON cm.id = l.module_id
+			 JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.status = 'completed'
+			 WHERE cm.course_id = $2
+			   AND cm.is_published = TRUE
+			   AND l.is_published = TRUE
+			   AND l.is_mandatory = TRUE) AS completed_mandatory
+		FROM enrollments e
+		WHERE e.user_id = $1 AND e.course_id = $2 AND e.status IN ('active', 'completed')
+		LIMIT 1
+	`
+	var (
+		enrollmentCompleted bool
+		totalMandatory      int
+		completedMandatory  int
+	)
+	err := s.pool.QueryRow(ctx, q, userID, courseID).Scan(&enrollmentCompleted, &totalMandatory, &completedMandatory)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check completed course materials: %w", err)
+	}
+	if enrollmentCompleted {
+		return true, nil
+	}
+	return totalMandatory > 0 && completedMandatory >= totalMandatory, nil
+}
+
 // OpenMaterial opens a stored material stream safely.
 func (s *Service) OpenMaterial(storageKey string) (io.ReadCloser, error) {
 	return s.store.Open(storageKey)
