@@ -17,7 +17,7 @@ concurrency:
 jobs:
   lint-and-build:
     name: Lint, Vet, Scripts & Linux Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -87,7 +87,7 @@ jobs:
 
   test-and-restore-drill:
     name: Unit, Integration (PostgreSQL 16) & Restore Drill
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
@@ -161,10 +161,10 @@ jobs:
             RETURNING id),
           module AS (
             INSERT INTO course_modules (course_id, title, sort_order)
-            SELECT id, 'Modul CI', 1 FROM course RETURNING id),
+            SELECT id, 'Modul CI', 1 FROM course RETURNING id, course_id),
           lesson AS (
-            INSERT INTO lessons (module_id, title, content_type, sort_order)
-            SELECT id, 'Pelajaran CI', 'document', 1 FROM module RETURNING id),
+            INSERT INTO lessons (module_id, course_id, title, content_type, sort_order)
+            SELECT id, course_id, 'Pelajaran CI', 'document', 1 FROM module RETURNING id),
           material AS (
             INSERT INTO lesson_materials (lesson_id, title, original_filename, storage_key, mime_type, size_bytes)
             SELECT id, 'Materi CI', 'sample.pdf', 'materials/sample.pdf', 'application/pdf', 15 FROM lesson RETURNING id),
@@ -172,11 +172,12 @@ jobs:
             INSERT INTO enrollments (user_id, course_id, status, completed_at)
             SELECT admin.id, course.id, 'completed', NOW() FROM admin, course RETURNING id)
           INSERT INTO certificates (
-            enrollment_id, certificate_number, verification_token,
+            enrollment_id, certificate_number, verification_token_hash,
             recipient_name_snapshot, course_title_snapshot,
             signatory_name_snapshot, signatory_title_snapshot,
             pdf_status, pdf_storage_key)
-          SELECT id, 'CI-DRILL-0001', 'ci-drill-verification-token-0123456789',
+          SELECT id, 'CI-DRILL-0001',
+                 encode(sha256(convert_to('ci-drill-verification-token-0123456789', 'UTF8')), 'hex'),
                  'CI Super Admin', 'CI Drill Course', 'CI', 'Admin',
                  'generated', 'certificates/cert.pdf'
           FROM enrollment;
