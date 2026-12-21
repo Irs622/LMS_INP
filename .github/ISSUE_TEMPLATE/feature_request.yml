@@ -1,0 +1,47 @@
+name: Permintaan Fitur
+description: Usulkan fitur baru atau peningkatan pada INPARTNER LMS.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah / Kebutuhan
+      description: Jelaskan kebutuhan bisnis atau masalah pengguna yang ingin diselesaikan.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Solusi yang Diusulkan
+      description: Gambarkan perubahan atau alur yang diinginkan.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Modul / Area Terdampak
+      multiple: true
+      options:
+        - Autentikasi & Manajemen User
+        - Katalog & Kursus
+        - Kurikulum, Materi & Learning Player
+        - Jadwal & Absensi
+        - Asesmen & Progres
+        - Sertifikat & Verifikasi
+        - Laporan & Dashboard
+        - API Internal (/api/v1)
+        - Operasional, Backup & CI/CD
+        - UI / UX & Aksesibilitas
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Kriteria Selesai (Acceptance Criteria)
+      placeholder: |
+        - [ ] Kriteria 1
+        - [ ] Kriteria 2
+    validations:
+      required: false
