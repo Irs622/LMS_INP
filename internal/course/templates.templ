@@ -624,13 +624,13 @@ templ catalogIconUsers() {
 
 templ CatalogDetailPage(vm DetailVM) {
 	@web.BaseLayout(vm.Course.Title) {
-		<div class="flex flex-col gap-6">
+		<div class="w-full max-w-6xl mx-auto flex flex-col gap-4">
 			<div>
-				<a href="/courses" class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-inp-muted hover:text-inp-blue transition-colors">
+				<a href="/courses" class="inline-flex items-center gap-2 min-h-[44px] -ml-1 px-1 text-sm font-medium text-inp-muted hover:text-inp-blue transition-colors">
 					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
 						<path stroke-linecap="round" stroke-linejoin="round" d="M12.667 8H3.333m0 0L7.333 4m-4 4l4 4"></path>
 					</svg>
-					<span>Kembali ke Katalog Kursus</span>
+					<span>Katalog Kursus</span>
 				</a>
 			</div>
 
@@ -638,62 +638,50 @@ templ CatalogDetailPage(vm DetailVM) {
 				<div class="alert alert-error text-sm" role="alert"><span>{ vm.ErrorMsg }</span></div>
 			}
 
-			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-				<div class="lg:col-span-2 flex flex-col gap-6">
-					<section class="inp-surface overflow-hidden">
-						if vm.Course.ThumbnailStorageKey != "" {
-							<figure class="aspect-[16/9] max-h-80 bg-inp-sky-100 overflow-hidden border-b border-inp-border">
-								<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 1200) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 100vw, 800px" alt={ vm.Course.Title } width="960" height="540" loading="eager" fetchpriority="high" decoding="async" class="w-full h-full object-cover"/>
-							</figure>
-						}
-						<div class="p-6 sm:p-8 flex flex-col gap-4">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="inline-flex items-center rounded-md bg-inp-sky-100 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-blue-dark inp-mono">{ vm.Course.Code }</span>
-								<span class="inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-ink">{ audienceLabel(vm.Course.Audience) }</span>
-								<span class="inline-flex items-center rounded-md bg-white border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-muted">{ enrollmentModeLabel(vm.Course.EnrollmentMode) }</span>
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+				<div class="lg:col-span-8 flex flex-col gap-5 min-w-0">
+					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-5">
+						<div class="flex flex-col-reverse md:flex-row md:items-start gap-6">
+							<div class="flex-1 min-w-0 flex flex-col gap-3">
+								<p class="text-xs font-semibold text-inp-blue">{ audienceLabel(vm.Course.Audience) }</p>
+								<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-inp-ink leading-tight">{ vm.Course.Title }</h1>
+								if vm.Course.Description != "" {
+									<p class="max-w-[65ch] text-sm sm:text-[15px] text-inp-body whitespace-pre-wrap leading-7">{ vm.Course.Description }</p>
+								} else if vm.Course.Summary != "" {
+									<p class="max-w-[65ch] text-sm sm:text-[15px] text-inp-body leading-7">{ vm.Course.Summary }</p>
+								}
 							</div>
-							<h1 class="text-2xl lg:text-3xl font-bold text-inp-ink leading-tight">{ vm.Course.Title }</h1>
-							if vm.Course.Summary != "" {
-								<p class="text-base text-inp-body font-medium leading-7">{ vm.Course.Summary }</p>
-							}
-							if vm.Course.Description != "" {
-								<div class="text-sm text-inp-body whitespace-pre-wrap leading-7 border-t border-inp-border pt-4">
-									{ vm.Course.Description }
-								</div>
+							if vm.Course.ThumbnailStorageKey != "" {
+								<figure class="w-full md:w-56 lg:w-64 shrink-0 aspect-[16/10] rounded-xl bg-inp-sky-100 overflow-hidden border border-inp-border">
+									<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 800) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 767px) 100vw, 256px" alt={ vm.Course.Title } width="640" height="400" loading="eager" fetchpriority="high" decoding="async" class="w-full h-full object-cover"/>
+								</figure>
 							}
 						</div>
 					</section>
 
-					<section class="inp-surface p-6 sm:p-8 flex flex-col gap-5">
-						<div class="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-inp-border">
-							<h2 class="text-xl font-bold text-inp-ink">Silabus <span class="inp-serif font-medium text-inp-blue">Pembelajaran</span></h2>
+					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-4">
+						<div class="flex items-baseline justify-between gap-2 pb-3 border-b border-inp-border">
+							<h2 class="text-lg font-bold text-inp-ink">Silabus</h2>
 							if len(vm.Syllabus) > 0 {
-								<span class="text-xs font-semibold text-inp-muted inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Syllabus)) }</span>
+								<span class="text-xs font-medium text-inp-muted inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Syllabus)) }</span>
 							}
 						</div>
 						if len(vm.Syllabus) == 0 {
 							<p class="text-sm text-inp-muted">Silabus modul belum tersedia.</p>
 						} else {
-							<div class="flex flex-col gap-5">
+							<div class="divide-y divide-inp-border">
 								for idx, m := range vm.Syllabus {
-									<div class="border border-inp-border rounded-xl overflow-hidden">
-										<div class="bg-inp-sky-50 px-4 py-3 border-b border-inp-border flex items-center gap-3">
-											<span class="inp-mono text-xs font-bold text-inp-blue shrink-0">{ fmt.Sprintf("%02d", idx+1) }</span>
-											<h3 class="font-bold text-sm sm:text-base text-inp-ink">{ m.Title }</h3>
+									<div class="py-4 first:pt-1 last:pb-0 flex flex-col gap-2">
+										<div class="flex items-baseline gap-2.5">
+											<span class="inp-mono text-xs font-semibold text-inp-muted shrink-0">{ fmt.Sprintf("%02d", idx+1) }</span>
+											<h3 class="font-semibold text-sm sm:text-base text-inp-ink">{ m.Title }</h3>
 										</div>
 										if len(m.Lessons) > 0 {
-											<ul class="divide-y divide-inp-border text-sm text-inp-body">
+											<ul class="pl-7 flex flex-col gap-1.5 text-sm text-inp-body">
 												for _, l := range m.Lessons {
-													<li class="px-4 py-3 flex items-center justify-between gap-3">
-														<span class="leading-snug">{ l.Title }</span>
-														if l.IsMandatory {
-															<span class="inline-flex items-center rounded-md bg-inp-sky-100 px-2 py-0.5 text-xs font-semibold text-inp-blue-dark shrink-0">Wajib</span>
-														}
-													</li>
+													<li class="leading-snug">{ l.Title }</li>
 												}
 											</ul>
-										} else {
-											<p class="px-4 py-3 text-xs text-inp-muted">Belum ada pelajaran pada modul ini.</p>
 										}
 									</div>
 								}
@@ -702,81 +690,75 @@ templ CatalogDetailPage(vm DetailVM) {
 					</section>
 				</div>
 
-				<aside class="lg:sticky lg:top-24 flex flex-col gap-5">
-					<div class="rounded-2xl bg-inp-sky-100 border border-inp-border p-6 flex flex-col gap-4">
-						<h2 class="text-base font-bold text-inp-ink">Pendaftaran Kursus</h2>
-						if p := web.PrincipalFromContext(ctx); p == nil {
-							<p class="text-sm text-inp-body leading-6">Masuk atau daftar akun terlebih dahulu untuk mengikuti kursus ini.</p>
-							<a href="/login" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Masuk untuk Mendaftar</a>
-						} else if vm.Enrolled && (vm.EnrollStatus == "active" || vm.EnrollStatus == "completed") {
-							<div class="alert alert-success text-xs" role="status">
-								<span>Anda sudah terdaftar pada kursus ini.</span>
+				<aside class="lg:col-span-4 lg:sticky lg:top-20">
+					<div class="inp-surface overflow-hidden divide-y divide-inp-border">
+						<div class="bg-inp-sky-50 p-5 sm:p-6 flex flex-col gap-3">
+							<h2 class="text-xs font-semibold text-inp-muted">Pendaftaran</h2>
+							if p := web.PrincipalFromContext(ctx); p == nil {
+								<a href="/login" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Masuk untuk Mendaftar</a>
+							} else if vm.Enrolled && (vm.EnrollStatus == "active" || vm.EnrollStatus == "completed") {
+								<p class="text-sm font-medium text-inp-success">Anda sudah terdaftar.</p>
+								<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Lanjutkan Belajar</a>
+							} else if vm.Course.EnrollmentMode == "self_enroll" {
+								<form method="post" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/enroll", vm.Course.ID)) } class="flex flex-col gap-3">
+									<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+									if len(vm.Schedules) > 0 {
+										<label class="form-control w-full">
+											<div class="label py-1"><span class="label-text text-xs font-semibold text-inp-ink">Jadwal</span></div>
+											<select name="schedule_id" class="select select-bordered select-sm w-full min-h-[44px] bg-white">
+												<option value="">Tanpa jadwal khusus</option>
+												for _, sc := range vm.Schedules {
+													<option value={ fmt.Sprintf("%d", sc.ID) }>
+														{ fmt.Sprintf("%s (%s)", sc.Title, sc.StartsAt.Format("02 Jan 2006")) }
+													</option>
+												}
+											</select>
+										</label>
+									}
+									<button type="submit" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Daftar Sekarang</button>
+								</form>
+							} else {
+								<p class="text-sm text-inp-body leading-6">Dikelola oleh administrator INPARTNER.</p>
+							}
+						</div>
+
+						if vm.Course.RequireMandatoryLessons || vm.Course.RequireAssessments || vm.Course.RequireAttendance {
+							<div class="p-5 sm:p-6 flex flex-col gap-2.5">
+								<h2 class="text-xs font-semibold text-inp-muted">Syarat Lulus</h2>
+								<ul class="flex flex-col gap-1.5 text-sm text-inp-ink">
+									if vm.Course.RequireMandatoryLessons {
+										<li>Selesaikan materi wajib</li>
+									}
+									if vm.Course.RequireAssessments {
+										if vm.Course.MinAssessmentScore != nil {
+											<li>{ fmt.Sprintf("Lulus asesmen (min. %.0f)", *vm.Course.MinAssessmentScore) }</li>
+										} else {
+											<li>Lulus asesmen</li>
+										}
+									}
+									if vm.Course.RequireAttendance {
+										<li>Hadir sesuai jadwal</li>
+									}
+								</ul>
 							</div>
-							<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Lanjutkan Belajar</a>
-						} else if vm.Course.EnrollmentMode == "self_enroll" {
-							<form method="post" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/enroll", vm.Course.ID)) } class="flex flex-col gap-3">
-								<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-								if len(vm.Schedules) > 0 {
-									<label class="form-control w-full">
-										<div class="label py-1"><span class="label-text text-xs font-semibold text-inp-ink">Pilih Jadwal (Opsional)</span></div>
-										<select name="schedule_id" class="select select-bordered select-sm w-full min-h-[44px] bg-white">
-											<option value="">Tanpa jadwal khusus</option>
-											for _, sc := range vm.Schedules {
-												<option value={ fmt.Sprintf("%d", sc.ID) }>
-													{ fmt.Sprintf("%s (%s)", sc.Title, sc.StartsAt.Format("02 Jan 2006")) }
-												</option>
-											}
-										</select>
-									</label>
-								}
-								<button type="submit" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Daftar Sekarang</button>
-							</form>
-						} else {
-							<p class="text-sm text-inp-body leading-6">
-								Pendaftaran kursus ini dikelola oleh administrator INPARTNER.
-							</p>
+						}
+
+						if len(vm.Instructors) > 0 {
+							<div class="p-5 sm:p-6 flex flex-col gap-3">
+								<h2 class="text-xs font-semibold text-inp-muted">Instruktur</h2>
+								<ul class="flex flex-col gap-2.5">
+									for _, inst := range vm.Instructors {
+										<li class="flex items-center gap-3">
+											<span class="w-8 h-8 rounded-full bg-inp-blue text-white text-xs font-bold inline-flex items-center justify-center shrink-0" aria-hidden="true">
+												{ web.UserInitials(inst.FullName) }
+											</span>
+											<span class="text-sm font-medium text-inp-ink">{ inst.FullName }</span>
+										</li>
+									}
+								</ul>
+							</div>
 						}
 					</div>
-
-					<div class="inp-surface p-5 flex flex-col gap-3">
-						<h2 class="text-base font-bold text-inp-ink">Syarat Kelulusan</h2>
-						<dl class="divide-y divide-inp-border text-sm">
-							<div class="py-2 flex items-center justify-between gap-2">
-								<dt class="text-inp-body">Materi wajib selesai</dt>
-								<dd class="font-bold text-inp-ink">{ boolLabel(vm.Course.RequireMandatoryLessons) }</dd>
-							</div>
-							<div class="py-2 flex items-center justify-between gap-2">
-								<dt class="text-inp-body">Asesmen wajib lulus</dt>
-								<dd class="font-bold text-inp-ink">{ boolLabel(vm.Course.RequireAssessments) }</dd>
-							</div>
-							if vm.Course.MinAssessmentScore != nil {
-								<div class="py-2 flex items-center justify-between gap-2">
-									<dt class="text-inp-body">Nilai minimum</dt>
-									<dd class="font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%.0f", *vm.Course.MinAssessmentScore) }</dd>
-								</div>
-							}
-							<div class="py-2 flex items-center justify-between gap-2">
-								<dt class="text-inp-body">Kehadiran wajib</dt>
-								<dd class="font-bold text-inp-ink">{ boolLabel(vm.Course.RequireAttendance) }</dd>
-							</div>
-						</dl>
-					</div>
-
-					if len(vm.Instructors) > 0 {
-						<div class="inp-surface p-5 flex flex-col gap-3">
-							<h2 class="text-base font-bold text-inp-ink">Instruktur</h2>
-							<ul class="flex flex-col gap-2.5">
-								for _, inst := range vm.Instructors {
-									<li class="flex items-center gap-3">
-										<span class="w-8 h-8 rounded-full bg-inp-blue text-white text-xs font-extrabold inline-flex items-center justify-center shrink-0" aria-hidden="true">
-											{ web.UserInitials(inst.FullName) }
-										</span>
-										<span class="text-sm font-semibold text-inp-ink">{ inst.FullName }</span>
-									</li>
-								}
-							</ul>
-						</div>
-					}
 				</aside>
 			</div>
 		</div>

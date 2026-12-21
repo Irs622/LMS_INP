@@ -6,9 +6,12 @@
   var courseCountEl = document.querySelector("[data-course-count]");
   var courseSeatsTotalEl = document.querySelector("[data-course-seats-total]");
 
+  var detailPanel = document.querySelector("[data-course-detail]");
   var detailImg = document.querySelector("[data-detail-img]");
   var detailCategory = document.querySelector("[data-detail-category]");
+  var detailAccess = document.querySelector("[data-detail-access]");
   var detailDuration = document.querySelector("[data-detail-duration]");
+  var detailSeats = document.querySelector("[data-detail-seats]");
   var detailTitle = document.querySelector("[data-detail-title]");
   var detailSummary = document.querySelector("[data-detail-summary]");
   var detailInstructor = document.querySelector("[data-detail-instructor]");
@@ -34,25 +37,51 @@
         if (titleSpan) {
           titleSpan.classList.toggle("text-inp-blue-dark", isTarget);
           titleSpan.classList.toggle("text-inp-ink", !isTarget);
+          titleSpan.classList.toggle("group-hover:text-inp-blue", !isTarget);
+        }
+        var chevron = row.querySelector("[data-row-chevron]");
+        if (chevron) {
+          chevron.classList.toggle("text-inp-blue", isTarget);
+          chevron.classList.toggle("translate-x-0.5", isTarget);
+          chevron.classList.toggle("text-inp-muted/70", !isTarget);
+          chevron.classList.toggle("group-hover:text-inp-blue", !isTarget);
         }
       });
 
-      var title = item.getAttribute("data-title") || "";
-      if (detailImg) {
-        detailImg.src = item.getAttribute("data-image") || "";
-        detailImg.srcset = item.getAttribute("data-image-srcset") || "";
-        detailImg.alt = "Pratinjau kursus " + title;
+      function updateDetail() {
+        var title = item.getAttribute("data-title") || "";
+        if (detailImg) {
+          detailImg.src = item.getAttribute("data-image") || "";
+          detailImg.srcset = item.getAttribute("data-image-srcset") || "";
+          detailImg.alt = "Pratinjau kursus " + title;
+          detailImg.classList.add("inp-loaded");
+        }
+        if (detailCategory) detailCategory.textContent = item.getAttribute("data-category") || "";
+        if (detailAccess) detailAccess.textContent = item.getAttribute("data-access-label") || "";
+        if (detailDuration) {
+          detailDuration.textContent =
+            item.getAttribute("data-duration-label") ||
+            (item.getAttribute("data-duration") || "0") + " jam";
+        }
+        if (detailSeats) detailSeats.textContent = item.getAttribute("data-seat-label") || "";
+        if (detailTitle) detailTitle.textContent = title;
+        if (detailSummary) detailSummary.textContent = item.getAttribute("data-summary") || "";
+        if (detailInstructor) detailInstructor.textContent = item.getAttribute("data-instructor") || "";
+        if (detailCta) detailCta.setAttribute("href", item.getAttribute("data-cta") || "/courses");
       }
-      if (detailCategory) detailCategory.textContent = item.getAttribute("data-category") || "";
-      if (detailDuration) {
-        detailDuration.textContent =
-          item.getAttribute("data-duration-label") ||
-          (item.getAttribute("data-duration") || "0") + " jam";
+
+      var reduceMotion =
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (detailPanel && !reduceMotion) {
+        detailPanel.classList.add("opacity-60");
+        updateDetail();
+        window.requestAnimationFrame(function () {
+          detailPanel.classList.remove("opacity-60");
+        });
+      } else {
+        updateDetail();
       }
-      if (detailTitle) detailTitle.textContent = title;
-      if (detailSummary) detailSummary.textContent = item.getAttribute("data-summary") || "";
-      if (detailInstructor) detailInstructor.textContent = item.getAttribute("data-instructor") || "";
-      if (detailCta) detailCta.setAttribute("href", item.getAttribute("data-cta") || "/courses");
     }
 
     function applyFilterAndSort() {
@@ -86,12 +115,15 @@
       });
 
       if (courseCountEl) {
-        courseCountEl.textContent = visibleRows.length + " kursus";
+        courseCountEl.textContent = "Menampilkan " + visibleRows.length + " kursus";
       }
       if (courseSeatsTotalEl) {
-        courseSeatsTotalEl.textContent = hasSeatCap
-          ? seatsSum + " kursi tersisa"
-          : visibleRows.length + " kursus tersedia";
+        if (hasSeatCap) {
+          courseSeatsTotalEl.textContent = seatsSum + " kursi tersisa";
+          courseSeatsTotalEl.classList.remove("hidden");
+        } else {
+          courseSeatsTotalEl.classList.add("hidden");
+        }
       }
 
       var currentSelected = visibleRows.find(function (row) {

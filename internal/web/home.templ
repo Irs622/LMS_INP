@@ -81,7 +81,7 @@ templ HomePage(showcase LandingShowcase) {
 						<a href="/courses" class="mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors">Buka katalog kursus</a>
 					</div>
 				} else {
-				<div class="mt-6 border-b border-inp-border flex flex-wrap items-center justify-between gap-4">
+				<div class="mt-7 border-b border-inp-border flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
 					<div role="group" aria-label="Filter kategori kursus" class="flex items-center gap-6">
 						<a
 							href="/courses"
@@ -108,27 +108,29 @@ templ HomePage(showcase LandingShowcase) {
 							</a>
 						}
 					</div>
-					<div class="flex items-center gap-3 py-2">
-						<p data-course-seats-total class="text-sm text-inp-muted">{ showcase.InitialSeatsSummary() }</p>
+					<div class="flex items-center gap-4 pb-2 sm:pb-0">
+						if showcase.HasAnySeatCap {
+							<p data-course-seats-total class="text-sm font-medium text-inp-body inp-tabular">{ showcase.InitialSeatsSummary() }</p>
+						}
+						<div class="flex items-center gap-2">
+							<label for="course-sort-select" class="text-xs font-medium text-inp-muted whitespace-nowrap">Urutkan:</label>
+							<select
+								id="course-sort-select"
+								data-course-sort
+								class="min-h-[44px] px-3 py-1.5 bg-white border border-inp-border-ui hover:border-inp-blue rounded-lg text-xs font-bold text-inp-ink transition-colors"
+							>
+								<option value="recommended" selected>Rekomendasi</option>
+								<option value="duration-asc">Durasi terpendek</option>
+								<option value="seats-desc">Kursi terbanyak</option>
+							</select>
+						</div>
 					</div>
 				</div>
 
-				<div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+				<div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
 					<div class="lg:col-span-5 min-w-0">
-						<div class="flex items-center justify-between gap-3 pb-2">
-							<span data-course-count class="text-xs text-inp-muted">{ fmt.Sprintf("%d kursus", len(showcase.Courses)) }</span>
-							<div class="flex items-center gap-2">
-								<label for="course-sort-select" class="text-xs text-inp-muted">Urutkan:</label>
-								<select
-									id="course-sort-select"
-									data-course-sort
-									class="min-h-[44px] px-2.5 py-1 bg-white border border-inp-border-alt rounded-lg text-xs font-bold text-inp-ink"
-								>
-									<option value="recommended" selected>Rekomendasi</option>
-									<option value="duration-asc">Durasi terpendek</option>
-									<option value="seats-desc">Kursi terbanyak</option>
-								</select>
-							</div>
+						<div class="flex items-center justify-between gap-3 pb-2.5">
+							<span data-course-count aria-live="polite" class="text-xs font-medium text-inp-muted inp-tabular">{ fmt.Sprintf("Menampilkan %d kursus", len(showcase.Courses)) }</span>
 						</div>
 
 						<div data-course-list class="flex flex-col border-t border-inp-border">
@@ -146,44 +148,53 @@ templ HomePage(showcase LandingShowcase) {
 					</div>
 
 					if len(showcase.Courses) > 0 {
-						<div class="lg:col-span-7 min-w-0" data-course-detail data-reveal>
-							<img
-								data-detail-img
-								src={ showcase.Courses[0].ImageURL }
-								srcset={ showcase.Courses[0].ImageSrcSet }
-								sizes="(max-width: 1023px) 100vw, 720px"
-								alt={ "Pratinjau kursus " + showcase.Courses[0].FullTitle }
-								width="960"
-								height="414"
-								loading="lazy"
-								decoding="async"
-								class="inp-lazy-img w-full h-56 sm:h-[276px] object-cover rounded-xl border border-inp-border"
-							/>
-							<div class="pt-5 flex items-center justify-between gap-4">
-								<span data-detail-category class="text-xs font-semibold text-inp-blue">{ showcase.Courses[0].Category }</span>
-								<div class="inline-flex items-center gap-1.5 text-xs font-semibold text-inp-body">
-									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.3" class="w-3.5 h-3.5 shrink-0" aria-hidden="true">
-										<circle cx="8" cy="8" r="6"></circle>
-										<path stroke-linecap="round" stroke-linejoin="round" d="M8 4.75V8l2.25 1.5"></path>
-									</svg>
-									<span data-detail-duration>{ showcase.Courses[0].DurationLabel }</span>
+						<div class="lg:col-span-7 min-w-0 lg:sticky lg:top-24 transition-opacity duration-200" data-course-detail>
+							<div class="overflow-hidden rounded-2xl border border-inp-border bg-inp-sky-50">
+								<img
+									data-detail-img
+									src={ showcase.Courses[0].ImageURL }
+									srcset={ showcase.Courses[0].ImageSrcSet }
+									sizes="(max-width: 1023px) 100vw, 720px"
+									alt={ "Pratinjau kursus " + showcase.Courses[0].FullTitle }
+									width="960"
+									height="540"
+									loading="lazy"
+									decoding="async"
+									class="inp-lazy-img w-full aspect-[16/9] max-h-[360px] object-cover"
+								/>
+							</div>
+							<div class="pt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+								<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+									<span data-detail-category class="font-bold text-inp-blue">{ showcase.Courses[0].Category }</span>
+									<span class="text-inp-border-alt" aria-hidden="true">&middot;</span>
+									<span data-detail-access class="font-medium text-inp-body">{ showcase.Courses[0].AccessLabel }</span>
+								</div>
+								<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-inp-body inp-tabular">
+									<span class="inline-flex items-center gap-1.5">
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.4" class="w-3.5 h-3.5 text-inp-muted shrink-0" aria-hidden="true">
+											<circle cx="8" cy="8" r="6"></circle>
+											<path stroke-linecap="round" stroke-linejoin="round" d="M8 4.75V8l2.25 1.5"></path>
+										</svg>
+										<span data-detail-duration>{ showcase.Courses[0].DurationLabel }</span>
+									</span>
+									<span data-detail-seats class="text-inp-muted">{ showcase.Courses[0].SeatLabel }</span>
 								</div>
 							</div>
-							<h3 data-detail-title class="mt-3 text-2xl sm:text-3xl font-bold text-inp-ink leading-tight">
+							<h3 data-detail-title class="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-inp-ink leading-tight">
 								{ showcase.Courses[0].FullTitle }
 							</h3>
-							<p data-detail-summary class="mt-3 text-base text-inp-body leading-7">
+							<p data-detail-summary class="mt-3 max-w-2xl text-base text-inp-body leading-7">
 								{ showcase.Courses[0].Summary }
 							</p>
 							<div class="mt-6 pt-5 border-t border-inp-border flex flex-wrap items-center justify-between gap-4">
 								<div>
-									<p class="text-xs text-inp-muted">Instruktur</p>
-									<p data-detail-instructor class="mt-1 text-sm font-bold text-inp-ink">{ showcase.Courses[0].Instructor }</p>
+									<p class="text-xs font-medium text-inp-muted">Instruktur</p>
+									<p data-detail-instructor class="mt-0.5 text-sm font-bold text-inp-ink">{ showcase.Courses[0].Instructor }</p>
 								</div>
 								<a
 									data-detail-cta
 									href={ templ.SafeURL(showcase.Courses[0].Href) }
-									class="inline-flex items-center justify-center gap-3 min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors"
+									class="inline-flex items-center justify-center gap-2.5 min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors"
 								>
 									<span>Lihat silabus</span>
 									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
@@ -569,6 +580,7 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 		data-course-item
 		data-id={ item.ID }
 		data-access={ item.AccessKey }
+		data-access-label={ item.AccessLabel }
 		data-duration={ fmt.Sprintf("%d", item.DurationSort) }
 		data-duration-label={ item.DurationLabel }
 		data-seats={ fmt.Sprintf("%d", item.RemainingSeats) }
@@ -584,7 +596,7 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 		data-cta={ item.Href }
 		aria-pressed={ boolAttr(active) }
 		class={
-			"w-full text-left pr-3 py-4 border-b border-inp-border flex items-center gap-4 border-l-[3px] transition-colors",
+			"w-full text-left px-3.5 py-3.5 border-b border-inp-border flex items-center gap-3.5 border-l-[3px] transition-colors group",
 			templ.KV("bg-inp-sky-100 border-l-inp-blue", active),
 			templ.KV("bg-white hover:bg-inp-sky-50 border-l-transparent", !active),
 		}
@@ -598,17 +610,17 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 			height="64"
 			loading="lazy"
 			decoding="async"
-			class="inp-lazy-img ml-3 w-24 h-16 rounded-md object-cover shrink-0 border border-inp-border"
+			class="inp-lazy-img w-24 h-16 rounded-lg object-cover shrink-0 border border-inp-border bg-inp-sky-50"
 		/>
 		<span class="flex-1 min-w-0">
-			<span data-row-title class={ "block text-base font-bold leading-5", templ.KV("text-inp-blue-dark", active), templ.KV("text-inp-ink", !active) }>
+			<span data-row-title class={ "block text-sm sm:text-base font-bold leading-5 line-clamp-2", templ.KV("text-inp-blue-dark", active), templ.KV("text-inp-ink group-hover:text-inp-blue", !active) }>
 				{ item.ShortTitle }
 			</span>
-			<span class="block mt-1.5 text-xs text-inp-muted leading-4">
+			<span class="block mt-1.5 text-xs text-inp-muted leading-4 inp-tabular">
 				{ item.AccessLabel } &middot; { item.DurationLabel } &middot; { item.SeatLabel }
 			</span>
 		</span>
-		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-inp-blue shrink-0" aria-hidden="true">
+		<svg data-row-chevron xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class={ "w-4 h-4 shrink-0 transition-transform", templ.KV("text-inp-blue translate-x-0.5", active), templ.KV("text-inp-muted/70 group-hover:text-inp-blue", !active) } aria-hidden="true">
 			<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
 		</svg>
 	</button>
