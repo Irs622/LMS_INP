@@ -473,9 +473,47 @@ func TestPhase4_InstructorAssignmentAndMaterialSecurity(t *testing.T) {
 	}
 	matID := lesUpdated.Materials[0].ID
 
-	// Enrolled learner downloads material successfully; unenrolled learner gets 403
+	// Enrolled learner can preview inline immediately; download is gated
+	// until mandatory course materials are completed; unenrolled gets 403.
 	lrnYesClient := loginUser(t, env, "lrn_yes", "Pass12345!")
 	lrnNoClient := loginUser(t, env, "lrn_no", "Pass12345!")
+
+	viewYes, err := lrnYesClient.Get(fmt.Sprintf("%s/materials/%d/view", env.server.URL, matID))
+	if err != nil {
+		t.Fatalf("enrolled learner view: %v", err)
+	}
+	viewBytes, _ := io.ReadAll(viewYes.Body)
+	_ = viewYes.Body.Close()
+	if viewYes.StatusCode != http.StatusOK || !strings.Contains(viewYes.Header.Get("Content-Disposition"), "inline") || viewYes.Header.Get("X-Content-Type-Options") != "nosniff" || !bytes.HasPrefix(viewBytes, []byte("%PDF-1.4")) {
+		t.Fatalf("unexpected enrolled view response: code=%d cd=%s", viewYes.StatusCode, viewYes.Header.Get("Content-Disposition"))
+	}
+
+	viewNo, err := lrnNoClient.Get(fmt.Sprintf("%s/materials/%d/view", env.server.URL, matID))
+	if err != nil {
+		t.Fatalf("unenrolled learner view: %v", err)
+	}
+	_ = viewNo.Body.Close()
+	if viewNo.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for unenrolled learner viewing material, got %d", viewNo.StatusCode)
+	}
+
+	dlLocked, err := lrnYesClient.Get(fmt.Sprintf("%s/materials/%d/download", env.server.URL, matID))
+	if err != nil {
+		t.Fatalf("enrolled learner gated download: %v", err)
+	}
+	_ = dlLocked.Body.Close()
+	if dlLocked.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for enrolled learner downloading before completion, got %d", dlLocked.StatusCode)
+	}
+
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO lesson_progress (enrollment_id, lesson_id, course_id, status, completed_at, updated_at)
+		VALUES ($1, $2, $3, 'completed', NOW(), NOW())
+		ON CONFLICT (enrollment_id, lesson_id)
+		DO UPDATE SET status = 'completed', completed_at = NOW(), updated_at = NOW()
+	`, enrollID, lessonID, courseID); err != nil {
+		t.Fatalf("mark lesson completed for download unlock: %v", err)
+	}
 
 	dlYes, err := lrnYesClient.Get(fmt.Sprintf("%s/materials/%d/download", env.server.URL, matID))
 	if err != nil {
