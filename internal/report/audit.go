@@ -63,8 +63,12 @@ func (s *Service) ListAuditLogs(ctx context.Context, viewerIsSuperAdmin bool, ac
 		if err := rows.Scan(&r.ID, &r.ActorName, &r.ActorEmail, &r.Action, &r.EntityType, &r.EntityID, &r.Metadata, &r.IPAddress, &r.CreatedAt, &actorIsSuperAdmin); err != nil {
 			return nil, 0, fmt.Errorf("scan audit log row: %w", err)
 		}
+		// Metadata redaction uses the exact write-side sanitizer for
+		// EVERY viewer, super admins included: historical rows may carry
+		// PII keys that writers no longer record, and the audit page must
+		// not become the place that PII survives.
+		r.Metadata = redactAuditMetadata(r.Metadata)
 		if !viewerIsSuperAdmin {
-			r.Metadata = redactAuditMetadata(r.Metadata)
 			r.IPAddress = maskIPAddress(r.IPAddress)
 			if actorIsSuperAdmin {
 				r.ActorEmail = ""
@@ -75,22 +79,17 @@ func (s *Service) ListAuditLogs(ctx context.Context, viewerIsSuperAdmin bool, ac
 	return list, total, rows.Err()
 }
 
-var auditPIIKeys = map[string]bool{"email": true, "full_name": true, "review_notes": true, "reason": true, "filename": true}
-
-// redactAuditMetadata strips PII keys from audit metadata JSON for
-// non-super-admin viewers, including historical rows written before writers
-// stopped recording redundant PII.
+// redactAuditMetadata strips PII keys from audit metadata JSON using the
+// same sanitizer as the write path (audit.SanitizeMetadata, recursive and
+// case-insensitive), including historical rows written before writers
+// stopped recording redundant PII. Read-side redaction must never be
+// narrower than write-side sanitization.
 func redactAuditMetadata(metadata string) string {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(metadata), &m); err != nil {
 		return "{}"
 	}
-	for k := range m {
-		if auditPIIKeys[k] {
-			delete(m, k)
-		}
-	}
-	b, err := json.Marshal(m)
+	b, err := json.Marshal(audit.SanitizeMetadata(m))
 	if err != nil {
 		return "{}"
 	}

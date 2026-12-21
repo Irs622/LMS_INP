@@ -118,19 +118,27 @@ func TestUpdateStatus_ReactivationValidatesEligibility(t *testing.T) {
 	}
 	exec(`UPDATE courses SET status = 'published' WHERE id = $1`, courseID)
 
-	// Cancelled schedule.
+	// Cancelled bound schedule: reactivation unbinds the dead schedule
+	// and reactivates at course level instead of failing forever
+	// (analisis ketiga: jadwal terikat mati), and enrolled_at restarts.
+	exec(`UPDATE enrollments SET enrolled_at = NOW() - INTERVAL '30 days' WHERE id = $1`, enrollmentID)
 	exec(`UPDATE training_schedules SET status = 'cancelled' WHERE id = $1`, scheduleID)
-	if err := reactivate(); !errors.Is(err, ErrScheduleInvalid) {
-		t.Fatalf("cancelled schedule: got %v, want ErrScheduleInvalid", err)
-	}
-	exec(`UPDATE training_schedules SET status = 'scheduled' WHERE id = $1`, scheduleID)
-
-	// Everything eligible again: reactivation succeeds.
 	if err := reactivate(); err != nil {
-		t.Fatalf("eligible reactivation: %v", err)
+		t.Fatalf("cancelled schedule reactivation (unbind): %v", err)
 	}
 	var status string
-	if err := pool.QueryRow(ctx, `SELECT status FROM enrollments WHERE id = $1`, enrollmentID).Scan(&status); err != nil || status != "active" {
-		t.Fatalf("expected enrollment active after reactivation, got %q err=%v", status, err)
+	var boundSchedule *int64
+	var enrolledAgeSeconds float64
+	if err := pool.QueryRow(ctx, `
+		SELECT status, schedule_id, EXTRACT(EPOCH FROM (NOW() - enrolled_at))
+		FROM enrollments WHERE id = $1
+	`, enrollmentID).Scan(&status, &boundSchedule, &enrolledAgeSeconds); err != nil {
+		t.Fatalf("read reactivated enrollment: %v", err)
+	}
+	if status != "active" || boundSchedule != nil {
+		t.Fatalf("expected active+unbound after reactivation, got status=%q schedule=%v", status, boundSchedule)
+	}
+	if enrolledAgeSeconds > 60 {
+		t.Fatalf("enrolled_at not refreshed on reactivation: age %.0fs", enrolledAgeSeconds)
 	}
 }

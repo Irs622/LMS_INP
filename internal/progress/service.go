@@ -126,41 +126,38 @@ func NewService(pool *pgxpool.Pool, certIssuer CertificateIssuer) *Service {
 }
 
 // RecordLessonVisit records an in_progress marker when an active learner views a published lesson, without downgrading completed lessons.
+// The eligibility check and the upsert are a single statement: a separate
+// check-then-upsert raced with enrollment drop / course archive between
+// the two queries and recorded visits for enrollments no longer eligible.
 func (s *Service) RecordLessonVisit(ctx context.Context, enrollmentID, courseID, lessonID int64) error {
-	var valid bool
-	checkQ := `
-		SELECT EXISTS (
+	upsertQ := `
+		INSERT INTO lesson_progress (enrollment_id, lesson_id, course_id, status, completed_at, updated_at)
+		SELECT $1, $2, $3, 'in_progress', NULL, NOW()
+		WHERE EXISTS (
 			SELECT 1
 			FROM lessons l
 			JOIN course_modules cm ON cm.id = l.module_id
 			JOIN courses c ON c.id = cm.course_id
-			JOIN enrollments e ON e.course_id = cm.course_id
+			JOIN enrollments e ON e.id = $1 AND e.course_id = cm.course_id
 			JOIN users u ON u.id = e.user_id
-			WHERE e.id = $1
-			  AND cm.course_id = $2
-			  AND l.id = $3
+			WHERE cm.course_id = $3
+			  AND l.id = $2
 			  AND e.status IN ('active', 'completed')
+			  AND c.status = 'published'
 			  AND cm.is_published = TRUE
 			  AND l.is_published = TRUE
 			  AND ` + web.AudienceAccessSQL("c", "u") + `
 		)
-	`
-	if err := s.pool.QueryRow(ctx, checkQ, enrollmentID, courseID, lessonID).Scan(&valid); err != nil {
-		return fmt.Errorf("check lesson visit eligibility: %w", err)
-	}
-	if !valid {
-		return ErrNotFound
-	}
-
-	const upsertQ = `
-		INSERT INTO lesson_progress (enrollment_id, lesson_id, course_id, status, completed_at, updated_at)
-		VALUES ($1, $2, $3, 'in_progress', NULL, NOW())
 		ON CONFLICT (enrollment_id, lesson_id) DO UPDATE
 		  SET status = CASE WHEN lesson_progress.status = 'completed' THEN 'completed' ELSE 'in_progress' END,
 		      updated_at = NOW()
 	`
-	if _, err := s.pool.Exec(ctx, upsertQ, enrollmentID, lessonID, courseID); err != nil {
+	tag, err := s.pool.Exec(ctx, upsertQ, enrollmentID, lessonID, courseID)
+	if err != nil {
 		return fmt.Errorf("upsert lesson visit: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
@@ -265,6 +262,14 @@ func (s *Service) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...in
 	}
 }
 
+// recomputeBatchSize bounds how many enrollments one recompute pass loads
+// at a time (keyset pagination on id), so a course with tens of thousands
+// of enrollments never materializes them all or holds unbounded state in
+// the caller's transaction. Snapshots for a batch load in ONE query; only
+// enrollments that can actually change state (newly completable, missing
+// certificate, or drifted) go through the locked per-enrollment evaluation.
+const recomputeBatchSize = 200
+
 // RecomputeCourseTx re-evaluates completion for every active/completed
 // enrollment of a course after its policy or content changed, inside the
 // caller's transaction. It only ever completes newly eligible enrollments
@@ -274,54 +279,97 @@ func (s *Service) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...in
 // enrollment IDs that newly completed (for scoped PDF rendering after
 // commit) and how many completed enrollments drifted out of eligibility.
 func (s *Service) RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) (newlyCompleted []int64, drifted int, err error) {
-	rows, err := tx.Query(ctx, `
-		SELECT id, status FROM enrollments
-		WHERE course_id = $1 AND status IN ('active', 'completed')
-		ORDER BY id ASC
-	`, courseID)
-	if err != nil {
-		return nil, 0, fmt.Errorf("list enrollments for completion recompute: %w", err)
-	}
-	type target struct {
-		id     int64
-		status string
-	}
-	var targets []target
-	for rows.Next() {
-		var t target
-		if err := rows.Scan(&t.id, &t.status); err != nil {
-			rows.Close()
-			return nil, 0, fmt.Errorf("scan enrollment for recompute: %w", err)
+	var lastID int64
+	for {
+		rows, err := tx.Query(ctx, `
+			SELECT id, status FROM enrollments
+			WHERE course_id = $1 AND status IN ('active', 'completed') AND id > $2
+			ORDER BY id ASC
+			LIMIT $3
+		`, courseID, lastID, recomputeBatchSize)
+		if err != nil {
+			return nil, 0, fmt.Errorf("list enrollments for completion recompute: %w", err)
 		}
-		targets = append(targets, t)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, 0, err
-	}
-	for _, t := range targets {
-		snap, justCompleted, err := s.evaluateCompletionTx(ctx, tx, t.id, ip)
+		type target struct {
+			id     int64
+			status string
+		}
+		var targets []target
+		for rows.Next() {
+			var t target
+			if err := rows.Scan(&t.id, &t.status); err != nil {
+				rows.Close()
+				return nil, 0, fmt.Errorf("scan enrollment for recompute: %w", err)
+			}
+			targets = append(targets, t)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, 0, err
+		}
+		if len(targets) == 0 {
+			return newlyCompleted, drifted, nil
+		}
+		lastID = targets[len(targets)-1].id
+
+		ids := make([]int64, len(targets))
+		for i, t := range targets {
+			ids[i] = t.id
+		}
+		snaps, err := loadSnapshotsTx(ctx, tx, ids)
 		if err != nil {
 			return nil, 0, err
 		}
-		if justCompleted {
-			newlyCompleted = append(newlyCompleted, t.id)
-		}
-		if t.status == "completed" && !snap.Eligible {
-			drifted++
-			enrollmentID := t.id
-			if err := audit.Write(ctx, tx, audit.Entry{
-				Action:     "enrollment.completion_policy_drift",
-				EntityType: "enrollment",
-				EntityID:   &enrollmentID,
-				Metadata:   map[string]any{"course_id": courseID},
-				IPAddress:  ip,
-			}); err != nil {
+		for _, t := range targets {
+			snap, ok := snaps[t.id]
+			if !ok {
+				continue
+			}
+			actionable := (snap.Eligible && snap.Completable &&
+				(t.status == "active" || !snap.HasCertificate)) ||
+				(t.status == "completed" && !snap.Eligible)
+			if t.status == "completed" && !snap.Eligible {
+				drifted++
+			}
+			if !actionable {
+				continue
+			}
+			// Re-evaluated under the enrollment row lock; the batch
+			// snapshot only decides where work is needed.
+			_, justCompleted, err := s.evaluateCompletionTx(ctx, tx, t.id, ip)
+			if err != nil {
 				return nil, 0, err
 			}
+			if justCompleted {
+				newlyCompleted = append(newlyCompleted, t.id)
+			}
+		}
+		if len(targets) < recomputeBatchSize {
+			return newlyCompleted, drifted, nil
 		}
 	}
-	return newlyCompleted, drifted, nil
+}
+
+// RecomputeEnrollmentsTx re-evaluates specific enrollments (schedule
+// cancel/reschedule, enrollment reactivation) inside the caller's
+// transaction and returns those that newly completed.
+func (s *Service) RecomputeEnrollmentsTx(ctx context.Context, tx pgx.Tx, enrollmentIDs []int64, ip string) ([]int64, error) {
+	var newlyCompleted []int64
+	seen := make(map[int64]bool, len(enrollmentIDs))
+	for _, id := range enrollmentIDs {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		_, justCompleted, err := s.evaluateCompletionTx(ctx, tx, id, ip)
+		if err != nil {
+			return nil, err
+		}
+		if justCompleted {
+			newlyCompleted = append(newlyCompleted, id)
+		}
+	}
+	return newlyCompleted, nil
 }
 
 // EvaluateCompletionTx evaluates completion policies for enrollmentID inside an existing transaction.
@@ -359,7 +407,16 @@ func (s *Service) evaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmen
 	}
 
 	justCompleted := false
-	eligible := snap.Eligible
+	// Completion and certificate issuance require a published course the
+	// learner still passes the audience for. Archiving a course (or
+	// tightening its audience) triggers a recompute, and that recompute
+	// must never be the thing that publishes certificates.
+	eligible := snap.Eligible && snap.Completable
+	if status == "completed" && !snap.Eligible {
+		if err := s.auditDriftOnceTx(ctx, tx, enrollmentID, courseID, snap, ip); err != nil {
+			return enrollment.CourseProgressSnapshot{}, false, err
+		}
+	}
 	if eligible {
 		if status == "active" {
 			if _, err := tx.Exec(ctx, `
@@ -393,6 +450,42 @@ func (s *Service) evaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmen
 	}
 
 	return snap, justCompleted, nil
+}
+
+// auditDriftOnceTx records enrollment.completion_policy_drift at most once
+// per distinct policy state (fingerprint of the snapshot counts/flags), so
+// repeated recomputes of a drifted course do not spam the audit log with
+// identical rows. A changed state (different counts/flags) audits again.
+func (s *Service) auditDriftOnceTx(ctx context.Context, tx pgx.Tx, enrollmentID, courseID int64, snap enrollment.CourseProgressSnapshot, ip string) error {
+	minScore := ""
+	if snap.MinAssessmentScore != nil {
+		minScore = fmt.Sprintf("%.4f", *snap.MinAssessmentScore)
+	}
+	fingerprint := fmt.Sprintf("lessons=%d/%d req=%v assessments=%d/%d req=%v min=%s attendance=%v req=%v",
+		snap.CompletedMandatoryLessons, snap.TotalMandatoryLessons, snap.RequireMandatoryLessons,
+		snap.PassedRequiredAssessments, snap.TotalRequiredAssessments, snap.RequireAssessments,
+		minScore, snap.AttendancePresent, snap.RequireAttendance)
+	var exists bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM audit_logs
+			WHERE action = 'enrollment.completion_policy_drift'
+			  AND entity_type = 'enrollment' AND entity_id = $1
+			  AND metadata->>'fingerprint' = $2
+		)
+	`, enrollmentID, fingerprint).Scan(&exists); err != nil {
+		return fmt.Errorf("check drift audit dedupe: %w", err)
+	}
+	if exists {
+		return nil
+	}
+	return audit.Write(ctx, tx, audit.Entry{
+		Action:     "enrollment.completion_policy_drift",
+		EntityType: "enrollment",
+		EntityID:   &enrollmentID,
+		Metadata:   map[string]any{"course_id": courseID, "fingerprint": fingerprint},
+		IPAddress:  ip,
+	})
 }
 
 // GetLessonProgressMap returns lesson_id -> status for enrollmentID.
@@ -433,18 +526,35 @@ func (s *Service) GetCourseProgressSnapshot(ctx context.Context, enrollmentID in
 
 // GetCourseProgressSnapshots batch-loads progress snapshots for a slice of enrollment IDs.
 func (s *Service) GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs []int64) (map[int64]enrollment.CourseProgressSnapshot, error) {
+	return loadSnapshotsTx(ctx, s.pool, enrollmentIDs)
+}
+
+type snapshotQuerier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// loadSnapshotsTx is the batch snapshot query shared by the pool reader and
+// in-transaction recompute. Attendance only counts on a schedule that was
+// not cancelled and that the learner was enrolled for in time
+// (enrolled_at <= ends_at): a cancelled session must not carry a
+// certificate, and rescheduling a session earlier can invalidate a
+// back-dated marking.
+func loadSnapshotsTx(ctx context.Context, querier snapshotQuerier, enrollmentIDs []int64) (map[int64]enrollment.CourseProgressSnapshot, error) {
 	res := make(map[int64]enrollment.CourseProgressSnapshot, len(enrollmentIDs))
 	if len(enrollmentIDs) == 0 {
 		return res, nil
 	}
 
-	const q = `
+	q := `
 		WITH target AS (
-			SELECT e.id AS enrollment_id, e.course_id, e.schedule_id, e.status,
+			SELECT e.id AS enrollment_id, e.course_id, e.schedule_id, e.status, e.enrolled_at,
 			       c.require_mandatory_lessons, c.require_assessments,
-			       c.min_assessment_score::float8 AS min_assessment_score, c.require_attendance
+			       c.min_assessment_score::float8 AS min_assessment_score, c.require_attendance,
+			       (c.status = 'published' AND ` + web.AudienceAccessSQL("c", "u") + `) AS completable,
+			       EXISTS (SELECT 1 FROM certificates cert WHERE cert.enrollment_id = e.id) AS has_certificate
 			FROM enrollments e
 			JOIN courses c ON c.id = e.course_id
+			JOIN users u ON u.id = e.user_id
 			WHERE e.id = ANY($1)
 		),
 		lesson_stats AS (
@@ -480,8 +590,11 @@ func (s *Service) GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs 
 			       EXISTS (
 			           SELECT 1
 			           FROM schedule_attendances sa
+			           JOIN training_schedules ts ON ts.id = sa.schedule_id
 			           WHERE sa.enrollment_id = t.enrollment_id
 			             AND sa.status = 'present'
+			             AND ts.status <> 'cancelled'
+			             AND t.enrolled_at <= ts.ends_at
 			             AND (t.schedule_id IS NULL OR sa.schedule_id = t.schedule_id)
 			       ) AS attendance_present
 			FROM target t
@@ -497,13 +610,15 @@ func (s *Service) GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs 
 		       COALESCE(ast.passed_required, 0),
 		       COALESCE(ast.total_required, 0),
 		       ast.avg_best,
-		       COALESCE(att.attendance_present, FALSE)
+		       COALESCE(att.attendance_present, FALSE),
+		       t.completable,
+		       t.has_certificate
 		FROM target t
 		LEFT JOIN lesson_stats ls ON ls.enrollment_id = t.enrollment_id
 		LEFT JOIN assess_stats ast ON ast.enrollment_id = t.enrollment_id
 		LEFT JOIN att_stats att ON att.enrollment_id = t.enrollment_id
 	`
-	rows, err := s.pool.Query(ctx, q, enrollmentIDs)
+	rows, err := querier.Query(ctx, q, enrollmentIDs)
 	if err != nil {
 		return nil, fmt.Errorf("batch load progress snapshots: %w", err)
 	}
@@ -527,6 +642,8 @@ func (s *Service) GetCourseProgressSnapshots(ctx context.Context, enrollmentIDs 
 			&snap.TotalRequiredAssessments,
 			&snap.AvgBestScore,
 			&snap.AttendancePresent,
+			&snap.Completable,
+			&snap.HasCertificate,
 		); err != nil {
 			return nil, fmt.Errorf("scan progress snapshot: %w", err)
 		}
@@ -594,16 +711,22 @@ func loadSnapshotTx(ctx context.Context, q queryRunner, enrollmentID, courseID i
 		IsCompleted:  status == "completed",
 	}
 
-	const policyQ = `
-		SELECT require_mandatory_lessons, require_assessments, min_assessment_score::float8, require_attendance
-		FROM courses
-		WHERE id = $1
+	policyQ := `
+		SELECT c.require_mandatory_lessons, c.require_assessments, c.min_assessment_score::float8, c.require_attendance,
+		       (c.status = 'published' AND ` + web.AudienceAccessSQL("c", "u") + `),
+		       EXISTS (SELECT 1 FROM certificates cert WHERE cert.enrollment_id = $2)
+		FROM courses c
+		JOIN enrollments e ON e.id = $2 AND e.course_id = c.id
+		JOIN users u ON u.id = e.user_id
+		WHERE c.id = $1
 	`
-	if err := q.QueryRow(ctx, policyQ, courseID).Scan(
+	if err := q.QueryRow(ctx, policyQ, courseID, enrollmentID).Scan(
 		&snap.RequireMandatoryLessons,
 		&snap.RequireAssessments,
 		&snap.MinAssessmentScore,
 		&snap.RequireAttendance,
+		&snap.Completable,
+		&snap.HasCertificate,
 	); err != nil {
 		return enrollment.CourseProgressSnapshot{}, fmt.Errorf("query course completion policy: %w", err)
 	}
@@ -647,8 +770,12 @@ func loadSnapshotTx(ctx context.Context, q queryRunner, enrollmentID, courseID i
 			SELECT EXISTS (
 				SELECT 1
 				FROM schedule_attendances sa
+				JOIN training_schedules ts ON ts.id = sa.schedule_id
+				JOIN enrollments e ON e.id = sa.enrollment_id
 				WHERE sa.enrollment_id = $1
 				  AND sa.status = 'present'
+				  AND ts.status <> 'cancelled'
+				  AND e.enrolled_at <= ts.ends_at
 				  AND ($2::bigint IS NULL OR sa.schedule_id = $2)
 			)
 		`

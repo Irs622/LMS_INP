@@ -73,6 +73,7 @@ func main() {
 	enrollmentSvc := enrollment.NewService(pool)
 	certSvc := certificate.NewService(pool, store, cfg.BaseURL, cfg.Location)
 	progressSvc := progress.NewService(pool, certSvc)
+	enrollmentSvc.SetCompletionEvaluator(progressSvc)
 	courseSvc.SetCompletionRecomputer(progressSvc)
 	moduleSvc.SetCompletionRecomputer(progressSvc)
 	lessonSvc.SetCompletionRecomputer(progressSvc)

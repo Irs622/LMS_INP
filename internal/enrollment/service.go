@@ -91,6 +91,14 @@ type CourseProgressSnapshot struct {
 	AssessmentsMet            bool
 	AttendanceMet             bool
 	IsCompleted               bool
+	// Completable is false when the course is not published or the
+	// learner no longer passes the course audience: policy Eligible may
+	// be true, but completion/certificate issuance must not happen
+	// (e.g. archiving a course must never publish certificates).
+	Completable bool
+	// HasCertificate lets batch recompute skip enrollments whose
+	// certificate already exists instead of re-checking one by one.
+	HasCertificate bool
 }
 
 // CourseAssessmentItem summarizes a published assessment for an enrolled learner.
@@ -121,10 +129,22 @@ type AssessmentReader interface {
 	ListLearnerAssessments(ctx context.Context, enrollmentID, courseID int64) ([]CourseAssessmentItem, error)
 }
 
+// CompletionEvaluator re-evaluates completion after reactivation
+// (progress.Service), wired via SetCompletionEvaluator to avoid an import
+// cycle (progress imports enrollment for its snapshot type).
+type CompletionEvaluator interface {
+	RecomputeEnrollmentsTx(ctx context.Context, tx pgx.Tx, enrollmentIDs []int64, ip string) ([]int64, error)
+	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
+}
+
 // Service handles transactional course enrollments and access verification.
 type Service struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	completionEval CompletionEvaluator
 }
+
+// SetCompletionEvaluator wires the progress service after construction.
+func (s *Service) SetCompletionEvaluator(e CompletionEvaluator) { s.completionEval = e }
 
 // NewService constructs an enrollment Service.
 func NewService(pool *pgxpool.Pool) *Service {
@@ -160,13 +180,24 @@ func (s *Service) GetStatus(ctx context.Context, userID, courseID int64) (bool, 
 }
 
 // Enroll executes transactional enrollment validating user status, course status/audience/mode, schedule capacity, and uniqueness.
-func (s *Service) Enroll(ctx context.Context, actorID, targetUserID, courseID int64, scheduleID *int64, isSelfEnroll bool, ip string) (int64, error) {
-	if targetUserID <= 0 || courseID <= 0 {
+// Whether this is a self-enrollment is DERIVED from actor vs target, never
+// trusted from the caller-supplied bool (kept only for signature
+// compatibility): enrolling someone else requires an active admin actor
+// re-checked in the transaction, and enrolling yourself always goes
+// through the self-enroll mode check.
+func (s *Service) Enroll(ctx context.Context, actorID, targetUserID, courseID int64, scheduleID *int64, _ bool, ip string) (int64, error) {
+	if targetUserID <= 0 || courseID <= 0 || actorID <= 0 {
 		return 0, ErrValidation
 	}
+	isSelfEnroll := actorID == targetUserID
 
 	var enrollmentID int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if !isSelfEnroll {
+			if err := ensureAdminTx(ctx, tx, actorID); err != nil {
+				return err
+			}
+		}
 		if err := validateEnrollTx(ctx, tx, targetUserID, courseID, scheduleID, isSelfEnroll, 0); err != nil {
 			return err
 		}
@@ -281,21 +312,26 @@ func validateEnrollTx(ctx context.Context, tx pgx.Tx, targetUserID, courseID int
 			schedCourseID int64
 			schedCapacity *int
 			schedStatus   string
+			schedEndsAt   time.Time
 		)
-		if err := tx.QueryRow(ctx, `SELECT course_id, capacity, status FROM training_schedules WHERE id = $1 FOR UPDATE`, *scheduleID).Scan(&schedCourseID, &schedCapacity, &schedStatus); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT course_id, capacity, status, ends_at FROM training_schedules WHERE id = $1 FOR UPDATE`, *scheduleID).Scan(&schedCourseID, &schedCapacity, &schedStatus, &schedEndsAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrScheduleInvalid
 			}
 			return fmt.Errorf("lock training schedule: %w", err)
 		}
-		if schedCourseID != courseID || (schedStatus != "scheduled" && schedStatus != "ongoing") {
+		// A session that already ended cannot be enrolled into, even if
+		// nobody flipped its status to completed.
+		if schedCourseID != courseID || (schedStatus != "scheduled" && schedStatus != "ongoing") || !schedEndsAt.After(time.Now()) {
 			return ErrScheduleInvalid
 		}
 		if schedCapacity != nil {
+			// Capacity counts seats still to be taken (active only);
+			// completed enrollments must not block new participants.
 			var count int
 			if err := tx.QueryRow(ctx, `
 				SELECT COUNT(*)::int FROM enrollments
-				WHERE schedule_id = $1 AND status IN ('active', 'completed') AND id <> $2
+				WHERE schedule_id = $1 AND status = 'active' AND id <> $2
 			`, *scheduleID, excludeEnrollmentID).Scan(&count); err != nil {
 				return fmt.Errorf("count schedule enrollments: %w", err)
 			}
@@ -313,7 +349,8 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 		return fmt.Errorf("%w: status enrollment hanya boleh active atau dropped", ErrValidation)
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newlyCompleted []int64
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := ensureAdminTx(ctx, tx, actorID); err != nil {
 			return err
 		}
@@ -338,14 +375,30 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 		// conflict, and an open schedule with capacity left. Validation runs
 		// before the enrollment row lock to keep Enroll's lock order
 		// (user, then schedule); the status is rechecked under lock below.
-		if observedStatus == "dropped" && newStatus == "active" {
+		reactivating := observedStatus == "dropped" && newStatus == "active"
+		if reactivating && scheduleID != nil {
+			// A bound schedule that is cancelled/completed/already ended
+			// must not make reactivation impossible forever: unbind and
+			// reactivate at course level instead.
+			var schedStatus string
+			var schedEndsAt time.Time
+			err := tx.QueryRow(ctx, `SELECT status, ends_at FROM training_schedules WHERE id = $1`, *scheduleID).Scan(&schedStatus, &schedEndsAt)
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil &&
+				((schedStatus != "scheduled" && schedStatus != "ongoing") || !schedEndsAt.After(time.Now()))) {
+				scheduleID = nil
+			} else if err != nil {
+				return fmt.Errorf("check bound schedule for reactivation: %w", err)
+			}
+		}
+		if reactivating {
 			if err := validateEnrollTx(ctx, tx, targetUserID, courseID, scheduleID, false, enrollmentID); err != nil {
 				return err
 			}
 		}
 
 		var currentStatus string
-		if err := tx.QueryRow(ctx, `SELECT status FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&currentStatus); err != nil {
+		var lockedScheduleID *int64
+		if err := tx.QueryRow(ctx, `SELECT status, schedule_id FROM enrollments WHERE id = $1 FOR UPDATE`, enrollmentID).Scan(&currentStatus, &lockedScheduleID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -363,11 +416,25 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 			}
 		}
 
+		// Reactivation restarts the enrollment clock: enrolled_at drives
+		// attendance validity (enrolled_at <= schedule ends_at), so a
+		// stale pre-drop timestamp would let attendance be back-dated
+		// into sessions held while the learner was dropped. schedule_id
+		// comes from the locked row (never the unlocked read, which a
+		// concurrent schedule cancel may have unbound since), except the
+		// deliberate dead-schedule unbind above.
+		reactivatingNow := currentStatus == "dropped" && newStatus == "active"
+		finalScheduleID := lockedScheduleID
+		if reactivatingNow && scheduleID == nil {
+			finalScheduleID = nil
+		}
 		tag, err := tx.Exec(ctx, `
 			UPDATE enrollments
-			SET status = $1, completed_at = NULL, updated_at = NOW()
+			SET status = $1, completed_at = NULL, updated_at = NOW(),
+			    schedule_id = $3,
+			    enrolled_at = CASE WHEN $4 THEN NOW() ELSE enrolled_at END
 			WHERE id = $2
-		`, newStatus, enrollmentID)
+		`, newStatus, enrollmentID, finalScheduleID, reactivatingNow)
 		if err != nil {
 			return fmt.Errorf("update enrollment status: %w", err)
 		}
@@ -375,15 +442,30 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 			return ErrNotFound
 		}
 
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "enrollment.status_changed",
 			EntityType:  "enrollment",
 			EntityID:    &enrollmentID,
 			Metadata:    map[string]any{"status": newStatus},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		// Reactivation can immediately complete: prior lesson/assessment/
+		// attendance evidence survives a drop, and no other event may
+		// ever re-evaluate this enrollment.
+		if currentStatus == "dropped" && newStatus == "active" && s.completionEval != nil {
+			var rerr error
+			newlyCompleted, rerr = s.completionEval.RecomputeEnrollmentsTx(ctx, tx, []int64{enrollmentID}, ip)
+			return rerr
+		}
+		return nil
 	})
+	if err == nil && s.completionEval != nil && len(newlyCompleted) > 0 {
+		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
+	}
+	return err
 }
 
 // ListAdmin returns filtered, paginated enrollments for admin management.

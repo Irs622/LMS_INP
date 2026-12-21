@@ -73,6 +73,7 @@ type AttendanceRow struct {
 // CompletionEvaluator re-evaluates course completion policies inside an open transaction.
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
+	RecomputeEnrollmentsTx(ctx context.Context, tx pgx.Tx, enrollmentIDs []int64, ip string) ([]int64, error)
 	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
 }
 
@@ -404,10 +405,12 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 		return err
 	}
 
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newlyCompleted []int64
+	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var curCourseID int64
 		var curStatus string
-		if err := tx.QueryRow(ctx, `SELECT course_id, status FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curCourseID, &curStatus); err != nil {
+		var curStartsAt, curEndsAt time.Time
+		if err := tx.QueryRow(ctx, `SELECT course_id, status, starts_at, ends_at FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curCourseID, &curStatus, &curStartsAt, &curEndsAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -420,8 +423,10 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 			return fmt.Errorf("%w: transisi status jadwal %s ke %s tidak diizinkan", ErrValidation, curStatus, in.Status)
 		}
 		if capacity != nil {
+			// Capacity binds seats still to be taken: completed
+			// enrollments no longer consume one.
 			var enrolled int
-			if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM enrollments WHERE schedule_id = $1 AND status IN ('active', 'completed')`, scheduleID).Scan(&enrolled); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*)::int FROM enrollments WHERE schedule_id = $1 AND status = 'active'`, scheduleID).Scan(&enrolled); err != nil {
 				return fmt.Errorf("count schedule enrollments for capacity: %w", err)
 			}
 			if *capacity < enrolled {
@@ -444,15 +449,27 @@ func (s *Service) Update(ctx context.Context, actorID, scheduleID int64, in Save
 		if err := ensureCanManageTx(ctx, tx, actorID, curCourseID); err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.updated",
 			EntityType:  "training_schedule",
 			EntityID:    &scheduleID,
 			Metadata:    map[string]any{"status": in.Status},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		if curStatus != in.Status || !curStartsAt.Equal(startsAt) || !curEndsAt.Equal(endsAt) {
+			var rerr error
+			newlyCompleted, rerr = s.applyScheduleChangeEffectsTx(ctx, tx, scheduleID, in.Status == "cancelled", ip)
+			return rerr
+		}
+		return nil
 	})
+	if err == nil {
+		s.afterScheduleChange(ctx, newlyCompleted)
+	}
+	return err
 }
 
 // UpdateStatus changes a schedule status (e.g. cancelled/completed).
@@ -460,7 +477,8 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, n
 	if newStatus != "scheduled" && newStatus != "ongoing" && newStatus != "completed" && newStatus != "cancelled" {
 		return fmt.Errorf("%w: status jadwal tidak valid", ErrValidation)
 	}
-	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	var newlyCompleted []int64
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var curStatus string
 		var courseID int64
 		if err := tx.QueryRow(ctx, `SELECT status, course_id FROM training_schedules WHERE id = $1 FOR UPDATE`, scheduleID).Scan(&curStatus, &courseID); err != nil {
@@ -478,15 +496,27 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, scheduleID int64, n
 		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
 			return err
 		}
-		return audit.Write(ctx, tx, audit.Entry{
+		if err := audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "schedule.status_changed",
 			EntityType:  "training_schedule",
 			EntityID:    &scheduleID,
 			Metadata:    map[string]any{"status": newStatus},
 			IPAddress:   ip,
-		})
+		}); err != nil {
+			return err
+		}
+		if curStatus != newStatus {
+			var rerr error
+			newlyCompleted, rerr = s.applyScheduleChangeEffectsTx(ctx, tx, scheduleID, newStatus == "cancelled", ip)
+			return rerr
+		}
+		return nil
 	})
+	if err == nil {
+		s.afterScheduleChange(ctx, newlyCompleted)
+	}
+	return err
 }
 
 // ListAttendanceForSchedule returns eligible enrollees for the schedule's course along with any marked attendance.
@@ -631,6 +661,64 @@ func (s *Service) MarkAttendance(ctx context.Context, actorID, scheduleID, enrol
 		s.completionEval.AfterCompletionCommit(ctx, enrollmentID)
 	}
 	return nil
+}
+
+// affectedEnrollmentIDs lists enrollments whose completion state a
+// schedule change can move: bound to this schedule, or with attendance
+// recorded on it.
+func affectedEnrollmentIDs(ctx context.Context, tx pgx.Tx, scheduleID int64) ([]int64, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id FROM enrollments WHERE schedule_id = $1 AND status IN ('active', 'completed')
+		UNION
+		SELECT enrollment_id FROM schedule_attendances WHERE schedule_id = $1
+		ORDER BY 1 ASC
+	`, scheduleID)
+	if err != nil {
+		return nil, fmt.Errorf("list schedule-affected enrollments: %w", err)
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan schedule-affected enrollment: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// applyScheduleChangeEffectsTx runs after a schedule status/time change
+// inside the same transaction: cancelling unbinds still-active enrollments
+// (a bound enrollment on a dead schedule could never attend another
+// session or be reactivated), and every affected enrollment is
+// re-evaluated — attendance on a cancelled schedule no longer counts
+// (progress snapshot joins schedule status), so eligible actives complete
+// via other evidence and drifted completions are audit-flagged, never
+// silently downgraded. Returns newly completed enrollment IDs.
+func (s *Service) applyScheduleChangeEffectsTx(ctx context.Context, tx pgx.Tx, scheduleID int64, cancelled bool, ip string) ([]int64, error) {
+	affected, err := affectedEnrollmentIDs(ctx, tx, scheduleID)
+	if err != nil {
+		return nil, err
+	}
+	if cancelled {
+		if _, err := tx.Exec(ctx, `
+			UPDATE enrollments SET schedule_id = NULL, updated_at = NOW()
+			WHERE schedule_id = $1 AND status = 'active'
+		`, scheduleID); err != nil {
+			return nil, fmt.Errorf("unbind enrollments from cancelled schedule: %w", err)
+		}
+	}
+	if s.completionEval == nil || len(affected) == 0 {
+		return nil, nil
+	}
+	return s.completionEval.RecomputeEnrollmentsTx(ctx, tx, affected, ip)
+}
+
+func (s *Service) afterScheduleChange(ctx context.Context, newlyCompleted []int64) {
+	if s.completionEval != nil && len(newlyCompleted) > 0 {
+		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
+	}
 }
 
 // validScheduleTransition: completed/cancelled are terminal (same-status

@@ -49,8 +49,8 @@ func TestWriteInsertsEntryWithJSONMetadata(t *testing.T) {
 	if !strings.Contains(q.sql, "INSERT INTO audit_logs") {
 		t.Errorf("sql = %q, want INSERT INTO audit_logs", q.sql)
 	}
-	if len(q.args) != 6 {
-		t.Fatalf("args = %d, want 6", len(q.args))
+	if len(q.args) != 7 {
+		t.Fatalf("args = %d, want 7", len(q.args))
 	}
 	if got := q.args[0].(*int64); got == nil || *got != actorID {
 		t.Errorf("actor arg = %v, want %d", q.args[0], actorID)
@@ -66,8 +66,10 @@ func TestWriteInsertsEntryWithJSONMetadata(t *testing.T) {
 		t.Fatalf("metadata arg is not JSON: %v", err)
 	}
 	// PII keys (title/email) are stripped centrally; IDs stay.
-	if meta["course_id"] != float64(3) || meta["title"] != nil || meta["email"] != nil {
-		t.Errorf("metadata = %v, want course_id only", meta)
+	// PII stripped; actor ID snapshotted into hashed metadata (v2 chain
+	// survives FK nullification of the actor column).
+	if meta["course_id"] != float64(3) || meta["title"] != nil || meta["email"] != nil || meta["actor_user_id"] != float64(actorID) {
+		t.Errorf("metadata = %v, want course_id + actor_user_id only", meta)
 	}
 	if !strings.Contains(q.sql, "entry_hash") || !strings.Contains(q.sql, "pg_advisory_xact_lock") {
 		t.Errorf("sql lacks hash-chain insert: %q", q.sql)
@@ -121,5 +123,25 @@ func TestWriteExecErrorIsWrapped(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "insert audit log") {
 		t.Errorf("err = %v, want insert audit log context", err)
+	}
+}
+
+func TestSanitizeMetadataRecursesAndIgnoresCase(t *testing.T) {
+	out := SanitizeMetadata(map[string]any{
+		"Email":  "a@b.test",
+		"nested": map[string]any{"full_name": "Nama", "count": 2},
+		"list":   []any{map[string]any{"token": "secret", "id": 1}},
+		"status": "active",
+	})
+	if out["Email"] != nil || out["status"] != "active" {
+		t.Fatalf("sanitized = %v", out)
+	}
+	nested := out["nested"].(map[string]any)
+	if nested["full_name"] != nil || nested["count"] != 2 {
+		t.Errorf("nested = %v, want count only", nested)
+	}
+	item := out["list"].([]any)[0].(map[string]any)
+	if item["token"] != nil || item["id"] != 1 {
+		t.Errorf("list item = %v, want id only", item)
 	}
 }

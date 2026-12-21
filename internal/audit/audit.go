@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // DBTX abstracts *pgxpool.Pool and pgx.Tx so audit logs can be written inside or outside transactions.
@@ -24,9 +25,33 @@ type Entry struct {
 	IPAddress   string
 }
 
+// ChainLockKey namespaces the advisory lock that serializes audit hash
+// chain appends. LOCK ORDERING RULE: this lock must be acquired before any
+// row lock in a transaction that will write audit entries; otherwise a
+// transaction holding a row lock (e.g. an enrollment) and waiting for the
+// chain lock deadlocks against a transaction holding the chain lock and
+// waiting for that row. database.WithTx acquires it first for every
+// transaction, which makes the order global: chain lock, then rows.
+// audit.Write re-acquires it (re-entrant within the same transaction) so
+// pool-level writes and manually opened transactions stay chained too —
+// but a manual transaction must call AcquireChainLock before taking row
+// locks if it will write audit entries.
+const ChainLockKey int64 = 727272
+
+// AcquireChainLock takes the transaction-scoped audit chain lock. It is a
+// no-op wait when the current transaction already holds it.
+func AcquireChainLock(ctx context.Context, q DBTX) error {
+	if _, err := q.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, ChainLockKey); err != nil {
+		return fmt.Errorf("acquire audit chain lock: %w", err)
+	}
+	return nil
+}
+
 // sensitiveMetadataKeys are stripped centrally so no caller can persist PII
 // or free-text secrets into the audit trail (titles, filenames, reasons,
-// emails, tokens). IDs, counts, statuses, and codes stay.
+// emails, tokens). IDs, counts, statuses, and codes stay. The same set is
+// applied on read (report.ListAuditLogs) so historical rows written before
+// write-side sanitization are redacted identically.
 var sensitiveMetadataKeys = map[string]bool{
 	"email": true, "email_sha256": true, "full_name": true, "phone": true,
 	"organization_name": true, "filename": true, "reason": true,
@@ -35,40 +60,71 @@ var sensitiveMetadataKeys = map[string]bool{
 	"recipient_name": true,
 }
 
-// SanitizeMetadata returns a PII-minimal copy of metadata.
+// SanitizeMetadata returns a PII-minimal copy of metadata, recursing into
+// nested maps and slices so a sensitive key cannot hide one level down.
 func SanitizeMetadata(meta map[string]any) map[string]any {
 	out := make(map[string]any, len(meta))
 	for k, v := range meta {
 		if sensitiveMetadataKeys[strings.ToLower(k)] {
 			continue
 		}
-		out[k] = v
+		out[k] = sanitizeValue(v)
 	}
 	return out
 }
 
+func sanitizeValue(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		return SanitizeMetadata(t)
+	case []any:
+		out := make([]any, len(t))
+		for i, item := range t {
+			out[i] = sanitizeValue(item)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
 // Write inserts an audit_logs row using the supplied pool or transaction.
-// Rows form a hash chain (entry_hash covers prev_hash + content) under an
-// advisory lock, so deleting or editing history breaks the chain and is
-// detectable; a trigger additionally blocks UPDATEs at the database level.
+// Rows form a hash chain (entry_hash covers prev_hash + content) under the
+// chain advisory lock, so deleting or editing history breaks the chain and
+// is detectable via VerifyChain; triggers additionally block UPDATE, DELETE,
+// and TRUNCATE at the database level.
+//
+// Hash version 2 (migration 00011) deliberately excludes the
+// actor_user_id COLUMN from the hash: that column is nullified by FK when
+// a user is deleted, which used to break verification for every row the
+// deleted user ever touched. The actor ID is instead snapshotted into the
+// (hashed) metadata as actor_user_id, so attribution stays tamper-evident
+// after nullification. Version 1 rows (written by older binaries on the
+// new schema, hash_version defaults to 1) keep the old formula and are
+// verified as such.
 func Write(ctx context.Context, q DBTX, entry Entry) error {
-	metaJSON, err := json.Marshal(SanitizeMetadata(entry.Metadata))
+	meta := SanitizeMetadata(entry.Metadata)
+	if entry.ActorUserID != nil {
+		meta["actor_user_id"] = *entry.ActorUserID
+	}
+	metaJSON, err := json.Marshal(meta)
 	if err != nil {
 		return fmt.Errorf("marshal audit metadata: %w", err)
 	}
 
 	const query = `
-		WITH lock AS (SELECT pg_advisory_xact_lock(727272) AS locked),
+		WITH lock AS (SELECT pg_advisory_xact_lock($7) AS locked),
 		prev AS (
 			SELECT COALESCE((SELECT entry_hash FROM audit_logs ORDER BY id DESC LIMIT 1), '') AS h
 			FROM lock
 		)
-		INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata, ip_address, prev_hash, entry_hash)
+		INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, metadata, ip_address, prev_hash, entry_hash, hash_version)
 		SELECT $1::bigint, $2, $3, $4::bigint, $5::jsonb, $6, prev.h,
 		       encode(sha256(convert_to(
-		           prev.h || '|' || COALESCE($1::text, '') || '|' || $2 || '|' || $3 || '|' ||
+		           prev.h || '|' || $2 || '|' || $3 || '|' ||
 		           COALESCE($4::text, '') || '|' || $5::jsonb::text || '|' || $6,
-		           'UTF8')), 'hex')
+		           'UTF8')), 'hex'),
+		       2
 		FROM prev
 	`
 	if _, err := q.Exec(ctx, query,
@@ -78,8 +134,99 @@ func Write(ctx context.Context, q DBTX, entry Entry) error {
 		entry.EntityID,
 		metaJSON,
 		entry.IPAddress,
+		ChainLockKey,
 	); err != nil {
 		return fmt.Errorf("insert audit log: %w", err)
 	}
 	return nil
+}
+
+// ChainReport summarizes a VerifyChain pass.
+type ChainReport struct {
+	Total  int
+	Legacy int // pre-00008 marker rows not bound to content (only before migration 00011)
+	V1     int
+	V2     int
+	// BrokenID is the first row whose prev_hash does not link to the
+	// previous row or whose entry_hash does not recompute; 0 when intact.
+	BrokenID int64
+	Reason   string
+}
+
+// VerifyChain recomputes every audit row's hash in ID order and checks the
+// prev_hash linkage. Hash recomputation happens in SQL so the jsonb text
+// canonicalization matches the writer exactly. Legacy marker rows
+// (entry_hash = sha256('legacy:'||id), prev_hash=”) are counted but not
+// content-verified — migration 00011 rebinds them into the v2 chain, after
+// which Legacy should be 0. A v1 row whose actor was nullified by user
+// deletion will report broken: that ambiguity is exactly what v2 removes.
+func VerifyChain(ctx context.Context, pool *pgxpool.Pool) (ChainReport, error) {
+	const q = `
+		SELECT id, prev_hash, entry_hash, hash_version,
+		       CASE
+		         WHEN hash_version >= 2 THEN encode(sha256(convert_to(
+		             prev_hash || '|' || action || '|' || entity_type || '|' ||
+		             COALESCE(entity_id::text, '') || '|' || metadata::text || '|' || ip_address,
+		             'UTF8')), 'hex')
+		         WHEN prev_hash = '' AND entry_hash = encode(sha256(convert_to('legacy:' || id::text, 'UTF8')), 'hex')
+		             THEN entry_hash
+		         ELSE encode(sha256(convert_to(
+		             prev_hash || '|' || COALESCE(actor_user_id::text, '') || '|' || action || '|' || entity_type || '|' ||
+		             COALESCE(entity_id::text, '') || '|' || metadata::text || '|' || ip_address,
+		             'UTF8')), 'hex')
+		       END AS recomputed,
+		       (prev_hash = '' AND hash_version < 2 AND
+		        entry_hash = encode(sha256(convert_to('legacy:' || id::text, 'UTF8')), 'hex')) AS is_legacy
+		FROM audit_logs
+		ORDER BY id ASC
+	`
+	rows, err := pool.Query(ctx, q)
+	if err != nil {
+		return ChainReport{}, fmt.Errorf("query audit chain: %w", err)
+	}
+	defer rows.Close()
+
+	var rep ChainReport
+	prevEntry := ""
+	first := true
+	for rows.Next() {
+		var (
+			id         int64
+			prevHash   string
+			entryHash  string
+			version    int
+			recomputed string
+			isLegacy   bool
+		)
+		if err := rows.Scan(&id, &prevHash, &entryHash, &version, &recomputed, &isLegacy); err != nil {
+			return rep, fmt.Errorf("scan audit chain row: %w", err)
+		}
+		rep.Total++
+		switch {
+		case isLegacy:
+			rep.Legacy++
+		case version >= 2:
+			rep.V2++
+		default:
+			rep.V1++
+		}
+		if rep.BrokenID == 0 {
+			switch {
+			case isLegacy && !first && prevHash != "" && prevHash != prevEntry:
+				rep.BrokenID, rep.Reason = id, "legacy row prev_hash does not link to previous entry"
+			case !isLegacy && !first && prevHash != prevEntry:
+				rep.BrokenID, rep.Reason = id, "prev_hash does not link to previous entry (row deleted or reordered)"
+			case !isLegacy && first && prevHash != "":
+				rep.BrokenID, rep.Reason = id, "first row prev_hash is not empty (earlier rows deleted)"
+			case recomputed != entryHash:
+				rep.BrokenID, rep.Reason = id, "entry_hash does not recompute from row content (row edited, or v1 actor nullified)"
+			}
+		}
+		prevEntry = entryHash
+		first = false
+	}
+	if err := rows.Err(); err != nil {
+		return rep, fmt.Errorf("read audit chain: %w", err)
+	}
+	return rep, nil
 }
