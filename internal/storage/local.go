@@ -96,6 +96,10 @@ func (s *LocalStore) Save(bucket, ext string, r io.Reader) (string, int64, error
 	}
 
 	n, copyErr := io.Copy(f, r)
+	var syncErr error
+	if copyErr == nil {
+		syncErr = f.Sync()
+	}
 	closeErr := f.Close()
 	if copyErr != nil {
 		if rmErr := os.Remove(fullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
@@ -103,11 +107,20 @@ func (s *LocalStore) Save(bucket, ext string, r io.Reader) (string, int64, error
 		}
 		return "", 0, fmt.Errorf("write storage file: %w", copyErr)
 	}
+	if syncErr != nil {
+		if rmErr := os.Remove(fullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+			slog.Warn("cleanup partial upload failed; file orphaned", "error", rmErr)
+		}
+		return "", 0, fmt.Errorf("fsync storage file: %w", syncErr)
+	}
 	if closeErr != nil {
 		if rmErr := os.Remove(fullPath); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
 			slog.Warn("cleanup partial upload failed; file orphaned", "error", rmErr)
 		}
 		return "", 0, fmt.Errorf("close storage file: %w", closeErr)
+	}
+	if err := fsyncDir(filepath.Dir(fullPath)); err != nil {
+		return "", 0, fmt.Errorf("fsync storage directory: %w", err)
 	}
 
 	return relKey, n, nil
@@ -150,13 +163,33 @@ func (s *LocalStore) WriteKey(storageKey string, data []byte) error {
 		_ = tmp.Close()
 		return fmt.Errorf("write temp storage file: %w", err)
 	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("fsync temp storage file: %w", err)
+	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temp storage file: %w", err)
 	}
 	if err := os.Rename(tmpName, fullPath); err != nil {
 		return fmt.Errorf("rename storage file: %w", err)
 	}
+	if err := fsyncDir(filepath.Dir(fullPath)); err != nil {
+		return fmt.Errorf("fsync storage directory: %w", err)
+	}
 	return nil
+}
+
+func fsyncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	syncErr := d.Sync()
+	closeErr := d.Close()
+	if syncErr != nil {
+		return syncErr
+	}
+	return closeErr
 }
 
 // Exists reports whether a stored file is present.

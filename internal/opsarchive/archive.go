@@ -48,6 +48,7 @@ const (
 	MaxStorageFiles      = 200000
 	MaxStorageFileBytes  = 2 << 30
 	MaxStorageTotalBytes = 20 << 30
+	QuotaWarnPercent     = 70
 	maxMetadataBytes     = 1 << 20
 )
 

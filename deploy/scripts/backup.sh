@@ -103,8 +103,8 @@ BACKUP_STAGE="env"
 BACKUP_ENV_VARS=(
   DATABASE_URL STORAGE_DIR BACKUP_LOCAL_DIR BACKUP_RETENTION_DAYS
   BACKUP_ENCRYPTION_PASSPHRASE_FILE BACKUP_REQUIRE_OFFSITE
-  BACKUP_FAILURE_MARKER BACKUP_MAX_AGE_HOURS
-  OFFSITE_TOOL OFFSITE_REMOTE OFFSITE_RETENTION_DAYS
+  BACKUP_FAILURE_MARKER BACKUP_MAX_AGE_HOURS BACKUP_MIN_FREE_MB
+  OFFSITE_TOOL OFFSITE_REMOTE OFFSITE_RETENTION_DAYS OFFSITE_MIN_KEEP
   AWS_ENDPOINT_URL AWS_REGION AWS_DEFAULT_REGION AWS_PROFILE
   AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
   AWS_SHARED_CREDENTIALS_FILE AWS_CONFIG_FILE
@@ -179,12 +179,20 @@ if [[ "${pass_len}" -lt 16 ]]; then
 fi
 key_mode="$(stat -c '%a' "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" 2>/dev/null || stat -f '%Lp' "${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" 2>/dev/null || echo "")"
 if [[ -n "${key_mode}" && "${key_mode}" != "600" && "${key_mode}" != "400" ]]; then
+  if [[ "${APP_ENV:-}" == "production" ]]; then
+    fail "encryption key file permissions (${key_mode}) must be 600 or 400 in production: ${BACKUP_ENCRYPTION_PASSPHRASE_FILE}"
+  fi
   echo "WARN: encryption key file permissions (${key_mode}) should be 600 or 400: ${BACKUP_ENCRYPTION_PASSPHRASE_FILE}" >&2
 fi
 
 OUT_DIR="${OUTPUT_DIR_OVERRIDE:-${BACKUP_LOCAL_DIR:-/var/backups/inpartner-lms}}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 OFFSITE_RETENTION_DAYS="${OFFSITE_RETENTION_DAYS:-${RETENTION_DAYS}}"
+OFFSITE_MIN_KEEP="${OFFSITE_MIN_KEEP:-3}"
+if [[ ! "${OFFSITE_MIN_KEEP}" =~ ^[0-9]+$ || "${OFFSITE_MIN_KEEP}" -lt 1 ]]; then
+  OFFSITE_MIN_KEEP=3
+fi
+MIN_FREE_MB="${BACKUP_MIN_FREE_MB:-100}"
 STORAGE_PATH="${STORAGE_DIR:-}"
 
 # Full backup must include storage: missing storage is a hard failure,
@@ -257,6 +265,17 @@ fi
 mkdir -p "${OUT_DIR}"
 chmod 750 "${OUT_DIR}" || true
 ops_chown_app "${OUT_DIR}" || true
+
+# Preflight free disk space before dumping so we do not exhaust the volume mid-backup.
+if command -v df >/dev/null 2>&1 && [[ "${MIN_FREE_MB}" =~ ^[0-9]+$ && "${MIN_FREE_MB}" -gt 0 ]]; then
+  avail_kb="$(df -Pk "${OUT_DIR}" 2>/dev/null | awk 'NR==2{print $4}' || true)"
+  if [[ "${avail_kb}" =~ ^[0-9]+$ ]]; then
+    avail_mb=$((avail_kb / 1024))
+    if [[ "${avail_mb}" -lt "${MIN_FREE_MB}" ]]; then
+      fail "insufficient free disk space in ${OUT_DIR}: ${avail_mb} MiB available, require at least ${MIN_FREE_MB} MiB (BACKUP_MIN_FREE_MB)"
+    fi
+  fi
+fi
 
 # Env drift guard: backup.env duplicates DATABASE_URL/STORAGE_DIR/APP_ENV
 # from the app env. If they drift, the nightly backup silently protects the
@@ -461,6 +480,15 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
         echo "[backup] WARN: rclone backend did not return a SHA-256 hashsum; verified by size only." >&2
         echo "[backup] Offsite copy verified (size ${archive_size})."
       fi
+      sidecar_size="$(stat -c '%s' "${ARCHIVE_PATH}.sha256" 2>/dev/null || stat -f '%z' "${ARCHIVE_PATH}.sha256")"
+      remote_sidecar_size="$(rclone lsjson --stat "${OFFSITE_REMOTE%/}/${ARCHIVE_NAME}.sha256" 2>/dev/null \
+        | sed -n 's/.*"Size": *\([0-9]*\).*/\1/p' | head -n 1 || true)"
+      if [[ -z "${remote_sidecar_size}" || "${remote_sidecar_size}" -le 0 ]]; then
+        fail "offsite verification failed: remote sidecar ${ARCHIVE_NAME}.sha256 is missing or empty"
+      fi
+      if [[ "${remote_sidecar_size}" != "${sidecar_size}" ]]; then
+        fail "offsite verification failed: remote sidecar size '${remote_sidecar_size}' != local size '${sidecar_size}' for ${ARCHIVE_NAME}.sha256"
+      fi
       ;;
     aws)
       echo "[backup] Uploading archive to offsite S3 target: ${OFFSITE_REMOTE}"
@@ -487,19 +515,46 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
       if [[ -z "${local_sha_b64}" || "${remote_sha_b64}" != "${local_sha_b64}" ]]; then
         fail "offsite verification failed: remote SHA-256 checksum does not match local archive"
       fi
+      sidecar_size="$(stat -c '%s' "${ARCHIVE_PATH}.sha256" 2>/dev/null || stat -f '%z' "${ARCHIVE_PATH}.sha256")"
+      sidecar_key="$(ops_s3_key "${ARCHIVE_NAME}.sha256")"
+      sidecar_head="$(aws "${aws_args[@]}" s3api head-object \
+        --bucket "${remote_bucket}" --key "${sidecar_key}" --output json)"
+      remote_sidecar_size="$(printf '%s' "${sidecar_head}" | sed -n 's/.*"ContentLength": *\([0-9]*\).*/\1/p' | head -n 1 || true)"
+      if [[ "${remote_sidecar_size}" != "${sidecar_size}" ]]; then
+        fail "offsite verification failed: remote sidecar size '${remote_sidecar_size}' != local size '${sidecar_size}' for ${ARCHIVE_NAME}.sha256"
+      fi
       echo "[backup] Offsite copy verified (size ${archive_size}, SHA-256 match)."
       ;;
   esac
 
-  # Offsite retention: prune archives older than OFFSITE_RETENTION_DAYS.
+  # Offsite retention: prune archives older than OFFSITE_RETENTION_DAYS while
+  # always keeping at least the newest OFFSITE_MIN_KEEP archives (and their
+  # .sha256 sidecars) so an outage cannot wipe the last surviving copies.
   BACKUP_STAGE="offsite-retention"
   if [[ "${OFFSITE_RETENTION_DAYS}" =~ ^[0-9]+$ && "${OFFSITE_RETENTION_DAYS}" -gt 0 ]]; then
     case "${OFFSITE_BACKEND}" in
       rclone)
-        rclone delete "${OFFSITE_REMOTE}" \
-          --min-age "${OFFSITE_RETENTION_DAYS}d" \
-          --include 'inpartner-lms-*.tar.enc' \
-          --include 'inpartner-lms-*.tar.enc.sha256'
+        mapfile -t remote_archives < <(
+          rclone lsf "${OFFSITE_REMOTE}" --files-only --include 'inpartner-lms-*.tar.enc' 2>/dev/null | sort -r || true
+        )
+        rclone_excludes=()
+        keep_idx=0
+        for ra in "${remote_archives[@]}"; do
+          [[ -z "${ra}" ]] && continue
+          keep_idx=$((keep_idx + 1))
+          if [[ "${keep_idx}" -le "${OFFSITE_MIN_KEEP}" ]]; then
+            rclone_excludes+=(--exclude "${ra}" --exclude "${ra}.sha256")
+          fi
+        done
+        if [[ "${#remote_archives[@]}" -gt "${OFFSITE_MIN_KEEP}" ]]; then
+          rclone delete "${OFFSITE_REMOTE}" \
+            --min-age "${OFFSITE_RETENTION_DAYS}d" \
+            --include 'inpartner-lms-*.tar.enc' \
+            --include 'inpartner-lms-*.tar.enc.sha256' \
+            "${rclone_excludes[@]}"
+        else
+          echo "[backup] Offsite retention skipped: ${#remote_archives[@]} archive(s) <= minimum keep (${OFFSITE_MIN_KEEP})."
+        fi
         ;;
       aws)
         cutoff="$(date -u -d "-${OFFSITE_RETENTION_DAYS} days" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null \
@@ -508,6 +563,7 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
         remote_prefix="$(ops_s3_key "inpartner-lms-")"
         # Paginate: list-objects-v2 returns at most 1000 keys per call;
         # a single call silently stopped pruning beyond the first page.
+        all_archives=""
         old_keys=""
         continuation=""
         page=0
@@ -517,6 +573,9 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
           if [[ -n "${continuation}" ]]; then
             list_args+=(--continuation-token "${continuation}")
           fi
+          page_all="$(aws "${aws_args[@]}" "${list_args[@]}" \
+            --query "Contents[?ends_with(Key, '.tar.enc')].Key" --output text || true)"
+          all_archives="${all_archives} ${page_all}"
           page_keys="$(aws "${aws_args[@]}" "${list_args[@]}" \
             --query "Contents[?LastModified<='${cutoff}'].Key" --output text || true)"
           old_keys="${old_keys} ${page_keys}"
@@ -526,9 +585,25 @@ if [[ "${OFFSITE_BACKEND}" != "none" ]]; then
             break
           fi
         done
+        mapfile -t sorted_archives < <(
+          for k in ${all_archives}; do
+            [[ -n "${k}" && "${k}" != "None" ]] && printf '%s\n' "${k}"
+          done | sort -ru
+        )
+        protected_keys=" "
+        keep_idx=0
+        for k in "${sorted_archives[@]}"; do
+          keep_idx=$((keep_idx + 1))
+          if [[ "${keep_idx}" -le "${OFFSITE_MIN_KEEP}" ]]; then
+            protected_keys="${protected_keys}${k} ${k}.sha256 "
+          fi
+        done
         for key in ${old_keys}; do
           case "${key}" in
             *.tar.enc|*.tar.enc.sha256)
+              if [[ "${protected_keys}" == *" ${key} "* ]]; then
+                continue
+              fi
               echo "[backup] Pruning old offsite archive: s3://${remote_bucket}/${key}"
               aws "${aws_args[@]}" s3 rm "s3://${remote_bucket}/${key}"
               ;;
