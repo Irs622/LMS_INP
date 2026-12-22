@@ -533,7 +533,7 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 	lAdminClient := loginUser(t, env, "ladm", "Pass12345!")
 
 	// Learning Admin can view /admin/reports, /admin/audit-logs, and export CSV with formula injection neutralized
-	_, repStatus, repBody := getWithCSRF(t, lAdminClient, env.server.URL+"/admin/reports")
+	csrfRep, repStatus, repBody := getWithCSRF(t, lAdminClient, env.server.URL+"/admin/reports")
 	if repStatus != http.StatusOK || !strings.Contains(repBody, "Laporan &amp; Analitik Pembelajaran") {
 		t.Fatalf("expected 200 on /admin/reports, got %d", repStatus)
 	}
@@ -542,7 +542,19 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 		t.Fatalf("expected 200 on /admin/audit-logs, got %d", audStatus)
 	}
 
-	csvResp, err := lAdminClient.Get(fmt.Sprintf("%s/admin/reports/export.csv?course_id=%d", env.server.URL, courseID))
+	// Cross-site top-level GET must not trigger sensitive CSV export.
+	getCSVResp, err := lAdminClient.Get(fmt.Sprintf("%s/admin/reports/export.csv?course_id=%d", env.server.URL, courseID))
+	if err != nil {
+		t.Fatalf("get export csv: %v", err)
+	}
+	_ = getCSVResp.Body.Close()
+	if getCSVResp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405 on GET /admin/reports/export.csv, got %d", getCSVResp.StatusCode)
+	}
+
+	csvResp, err := lAdminClient.PostForm(fmt.Sprintf("%s/admin/reports/export.csv?course_id=%d", env.server.URL, courseID), url.Values{
+		"csrf_token": {csrfRep},
+	})
 	if err != nil {
 		t.Fatalf("export csv: %v", err)
 	}

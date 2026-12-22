@@ -92,7 +92,10 @@ templ AdminReportsPage(vm AdminReportVM) {
 					<h1 class="inp-h1 text-inp-ink">Laporan &amp; Analitik Pembelajaran</h1>
 					<p class="text-sm text-inp-body mt-1">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p>
 				</div>
-				<a href={ templ.SafeURL(vm.ExportURL()) } class="btn btn-success min-h-[44px]">Ekspor CSV</a>
+				<form method="post" action={ templ.SafeURL(vm.ExportURL()) } class="inline">
+					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+					<button type="submit" class="btn btn-success min-h-[44px]">Ekspor CSV</button>
+				</form>
 			</section>
 
 			<div>
@@ -172,7 +175,10 @@ templ AdminReportsPage(vm AdminReportVM) {
 templ AdminReportBodyPartial(vm AdminReportVM) {
 	<div class="flex flex-col gap-6">
 		<div class="flex justify-end">
-			<a href={ templ.SafeURL(vm.ExportURL()) } class="btn btn-outline btn-success btn-xs">Unduh CSV Sesuai Filter</a>
+			<form method="post" action={ templ.SafeURL(vm.ExportURL()) } class="inline">
+				<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+				<button type="submit" class="btn btn-outline btn-success btn-xs">Unduh CSV Sesuai Filter</button>
+			</form>
 		</div>
 
 		<div class="inp-surface overflow-hidden">
