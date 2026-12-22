@@ -214,12 +214,15 @@ func main() {
 		}
 	case <-ctx.Done():
 		logger.Info("shutting down server gracefully")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			logger.Error("graceful shutdown failed", "error", err)
-			os.Exit(1)
 		}
+		// Give background workers their own drain budget after HTTP stops accepting
+		// requests so in-flight PDF renders/claims are not cut off by HTTP draining.
+		workersCtx, cancelWorkers := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancelWorkers()
 		workersDone := make(chan struct{})
 		go func() {
 			workers.Wait()
@@ -227,7 +230,7 @@ func main() {
 		}()
 		select {
 		case <-workersDone:
-		case <-shutdownCtx.Done():
+		case <-workersCtx.Done():
 			logger.Warn("timed out waiting for background workers to stop")
 		}
 	}
