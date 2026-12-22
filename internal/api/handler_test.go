@@ -103,10 +103,10 @@ func (fakeEnrollments) ListAdmin(_ context.Context, _ int64, _, _ string, _, _ i
 
 type fakeProgress struct{ lastUserID int64 }
 
-func (f *fakeProgress) ListLearnerProgress(_ context.Context, userID int64) ([]progress.LearnerProgressItem, error) {
+func (f *fakeProgress) ListLearnerProgressPaged(_ context.Context, userID int64, _, _ int) ([]progress.LearnerProgressItem, int, error) {
 	f.lastUserID = userID
 	return []progress.LearnerProgressItem{{EnrollmentID: 1, CourseID: 1, CourseSlug: "ai-dasar", CourseTitle: "AI Dasar", Status: "active", EnrolledAt: time.Now(),
-		Snapshot: enrollment.CourseProgressSnapshot{CompletedMandatoryLessons: 1, TotalMandatoryLessons: 2, LessonPercent: 50}}}, nil
+		Snapshot: enrollment.CourseProgressSnapshot{CompletedMandatoryLessons: 1, TotalMandatoryLessons: 2, LessonPercent: 50}}}, 1, nil
 }
 
 type fakeReports struct{}

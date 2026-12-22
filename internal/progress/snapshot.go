@@ -180,18 +180,56 @@ func loadSnapshotsTx(ctx context.Context, querier snapshotQuerier, enrollmentIDs
 
 // ListLearnerProgress returns all active and completed enrollments with detailed progress snapshots for userID.
 func (s *Service) ListLearnerProgress(ctx context.Context, userID int64) ([]LearnerProgressItem, error) {
-	q := `
-		SELECT e.id, c.id, c.code, c.slug, c.title, e.status, e.enrolled_at, e.completed_at
+	items, _, err := s.listLearnerProgress(ctx, userID, 0, 0)
+	return items, err
+}
+
+// ListLearnerProgressPaged returns a single SQL-paginated page of active and
+// completed enrollments with detailed progress snapshots for userID.
+func (s *Service) ListLearnerProgressPaged(ctx context.Context, userID int64, page, pageSize int) ([]LearnerProgressItem, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if page > web.MaxPage {
+		page = web.MaxPage
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	return s.listLearnerProgress(ctx, userID, pageSize, (page-1)*pageSize)
+}
+
+func (s *Service) listLearnerProgress(ctx context.Context, userID int64, limit, offset int) ([]LearnerProgressItem, int, error) {
+	whereSQL := `
 		FROM enrollments e
 		JOIN courses c ON c.id = e.course_id
 		JOIN users u ON u.id = e.user_id
 		WHERE e.user_id = $1 AND e.status IN ('active', 'completed') AND c.status = 'published'
-		  AND ` + web.AudienceAccessSQL("c", "u") + `
-		ORDER BY e.enrolled_at DESC, e.id DESC
-	`
-	rows, err := s.pool.Query(ctx, q, userID)
+		  AND ` + web.AudienceAccessSQL("c", "u")
+
+	var total int
+	if limit > 0 {
+		if err := s.pool.QueryRow(ctx, `SELECT COUNT(*)::int `+whereSQL, userID).Scan(&total); err != nil {
+			return nil, 0, fmt.Errorf("count learner progress: %w", err)
+		}
+		if total == 0 {
+			return nil, 0, nil
+		}
+	}
+
+	q := `SELECT e.id, c.id, c.code, c.slug, c.title, e.status, e.enrolled_at, e.completed_at ` +
+		whereSQL + ` ORDER BY e.enrolled_at DESC, e.id DESC`
+	args := []any{userID}
+	if limit > 0 {
+		q += ` LIMIT $2 OFFSET $3`
+		args = append(args, limit, offset)
+	}
+	rows, err := s.pool.Query(ctx, q, args...)
 	if err != nil {
-		return nil, fmt.Errorf("list learner progress: %w", err)
+		return nil, 0, fmt.Errorf("list learner progress: %w", err)
 	}
 	defer rows.Close()
 
@@ -203,25 +241,28 @@ func (s *Service) ListLearnerProgress(ctx context.Context, userID int64) ([]Lear
 			&it.EnrollmentID, &it.CourseID, &it.CourseCode, &it.CourseSlug,
 			&it.CourseTitle, &it.Status, &it.EnrolledAt, &it.CompletedAt,
 		); err != nil {
-			return nil, fmt.Errorf("scan learner progress: %w", err)
+			return nil, 0, fmt.Errorf("scan learner progress: %w", err)
 		}
 		items = append(items, it)
 		ids = append(ids, it.EnrollmentID)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	if limit == 0 {
+		total = len(items)
 	}
 
 	if len(ids) > 0 {
 		snaps, err := s.GetCourseProgressSnapshots(ctx, ids)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for i := range items {
 			items[i].Snapshot = snaps[items[i].EnrollmentID]
 		}
 	}
-	return items, nil
+	return items, total, nil
 }
 
 type queryRunner interface {
