@@ -147,8 +147,8 @@ sudo cp deploy/nginx/inpartner-lms-bootstrap.conf /etc/nginx/sites-available/inp
 sudo ln -sfn /etc/nginx/sites-available/inpartner-lms /etc/nginx/sites-enabled/inpartner-lms
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
-# 2. Terbitkan sertifikat via webroot:
-sudo certbot certonly --webroot -w /var/www/certbot -d lms.inpartner.co.id
+# 2. Terbitkan sertifikat via webroot (dengan deploy-hook agar nginx reload otomatis saat renewal):
+sudo certbot certonly --webroot -w /var/www/certbot -d lms.inpartner.co.id --deploy-hook "systemctl reload nginx"
 # 3. Ganti dengan site penuh, validasi, reload:
 sudo cp deploy/nginx/inpartner-lms.conf /etc/nginx/sites-available/inpartner-lms
 sudo nginx -t && sudo systemctl reload nginx

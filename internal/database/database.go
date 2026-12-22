@@ -51,14 +51,31 @@ func ConnectWithPoolConfig(ctx context.Context, databaseURL string, maxConns, mi
 		return nil, fmt.Errorf("create pgx pool: %w", err)
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("ping database: %w", err)
+	// Retry initial ping with bounded backoff so a delayed PostgreSQL startup
+	// during host reboot does not exhaust systemd restart limits.
+	backoffs := []time.Duration{0, 1 * time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
+	var lastErr error
+	for _, wait := range backoffs {
+		if wait > 0 {
+			timer := time.NewTimer(wait)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				pool.Close()
+				return nil, fmt.Errorf("ping database canceled: %w", ctx.Err())
+			case <-timer.C:
+			}
+		}
+		pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := pool.Ping(pingCtx)
+		cancel()
+		if err == nil {
+			return pool, nil
+		}
+		lastErr = err
 	}
-
-	return pool, nil
+	pool.Close()
+	return nil, fmt.Errorf("ping database: %w", lastErr)
 }
 
 // WithTx runs fn inside a database transaction, rolling back on error or panic.

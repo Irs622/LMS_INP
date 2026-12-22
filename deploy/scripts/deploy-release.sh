@@ -234,12 +234,19 @@ fi
 
 echo "[deploy] Running Goose migrations (migrate up) with the app stopped..."
 if ! "${RELEASE_DIR}/migrate" up; then
+  SCHEMA_NOW="$(schema_version_of "${RELEASE_DIR}/migrate" || true)"
   echo "ERROR: migrate up failed for ${VERSION}." >&2
   echo "       The current symlink still points at ${PREV_VERSION}; the new release was NOT activated." >&2
-  echo "       Check migration status before retrying; schema is never auto-rolled-back by this script." >&2
+  echo "       Schema before deploy: ${SCHEMA_BEFORE}; live schema now: ${SCHEMA_NOW:-unknown}." >&2
   if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then
-    echo "[deploy] Restarting previous release ${PREV_VERSION}..." >&2
-    systemctl start "${SERVICE_NAME}" || true
+    if [[ -n "${SCHEMA_NOW}" && "${SCHEMA_NOW}" == "${SCHEMA_BEFORE}" ]]; then
+      echo "[deploy] Live schema still matches ${PREV_VERSION} (${SCHEMA_BEFORE}); restarting previous release..." >&2
+      systemctl start "${SERVICE_NAME}" || true
+    else
+      echo "CRITICAL: partial migration detected (live schema=${SCHEMA_NOW:-unknown}, expected=${SCHEMA_BEFORE})." >&2
+      echo "          Keeping ${SERVICE_NAME} STOPPED so the old binary does not serve traffic on an incompatible schema." >&2
+      echo "          Recover by fixing and rolling forward to ${VERSION}, or restoring the pre-deploy backup." >&2
+    fi
   fi
   exit 1
 fi
@@ -248,8 +255,13 @@ echo "[deploy] Schema version after migrate up: ${SCHEMA_AFTER}"
 if [[ -n "${ARTIFACT_EXPECTED_SCHEMA}" && "${SCHEMA_AFTER}" != "${ARTIFACT_EXPECTED_SCHEMA}" ]]; then
   echo "ERROR: schema after migrate (${SCHEMA_AFTER}) != artifact expected schema (${ARTIFACT_EXPECTED_SCHEMA}). Refusing to activate an incompatible release." >&2
   if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then
-    echo "[deploy] Restarting previous release ${PREV_VERSION}..." >&2
-    systemctl start "${SERVICE_NAME}" || true
+    if [[ "${SCHEMA_AFTER}" == "${SCHEMA_BEFORE}" ]]; then
+      echo "[deploy] Live schema still matches ${PREV_VERSION} (${SCHEMA_BEFORE}); restarting previous release..." >&2
+      systemctl start "${SERVICE_NAME}" || true
+    else
+      echo "CRITICAL: live schema (${SCHEMA_AFTER}) matches neither ${PREV_VERSION} (${SCHEMA_BEFORE}) nor ${VERSION} (${ARTIFACT_EXPECTED_SCHEMA})." >&2
+      echo "          Keeping ${SERVICE_NAME} STOPPED. Recover by rolling forward or restoring the pre-deploy backup." >&2
+    fi
   fi
   exit 1
 fi

@@ -289,11 +289,18 @@ if [[ "${MIGRATE_DOWN}" == "true" ]]; then
   # are the operator acknowledgement the Go migrate guard requires.
   if ! ALLOW_PRODUCTION_MIGRATE_DOWN="I_UNDERSTAND_SCHEMA_ROLLBACK" \
       "${CURRENT_LINK}/migrate" down-to "${SCHEMA_TO}"; then
+    SCHEMA_NOW="$("${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1 || true)"
     echo "ERROR: migrate down-to ${SCHEMA_TO} failed; symlink still points at ${CURRENT_VERSION}." >&2
-    echo "       Check schema state before retrying: ${CURRENT_LINK}/migrate version" >&2
+    echo "       Schema before rollback: ${SCHEMA_FROM}; live schema now: ${SCHEMA_NOW:-unknown}." >&2
     if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then
-      echo "[rollback] Restarting ${CURRENT_VERSION}..." >&2
-      systemctl start "${SERVICE_NAME}" || true
+      if [[ -n "${SCHEMA_NOW}" && "${SCHEMA_NOW}" == "${SCHEMA_FROM}" ]]; then
+        echo "[rollback] Live schema still matches ${CURRENT_VERSION} (${SCHEMA_FROM}); restarting..." >&2
+        systemctl start "${SERVICE_NAME}" || true
+      else
+        echo "CRITICAL: partial schema rollback detected (live schema=${SCHEMA_NOW:-unknown}, expected=${SCHEMA_FROM})." >&2
+        echo "          Keeping ${SERVICE_NAME} STOPPED so the binary does not serve traffic on an incompatible schema." >&2
+        echo "          Check '${CURRENT_LINK}/migrate version' and restore from backup or roll forward." >&2
+      fi
     fi
     exit 1
   fi
