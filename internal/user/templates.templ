@@ -528,7 +528,7 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 						</div>
 
 					<label class="form-control w-full">
-						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila memberi role admin)</span></div>
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila memberi role admin/instruktur)</span></div>
 						<input type="password" name="actor_password" autocomplete="current-password" class="input input-bordered w-full"/>
 					</label>
 
@@ -595,7 +595,7 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 						</div>
 
 					<label class="form-control w-full">
-						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila mengubah role admin)</span></div>
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila mengubah role admin/instruktur)</span></div>
 						<input type="password" name="actor_password" autocomplete="current-password" class="input input-bordered w-full"/>
 					</label>
 

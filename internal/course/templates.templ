@@ -992,8 +992,9 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 									<option value={ fmt.Sprintf("%d", e.UserID) }>{ e.FullName } ({ e.Email })</option>
 								}
 							</select>
-						<button type="submit" class="btn btn-outline btn-sm w-full">+ Tugaskan Instruktur</button>
-					</form>
+							<input type="password" name="actor_password" required autocomplete="current-password" aria-label="Kata sandi Anda untuk konfirmasi penugasan instruktur" placeholder="Kata sandi Anda (konfirmasi)" class="input input-bordered input-sm w-full"/>
+							<button type="submit" class="btn btn-outline btn-sm w-full">+ Tugaskan Instruktur</button>
+						</form>
 				</div>
 			</div>
 		</div>

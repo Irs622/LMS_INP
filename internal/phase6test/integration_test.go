@@ -3,6 +3,7 @@ package phase6test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -519,7 +520,10 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create course: %v", err)
 	}
-	if err := env.courseSvc.AssignInstructor(ctx, lAdminID, courseID, instYesID, "127.0.0.1"); err != nil {
+	if err := env.courseSvc.AssignInstructor(ctx, lAdminID, courseID, instYesID, "127.0.0.1", ""); !errors.Is(err, course.ErrValidation) {
+		t.Fatalf("expected AssignInstructor without actor password to fail validation, got %v", err)
+	}
+	if err := env.courseSvc.AssignInstructor(ctx, lAdminID, courseID, instYesID, "127.0.0.1", "Pass12345!"); err != nil {
 		t.Fatalf("assign instructor: %v", err)
 	}
 	if _, err := env.enrollSvc.Enroll(ctx, lAdminID, formulaUserID, courseID, nil, false, "127.0.0.1"); err != nil {

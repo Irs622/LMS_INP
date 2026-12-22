@@ -240,11 +240,11 @@ func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSupe
 	if slices.Contains(in.Roles, web.RoleSuperAdmin) && !actorIsSuperAdmin {
 		return 0, ErrForbiddenEscalation
 	}
-	// Creating an admin account requires re-authentication: a hijacked
-	// admin session alone must not mint new admins.
-	if hasAdminRole(in.Roles) {
+	// Creating a privileged account (admin or instructor) requires re-authentication:
+	// a hijacked admin session alone must not mint new admins or persistent instructors.
+	if hasAdminRole(in.Roles) || slices.Contains(in.Roles, web.RoleInstructor) {
 		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, in.ActorPassword, ip); err != nil {
-			return 0, fmt.Errorf("%w: kata sandi Anda tidak sesuai; akun admin tidak dibuat", ErrValidation)
+			return 0, fmt.Errorf("%w: kata sandi Anda tidak sesuai; akun admin/instruktur tidak dibuat", ErrValidation)
 		}
 	}
 
@@ -309,15 +309,16 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 		return err
 	}
 
-	// Granting or revoking admin roles requires re-authentication.
+	// Granting or revoking privileged roles (admin or instructor) requires re-authentication.
 	current, err := s.GetByID(ctx, targetID)
 	if err != nil {
 		return err
 	}
 	if hasAdminRole(in.Roles) != hasAdminRole(current.Roles) ||
-		slices.Contains(in.Roles, web.RoleSuperAdmin) != slices.Contains(current.Roles, web.RoleSuperAdmin) {
+		slices.Contains(in.Roles, web.RoleSuperAdmin) != slices.Contains(current.Roles, web.RoleSuperAdmin) ||
+		slices.Contains(in.Roles, web.RoleInstructor) != slices.Contains(current.Roles, web.RoleInstructor) {
 		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, in.ActorPassword, ip); err != nil {
-			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; perubahan role admin tidak dilakukan", ErrValidation)
+			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; perubahan role admin/instruktur tidak dilakukan", ErrValidation)
 		}
 	}
 

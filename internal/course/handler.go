@@ -568,7 +568,7 @@ func (h *Handler) assignInstructor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.svc.AssignInstructor(r.Context(), p.UserID, courseID, userID, web.ClientIP(r)); err != nil {
+	if err := h.svc.AssignInstructor(r.Context(), p.UserID, courseID, userID, web.ClientIP(r), r.FormValue("actor_password")); err != nil {
 		web.Render(w, r, mapCourseErrorStatus(err), web.ErrorPage("Gagal Menugaskan Instruktur", courseErrorMessage(err), fmt.Sprintf("/admin/courses/%d/edit", courseID)))
 		return
 	}
