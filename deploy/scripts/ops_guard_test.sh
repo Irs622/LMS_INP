@@ -1001,9 +1001,17 @@ tar -C "\${out_dir}/payload" -cf "\${out_dir}/plain.tar" .
 echo "BACKUP_FILE=\${out_dir}/inpartner-lms-20261220T000000Z.tar.enc"
 exit 0
 EOF
-printf '#!/bin/sh\nexit 0\n' > "${TMP}/artifact/server"
+cat > "${TMP}/artifact/server" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "version" && -n "${FAKE_ARTIFACT_VERSION:-}" ]]; then echo "${FAKE_ARTIFACT_VERSION}"; fi
+exit 0
+EOF
 printf '#!/bin/sh\nexit 0\n' > "${TMP}/artifact/seed"
-printf '#!/bin/sh\nexit 0\n' > "${TMP}/artifact/ops"
+cat > "${TMP}/artifact/ops" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "version" && -n "${FAKE_ARTIFACT_VERSION:-}" ]]; then echo "${FAKE_ARTIFACT_VERSION}"; fi
+exit 0
+EOF
 cat > "${TMP}/artifact/migrate" <<'EOF'
 #!/usr/bin/env bash
 echo "artifact-migrate $*" >> "${STUB_LOG}"
@@ -1041,19 +1049,26 @@ DEPLOY_ENV=(
 )
 echo "active" > "${SERVICE_STATE}"
 
+# Production deploy refuses unstamped artifact without --allow-unstamped.
+clear_log
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v2.0.0 -- \
+  bash "${SCRIPT_DIR}/deploy-release.sh" v2.0.0 "${TMP}/artifact" --skip-backup
+check_rc_nonzero "production deploy refuses unstamped artifact"
+check_contains "unstamped artifact message" "${OUT}" 'is unstamped (dev)'
+
 # Production deploy refuses missing migrate.env.
 clear_log
 run_case "INPARTNER_APP_ROOT=${DEPLOY_ROOT}" "INPARTNER_ENV_FILE=${TMP}/app.env" \
   "INPARTNER_MIGRATE_ENV=${TMP}/missing-migrate.env" "INPARTNER_BACKUP_ENV=${TMP}/backup.env" \
   "INPARTNER_PRE_DEPLOY_BACKUP_DIR=${TMP}/predeploy" \
-  INPARTNER_HEALTH_ATTEMPTS=2 INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v2.0.0 -- \
+  INPARTNER_HEALTH_ATTEMPTS=2 INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v2.0.0 FAKE_ARTIFACT_VERSION=v2.0.0 -- \
   bash "${SCRIPT_DIR}/deploy-release.sh" v2.0.0 "${TMP}/artifact" --skip-backup
 check_rc_nonzero "production deploy refuses missing migrate.env"
 check_contains "missing migrate.env message" "${OUT}" 'missing migrate env file'
 log_not_contains "migrate not run without migrate.env" 'artifact-migrate up'
 
 clear_log
-run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v2.0.0 -- \
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v2.0.0 FAKE_ARTIFACT_VERSION=v2.0.0 -- \
   bash "${SCRIPT_DIR}/deploy-release.sh" v2.0.0 "${TMP}/artifact"
 check_rc_zero "deploy succeeds"
 log_contains "pre-deploy snapshot taken" 'backup.sh --output-dir'
@@ -1073,7 +1088,7 @@ check_file "ops binary installed in release" "${DEPLOY_ROOT}/releases/v2.0.0/ops
 
 # Health identity mismatch (old binary answering) fails deploy.
 clear_log
-run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v2.0.0 -- \
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v2.0.0 FAKE_ARTIFACT_VERSION=v3.0.0 -- \
   bash "${SCRIPT_DIR}/deploy-release.sh" v3.0.0 "${TMP}/artifact"
 check_rc_nonzero "deploy health failure on version mismatch"
 check_contains "health failure names previous version" "${OUT}" 'Previous version: v2.0.0'
@@ -1085,7 +1100,7 @@ check_contains "schema versions named" "${OUT}" 'schema before: 9, after: 9'
 ( flock -x "${DEPLOY_ROOT}/.ops.lock" sleep 5 ) &
 LOCK_PID=$!
 sleep 1
-run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v4.0.0 INPARTNER_OPS_LOCK_WAIT=2 -- \
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v4.0.0 FAKE_ARTIFACT_VERSION=v4.0.0 INPARTNER_OPS_LOCK_WAIT=2 -- \
   bash "${SCRIPT_DIR}/deploy-release.sh" v4.0.0 "${TMP}/artifact"
 check_rc_nonzero "deploy refused while ops lock held"
 check_contains "lock message" "${OUT}" 'another ops process holds'
@@ -1094,7 +1109,7 @@ wait "${LOCK_PID}" 2>/dev/null || true
 
 # Retry the failed v3.0.0 deploy: identical release reused, health passes.
 clear_log
-run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v3.0.0 -- \
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v3.0.0 FAKE_ARTIFACT_VERSION=v3.0.0 -- \
   bash "${SCRIPT_DIR}/deploy-release.sh" v3.0.0 "${TMP}/artifact" --retry
 check_rc_zero "deploy --retry of current release succeeds"
 check_contains "identical release reused" "${OUT}" 'already installed with identical binaries'
