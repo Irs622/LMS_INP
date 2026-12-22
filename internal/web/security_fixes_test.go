@@ -75,3 +75,29 @@ func TestAvatarVersionMatchesAvatarURL(t *testing.T) {
 		t.Fatalf("AvatarURL %q does not end with exact version token", u)
 	}
 }
+
+func TestSecurityHeadersVerifyReferrerPolicy(t *testing.T) {
+	h := SecurityHeaders(false)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	cases := []struct {
+		path string
+		want string
+	}{
+		{"/verify", "no-referrer"},
+		{"/verify/secret-token-123", "no-referrer"},
+		{"/api/v1/certificates/verify/secret-token-123", "no-referrer"},
+		{"/courses", "strict-origin-when-cross-origin"},
+		{"/verify-other", "strict-origin-when-cross-origin"},
+	}
+
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Referrer-Policy"); got != tc.want {
+			t.Fatalf("path %q Referrer-Policy = %q, want %q", tc.path, got, tc.want)
+		}
+	}
+}
