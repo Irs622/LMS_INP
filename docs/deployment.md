@@ -340,7 +340,7 @@ API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan
 - [ ] Timer backup + monitor aktif; upload offsite terverifikasi dari remote; `OFFSITE_TOOL` eksplisit, `BACKUP_REQUIRE_OFFSITE=1`.
 - [ ] `ALERT_WEBHOOK_URL` terisi di `backup.env` (atau keputusan journal-only disadari).
 - [ ] `backup.key` tersimpan di luar VPS.
-- [ ] Migration `00003`–`00012` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
+- [ ] Migration `00003`–`00013` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
 - [ ] `restore-drill.sh --offsite` lulus di VPS target termasuk boot (dan login bila `DRILL_LOGIN_*` diisi) — gate ADR-002.
 - [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy (termasuk `/healthz`, login, katalog, `/api/v1/health`, dan `/api/docs` 404 di production).
 - [ ] Pengguna diberi tahu kemungkinan logout sekali bila ini deploy pertama dengan cookie `__Host-`.
@@ -365,3 +365,17 @@ Test mandiri tanpa root/network/database (stub pg/curl/systemctl/rclone/aws; bin
 ```bash
 bash deploy/scripts/ops_guard_test.sh
 ```
+
+---
+
+## 11. Kebijakan Retensi & Arsip `audit_logs`
+
+Tabel `audit_logs` bersifat **append-only** (dijaga trigger PostgreSQL + role `inpartner_app` tanpa hak `UPDATE`/`DELETE`/`TRUNCATE`) dan memakai hash chain v2 (`migrate verify-audit`).
+
+- **Mitigasi lonjakan tulis:** event `auth.login_failed` (`unknown_email` per IP, `bad_password` per IP+user) dideduplikasi maksimal 1 baris per menit ke `audit_logs`, sementara setiap percobaan gagal tetap tercatat lengkap di log terstruktur `slog`.
+- **Retensi aktif:** simpan minimal **12–24 bulan** data terbaru di tabel utama `audit_logs` untuk audit operasional dan penelusuran insiden.
+- **Arsip tahunan aman (tanpa memutus hash chain v2):**
+  1. Verifikasi integritas rantai saat ini dengan `migrate verify-audit`.
+  2. Ekspor rentang periode yang akan diarsipkan (beserta baris terakhir `prev_hash` dan `row_hash` sebagai titik jangkar / *checkpoint*) ke berkas terenkripsi AEAD (`ops`) dan unggah ke storage offsite ber-retensi.
+  3. Catat hash `row_hash` penutup periode arsip di runbook/sistem eksternal yang tidak dapat diubah oleh aplikasi.
+  4. Penghapusan baris lama dari database **tidak** dilakukan otomatis oleh aplikasi dan hanya boleh dijalankan lewat prosedur maintenance manual menggunakan role `inpartner_migrate` setelah arsip terverifikasi dapat di-restore.
