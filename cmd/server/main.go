@@ -62,6 +62,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// Workers use their own lifecycle context so SIGTERM drains HTTP first
+	// without immediately aborting in-flight certificate PDF renders or
+	// assessment expiry batches; workersStop fires right after HTTP stops.
+	workerCtx, workersStop := context.WithCancel(context.Background())
+	defer workersStop()
+
 	pool, err := database.ConnectWithPoolConfig(ctx, cfg.DatabaseURL, int32(cfg.DBMaxConns), int32(cfg.DBMinConns))
 	if err != nil {
 		logger.Error("failed to connect to database", "error", err)
@@ -127,12 +133,12 @@ func main() {
 			fn()
 		}()
 	}
-	startWorker(func() { runSessionCleanupLoop(ctx, authSvc, logger) })
+	startWorker(func() { runSessionCleanupLoop(workerCtx, authSvc, logger) })
 	startWorker(func() {
-		runRateLimiterCleanupLoop(ctx, rateLimiter, authHandler.ChangeLimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
+		runRateLimiterCleanupLoop(workerCtx, rateLimiter, authHandler.ChangeLimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
 	})
-	startWorker(func() { runCertificatePDFWorker(ctx, certSvc, logger) })
-	startWorker(func() { runAssessmentExpiryLoop(ctx, assessmentSvc, logger) })
+	startWorker(func() { runCertificatePDFWorker(workerCtx, certSvc, logger) })
+	startWorker(func() { runAssessmentExpiryLoop(workerCtx, assessmentSvc, logger) })
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:              logger,
@@ -221,6 +227,7 @@ func main() {
 		}
 		// Give background workers their own drain budget after HTTP stops accepting
 		// requests so in-flight PDF renders/claims are not cut off by HTTP draining.
+		workersStop()
 		workersCtx, cancelWorkers := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancelWorkers()
 		workersDone := make(chan struct{})

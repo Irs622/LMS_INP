@@ -475,6 +475,10 @@ func (h *Handler) authorizeMaterialAccess(w http.ResponseWriter, r *http.Request
 // downloadMaterial): learners must be able to read PDFs in order to finish
 // the course before offline downloads unlock.
 func (h *Handler) viewMaterial(w http.ResponseWriter, r *http.Request) {
+	if web.IsCrossSiteFetch(r) {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Permintaan Ditolak", "Pratinjau materi tidak dapat dipicu dari situs lain.", "/my-courses"))
+		return
+	}
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || matID <= 0 {
@@ -521,6 +525,10 @@ func (h *Handler) viewMaterial(w http.ResponseWriter, r *http.Request) {
 // downloadMaterial serves a material as an attachment. For learners, offline
 // download stays locked until all mandatory course materials are completed.
 func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
+	if web.IsCrossSiteFetch(r) {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Permintaan Ditolak", "Unduhan materi tidak dapat dipicu dari situs lain.", "/my-courses"))
+		return
+	}
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || matID <= 0 {

@@ -187,6 +187,10 @@ func (h *Handler) courseCertificates(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
+	if web.IsCrossSiteFetch(r) {
+		web.Render(w, r, http.StatusForbidden, web.ErrorPage("403: Permintaan Ditolak", "Unduhan sertifikat tidak dapat dipicu dari situs lain.", "/my-certificates"))
+		return
+	}
 	p := web.PrincipalFromContext(r.Context())
 	certID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || certID <= 0 {

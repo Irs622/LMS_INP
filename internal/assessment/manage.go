@@ -418,6 +418,7 @@ func (s *Service) ListResultsForManage(ctx context.Context, assessmentID int64) 
 		JOIN users u ON u.id = e.user_id
 		WHERE aa.assessment_id = $1
 		ORDER BY aa.started_at DESC, aa.id DESC
+		LIMIT 500
 	`
 	rows, err := s.pool.Query(ctx, q, assessmentID)
 	if err != nil {
