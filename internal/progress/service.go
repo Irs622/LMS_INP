@@ -247,18 +247,19 @@ func (s *Service) MarkLessonCompleted(ctx context.Context, userID, courseID, les
 	return snap, justCompleted, nil
 }
 
-// AfterCompletionCommit renders certificate PDFs for exactly the given
-// enrollments (the ones this request completed). With no IDs it does
-// nothing: the global pending backlog is the background worker's job, so a
-// learner request never renders other learners' certificates.
+// AfterCompletionCommit renders the certificate PDF immediately for a single
+// enrollment completion (learner request UX). Bulk completions (>1 ID from
+// course recompute) are left pending for the background PDF worker so HTTP
+// requests never block rendering many certificates sequentially.
 func (s *Service) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64) {
-	if s.certIssuer == nil {
+	if s.certIssuer == nil || len(enrollmentIDs) == 0 {
 		return
 	}
-	for _, id := range enrollmentIDs {
-		if id > 0 {
-			s.certIssuer.ProcessPDFForEnrollment(ctx, id)
-		}
+	if len(enrollmentIDs) > 1 {
+		return
+	}
+	if id := enrollmentIDs[0]; id > 0 {
+		s.certIssuer.ProcessPDFForEnrollment(ctx, id)
 	}
 }
 

@@ -173,8 +173,11 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 
 	var newlyCompleted []int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var courseID int64
-		if err := tx.QueryRow(ctx, `SELECT course_id FROM course_modules WHERE id = $1 FOR UPDATE`, moduleID).Scan(&courseID); err != nil {
+		var (
+			courseID       int64
+			curIsPublished bool
+		)
+		if err := tx.QueryRow(ctx, `SELECT course_id, is_published FROM course_modules WHERE id = $1 FOR UPDATE`, moduleID).Scan(&courseID, &curIsPublished); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -201,9 +204,14 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 		}); err != nil {
 			return err
 		}
-		var rerr error
-		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-		return rerr
+		// Only publish-state changes affect enrollment completion eligibility;
+		// title, description, and sort_order edits must not trigger a full recompute.
+		if isPublished != curIsPublished {
+			var rerr error
+			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+			return rerr
+		}
+		return nil
 	})
 	if err == nil {
 		s.afterRecompute(ctx, newlyCompleted)
