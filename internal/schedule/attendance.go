@@ -33,6 +33,7 @@ func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int6
 		  AND (e.schedule_id IS NULL OR e.schedule_id = $2)
 		  AND e.enrolled_at <= ts.ends_at
 		ORDER BY u.full_name ASC
+		LIMIT 500
 	`
 	rows, err := s.pool.Query(ctx, q, sc.CourseID, scheduleID)
 	if err != nil {

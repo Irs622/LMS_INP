@@ -194,6 +194,14 @@ func isCertificateVerifyPath(path string) bool {
 		strings.HasPrefix(path, "/api/v1/certificates/verify/")
 }
 
+// IsCrossSiteFetch reports whether a modern browser explicitly marked the
+// request as originating from a different site via Sec-Fetch-Site.
+// Absent headers (non-browser clients), same-origin, same-site, and none
+// (direct navigation) are allowed.
+func IsCrossSiteFetch(r *http.Request) bool {
+	return strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "cross-site")
+}
+
 // Render writes a Templ component with explicit HTTP status and UTF-8 HTML content type.
 func Render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
 	// Render into a buffer first: writing the status before rendering would

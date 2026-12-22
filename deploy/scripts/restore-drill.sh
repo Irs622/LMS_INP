@@ -314,7 +314,12 @@ SCRATCH_TARGET="${SOURCE_HOST:-127.0.0.1}:${SOURCE_PORT}/${SCRATCH_DB}"
 
 echo "[drill] 3/6 Restoring archive into scratch database and staging storage..."
 RESTORED_STORAGE="${DRILL_DIR}/restored_storage"
-INPARTNER_RESTORE_DATABASE_URL="${SCRATCH_DSN}" "${SCRIPT_DIR}/restore.sh" \
+DRILL_ALLOW_SKIP_AUDIT=true
+if [[ "${APP_ENV:-}" == "production" ]]; then
+  DRILL_ALLOW_SKIP_AUDIT=false
+fi
+INPARTNER_RESTORE_ALLOW_SKIP_AUDIT="${DRILL_ALLOW_SKIP_AUDIT}" \
+  INPARTNER_RESTORE_DATABASE_URL="${SCRATCH_DSN}" "${SCRIPT_DIR}/restore.sh" \
   --archive "${ARCHIVE_PATH}" \
   --passphrase-file "${KEY_FILE}" \
   --confirm-target "${SCRATCH_TARGET}" \

@@ -572,10 +572,18 @@ fi
 if [[ "${audit_check}" == "t" || "${audit_check}" == "true" ]]; then
   fail_after_backup "inpartner_app can still tamper with audit_logs after restore; re-run deploy/sql/roles.sql as superuser before starting the app."
 fi
+ALLOW_SKIP_AUDIT_CHECK=false
+if [[ "${INPARTNER_RESTORE_ALLOW_SKIP_AUDIT:-false}" == "true" ]]; then
+  ALLOW_SKIP_AUDIT_CHECK=true
+fi
 if [[ "${audit_check}" == "f" || "${audit_check}" == "false" || "${audit_check}" == "ok" ]]; then
   echo "[restore] Append-only audit_logs privileges verified (inpartner_app cannot UPDATE/DELETE/TRUNCATE)."
 elif [[ "${audit_check}" == "skip" ]]; then
-  echo "[restore] Append-only audit_logs check skipped (role inpartner_app or table audit_logs not present)."
+  if [[ "${ALLOW_SKIP_AUDIT_CHECK}" == "true" ]]; then
+    echo "[restore] WARN: append-only audit_logs check skipped (role inpartner_app or table audit_logs not present)." >&2
+  else
+    fail_after_backup "append-only audit_logs check returned 'skip' (role inpartner_app or table audit_logs missing); apply deploy/sql/roles.sql or set INPARTNER_RESTORE_ALLOW_SKIP_AUDIT=true for non-production drills."
+  fi
 else
   fail_after_backup "unexpected append-only audit_logs verification result: '${audit_check}'."
 fi

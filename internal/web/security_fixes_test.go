@@ -114,6 +114,30 @@ func TestSecurityHeadersVerifyReferrerPolicy(t *testing.T) {
 	}
 }
 
+func TestIsCrossSiteFetch(t *testing.T) {
+	cases := []struct {
+		header string
+		want   bool
+	}{
+		{"", false},
+		{"none", false},
+		{"same-origin", false},
+		{"same-site", false},
+		{"cross-site", true},
+		{"CROSS-SITE", true},
+		{" cross-site ", true},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, "/materials/1/download", nil)
+		if tc.header != "" {
+			req.Header.Set("Sec-Fetch-Site", tc.header)
+		}
+		if got := IsCrossSiteFetch(req); got != tc.want {
+			t.Errorf("Sec-Fetch-Site=%q: got %v, want %v", tc.header, got, tc.want)
+		}
+	}
+}
+
 func TestPublicRateLimitBoundsPostRequests(t *testing.T) {
 	h := PublicRateLimitMiddleware()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

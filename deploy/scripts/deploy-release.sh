@@ -32,11 +32,13 @@ VERSION="$1"
 ARTIFACT_DIR="$2"
 SKIP_BACKUP=false
 RETRY=false
+ALLOW_UNSTAMPED=false
 shift 2
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --skip-backup) SKIP_BACKUP=true; shift ;;
     --retry) RETRY=true; shift ;;
+    --allow-unstamped) ALLOW_UNSTAMPED=true; shift ;;
     *) echo "ERROR: unknown argument: $1" >&2; exit 1 ;;
   esac
 done
@@ -108,9 +110,28 @@ for bin in server ops; do
     exit 1
   fi
   if [[ -z "${stamp}" || "${stamp}" == "dev" ]]; then
-    echo "[deploy] WARN: artifact ${bin} is unstamped (dev); release identity will fall back to the VERSION file. Prefer: make build-linux VERSION=${VERSION}" >&2
+    if [[ "${ALLOW_UNSTAMPED}" == "true" ]]; then
+      echo "[deploy] WARN: artifact ${bin} is unstamped (dev); allowed via --allow-unstamped." >&2
+    else
+      echo "ERROR: artifact ${bin} is unstamped (dev). Rebuild with: make build-linux VERSION=${VERSION} (or pass --allow-unstamped for non-production drills)." >&2
+      exit 1
+    fi
   fi
 done
+if [[ -r "${ARTIFACT_DIR}/SHA256SUMS" ]]; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "${ARTIFACT_DIR}" && sha256sum -c --ignore-missing SHA256SUMS) || {
+      echo "ERROR: artifact checksum verification failed against ${ARTIFACT_DIR}/SHA256SUMS. Nothing changed." >&2
+      exit 1
+    }
+  elif command -v shasum >/dev/null 2>&1; then
+    (cd "${ARTIFACT_DIR}" && shasum -a 256 -c SHA256SUMS) || {
+      echo "ERROR: artifact checksum verification failed against ${ARTIFACT_DIR}/SHA256SUMS. Nothing changed." >&2
+      exit 1
+    }
+  fi
+  echo "[deploy] Artifact checksums verified against SHA256SUMS."
+fi
 ARTIFACT_EXPECTED_SCHEMA="$(ops_expected_schema "${ARTIFACT_DIR}/migrate")"
 
 APP_ENV_VARS=(
@@ -269,6 +290,9 @@ if ! DATABASE_URL="${MIGRATE_DATABASE_URL}" "${RELEASE_DIR}/migrate" up; then
       echo "CRITICAL: partial migration detected (live schema=${SCHEMA_NOW:-unknown}, expected=${SCHEMA_BEFORE})." >&2
       echo "          Keeping ${SERVICE_NAME} STOPPED so the old binary does not serve traffic on an incompatible schema." >&2
       echo "          Recover by fixing and rolling forward to ${VERSION}, or restoring the pre-deploy backup." >&2
+      if [[ -x "${SCRIPT_DIR}/alert.sh" ]]; then
+        "${SCRIPT_DIR}/alert.sh" --env-file "${BACKUP_ENV}" --event partial_migration --unit "${SERVICE_NAME}" || true
+      fi
     fi
   fi
   exit 1
@@ -284,6 +308,9 @@ if [[ -n "${ARTIFACT_EXPECTED_SCHEMA}" && "${SCHEMA_AFTER}" != "${ARTIFACT_EXPEC
     else
       echo "CRITICAL: live schema (${SCHEMA_AFTER}) matches neither ${PREV_VERSION} (${SCHEMA_BEFORE}) nor ${VERSION} (${ARTIFACT_EXPECTED_SCHEMA})." >&2
       echo "          Keeping ${SERVICE_NAME} STOPPED. Recover by rolling forward or restoring the pre-deploy backup." >&2
+      if [[ -x "${SCRIPT_DIR}/alert.sh" ]]; then
+        "${SCRIPT_DIR}/alert.sh" --env-file "${BACKUP_ENV}" --event partial_migration --unit "${SERVICE_NAME}" || true
+      fi
     fi
   fi
   exit 1
