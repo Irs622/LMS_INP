@@ -41,11 +41,17 @@ Unit aplikasi mengurutkan diri setelah `postgresql.service` **dan** `postgresql@
 
 ```bash
 sudo -u postgres psql <<'SQL'
-CREATE USER inpartner_migrate WITH PASSWORD 'CHANGE_ME_STRONG_DB_VALUE';
-CREATE DATABASE inpartner_lms OWNER inpartner_migrate ENCODING 'UTF8';
+CREATE DATABASE inpartner_lms ENCODING 'UTF8';
 REVOKE ALL ON DATABASE inpartner_lms FROM PUBLIC;
 SQL
-# Setelah migration pertama, buat role least-privilege (app + backup):
+# 1. Edit tiga password placeholder di salinan lokal deploy/sql/roles.sql
+#    (script menolak keras password kosong atau yang masih diawali CHANGE_ME).
+#    Jalankan sebelum migration pertama untuk membuat 3 role + default privileges:
+sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+# 2. Pastikan database dimiliki inpartner_migrate (atau buat dengan OWNER inpartner_migrate):
+sudo -u postgres psql -c "ALTER DATABASE inpartner_lms OWNER TO inpartner_migrate;"
+# 3. Setelah migration pertama dijalankan lewat /etc/inpartner-lms/migrate.env,
+#    jalankan ulang roles.sql agar grant tabel & verifikasi append-only audit_logs diterapkan:
 sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
 ```
 
@@ -87,11 +93,12 @@ sudo install -m 0750 -o inpartner -g inpartner /tmp/inpartner-scripts/*.sh /opt/
 rm -rf /tmp/inpartner-scripts
 ```
 
-### Dua file env — jangan tertukar
+### Tiga file env — jangan tertukar
 
 | File | Isi | Dibaca oleh |
 |---|---|---|
-| `/etc/inpartner-lms/env` (dari `deploy/env/production.env.example`) | Konfigurasi **aplikasi**: `APP_*`, `DATABASE_URL`, `DB_MAX_CONNS`, `DB_MIN_CONNS`, `STORAGE_DIR`, `SESSION_*` (termasuk `SESSION_IDLE_TIMEOUT_MINUTES`), `API_DOCS_ENABLED`, `TRUSTED_PROXIES`, seed awal | systemd unit aplikasi, `migrate`, `seed` |
+| `/etc/inpartner-lms/env` (dari `deploy/env/production.env.example`) | Konfigurasi **aplikasi**: `APP_*`, `DATABASE_URL` (`inpartner_app`), `DB_MAX_CONNS`, `DB_MIN_CONNS`, `STORAGE_DIR`, `SESSION_*` (termasuk `SESSION_IDLE_TIMEOUT_MINUTES`), `API_DOCS_ENABLED`, `TRUSTED_PROXIES`, seed awal | systemd unit aplikasi, `seed` |
+| `/etc/inpartner-lms/migrate.env` (dari `deploy/env/migrate.env.example`) | Konfigurasi **DDL/migrasi**: `APP_ENV`, `DATABASE_URL` (`inpartner_migrate`). **Wajib `chown root:root` & `chmod 0600`** | `deploy-release.sh`, `rollback.sh` (`--migrate-down`), `restore.sh` |
 | `/etc/inpartner-lms/backup.env` (dari `deploy/env/backup.env.example`) | Konfigurasi **operasi**: `OFFSITE_*`, kredensial AWS/rclone, `ALERT_WEBHOOK_URL`, `BACKUP_*`, `MONITOR_*`, `DRILL_LOGIN_*` | `backup.sh`, `alert.sh`, `monitor.sh`, `restore-drill.sh`, unit backup/monitor/alert |
 
 Variabel offsite/alert yang diisi di file aplikasi **tidak berpengaruh apa-apa** — script hanya membacanya dari `backup.env`. Kedua template sudah memuat `APP_TIMEZONE=Asia/Jakarta`; tidak ada lagi variabel yang harus ditambahkan manual.
@@ -116,7 +123,10 @@ sudo ln -sfn /opt/inpartner-lms/releases/v1.0.0 /opt/inpartner-lms/current
 rm -rf /tmp/inpartner-release
 
 # JANGAN `source` file env: pakai parser aman env-lib.sh.
-sudo -u inpartner bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/env; /opt/inpartner-lms/current/migrate up && /opt/inpartner-lms/current/seed'
+# Migrasi memakai migrate.env (inpartner_migrate); seed memakai env (inpartner_app):
+sudo bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/migrate.env; /opt/inpartner-lms/current/migrate up'
+sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+sudo -u inpartner bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/env; /opt/inpartner-lms/current/seed'
 ```
 
 Setelah login pertama Super Admin, ganti kredensial awal dan hapus `SEED_ADMIN_PASSWORD` dari env.
@@ -176,7 +186,8 @@ Jaminan `backup.sh`:
 - Ditulis ke nama temp, **diverifikasi dengan dekripsi penuh** (checksum dalam + metadata), lalu rename atomik; sidecar ditulis dengan cara yang sama. Arsip parsial tidak pernah terlihat dengan nama final.
 - Serialisasi `flock` terhadap backup/deploy/rollback/restore lain.
 - Secret tidak pernah di argv: kredensial DB via env `PG*`, URL webhook via stdin config curl, passphrase via file, kredensial offsite via env.
-- Upload offsite **diverifikasi balik dari remote**: aws wajib ukuran + checksum SHA-256 (tanpa checksum dari endpoint = gagal, bukan lolos diam-diam; prefix S3 boleh kosong), rclone ukuran via `lsjson --stat` + `hashsum` bila backend mendukung. Retensi offsite (`OFFSITE_RETENTION_DAYS`) memangkas arsip lama dengan **pagination** listing S3. Retensi lokal selalu menyisakan 3 arsip terbaru.
+- Upload offsite **diverifikasi balik dari remote**: aws wajib ukuran + checksum SHA-256 + verifikasi sidecar `.sha256` (tanpa checksum dari endpoint = gagal, bukan lolos diam-diam; prefix S3 boleh kosong), rclone ukuran via `lsjson --stat` + sidecar `.sha256` + `hashsum` bila backend mendukung. Retensi offsite (`OFFSITE_RETENTION_DAYS`) memangkas arsip lama dengan **pagination** listing S3 sambil **selalu menyisakan minimal `OFFSITE_MIN_KEEP` (default 3) arsip terbaru** beserta sidecar-nya. Retensi lokal selalu menyisakan 3 arsip terbaru. Aktifkan bucket versioning / Object Lock di provider S3/R2 untuk proteksi tambahan terhadap penghapusan tidak sengaja.
+- Passphrase dengan izin selain `0600`/`0400` **gagal keras (fail-fast)** di `APP_ENV=production` sebelum dump dijalankan, dan ruang disk bebas di direktori output diperiksa (`BACKUP_MIN_FREE_MB`, default 100 MiB).
 - Manifest storage dihitung dari **byte `storage.tar.gz` di dalam arsip**, bukan walk ulang direktori hidup sesudah tar — file yang berubah di tengah backup tidak lagi membuat backup sukses gagal restore. Symlink/file non-reguler di storage **menolak backup sebelum dump** (arsip seperti itu tidak akan pernah bisa di-restore; dereference ditolak karena bisa menarik file di luar storage).
 - Passphrase minimum **16 karakter** untuk arsip baru (preflight sebelum dump; arsip lama ber-passphrase pendek tetap bisa di-restore, dengan peringatan rotasi).
 - **Drift env**: bila env aplikasi terbaca, `backup.sh` membandingkan identitas target (`DATABASE_URL` host/port/db, `STORAGE_DIR`, `APP_ENV`) antara `backup.env` dan `env`; tidak cocok = gagal sebelum dump (`BACKUP_ALLOW_ENV_DRIFT=1` hanya untuk pengecualian disadari). File env bersifat otoritatif: variabel warisan shell operator dibersihkan sebelum parsing.

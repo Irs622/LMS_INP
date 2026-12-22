@@ -57,11 +57,12 @@ DRY_RUN=false
 SERVICE_NAME="${INPARTNER_SERVICE_NAME:-inpartner-lms.service}"
 APP_ROOT="${INPARTNER_APP_ROOT:-/opt/inpartner-lms}"
 RESTORE_ENV_FILE=""
+MIGRATE_ENV_FILE="${INPARTNER_MIGRATE_ENV:-}"
 ALLOW_NO_SYSTEMD=false
 
 usage() {
-  echo "Usage: $0 --archive <file.tar.enc> --passphrase-file <key> --env-file /etc/inpartner-lms/env --confirm-target <host:port/dbname> [--confirm-storage <abs path>] [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] [--service-name <unit>] [--pre-restore-backup-dir <dir>] [--dry-run]"
-  echo "       DSN source, safest first: --env-file (DATABASE_URL/STORAGE_DIR), INPARTNER_RESTORE_DATABASE_URL env, --database-url (WARN: visible in ps/history)."
+  echo "Usage: $0 --archive <file.tar.enc> --passphrase-file <key> --env-file /etc/inpartner-lms/env [--migrate-env-file /etc/inpartner-lms/migrate.env] --confirm-target <host:port/dbname> [--confirm-storage <abs path>] [--storage-dir <dir>] [--db-only] [--migrate-bin <path>] [--service-name <unit>] [--pre-restore-backup-dir <dir>] [--dry-run]"
+  echo "       DSN source, safest first: --migrate-env-file (inpartner_migrate), --env-file (DATABASE_URL/STORAGE_DIR), INPARTNER_RESTORE_DATABASE_URL env, --database-url (WARN: visible in ps/history)."
   echo "       Legacy --confirm alone is accepted only for *_drill_* / *_test databases."
 }
 
@@ -80,6 +81,7 @@ while [[ $# -gt 0 ]]; do
     --pre-restore-backup-dir) PRE_RESTORE_BACKUP_BASE="${2:-}"; shift 2 ;;
     --service-name) SERVICE_NAME="${2:-}"; shift 2 ;;
     --env-file) RESTORE_ENV_FILE="${2:-}"; shift 2 ;;
+    --migrate-env-file) MIGRATE_ENV_FILE="${2:-}"; shift 2 ;;
     --allow-no-systemd) ALLOW_NO_SYSTEMD=true; shift ;;
     --db-only) DB_ONLY=true; shift ;;
     --confirm) CONFIRMED=true; shift ;;
@@ -97,7 +99,26 @@ if [[ -z "${PASSPHRASE_FILE}" || ! -r "${PASSPHRASE_FILE}" ]]; then
   echo "ERROR: --passphrase-file is missing or unreadable" >&2
   exit 1
 fi
-if [[ -n "${RESTORE_ENV_FILE}" ]]; then
+if [[ -n "${MIGRATE_ENV_FILE}" ]]; then
+  if [[ ! -r "${MIGRATE_ENV_FILE}" ]]; then
+    echo "ERROR: --migrate-env-file not readable: ${MIGRATE_ENV_FILE}" >&2
+    exit 1
+  fi
+  TARGET_DB_URL="$(ops_env_file_get "${MIGRATE_ENV_FILE}" DATABASE_URL)"
+  if [[ -z "${TARGET_DB_URL}" ]]; then
+    echo "ERROR: DATABASE_URL missing in --migrate-env-file: ${MIGRATE_ENV_FILE}" >&2
+    exit 1
+  fi
+  if [[ -n "${RESTORE_ENV_FILE}" ]]; then
+    if [[ ! -r "${RESTORE_ENV_FILE}" ]]; then
+      echo "ERROR: --env-file not readable: ${RESTORE_ENV_FILE}" >&2
+      exit 1
+    fi
+    if [[ -z "${TARGET_STORAGE_DIR}" ]]; then
+      TARGET_STORAGE_DIR="$(ops_env_file_get "${RESTORE_ENV_FILE}" STORAGE_DIR)"
+    fi
+  fi
+elif [[ -n "${RESTORE_ENV_FILE}" ]]; then
   if [[ ! -r "${RESTORE_ENV_FILE}" ]]; then
     echo "ERROR: --env-file not readable: ${RESTORE_ENV_FILE}" >&2
     exit 1
@@ -540,6 +561,23 @@ if [[ -n "${MIGRATE_BIN}" ]]; then
     fi
     echo "[restore] Schema compatibility verified (schema=${EXPECTED_SCHEMA})."
   fi
+fi
+
+# Re-apply least-privilege audit_logs grants when inpartner_app exists and
+# verify append-only audit integrity before declaring restore successful.
+echo "[restore] Verifying append-only audit_logs privileges..."
+if ! audit_check="$(psql -v ON_ERROR_STOP=1 -tAc "DO \$\$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname='inpartner_app') AND to_regclass('public.audit_logs') IS NOT NULL THEN REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_logs FROM inpartner_app; GRANT SELECT, INSERT ON public.audit_logs TO inpartner_app; END IF; END \$\$; SELECT CASE WHEN EXISTS (SELECT FROM pg_roles WHERE rolname='inpartner_app') AND to_regclass('public.audit_logs') IS NOT NULL THEN (has_table_privilege('inpartner_app','public.audit_logs','UPDATE') OR has_table_privilege('inpartner_app','public.audit_logs','DELETE') OR has_table_privilege('inpartner_app','public.audit_logs','TRUNCATE') OR COALESCE((SELECT pg_get_userbyid(relowner)='inpartner_app' FROM pg_class WHERE oid=to_regclass('public.audit_logs')), false))::text ELSE 'skip' END;" | tail -n 1 | tr -d '[:space:]')"; then
+  fail_after_backup "append-only audit_logs verification query failed; do not start the app until roles.sql is re-applied and verified."
+fi
+if [[ "${audit_check}" == "t" || "${audit_check}" == "true" ]]; then
+  fail_after_backup "inpartner_app can still tamper with audit_logs after restore; re-run deploy/sql/roles.sql as superuser before starting the app."
+fi
+if [[ "${audit_check}" == "f" || "${audit_check}" == "false" || "${audit_check}" == "ok" ]]; then
+  echo "[restore] Append-only audit_logs privileges verified (inpartner_app cannot UPDATE/DELETE/TRUNCATE)."
+elif [[ "${audit_check}" == "skip" ]]; then
+  echo "[restore] Append-only audit_logs check skipped (role inpartner_app or table audit_logs not present)."
+else
+  fail_after_backup "unexpected append-only audit_logs verification result: '${audit_check}'."
 fi
 
 echo "[restore] Restore completed successfully (roles=${role_count})."
