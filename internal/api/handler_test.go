@@ -83,7 +83,7 @@ func (fakeSchedules) ListAdminPaged(_ context.Context, _ int64, _ string, upcomi
 // ListForViewer mimics the real scoping: only the actively enrolled user 5
 // (and admins) get the meeting link; cancelled/past cohorts are filtered
 // for ordinary learners.
-func (fakeSchedules) ListForViewer(_ context.Context, _ int64, viewer *web.Principal) ([]schedule.Schedule, error) {
+func (fakeSchedules) ListForViewerPaged(_ context.Context, _ int64, viewer *web.Principal, _, _ int) ([]schedule.Schedule, int, error) {
 	now := time.Now()
 	entitled := viewer != nil && (viewer.UserID == 5 || viewer.IsAdmin())
 	link := ""
@@ -92,7 +92,7 @@ func (fakeSchedules) ListForViewer(_ context.Context, _ int64, viewer *web.Princ
 	}
 	return []schedule.Schedule{
 		{ID: 1, CourseID: 1, Title: "Sesi 1", LocationOrLink: link, LocationVisible: entitled, StartsAt: now.Add(time.Hour), EndsAt: now.Add(2 * time.Hour), Status: "scheduled"},
-	}, nil
+	}, 1, nil
 }
 
 type fakeEnrollments struct{}
