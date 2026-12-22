@@ -180,6 +180,8 @@ func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Certifica
 func (s *Service) ListAdmin(ctx context.Context, statusFilter, pdfStatusFilter, search string, page, pageSize int) ([]Certificate, int, error) {
 	if page < 1 {
 		page = 1
+	} else if page > 1000 {
+		page = 1000
 	}
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20

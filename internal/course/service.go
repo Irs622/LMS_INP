@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"inpartner-lms/internal/storage"
+	"inpartner-lms/internal/web"
 	"regexp"
 	"sync"
 	"time"
@@ -161,11 +162,34 @@ type Service struct {
 
 	topicsMu    sync.Mutex
 	topicsCache map[string]topicsCacheEntry
+
+	landingMu    sync.RWMutex
+	landingCache map[string]landingCacheEntry
+	nowFunc      func() time.Time
 }
 
 type topicsCacheEntry struct {
 	topics  []string
 	expires time.Time
+}
+
+type landingCacheEntry struct {
+	items   []web.LandingCourse
+	err     error
+	expires time.Time
+}
+
+const (
+	landingCacheTTL       = 20 * time.Second
+	landingErrorCacheTTL  = 5 * time.Second
+	maxTopicsCacheEntries = 512
+)
+
+func (s *Service) now() time.Time {
+	if s.nowFunc != nil {
+		return s.nowFunc()
+	}
+	return time.Now()
 }
 
 // NewService constructs a course Service.

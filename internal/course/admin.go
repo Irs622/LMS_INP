@@ -18,6 +18,8 @@ import (
 func (s *Service) ListAdmin(ctx context.Context, f ListFilter) ([]Course, int, error) {
 	if f.Page < 1 {
 		f.Page = 1
+	} else if f.Page > 1000 {
+		f.Page = 1000
 	}
 	if f.PageSize <= 0 || f.PageSize > 100 {
 		f.PageSize = 20

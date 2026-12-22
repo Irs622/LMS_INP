@@ -474,9 +474,7 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, enrollmentID int64,
 
 // ListAdmin returns filtered, paginated enrollments for admin management.
 func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, search string, page, pageSize int) ([]EnrollmentRow, int, error) {
-	if page < 1 {
-		page = 1
-	}
+	page = web.ClampPage(page)
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}

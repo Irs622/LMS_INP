@@ -91,6 +91,8 @@ func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]Co
 func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page, pageSize int) ([]EnrollmentReportRow, int, error) {
 	if page < 1 {
 		page = 1
+	} else if page > 1000 {
+		page = 1000
 	}
 	if pageSize <= 0 || pageSize > 5000 {
 		pageSize = 25

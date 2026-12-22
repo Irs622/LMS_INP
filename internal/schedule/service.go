@@ -105,9 +105,7 @@ func (s *Service) Location() *time.Location {
 
 // ListAdmin returns filtered, searched, and paginated training schedules for admin management.
 func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, search string, page, pageSize int) ([]Schedule, int, error) {
-	if page < 1 {
-		page = 1
-	}
+	page = web.ClampPage(page)
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}
@@ -209,9 +207,7 @@ func (s *Service) ListByCourse(ctx context.Context, courseID int64) ([]Schedule,
 // ListAdminPaged is ListAdmin with an upcoming filter pushed into SQL, so
 // API pagination never loads every schedule into memory.
 func (s *Service) ListAdminPaged(ctx context.Context, courseID int64, statusFilter string, upcoming bool, page, pageSize int) ([]Schedule, int, error) {
-	if page < 1 {
-		page = 1
-	}
+	page = web.ClampPage(page)
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}
