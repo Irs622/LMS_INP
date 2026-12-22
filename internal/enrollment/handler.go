@@ -347,6 +347,15 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 		web.Render(w, r, http.StatusNotFound, web.ErrorPage("404: Pelajaran Tidak Ditemukan", "Pelajaran tidak ditemukan atau belum dipublikasikan pada kursus ini.", fmt.Sprintf("/learn/courses/%d", courseID)))
 		return
 	}
+	// ListCurriculum intentionally omits body_markdown; load only the active lesson's body.
+	if activeLesson != nil {
+		if full, fullErr := h.lessonSvc.GetLesson(r.Context(), activeLesson.ID); fullErr == nil {
+			full.Materials = activeLesson.Materials
+			activeLesson = &full
+		} else {
+			slog.Warn("load active lesson body failed", "lesson_id", activeLesson.ID, "error", fullErr)
+		}
+	}
 
 	schedules, _ := h.scheduleSvc.ListForViewer(r.Context(), courseID, p)
 	embedURL := ""

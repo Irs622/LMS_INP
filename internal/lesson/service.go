@@ -131,7 +131,7 @@ func (s *Service) ListCurriculum(ctx context.Context, courseID int64, publishedO
 	}
 
 	const lesQ = `
-		SELECT l.id, l.module_id, cm.course_id, l.title, l.content_type, l.body_markdown, l.video_url,
+		SELECT l.id, l.module_id, cm.course_id, l.title, l.content_type, '' AS body_markdown, l.video_url,
 		       l.external_url, l.sort_order, l.is_mandatory, l.is_published, l.created_at, l.updated_at
 		FROM lessons l
 		JOIN course_modules cm ON cm.id = l.module_id
@@ -304,12 +304,16 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 
 	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		var courseID int64
+		var (
+			courseID       int64
+			curIsMandatory bool
+			curIsPublished bool
+		)
 		if err := tx.QueryRow(ctx, `
-			SELECT cm.course_id FROM lessons l
+			SELECT cm.course_id, l.is_mandatory, l.is_published FROM lessons l
 			JOIN course_modules cm ON cm.id = l.module_id
 			WHERE l.id = $1 FOR UPDATE OF l, cm
-		`, lessonID).Scan(&courseID); err != nil {
+		`, lessonID).Scan(&courseID, &curIsMandatory, &curIsPublished); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -340,9 +344,14 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 		}); err != nil {
 			return err
 		}
-		var rerr error
-		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-		return rerr
+		// Only mandatory/publish changes affect completion eligibility;
+		// content/title/order edits must not trigger a full course recompute.
+		if clean.IsMandatory != curIsMandatory || clean.IsPublished != curIsPublished {
+			var rerr error
+			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
+			return rerr
+		}
+		return nil
 	})
 	if err == nil {
 		s.afterRecompute(ctx, newlyCompleted)

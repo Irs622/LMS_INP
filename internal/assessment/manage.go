@@ -139,14 +139,15 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 		var (
 			courseID       int64
 			curRequired    bool
+			curPublished   bool
 			curTimeLimit   int
 			curMaxAttempts int
 			curPassing     float64
 		)
 		if err := tx.QueryRow(ctx, `
-			SELECT course_id, is_required, time_limit_minutes, max_attempts, passing_score::float8
+			SELECT course_id, is_required, is_published, time_limit_minutes, max_attempts, passing_score::float8
 			FROM assessments WHERE id = $1 FOR UPDATE
-		`, assessmentID).Scan(&courseID, &curRequired, &curTimeLimit, &curMaxAttempts, &curPassing); err != nil {
+		`, assessmentID).Scan(&courseID, &curRequired, &curPublished, &curTimeLimit, &curMaxAttempts, &curPassing); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
@@ -204,9 +205,13 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 		}); err != nil {
 			return err
 		}
-		// Required/published changes can complete (or drift) enrollments.
-		newlyCompleted, err = s.recomputeTx(ctx, tx, courseID, ip)
-		return err
+		// Only required/published/grading changes affect completion eligibility;
+		// title, description, and module edits must not trigger a full recompute.
+		if clean.IsRequired != curRequired || clean.IsPublished != curPublished || gradingChanged {
+			newlyCompleted, err = s.recomputeTx(ctx, tx, courseID, ip)
+			return err
+		}
+		return nil
 	})
 	if err == nil && s.completionEval != nil && len(newlyCompleted) > 0 {
 		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
