@@ -224,6 +224,7 @@ func (s *Service) GetByID(ctx context.Context, id int64) (Course, error) {
 // CompletionRecomputer re-evaluates enrollment completion after policy or
 // content changes (progress.Service). Optional: nil disables recompute.
 type CompletionRecomputer interface {
+	RecomputeCourse(ctx context.Context, courseID int64, ip string) ([]int64, int, error)
 	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
 	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
 }
@@ -232,18 +233,18 @@ type CompletionRecomputer interface {
 // (avoids an import cycle / construction-order problem in main).
 func (s *Service) SetCompletionRecomputer(r CompletionRecomputer) { s.recomputer = r }
 
-func (s *Service) recomputeTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, error) {
+func (s *Service) recomputeAfterCommit(ctx context.Context, courseID int64, ip string) error {
 	if s.recomputer == nil {
-		return nil, nil
+		return nil
 	}
-	newly, _, err := s.recomputer.RecomputeCourseTx(ctx, tx, courseID, ip)
-	return newly, err
-}
-
-func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
-	if s.recomputer != nil && len(newly) > 0 {
+	newly, _, err := s.recomputer.RecomputeCourse(ctx, courseID, ip)
+	if err != nil {
+		return err
+	}
+	if len(newly) > 0 {
 		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
+	return nil
 }
 
 // ThumbnailMeta is the minimal course projection the thumbnail handler

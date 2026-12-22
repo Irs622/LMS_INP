@@ -171,7 +171,8 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 		return fmt.Errorf("%w: urutan modul harus lebih dari 0", ErrValidation)
 	}
 
-	var newlyCompleted []int64
+	var needsRecompute bool
+	var recomputeCourseID int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var (
 			courseID       int64
@@ -207,14 +208,13 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 		// Only publish-state changes affect enrollment completion eligibility;
 		// title, description, and sort_order edits must not trigger a full recompute.
 		if isPublished != curIsPublished {
-			var rerr error
-			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-			return rerr
+			needsRecompute = true
+			recomputeCourseID = courseID
 		}
 		return nil
 	})
-	if err == nil {
-		s.afterRecompute(ctx, newlyCompleted)
+	if err == nil && needsRecompute {
+		return s.recomputeAfterCommit(ctx, recomputeCourseID, ip)
 	}
 	return err
 }
@@ -223,7 +223,6 @@ func (s *Service) Update(ctx context.Context, actorID, moduleID int64, title, de
 func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string) (int64, error) {
 	var courseID int64
 	var storageKeys []string
-	var newlyCompleted []int64
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT course_id FROM course_modules WHERE id = $1 FOR UPDATE`, moduleID).Scan(&courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -276,18 +275,18 @@ func (s *Service) Delete(ctx context.Context, actorID, moduleID int64, ip string
 		}); err != nil {
 			return err
 		}
-		var rerr error
-		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-		return rerr
+		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
-	s.afterRecompute(ctx, newlyCompleted)
 	if s.store != nil {
 		for _, k := range storageKeys {
 			deleteOrLog(s.store, k)
 		}
+	}
+	if err := s.recomputeAfterCommit(ctx, courseID, ip); err != nil {
+		return courseID, err
 	}
 	return courseID, nil
 }
@@ -304,6 +303,7 @@ func deleteOrLog(store FileDeleter, key string) {
 // CompletionRecomputer re-evaluates enrollment completion after policy or
 // content changes (progress.Service). Optional: nil disables recompute.
 type CompletionRecomputer interface {
+	RecomputeCourse(ctx context.Context, courseID int64, ip string) ([]int64, int, error)
 	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
 	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
 }
@@ -312,18 +312,18 @@ type CompletionRecomputer interface {
 // (avoids an import cycle / construction-order problem in main).
 func (s *Service) SetCompletionRecomputer(r CompletionRecomputer) { s.recomputer = r }
 
-func (s *Service) recomputeTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, error) {
+func (s *Service) recomputeAfterCommit(ctx context.Context, courseID int64, ip string) error {
 	if s.recomputer == nil {
-		return nil, nil
+		return nil
 	}
-	newly, _, err := s.recomputer.RecomputeCourseTx(ctx, tx, courseID, ip)
-	return newly, err
-}
-
-func (s *Service) afterRecompute(ctx context.Context, newly []int64) {
-	if s.recomputer != nil && len(newly) > 0 {
+	newly, _, err := s.recomputer.RecomputeCourse(ctx, courseID, ip)
+	if err != nil {
+		return err
+	}
+	if len(newly) > 0 {
 		s.recomputer.AfterCompletionCommit(ctx, newly...)
 	}
+	return nil
 }
 
 // ensureCanManageTx re-checks course management rights inside the mutation
