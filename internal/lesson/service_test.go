@@ -3,6 +3,7 @@ package lesson
 import (
 	"archive/zip"
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -152,5 +153,21 @@ func TestCheckUploadQuota(t *testing.T) {
 	}
 	if err := checkUploadQuota(1, 0, MaxUserMaterialBytes, 1); err == nil {
 		t.Fatal("expected user byte quota error")
+	}
+}
+
+func TestHasActivePDFContent(t *testing.T) {
+	clean := []byte("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\n")
+	if hasActivePDFContent(strings.NewReader(string(clean)), int64(len(clean))) {
+		t.Fatal("clean PDF flagged as active")
+	}
+	for _, bad := range []string{
+		"%PDF-1.7\n<< /OpenAction << /S /JavaScript /JS (alert(1)) >> >>",
+		"%PDF-1.7\n<< /S /Launch /F (cmd.exe) >>",
+		"%PDF-1.7\n<< /Type /EmbeddedFile >>",
+	} {
+		if !hasActivePDFContent(strings.NewReader(bad), int64(len(bad))) {
+			t.Errorf("expected active PDF payload to be rejected: %q", bad)
+		}
 	}
 }

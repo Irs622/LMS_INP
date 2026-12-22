@@ -269,7 +269,7 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 		Schedules:    schedules,
 		Enrolled:     enrolled,
 		EnrollStatus: enrollStatus,
-		ErrorMsg:     strings.TrimSpace(r.URL.Query().Get("err")),
+		ErrorMsg:     web.AllowedErrorBanner(r.URL.Query().Get("err")),
 	}))
 }
 

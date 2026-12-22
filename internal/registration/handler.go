@@ -158,7 +158,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	case "rejected":
 		flash = "Permohonan registrasi telah ditolak."
 	}
-	errBanner := strings.TrimSpace(r.URL.Query().Get("err"))
+	errBanner := web.AllowedErrorBanner(r.URL.Query().Get("err"))
 
 	vm := AdminListVM{
 		Items:        items,

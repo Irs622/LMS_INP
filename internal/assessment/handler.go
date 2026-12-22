@@ -359,7 +359,7 @@ func (h *Handler) learnerOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	web.Render(w, r, http.StatusOK, LearnerOverviewPage(ov, strings.TrimSpace(r.URL.Query().Get("err"))))
+	web.Render(w, r, http.StatusOK, LearnerOverviewPage(ov, web.AllowedErrorBanner(r.URL.Query().Get("err"))))
 }
 
 func (h *Handler) startAttempt(w http.ResponseWriter, r *http.Request) {

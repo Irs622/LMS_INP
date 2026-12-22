@@ -2,10 +2,30 @@ package web
 
 import (
 	"net/http"
+	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
+
+// RateLimitIP normalizes a client IP for rate-limit bucketing. IPv6 addresses
+// (excluding IPv4-mapped IPv6) are aggregated to their /64 prefix so a single
+// subscriber cannot bypass limits by rotating interface identifiers.
+func RateLimitIP(raw string) string {
+	s := strings.TrimSpace(raw)
+	addr, err := netip.ParseAddr(s)
+	if err != nil {
+		return s
+	}
+	if addr.Is4In6() {
+		return addr.Unmap().String()
+	}
+	if addr.Is6() {
+		return netip.PrefixFrom(addr, 64).Masked().String()
+	}
+	return addr.String()
+}
 
 const maxTrackedKeys = 10000
 
@@ -109,11 +129,19 @@ func (l *LoginRateLimiter) RecordFailure(key string) {
 
 func (l *LoginRateLimiter) recordLocked(key string, now time.Time) {
 	if _, exists := l.attempts[key]; !exists && l.maxKeys > 0 && len(l.attempts) >= l.maxKeys {
+		// Bounded sampling keeps eviction latency steady under the global mutex
+		// instead of scanning all tracked keys on every new insertion.
+		const sampleLimit = 64
+		checked := 0
 		for k := range l.attempts {
 			l.pruneLocked(k, now)
+			checked++
+			if checked >= sampleLimit {
+				break
+			}
 		}
 		for len(l.attempts) >= l.maxKeys {
-			l.evictOldestLocked()
+			l.evictSampledOldestLocked(sampleLimit)
 		}
 	}
 	recent := l.pruneLocked(key, now)
@@ -124,10 +152,11 @@ func (l *LoginRateLimiter) recordLocked(key string, now time.Time) {
 	l.attempts[key] = recent
 }
 
-func (l *LoginRateLimiter) evictOldestLocked() {
+func (l *LoginRateLimiter) evictSampledOldestLocked(sampleLimit int) {
 	var oldestKey string
 	var oldestTime time.Time
 	first := true
+	checked := 0
 	for k, ts := range l.attempts {
 		var latest time.Time
 		if len(ts) > 0 {
@@ -137,6 +166,10 @@ func (l *LoginRateLimiter) evictOldestLocked() {
 			oldestKey = k
 			oldestTime = latest
 			first = false
+		}
+		checked++
+		if checked >= sampleLimit {
+			break
 		}
 	}
 	if !first {
@@ -221,7 +254,7 @@ func PublicRateLimitMiddleware(limiters ...*RateLimiter) func(http.Handler) http
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p := PrincipalFromContext(r.Context())
-			ip := ClientIP(r)
+			ip := RateLimitIP(ClientIP(r))
 			var limiter *RateLimiter
 			var key string
 			switch r.Method {

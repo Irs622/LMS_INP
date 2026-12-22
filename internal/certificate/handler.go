@@ -312,7 +312,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 		PageSize:        pageSize,
 		Total:           total,
 		Flash:           flash,
-		ErrorMsg:        strings.TrimSpace(r.URL.Query().Get("err")),
+		ErrorMsg:        web.AllowedErrorBanner(r.URL.Query().Get("err")),
 	}
 	if web.IsHTMX(r) {
 		web.Render(w, r, http.StatusOK, AdminCertificatesTablePartial(vm))
