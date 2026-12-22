@@ -12,12 +12,13 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   lint-and-build:
     name: Lint, Vet, Scripts & Linux Build
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -84,10 +85,12 @@ jobs:
           test -x bin/linux-amd64/migrate
           test -x bin/linux-amd64/seed
           test -x bin/linux-amd64/ops
+          (cd bin/linux-amd64 && sha256sum server migrate seed ops > SHA256SUMS && sha256sum -c SHA256SUMS)
 
   test-and-restore-drill:
     name: Unit, Integration (PostgreSQL 16) & Restore Drill
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
@@ -182,6 +185,15 @@ jobs:
                  'generated', 'certificates/cert.pdf'
           FROM enrollment;
           SQL
+
+      - name: Verify migration down-to and upgrade on populated schema
+        run: |
+          current_ver="$(./bin/migrate version | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)"
+          prev_ver="$((current_ver - 1))"
+          echo "Testing down-to ${prev_ver} -> up (from populated schema ${current_ver})"
+          ./bin/migrate down-to "${prev_ver}"
+          ./bin/migrate up
+          ./bin/migrate compat
 
       - name: Run end-to-end encrypted backup & restore drill
         env:
