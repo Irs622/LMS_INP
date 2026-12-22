@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -110,7 +109,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 		PageSize:     20,
 		Total:        total,
 		Flash:        flash,
-		ErrorMsg:     strings.TrimSpace(r.URL.Query().Get("err")),
+		ErrorMsg:     web.AllowedErrorBanner(r.URL.Query().Get("err")),
 	}
 	if web.IsHTMX(r) {
 		web.Render(w, r, http.StatusOK, EnrollmentsTablePartial(vm))
@@ -186,7 +185,14 @@ func (h *Handler) selfEnroll(w http.ResponseWriter, r *http.Request) {
 		status := mapErrorStatus(err)
 		c, getErr := h.courseSvc.GetByID(r.Context(), courseID)
 		if getErr == nil && c.Status == "published" && !(c.Audience == "internal_only" && p.Category != "internal") && !web.IsHTMX(r) && status == http.StatusConflict {
-			web.Redirect(w, r, fmt.Sprintf("/courses/%s?err=%s", c.Slug, url.QueryEscape(web.SafeErrorMessage(mapErrorStatus(err), err))))
+			errCode := "enroll_conflict"
+			switch {
+			case errors.Is(err, ErrAlreadyEnrolled):
+				errCode = "already_enrolled"
+			case errors.Is(err, ErrScheduleFull):
+				errCode = "enroll_full"
+			}
+			web.Redirect(w, r, fmt.Sprintf("/courses/%s?err=%s", c.Slug, errCode))
 			return
 		}
 		web.Render(w, r, status, web.ErrorPage("Gagal Mendaftar Kursus", web.SafeErrorMessage(mapErrorStatus(err), err), "/courses"))

@@ -367,7 +367,7 @@ func validateUploadReaderAt(filename string, ra io.ReaderAt, size int64) (ext, m
 
 	switch ext {
 	case ".pdf":
-		if detected != "application/pdf" {
+		if detected != "application/pdf" || hasActivePDFContent(ra, size) {
 			return "", "", ErrInvalidFile
 		}
 		return ".pdf", "application/pdf", nil
@@ -437,8 +437,23 @@ func validateOOXMLZip(ra io.ReaderAt, size int64, requiredEntry, mainContentType
 		lower := strings.ToLower(name)
 		if strings.Contains(lower, "vbaproject") || strings.HasPrefix(lower, "word/macros/") ||
 			strings.HasPrefix(lower, "xl/macrosheets/") || strings.Contains(lower, "/activex/") ||
+			strings.Contains(lower, "/embeddings/") ||
 			strings.HasSuffix(lower, ".bin") && strings.Contains(lower, "macro") {
-			return false // macro-enabled payload in a macro-free extension
+			return false // macro/ActiveX/OLE payload in a macro-free extension
+		}
+		if strings.HasSuffix(lower, ".rels") && f.UncompressedSize64 <= 1<<20 {
+			rc, err := f.Open()
+			if err != nil {
+				return false
+			}
+			relsRaw, err := io.ReadAll(io.LimitReader(rc, (1<<20)+1))
+			_ = rc.Close()
+			if err != nil || len(relsRaw) > 1<<20 {
+				return false
+			}
+			if bytes.Contains(bytes.ToLower(relsRaw), []byte(`targetmode="external"`)) {
+				return false
+			}
 		}
 		totalUncompressed += f.UncompressedSize64
 		if totalUncompressed > expansionCap {
@@ -465,6 +480,58 @@ func validateOOXMLZip(ra io.ReaderAt, size int64, requiredEntry, mainContentType
 	}
 	ct := string(raw)
 	return strings.Contains(ct, mainContentType) && strings.Contains(ct, "/"+requiredEntry)
+}
+
+var dangerousPDFTokens = [][]byte{
+	[]byte("/JavaScript"),
+	[]byte("/JS "),
+	[]byte("/JS("),
+	[]byte("/JS<"),
+	[]byte("/JS\n"),
+	[]byte("/JS\r"),
+	[]byte("/OpenAction"),
+	[]byte("/Launch"),
+	[]byte("/EmbeddedFile"),
+	[]byte("/RichMedia"),
+	[]byte("/XFA"),
+}
+
+// hasActivePDFContent performs a bounded scan for active/executable PDF
+// dictionary actions so uploaded materials cannot deliver scripts or embedded
+// payloads to viewers.
+func hasActivePDFContent(ra io.ReaderAt, size int64) bool {
+	const maxScan = 16 << 20
+	scanSize := size
+	if scanSize > maxScan {
+		scanSize = maxScan
+	}
+	const chunkSize = 64 << 10
+	const overlap = 32
+	buf := make([]byte, chunkSize)
+	var offset int64
+	for offset < scanSize {
+		toRead := scanSize - offset
+		if toRead > chunkSize {
+			toRead = chunkSize
+		}
+		n, err := ra.ReadAt(buf[:toRead], offset)
+		if n > 0 {
+			chunk := buf[:n]
+			for _, tok := range dangerousPDFTokens {
+				if bytes.Contains(chunk, tok) {
+					return true
+				}
+			}
+		}
+		if err != nil {
+			break
+		}
+		if offset+int64(n) >= scanSize {
+			break
+		}
+		offset += int64(n) - overlap
+	}
+	return false
 }
 
 // ValidateSafeURL allows empty URLs or http/https URLs with a non-empty host.
