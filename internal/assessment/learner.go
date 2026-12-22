@@ -661,35 +661,53 @@ func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64,
 			return ErrAttemptClosed
 		}
 
-		// Every selected question/option must belong to this assessment.
+		// Validate and persist drafts in a constant number of SQL statements
+		// (instead of 2*N queries per autosave).
+		qIDs := make([]int64, 0, len(selected))
+		optIDs := make([]int64, 0, len(selected))
 		for qID, optID := range selected {
-			var ok bool
-			const validQ = `
-				SELECT EXISTS (
-					SELECT 1 FROM questions q
-					JOIN question_options o ON o.question_id = q.id
-					WHERE q.id = $1 AND q.assessment_id = $2 AND o.id = $3
-				)
-			`
-			if err := tx.QueryRow(ctx, validQ, qID, assessmentID, optID).Scan(&ok); err != nil {
-				return fmt.Errorf("validate draft answer: %w", err)
-			}
-			if !ok {
-				return ErrInvalidAnswer
-			}
+			qIDs = append(qIDs, qID)
+			optIDs = append(optIDs, optID)
 		}
 
-		if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
-			return fmt.Errorf("clear draft answers: %w", err)
-		}
-		const insDraftQ = `
-			INSERT INTO assessment_answer_drafts (attempt_id, question_id, assessment_id, selected_option_id)
-			VALUES ($1, $2, $3, $4)
-		`
-		for qID, optID := range selected {
-			if _, err := tx.Exec(ctx, insDraftQ, attemptID, qID, assessmentID, optID); err != nil {
-				return fmt.Errorf("insert draft answer: %w", err)
+		if len(qIDs) == 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
+				return fmt.Errorf("clear draft answers: %w", err)
 			}
+			return nil
+		}
+
+		var validCount int
+		const validQ = `
+			SELECT COUNT(*)::int
+			FROM UNNEST($2::bigint[], $3::bigint[]) AS inp(question_id, option_id)
+			JOIN questions q ON q.id = inp.question_id AND q.assessment_id = $1
+			JOIN question_options o ON o.id = inp.option_id AND o.question_id = q.id
+		`
+		if err := tx.QueryRow(ctx, validQ, assessmentID, qIDs, optIDs).Scan(&validCount); err != nil {
+			return fmt.Errorf("validate draft answers: %w", err)
+		}
+		if validCount != len(qIDs) {
+			return ErrInvalidAnswer
+		}
+
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM assessment_answer_drafts
+			WHERE attempt_id = $1 AND NOT (question_id = ANY($2::bigint[]))
+		`, attemptID, qIDs); err != nil {
+			return fmt.Errorf("prune removed draft answers: %w", err)
+		}
+
+		const upsertDraftsQ = `
+			INSERT INTO assessment_answer_drafts (attempt_id, question_id, assessment_id, selected_option_id)
+			SELECT $1, inp.question_id, $2, inp.option_id
+			FROM UNNEST($3::bigint[], $4::bigint[]) AS inp(question_id, option_id)
+			ON CONFLICT (attempt_id, question_id)
+			DO UPDATE SET selected_option_id = EXCLUDED.selected_option_id, updated_at = NOW()
+			WHERE assessment_answer_drafts.selected_option_id IS DISTINCT FROM EXCLUDED.selected_option_id
+		`
+		if _, err := tx.Exec(ctx, upsertDraftsQ, attemptID, assessmentID, qIDs, optIDs); err != nil {
+			return fmt.Errorf("upsert draft answers: %w", err)
 		}
 		return nil
 	})

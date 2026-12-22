@@ -164,13 +164,24 @@ func (s *Service) gradeAndStoreTx(ctx context.Context, tx pgx.Tx, attemptID, ass
 	if _, err := tx.Exec(ctx, `DELETE FROM assessment_answers WHERE attempt_id = $1`, attemptID); err != nil {
 		return false, fmt.Errorf("clear prior assessment answers: %w", err)
 	}
-	const insAnsQ = `
-		INSERT INTO assessment_answers (attempt_id, question_id, assessment_id, selected_option_id, is_correct, points_awarded)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`
-	for _, ans := range outcome.Answers {
-		if _, err := tx.Exec(ctx, insAnsQ, attemptID, ans.QuestionID, assessmentID, ans.SelectedOptionID, ans.IsCorrect, ans.PointsAwarded); err != nil {
-			return false, fmt.Errorf("insert assessment answer: %w", err)
+	if len(outcome.Answers) > 0 {
+		qIDs := make([]int64, len(outcome.Answers))
+		optIDs := make([]int64, len(outcome.Answers))
+		corrects := make([]bool, len(outcome.Answers))
+		points := make([]float64, len(outcome.Answers))
+		for i, ans := range outcome.Answers {
+			qIDs[i] = ans.QuestionID
+			optIDs[i] = ans.SelectedOptionID
+			corrects[i] = ans.IsCorrect
+			points[i] = ans.PointsAwarded
+		}
+		const insAnsQ = `
+			INSERT INTO assessment_answers (attempt_id, question_id, assessment_id, selected_option_id, is_correct, points_awarded)
+			SELECT $1, inp.question_id, $2, inp.selected_option_id, inp.is_correct, inp.points_awarded
+			FROM UNNEST($3::bigint[], $4::bigint[], $5::boolean[], $6::float8[]) AS inp(question_id, selected_option_id, is_correct, points_awarded)
+		`
+		if _, err := tx.Exec(ctx, insAnsQ, attemptID, assessmentID, qIDs, optIDs, corrects, points); err != nil {
+			return false, fmt.Errorf("insert assessment answers: %w", err)
 		}
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM assessment_answer_drafts WHERE attempt_id = $1`, attemptID); err != nil {
