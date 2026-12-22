@@ -310,7 +310,7 @@ func runAssessmentExpiryLoop(ctx context.Context, svc *assessment.Service, logge
 			return
 		case <-ticker.C:
 			cleanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			finalized, err := svc.FinalizeExpiredAttempts(cleanCtx, 50)
+			finalized, err := svc.FinalizeExpiredAttempts(cleanCtx, 100)
 			cancel()
 			if err != nil {
 				logger.Warn("finalize expired attempts failed", "error", err)

@@ -322,8 +322,8 @@ func (s *Service) finalizeExpiredFor(ctx context.Context, enrollmentID, assessme
 // background safety net for learners who never return after expiry; the
 // same finalization also happens lazily on overview/start/taking/result.
 func (s *Service) FinalizeExpiredAttempts(ctx context.Context, limit int) (int, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
+	if limit <= 0 || limit > 500 {
+		limit = 100
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT aa.id FROM assessment_attempts aa
@@ -355,11 +355,17 @@ func (s *Service) FinalizeExpiredAttempts(ctx context.Context, limit int) (int, 
 			finalized++
 		}
 	}
-	// Drafts of submitted attempts are dead weight (legacy rows).
+	// Drafts of submitted attempts are dead weight (legacy rows); bound the
+	// delete per tick so a large backlog never holds a long write lock.
 	if _, err := s.pool.Exec(ctx, `
-		DELETE FROM assessment_answer_drafts d
-		USING assessment_attempts aa
-		WHERE aa.id = d.attempt_id AND aa.status = 'submitted'
+		DELETE FROM assessment_answer_drafts
+		WHERE id IN (
+			SELECT d.id
+			FROM assessment_answer_drafts d
+			JOIN assessment_attempts aa ON aa.id = d.attempt_id
+			WHERE aa.status = 'submitted'
+			LIMIT 500
+		)
 	`); err != nil {
 		return finalized, fmt.Errorf("clean submitted drafts: %w", err)
 	}
