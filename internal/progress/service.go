@@ -271,6 +271,36 @@ func (s *Service) AfterCompletionCommit(ctx context.Context, enrollmentIDs ...in
 // certificate, or drifted) go through the locked per-enrollment evaluation.
 const recomputeBatchSize = 200
 
+// RecomputeCourse re-evaluates completion for every active/completed enrollment
+// of a course using separate short transactions per keyset batch
+// (recomputeBatchSize), avoiding one giant transaction that holds locks or
+// hits the 30s request timeout on large courses. Safe to re-run/resume.
+func (s *Service) RecomputeCourse(ctx context.Context, courseID int64, ip string) (newlyCompleted []int64, drifted int, err error) {
+	var lastID int64
+	for {
+		var (
+			batchNew     []int64
+			batchDrifted int
+			batchCount   int
+			nextLastID   int64
+		)
+		err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+			var berr error
+			batchNew, batchDrifted, batchCount, nextLastID, berr = s.recomputeBatchTx(ctx, tx, courseID, lastID, ip)
+			return berr
+		})
+		if err != nil {
+			return newlyCompleted, drifted, err
+		}
+		newlyCompleted = append(newlyCompleted, batchNew...)
+		drifted += batchDrifted
+		if batchCount < recomputeBatchSize {
+			return newlyCompleted, drifted, nil
+		}
+		lastID = nextLastID
+	}
+}
+
 // RecomputeCourseTx re-evaluates completion for every active/completed
 // enrollment of a course after its policy or content changed, inside the
 // caller's transaction. It only ever completes newly eligible enrollments
@@ -282,73 +312,84 @@ const recomputeBatchSize = 200
 func (s *Service) RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) (newlyCompleted []int64, drifted int, err error) {
 	var lastID int64
 	for {
-		rows, err := tx.Query(ctx, `
-			SELECT id, status FROM enrollments
-			WHERE course_id = $1 AND status IN ('active', 'completed') AND id > $2
-			ORDER BY id ASC
-			LIMIT $3
-		`, courseID, lastID, recomputeBatchSize)
+		batchNew, batchDrifted, batchCount, nextLastID, err := s.recomputeBatchTx(ctx, tx, courseID, lastID, ip)
 		if err != nil {
-			return nil, 0, fmt.Errorf("list enrollments for completion recompute: %w", err)
-		}
-		type target struct {
-			id     int64
-			status string
-		}
-		var targets []target
-		for rows.Next() {
-			var t target
-			if err := rows.Scan(&t.id, &t.status); err != nil {
-				rows.Close()
-				return nil, 0, fmt.Errorf("scan enrollment for recompute: %w", err)
-			}
-			targets = append(targets, t)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
 			return nil, 0, err
 		}
-		if len(targets) == 0 {
+		newlyCompleted = append(newlyCompleted, batchNew...)
+		drifted += batchDrifted
+		if batchCount < recomputeBatchSize {
 			return newlyCompleted, drifted, nil
 		}
-		lastID = targets[len(targets)-1].id
+		lastID = nextLastID
+	}
+}
 
-		ids := make([]int64, len(targets))
-		for i, t := range targets {
-			ids[i] = t.id
+func (s *Service) recomputeBatchTx(ctx context.Context, tx pgx.Tx, courseID, lastID int64, ip string) (newlyCompleted []int64, drifted int, count int, nextLastID int64, err error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id, status FROM enrollments
+		WHERE course_id = $1 AND status IN ('active', 'completed') AND id > $2
+		ORDER BY id ASC
+		LIMIT $3
+	`, courseID, lastID, recomputeBatchSize)
+	if err != nil {
+		return nil, 0, 0, lastID, fmt.Errorf("list enrollments for completion recompute: %w", err)
+	}
+	type target struct {
+		id     int64
+		status string
+	}
+	var targets []target
+	for rows.Next() {
+		var t target
+		if err := rows.Scan(&t.id, &t.status); err != nil {
+			rows.Close()
+			return nil, 0, 0, lastID, fmt.Errorf("scan enrollment for recompute: %w", err)
 		}
-		snaps, err := loadSnapshotsTx(ctx, tx, ids)
+		targets = append(targets, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, 0, 0, lastID, err
+	}
+	if len(targets) == 0 {
+		return nil, 0, 0, lastID, nil
+	}
+	nextLastID = targets[len(targets)-1].id
+
+	ids := make([]int64, len(targets))
+	for i, t := range targets {
+		ids[i] = t.id
+	}
+	snaps, err := loadSnapshotsTx(ctx, tx, ids)
+	if err != nil {
+		return nil, 0, 0, lastID, err
+	}
+	for _, t := range targets {
+		snap, ok := snaps[t.id]
+		if !ok {
+			continue
+		}
+		actionable := (snap.Eligible && snap.Completable &&
+			(t.status == "active" || !snap.HasCertificate)) ||
+			(t.status == "completed" && !snap.Eligible)
+		if t.status == "completed" && !snap.Eligible {
+			drifted++
+		}
+		if !actionable {
+			continue
+		}
+		// Re-evaluated under the enrollment row lock; the batch
+		// snapshot only decides where work is needed.
+		_, justCompleted, err := s.evaluateCompletionTx(ctx, tx, t.id, ip)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, lastID, err
 		}
-		for _, t := range targets {
-			snap, ok := snaps[t.id]
-			if !ok {
-				continue
-			}
-			actionable := (snap.Eligible && snap.Completable &&
-				(t.status == "active" || !snap.HasCertificate)) ||
-				(t.status == "completed" && !snap.Eligible)
-			if t.status == "completed" && !snap.Eligible {
-				drifted++
-			}
-			if !actionable {
-				continue
-			}
-			// Re-evaluated under the enrollment row lock; the batch
-			// snapshot only decides where work is needed.
-			_, justCompleted, err := s.evaluateCompletionTx(ctx, tx, t.id, ip)
-			if err != nil {
-				return nil, 0, err
-			}
-			if justCompleted {
-				newlyCompleted = append(newlyCompleted, t.id)
-			}
-		}
-		if len(targets) < recomputeBatchSize {
-			return newlyCompleted, drifted, nil
+		if justCompleted {
+			newlyCompleted = append(newlyCompleted, t.id)
 		}
 	}
+	return newlyCompleted, drifted, len(targets), nextLastID, nil
 }
 
 // RecomputeEnrollmentsTx re-evaluates specific enrollments (schedule
