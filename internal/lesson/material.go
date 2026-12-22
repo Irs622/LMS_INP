@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"log/slog"
 	"net/http"
@@ -165,7 +168,16 @@ func (s *Service) UploadMaterialStream(ctx context.Context, actorID, lessonID in
 		tmp.Close()
 		return 0, fmt.Errorf("rewind upload spool: %w", err)
 	}
-	storageKey, sizeBytes, err := s.store.Save(storage.BucketMaterials, ext, tmp)
+	var saveReader io.Reader = tmp
+	if ext == ".jpg" || ext == ".png" {
+		cleanBytes, err := sanitizeMaterialImage(ext, tmp)
+		if err != nil {
+			tmp.Close()
+			return 0, err
+		}
+		saveReader = bytes.NewReader(cleanBytes)
+	}
+	storageKey, sizeBytes, err := s.store.Save(storage.BucketMaterials, ext, saveReader)
 	tmp.Close()
 	if err != nil {
 		return 0, fmt.Errorf("save material file: %w", err)
@@ -351,6 +363,43 @@ func (s *Service) HasCompletedAllCourseMaterials(ctx context.Context, userID, co
 // OpenMaterial opens a stored material stream safely.
 func (s *Service) OpenMaterial(storageKey string) (io.ReadCloser, error) {
 	return s.store.Open(storageKey)
+}
+
+const maxMaterialImageDim = 4096
+
+// sanitizeMaterialImage decodes and re-encodes uploaded JPEG/PNG material
+// images to strip EXIF/metadata and trailing polyglot payloads while bounding
+// decoded dimensions against decompression bombs.
+func sanitizeMaterialImage(ext string, r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("read material image: %w", err)
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, ErrInvalidFile
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxMaterialImageDim || cfg.Height > maxMaterialImageDim {
+		return nil, fmt.Errorf("%w: dimensi gambar melebihi batas %dx%d piksel", ErrValidation, maxMaterialImageDim, maxMaterialImageDim)
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, ErrInvalidFile
+	}
+	var out bytes.Buffer
+	switch ext {
+	case ".jpg":
+		if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 85}); err != nil {
+			return nil, fmt.Errorf("re-encode jpeg material: %w", err)
+		}
+	case ".png":
+		if err := png.Encode(&out, img); err != nil {
+			return nil, fmt.Errorf("re-encode png material: %w", err)
+		}
+	default:
+		return nil, ErrInvalidFile
+	}
+	return out.Bytes(), nil
 }
 
 // ValidateAndDetectUpload validates allowlisted extensions and inspects
