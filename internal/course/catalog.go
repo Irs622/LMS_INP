@@ -33,6 +33,63 @@ func (s *Service) ListLandingCourses(ctx context.Context, viewer *web.Principal,
 	if viewer != nil {
 		viewerID = viewer.UserID
 	}
+	// External users who are instructors can see internal_only courses they
+	// are explicitly assigned to; bypass the shared audience cache so those
+	// rows can never leak to anonymous or regular external viewers.
+	cacheable := includeInternal || viewer == nil || !viewer.HasRole(web.RoleInstructor)
+	cacheKey := fmt.Sprintf("%t/%d", includeInternal, limit)
+	if cacheable {
+		now := s.now()
+		s.landingMu.RLock()
+		if entry, ok := s.landingCache[cacheKey]; ok && now.Before(entry.expires) {
+			items := entry.items
+			err := entry.err
+			s.landingMu.RUnlock()
+			return cloneLandingCourses(items), err
+		}
+		stale := s.landingCache[cacheKey].items
+		s.landingMu.RUnlock()
+
+		items, err := s.queryLandingCourses(ctx, includeInternal, viewerID, limit)
+		if err != nil {
+			fallback := cloneLandingCourses(stale)
+			s.landingMu.Lock()
+			if s.landingCache == nil {
+				s.landingCache = make(map[string]landingCacheEntry)
+			}
+			s.landingCache[cacheKey] = landingCacheEntry{
+				items:   fallback,
+				err:     err,
+				expires: s.now().Add(landingErrorCacheTTL),
+			}
+			s.landingMu.Unlock()
+			return cloneLandingCourses(fallback), err
+		}
+		s.landingMu.Lock()
+		if s.landingCache == nil {
+			s.landingCache = make(map[string]landingCacheEntry)
+		}
+		s.landingCache[cacheKey] = landingCacheEntry{
+			items:   cloneLandingCourses(items),
+			expires: s.now().Add(landingCacheTTL),
+		}
+		s.landingMu.Unlock()
+		return items, nil
+	}
+
+	return s.queryLandingCourses(ctx, includeInternal, viewerID, limit)
+}
+
+func cloneLandingCourses(in []web.LandingCourse) []web.LandingCourse {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]web.LandingCourse, len(in))
+	copy(out, in)
+	return out
+}
+
+func (s *Service) queryLandingCourses(ctx context.Context, includeInternal bool, viewerID int64, limit int) ([]web.LandingCourse, error) {
 
 	const q = `
 		SELECT
@@ -518,7 +575,30 @@ func (s *Service) catalogTopics(ctx context.Context, includeInternal bool, viewe
 	if s.topicsCache == nil {
 		s.topicsCache = make(map[string]topicsCacheEntry)
 	}
-	s.topicsCache[cacheKey] = topicsCacheEntry{topics: topics, expires: time.Now().Add(time.Minute)}
+	now := s.now()
+	if _, exists := s.topicsCache[cacheKey]; !exists && len(s.topicsCache) >= maxTopicsCacheEntries {
+		for k, entry := range s.topicsCache {
+			if !now.Before(entry.expires) {
+				delete(s.topicsCache, k)
+			}
+		}
+		if len(s.topicsCache) >= maxTopicsCacheEntries {
+			var oldestKey string
+			var oldestExp time.Time
+			first := true
+			for k, entry := range s.topicsCache {
+				if first || entry.expires.Before(oldestExp) {
+					oldestKey = k
+					oldestExp = entry.expires
+					first = false
+				}
+			}
+			if !first {
+				delete(s.topicsCache, oldestKey)
+			}
+		}
+	}
+	s.topicsCache[cacheKey] = topicsCacheEntry{topics: topics, expires: now.Add(time.Minute)}
 	s.topicsMu.Unlock()
 	return topics, nil
 }
