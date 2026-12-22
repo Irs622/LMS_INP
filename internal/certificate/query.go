@@ -312,8 +312,10 @@ func generateVerificationToken() (string, error) {
 }
 
 // AuditDownload records a certificate PDF download (sensitive read).
-func (s *Service) AuditDownload(ctx context.Context, actorID, certID int64, ip string) {
-	_ = audit.Write(ctx, s.pool, audit.Entry{
+// Callers must fail closed when this returns an error so no PDF leaves
+// the server without an audit trail.
+func (s *Service) AuditDownload(ctx context.Context, actorID, certID int64, ip string) error {
+	return audit.Write(ctx, s.pool, audit.Entry{
 		ActorUserID: &actorID,
 		Action:      "certificate.downloaded",
 		EntityType:  "certificate",

@@ -224,13 +224,18 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 	var p web.Principal
 	var lastSeenAt time.Time
 	const q = `
-		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status, COALESCE(u.avatar_storage_key, ''), u.must_change_password, s.last_seen_at
+		SELECT s.id, u.id, u.email, u.full_name, u.category, u.status,
+		       COALESCE(u.avatar_storage_key, ''), u.must_change_password, s.last_seen_at,
+		       COALESCE(ARRAY_AGG(r.code ORDER BY r.id ASC) FILTER (WHERE r.code IS NOT NULL), '{}')
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
+		LEFT JOIN user_roles ur ON ur.user_id = u.id
+		LEFT JOIN roles r ON r.id = ur.role_id
 		WHERE s.token_hash = $1
 		  AND s.revoked_at IS NULL
 		  AND s.expires_at > NOW()
 		  AND u.status = 'active'
+		GROUP BY s.id, u.id
 	`
 	err := s.pool.QueryRow(ctx, q, tokenHash).Scan(
 		&p.SessionID,
@@ -242,6 +247,7 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 		&p.AvatarStorageKey,
 		&p.MustChangePassword,
 		&lastSeenAt,
+		&p.Roles,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -259,11 +265,6 @@ func (s *Service) ResolveSession(ctx context.Context, rawToken string) (*web.Pri
 	}
 
 	p.CSRFToken = deriveCSRFToken(rawToken)
-	roles, err := loadUserRoles(ctx, s.pool, p.UserID)
-	if err != nil {
-		return nil, err
-	}
-	p.Roles = roles
 	return &p, nil
 }
 

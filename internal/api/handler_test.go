@@ -481,3 +481,28 @@ func TestEveryRouteReachable(t *testing.T) {
 		}
 	}
 }
+
+type failingAuditor struct{ err error }
+
+func (f failingAuditor) AuditEvent(context.Context, int64, string, string, map[string]any, string) error {
+	return f.err
+}
+
+func TestAdminReadFailsClosedWhenAuditFails(t *testing.T) {
+	h, _, _ := testHandler(true)
+	h.deps.Auditor = failingAuditor{err: errors.New("audit down")}
+
+	for _, path := range []string{
+		"/api/v1/admin/schedules",
+		"/api/v1/admin/enrollments",
+		"/api/v1/admin/reports/overview",
+	} {
+		rec := serve(h, admin(), http.MethodGet, path)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("%s status = %d, want 500 when audit fails; body=%s", path, rec.Code, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), `"data"`) {
+			t.Fatalf("%s leaked data payload despite audit failure: %s", path, rec.Body)
+		}
+	}
+}
