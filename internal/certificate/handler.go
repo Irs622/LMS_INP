@@ -217,7 +217,11 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.svc.AuditDownload(r.Context(), p.UserID, cert.ID, web.ClientIP(r))
+	if err := h.svc.AuditDownload(r.Context(), p.UserID, cert.ID, web.ClientIP(r)); err != nil {
+		slog.Error("audit certificate download failed", "cert_id", cert.ID, "user_id", p.UserID, "error", err)
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal mencatat audit unduhan sertifikat.", "/my-certificates"))
+		return
+	}
 
 	// Synchronous render only when the PDF is pending/failed; RenderPDF's
 	// claim decides whether it is actually due and whether another

@@ -212,8 +212,12 @@ func (h *Handler) auditLogs(w http.ResponseWriter, r *http.Request) {
 		viewerIsSuperAdmin = principal.HasRole(web.RoleSuperAdmin)
 	}
 	if principal := web.PrincipalFromContext(r.Context()); principal != nil {
-		_ = h.svc.AuditEvent(r.Context(), principal.UserID, "audit.logs_viewed", "audit_log",
-			map[string]any{"action_filter": action, "entity_filter": entity}, web.ClientIP(r))
+		if err := h.svc.AuditEvent(r.Context(), principal.UserID, "audit.logs_viewed", "audit_log",
+			map[string]any{"action_filter": action, "entity_filter": entity}, web.ClientIP(r)); err != nil {
+			slog.Error("audit log view audit write failed", "user_id", principal.UserID, "error", err)
+			web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal mencatat audit akses log.", "/dashboard"))
+			return
+		}
 	}
 	items, total, err := h.svc.ListAuditLogs(r.Context(), viewerIsSuperAdmin, action, entity, search, page, pageSize)
 	if err != nil {

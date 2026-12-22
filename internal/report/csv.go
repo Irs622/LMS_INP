@@ -157,6 +157,17 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, actorID int64, f Rep
 	if total > ExportMaxRows {
 		return 0, fmt.Errorf("%w: ekspor %d baris melebihi batas %d; persempit filter kursus/status/tanggal", ErrValidation, total, ExportMaxRows)
 	}
+	// Fail closed BEFORE streaming any CSV bytes: if the audit intent cannot
+	// be recorded, no PII leaves the server.
+	if err := audit.Write(ctx, s.pool, audit.Entry{
+		ActorUserID: &actorID,
+		Action:      "report.enrollments_export_started",
+		EntityType:  "enrollment_report",
+		Metadata:    map[string]any{"course_id": f.CourseID, "status": status, "planned_rows": total},
+		IPAddress:   ip,
+	}); err != nil {
+		return 0, fmt.Errorf("audit export intent: %w", err)
+	}
 	const chunkQ = `
 		SELECT e.id, u.full_name, u.email, u.category, u.organization_name,
 		       c.code, c.title, e.status, e.enrolled_at, e.completed_at,
@@ -175,12 +186,33 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, actorID int64, f Rep
 	`
 	cw := newCSVReportWriter(w, s.Location())
 	exported := 0
+	var streamErr error
+	defer func() {
+		outcome := "completed"
+		if streamErr != nil {
+			if ctx.Err() != nil {
+				outcome = "disconnected"
+			} else {
+				outcome = "error"
+			}
+		}
+		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = audit.Write(auditCtx, s.pool, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "report.enrollments_exported",
+			EntityType:  "enrollment_report",
+			Metadata:    map[string]any{"course_id": f.CourseID, "status": status, "rows": exported, "outcome": outcome},
+			IPAddress:   ip,
+		})
+	}()
 	var cursorTime *time.Time
 	var cursorID int64
 	for first := true; ; first = false {
 		rows, err := s.pool.Query(ctx, chunkQ, f.CourseID, status, fromTime, toTime, cursorTime, cursorID, exportChunkSize)
 		if err != nil {
-			return exported, fmt.Errorf("export enrollment report chunk: %w", err)
+			streamErr = fmt.Errorf("export enrollment report chunk: %w", err)
+			return exported, streamErr
 		}
 		var chunk []EnrollmentReportRow
 		for rows.Next() {
@@ -191,20 +223,24 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, actorID int64, f Rep
 				&r.CertificateNumber, &r.CertificateStatus,
 			); err != nil {
 				rows.Close()
-				return exported, fmt.Errorf("scan enrollment export row: %w", err)
+				streamErr = fmt.Errorf("scan enrollment export row: %w", err)
+				return exported, streamErr
 			}
 			chunk = append(chunk, r)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			return exported, fmt.Errorf("export enrollment report chunk: %w", err)
+			streamErr = fmt.Errorf("export enrollment report chunk: %w", err)
+			return exported, streamErr
 		}
 		if first {
 			if err := cw.writeHeader(); err != nil {
+				streamErr = err
 				return exported, err
 			}
 		}
 		if err := cw.writeRows(chunk); err != nil {
+			streamErr = err
 			return exported, err
 		}
 		exported += len(chunk)
@@ -216,15 +252,7 @@ func (s *Service) ExportEnrollmentsCSV(ctx context.Context, actorID int64, f Rep
 		cursorID = last.EnrollmentID
 	}
 	if err := cw.flush(); err != nil {
-		return exported, err
-	}
-	if err := audit.Write(ctx, s.pool, audit.Entry{
-		ActorUserID: &actorID,
-		Action:      "report.enrollments_exported",
-		EntityType:  "enrollment_report",
-		Metadata:    map[string]any{"course_id": f.CourseID, "status": status, "rows": exported},
-		IPAddress:   ip,
-	}); err != nil {
+		streamErr = err
 		return exported, err
 	}
 	return exported, nil

@@ -509,7 +509,10 @@ func (h *Handler) adminSchedules(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "list schedules", err)
 		return
 	}
-	h.auditAdminRead(r, "api.admin_schedules_read", map[string]any{"course_id": courseID, "status": status, "total": total})
+	if err := h.auditAdminRead(r, "api.admin_schedules_read", map[string]any{"course_id": courseID, "status": status, "total": total}); err != nil {
+		h.internalError(w, r, "audit admin schedules read", err)
+		return
+	}
 	dtos := make([]scheduleDTO, 0, len(items))
 	for _, s := range items {
 		dtos = append(dtos, toScheduleDTO(s))
@@ -549,7 +552,10 @@ func (h *Handler) adminEnrollments(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "list enrollments", err)
 		return
 	}
-	h.auditAdminRead(r, "api.admin_enrollments_read", map[string]any{"course_id": courseID, "status": status, "total": total})
+	if err := h.auditAdminRead(r, "api.admin_enrollments_read", map[string]any{"course_id": courseID, "status": status, "total": total}); err != nil {
+		h.internalError(w, r, "audit admin enrollments read", err)
+		return
+	}
 	dtos := make([]adminEnrollmentDTO, 0, len(rows))
 	for _, row := range rows {
 		dtos = append(dtos, toAdminEnrollmentDTO(row))
@@ -566,21 +572,26 @@ func (h *Handler) reportOverview(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "report overview", err)
 		return
 	}
-	h.auditAdminRead(r, "api.admin_overview_read", nil)
+	if err := h.auditAdminRead(r, "api.admin_overview_read", nil); err != nil {
+		h.internalError(w, r, "audit admin overview read", err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": toOverviewDTO(metrics)})
 }
 
-func (h *Handler) auditAdminRead(r *http.Request, action string, metadata map[string]any) {
+func (h *Handler) auditAdminRead(r *http.Request, action string, metadata map[string]any) error {
 	if h.deps.Auditor == nil {
-		return
+		return nil
 	}
 	p := web.PrincipalFromContext(r.Context())
 	if p == nil {
-		return
+		return nil
 	}
 	if err := h.deps.Auditor.AuditEvent(r.Context(), p.UserID, action, "api", metadata, web.ClientIP(r)); err != nil {
 		slog.Warn("audit api admin read failed", "action", action, "error", err)
+		return err
 	}
+	return nil
 }
 
 func (h *Handler) internalError(w http.ResponseWriter, r *http.Request, op string, err error) {
