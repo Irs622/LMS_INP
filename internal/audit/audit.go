@@ -3,9 +3,12 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -167,6 +170,36 @@ func Write(ctx context.Context, q DBTX, entry Entry) error {
 		return fmt.Errorf("insert audit log: %w", err)
 	}
 	return nil
+}
+
+// Checkpoint captures the latest head of the audit_logs hash chain for
+// external off-host anchoring so tail truncation by a DB owner is detectable.
+type Checkpoint struct {
+	ID          int64     `json:"id"`
+	EntryHash   string    `json:"entry_hash"`
+	HashVersion int       `json:"hash_version"`
+	CreatedAt   time.Time `json:"created_at,omitempty"`
+	ExportedAt  time.Time `json:"exported_at"`
+}
+
+// LatestCheckpoint returns the newest audit_logs row's chain head. When the
+// table is empty it returns a zero-ID checkpoint with ExportedAt set.
+func LatestCheckpoint(ctx context.Context, pool *pgxpool.Pool) (Checkpoint, error) {
+	cp := Checkpoint{ExportedAt: time.Now().UTC()}
+	err := pool.QueryRow(ctx, `
+		SELECT id, entry_hash, hash_version, created_at
+		FROM audit_logs
+		ORDER BY id DESC
+		LIMIT 1
+	`).Scan(&cp.ID, &cp.EntryHash, &cp.HashVersion, &cp.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return cp, nil
+	}
+	if err != nil {
+		return Checkpoint{}, fmt.Errorf("read latest audit checkpoint: %w", err)
+	}
+	cp.CreatedAt = cp.CreatedAt.UTC()
+	return cp, nil
 }
 
 // ChainReport summarizes a VerifyChain pass.
