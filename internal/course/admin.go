@@ -67,7 +67,7 @@ func (s *Service) ListAdmin(ctx context.Context, f ListFilter) ([]Course, int, e
 	return items, total, err
 }
 
-// ListAllMinimal returns all courses ordered by title for dropdown selectors.
+// ListAllMinimal returns courses ordered by title for dropdown selectors (capped at 500).
 func (s *Service) ListAllMinimal(ctx context.Context) ([]Course, error) {
 	const q = `
 		SELECT id, code, slug, title, summary, description, COALESCE(thumbnail_storage_key, ''),
@@ -75,6 +75,7 @@ func (s *Service) ListAllMinimal(ctx context.Context) ([]Course, error) {
 		       min_assessment_score::float8, require_attendance, created_at, updated_at
 		FROM courses
 		ORDER BY title ASC, id ASC
+		LIMIT 500
 	`
 	rows, err := s.pool.Query(ctx, q)
 	if err != nil {

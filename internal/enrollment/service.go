@@ -607,13 +607,14 @@ func (s *Service) GetActiveEnrollment(ctx context.Context, userID, courseID int6
 	return row, nil
 }
 
-// ListActiveUsersMinimal returns active users for admin enrollment dropdowns.
+// ListActiveUsersMinimal returns active users for admin enrollment dropdowns (capped at 500).
 func (s *Service) ListActiveUsersMinimal(ctx context.Context) ([]ActiveUserOption, error) {
 	const q = `
 		SELECT id, full_name, email, category
 		FROM users
 		WHERE status = 'active'
 		ORDER BY full_name ASC
+		LIMIT 500
 	`
 	rows, err := s.pool.Query(ctx, q)
 	if err != nil {
