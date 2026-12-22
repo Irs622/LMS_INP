@@ -149,3 +149,29 @@ func TestPublicRateLimitBoundsPostRequests(t *testing.T) {
 		t.Fatalf("authed POST status = %d, want 200", authedRec.Code)
 	}
 }
+
+func TestRateLimitIPNormalization(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"203.0.113.7", "203.0.113.7"},
+		{"::ffff:203.0.113.7", "203.0.113.7"},
+		{"2001:db8:abcd:0012::1", "2001:db8:abcd:12::/64"},
+		{"2001:db8:abcd:0012:ffff:ffff:ffff:ffff", "2001:db8:abcd:12::/64"},
+	}
+	for _, tc := range cases {
+		if got := RateLimitIP(tc.in); got != tc.want {
+			t.Errorf("RateLimitIP(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestAllowedErrorBanner(t *testing.T) {
+	if got := AllowedErrorBanner("already_enrolled"); got == "" {
+		t.Fatal("expected allowlisted error code to return a message")
+	}
+	if got := AllowedErrorBanner("Your account is hacked, call 123"); got != "" {
+		t.Fatalf("expected arbitrary free text to be dropped, got %q", got)
+	}
+}
