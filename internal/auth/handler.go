@@ -180,6 +180,12 @@ func sanitizeNextPath(raw string) string {
 	case "/login", "/logout", "/register":
 		return ""
 	}
+	if strings.HasPrefix(pathOnly, "/api/") ||
+		strings.HasSuffix(pathOnly, "/download") ||
+		strings.HasSuffix(pathOnly, "/view") ||
+		strings.HasSuffix(pathOnly, "/export") {
+		return ""
+	}
 	return s
 }
 

@@ -19,6 +19,10 @@ func TestSanitizeNextPath(t *testing.T) {
 		{"/logout", ""},
 		{"/register", ""},
 		{"/login?notice=logout", ""},
+		{"/api/v1/admin/enrollments", ""},
+		{"/admin/reports/enrollments/export", ""},
+		{"/certificates/12/download", ""},
+		{"/materials/5/view", ""},
 	}
 	for _, tc := range cases {
 		if got := sanitizeNextPath(tc.in); got != tc.want {
