@@ -99,5 +99,17 @@ func TestSecurityHeadersVerifyReferrerPolicy(t *testing.T) {
 		if got := rec.Header().Get("Referrer-Policy"); got != tc.want {
 			t.Fatalf("path %q Referrer-Policy = %q, want %q", tc.path, got, tc.want)
 		}
+		if got := rec.Header().Get("Permissions-Policy"); got == "" {
+			t.Fatalf("path %q missing Permissions-Policy header", tc.path)
+		}
+		if got := rec.Header().Get("Cross-Origin-Opener-Policy"); got != "same-origin" {
+			t.Fatalf("path %q COOP = %q, want same-origin", tc.path, got)
+		}
+		if got := rec.Header().Get("Cross-Origin-Resource-Policy"); got != "same-origin" {
+			t.Fatalf("path %q CORP = %q, want same-origin", tc.path, got)
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "object-src 'none'") {
+			t.Fatalf("path %q CSP missing object-src 'none': %q", tc.path, csp)
+		}
 	}
 }

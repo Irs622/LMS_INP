@@ -133,7 +133,12 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	const pageSize = 20
 
 	if p := web.PrincipalFromContext(r.Context()); p != nil {
-		if err := h.svc.AuditListView(r.Context(), p.UserID, statusFilter, web.ClientIP(r)); err != nil {
+		auditStatus := "other"
+		switch statusFilter {
+		case "pending", "approved", "rejected", "all":
+			auditStatus = statusFilter
+		}
+		if err := h.svc.AuditListView(r.Context(), p.UserID, auditStatus, web.ClientIP(r)); err != nil {
 			slog.Error("audit registration list view failed", "user_id", p.UserID, "error", err)
 			web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal mencatat audit akses daftar registrasi.", "/dashboard"))
 			return
