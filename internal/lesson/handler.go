@@ -451,6 +451,10 @@ func (h *Handler) authorizeMaterialAccess(w http.ResponseWriter, r *http.Request
 	return info, false, true
 }
 
+// viewMaterial streams a PDF inline for enrolled learners during active study.
+// By design this is NOT gated on completing all course materials (unlike
+// downloadMaterial): learners must be able to read PDFs in order to finish
+// the course before offline downloads unlock.
 func (h *Handler) viewMaterial(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -492,6 +496,8 @@ func (h *Handler) viewMaterial(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// downloadMaterial serves a material as an attachment. For learners, offline
+// download stays locked until all mandatory course materials are completed.
 func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
 	matID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)

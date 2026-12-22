@@ -57,10 +57,13 @@ func (h *Handler) showLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	errMsg := ""
 	notice := ""
 	switch r.URL.Query().Get("notice") {
 	case "logout":
 		notice = "Anda telah berhasil keluar."
+	case "logout_partial":
+		errMsg = "Cookie lokal telah dihapus, tetapi sesi di server gagal dicabut. Tutup browser atau hubungi administrator jika Anda menggunakan perangkat bersama."
 	case "registered":
 		notice = "Pendaftaran berhasil dikirim. Akun Anda akan aktif setelah disetujui oleh administrator."
 	case "session_expired":
@@ -68,7 +71,7 @@ func (h *Handler) showLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	nextPath := sanitizeNextPath(r.URL.Query().Get("next"))
-	web.Render(w, r, http.StatusOK, LoginPage("", nextPath, "", notice))
+	web.Render(w, r, http.StatusOK, LoginPage("", nextPath, errMsg, notice))
 }
 
 func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
@@ -182,9 +185,11 @@ func sanitizeNextPath(raw string) string {
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	p := web.PrincipalFromContext(r.Context())
+	revokeFailed := false
 	if p != nil {
 		if err := h.svc.Logout(r.Context(), p.SessionID, p.UserID, web.ClientIP(r)); err != nil {
 			slog.Error("logout error", "user_id", p.UserID, "error", err)
+			revokeFailed = true
 		}
 	}
 
@@ -199,6 +204,10 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		Secure:   h.isProd,
 	})
 
+	if revokeFailed {
+		web.Redirect(w, r, "/login?notice=logout_partial")
+		return
+	}
 	web.Redirect(w, r, "/login?notice=logout")
 }
 
