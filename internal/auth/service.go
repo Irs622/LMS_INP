@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"inpartner-lms/internal/audit"
@@ -44,6 +46,53 @@ type Service struct {
 	pool        *pgxpool.Pool
 	sessionTTL  time.Duration
 	idleTimeout time.Duration
+
+	loginFailAuditMu sync.Mutex
+	loginFailAudit   map[string]time.Time
+}
+
+const (
+	loginFailAuditWindow = time.Minute
+	maxLoginFailAuditKey = 4096
+)
+
+// shouldAuditLoginFailure deduplicates repetitive auth.login_failed rows in
+// audit_logs (keeping every event in structured slog) so credential stuffing
+// does not bloat the append-only table or stall the hash chain lock.
+func (s *Service) shouldAuditLoginFailure(key string, now time.Time) bool {
+	s.loginFailAuditMu.Lock()
+	defer s.loginFailAuditMu.Unlock()
+	if s.loginFailAudit == nil {
+		s.loginFailAudit = make(map[string]time.Time)
+	}
+	if last, ok := s.loginFailAudit[key]; ok && now.Sub(last) < loginFailAuditWindow {
+		return false
+	}
+	if len(s.loginFailAudit) >= maxLoginFailAuditKey {
+		for k, ts := range s.loginFailAudit {
+			if now.Sub(ts) >= loginFailAuditWindow {
+				delete(s.loginFailAudit, k)
+			}
+		}
+		if len(s.loginFailAudit) >= maxLoginFailAuditKey {
+			// Still full under distributed flood: drop one oldest entry.
+			var oldestKey string
+			var oldestTime time.Time
+			first := true
+			for k, ts := range s.loginFailAudit {
+				if first || ts.Before(oldestTime) {
+					oldestKey = k
+					oldestTime = ts
+					first = false
+				}
+			}
+			if !first {
+				delete(s.loginFailAudit, oldestKey)
+			}
+		}
+	}
+	s.loginFailAudit[key] = now
+	return true
 }
 
 // dummyPasswordHash equalizes login timing for unknown emails: the same
@@ -97,12 +146,15 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 		// Timing equalization + PII-minimal audit (no email hash: an
 		// unsalted hash of an email is dictionary-reversible).
 		_, _ = VerifyPassword(ctx, password, dummyPasswordHash)
-		_ = audit.Write(ctx, s.pool, audit.Entry{
-			Action:     "auth.login_failed",
-			EntityType: "user",
-			Metadata:   map[string]any{"failure_reason": "unknown_email"},
-			IPAddress:  ip,
-		})
+		slog.Warn("auth.login_failed", "reason", "unknown_email", "ip", ip)
+		if s.shouldAuditLoginFailure("unknown_email:"+ip, time.Now()) {
+			_ = audit.Write(ctx, s.pool, audit.Entry{
+				Action:     "auth.login_failed",
+				EntityType: "user",
+				Metadata:   map[string]any{"failure_reason": "unknown_email"},
+				IPAddress:  ip,
+			})
+		}
 		return "", nil, ErrInvalidCredentials
 	}
 	if err != nil {
@@ -114,14 +166,17 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 		return "", nil, fmt.Errorf("verify password: %w", err)
 	}
 	if !ok {
-		_ = audit.Write(ctx, s.pool, audit.Entry{
-			ActorUserID: &userID,
-			Action:      "auth.login_failed",
-			EntityType:  "user",
-			EntityID:    &userID,
-			Metadata:    map[string]any{"failure_reason": "bad_password"},
-			IPAddress:   ip,
-		})
+		slog.Warn("auth.login_failed", "reason", "bad_password", "user_id", userID, "ip", ip)
+		if s.shouldAuditLoginFailure(fmt.Sprintf("bad_password:%s:%d", ip, userID), time.Now()) {
+			_ = audit.Write(ctx, s.pool, audit.Entry{
+				ActorUserID: &userID,
+				Action:      "auth.login_failed",
+				EntityType:  "user",
+				EntityID:    &userID,
+				Metadata:    map[string]any{"failure_reason": "bad_password"},
+				IPAddress:   ip,
+			})
+		}
 		return "", nil, ErrInvalidCredentials
 	}
 
