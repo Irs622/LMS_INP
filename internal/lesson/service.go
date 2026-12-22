@@ -249,7 +249,7 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 	}
 
 	var lessonID int64
-	var newlyCompleted []int64
+	var recomputeCourseID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var courseID int64
 		if err := tx.QueryRow(ctx, `SELECT course_id FROM course_modules WHERE id = $1 FOR SHARE`, moduleID).Scan(&courseID); err != nil {
@@ -285,12 +285,15 @@ func (s *Service) CreateLesson(ctx context.Context, actorID, moduleID int64, in 
 		}); err != nil {
 			return err
 		}
-		var rerr error
-		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-		return rerr
+		if clean.IsPublished && clean.IsMandatory {
+			recomputeCourseID = courseID
+		}
+		return nil
 	})
-	if err == nil {
-		s.afterRecompute(ctx, newlyCompleted)
+	if err == nil && recomputeCourseID > 0 {
+		if rerr := s.recomputeAfterCommit(ctx, recomputeCourseID, ip); rerr != nil {
+			return lessonID, rerr
+		}
 	}
 	return lessonID, err
 }
@@ -302,7 +305,8 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 		return err
 	}
 
-	var newlyCompleted []int64
+	var needsRecompute bool
+	var recomputeCourseID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var (
 			courseID       int64
@@ -347,14 +351,13 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 		// Only mandatory/publish changes affect completion eligibility;
 		// content/title/order edits must not trigger a full course recompute.
 		if clean.IsMandatory != curIsMandatory || clean.IsPublished != curIsPublished {
-			var rerr error
-			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-			return rerr
+			needsRecompute = true
+			recomputeCourseID = courseID
 		}
 		return nil
 	})
-	if err == nil {
-		s.afterRecompute(ctx, newlyCompleted)
+	if err == nil && needsRecompute {
+		return s.recomputeAfterCommit(ctx, recomputeCourseID, ip)
 	}
 	return err
 }
@@ -362,7 +365,6 @@ func (s *Service) UpdateLesson(ctx context.Context, actorID, lessonID int64, in 
 // DeleteLesson removes a lesson and its disk materials unless referenced by learner progress.
 func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip string) (courseID int64, err error) {
 	var storageKeys []string
-	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
 			SELECT cm.course_id
@@ -414,16 +416,16 @@ func (s *Service) DeleteLesson(ctx context.Context, actorID, lessonID int64, ip 
 		}); err != nil {
 			return err
 		}
-		var rerr error
-		newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-		return rerr
+		return nil
 	})
 	if err != nil {
 		return 0, err
 	}
-	s.afterRecompute(ctx, newlyCompleted)
 	for _, k := range storageKeys {
 		deleteOrLog(s.store, k)
+	}
+	if err := s.recomputeAfterCommit(ctx, courseID, ip); err != nil {
+		return courseID, err
 	}
 	return courseID, nil
 }

@@ -217,7 +217,7 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 	}
 
 	var oldKey string
-	var newlyCompleted []int64
+	var needsRecompute bool
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var oldStatus, oldAudience string
 		var oldReqLessons, oldReqAssess, oldReqAttend bool
@@ -283,11 +283,7 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 			oldReqLessons != parsed.RequireMandatoryLessons ||
 			oldReqAssess != parsed.RequireAssessments || oldReqAttend != parsed.RequireAttendance ||
 			minScoreChanged {
-			var rerr error
-			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-			if rerr != nil {
-				return rerr
-			}
+			needsRecompute = true
 		}
 		return nil
 	})
@@ -300,11 +296,13 @@ func (s *Service) UpdateWithThumbnail(ctx context.Context, actorID, courseID int
 		return err
 	}
 
-	s.afterRecompute(ctx, newlyCompleted)
 	if thumb != nil && oldKey != "" && oldKey != newKey {
 		if delErr := deleteThumbnailFiles(s.store, oldKey); delErr != nil {
 			slog.Error("cleanup replaced thumbnail failed; file orphaned", "course_id", courseID, "storage_key", oldKey, "error", delErr)
 		}
+	}
+	if needsRecompute {
+		return s.recomputeAfterCommit(ctx, courseID, ip)
 	}
 	return nil
 }
@@ -315,7 +313,7 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, courseID int64, new
 		return fmt.Errorf("%w: status kursus tidak valid", ErrValidation)
 	}
 
-	var newlyCompleted []int64
+	var needsRecompute bool
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var curStatus string
 		if err := tx.QueryRow(ctx, `SELECT status FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&curStatus); err != nil {
@@ -341,14 +339,12 @@ func (s *Service) UpdateStatus(ctx context.Context, actorID, courseID int64, new
 			return err
 		}
 		if curStatus != newStatus {
-			var rerr error
-			newlyCompleted, rerr = s.recomputeTx(ctx, tx, courseID, ip)
-			return rerr
+			needsRecompute = true
 		}
 		return nil
 	})
-	if err == nil {
-		s.afterRecompute(ctx, newlyCompleted)
+	if err == nil && needsRecompute {
+		return s.recomputeAfterCommit(ctx, courseID, ip)
 	}
 	return err
 }

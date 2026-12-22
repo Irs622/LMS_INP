@@ -23,10 +23,11 @@ var (
 	ErrAssessmentFrozen      = errors.New("asesmen tidak dapat diubah karena sudah memiliki percobaan peserta yang aktif atau terkirim; buat asesmen baru untuk mengubah soal atau pengaturan penilaian")
 )
 
-// CompletionEvaluator re-evaluates course completion policies inside an open transaction.
+// CompletionEvaluator re-evaluates course completion policies.
 type CompletionEvaluator interface {
 	EvaluateCompletionTx(ctx context.Context, tx pgx.Tx, enrollmentID int64, ip string) error
 	AfterCompletionCommit(ctx context.Context, enrollmentIDs ...int64)
+	RecomputeCourse(ctx context.Context, courseID int64, ip string) ([]int64, int, error)
 	RecomputeCourseTx(ctx context.Context, tx pgx.Tx, courseID int64, ip string) ([]int64, int, error)
 }
 

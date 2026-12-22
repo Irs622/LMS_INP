@@ -134,7 +134,8 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 		return err
 	}
 
-	var newlyCompleted []int64
+	var needsRecompute bool
+	var recomputeCourseID int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var (
 			courseID       int64
@@ -208,13 +209,13 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 		// Only required/published/grading changes affect completion eligibility;
 		// title, description, and module edits must not trigger a full recompute.
 		if clean.IsRequired != curRequired || clean.IsPublished != curPublished || gradingChanged {
-			newlyCompleted, err = s.recomputeTx(ctx, tx, courseID, ip)
-			return err
+			needsRecompute = true
+			recomputeCourseID = courseID
 		}
 		return nil
 	})
-	if err == nil && s.completionEval != nil && len(newlyCompleted) > 0 {
-		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
+	if err == nil && needsRecompute {
+		return s.recomputeAfterCommit(ctx, recomputeCourseID, ip)
 	}
 	return err
 }
@@ -224,7 +225,6 @@ func (s *Service) Update(ctx context.Context, actorID, assessmentID int64, in Sa
 // requirement) or drift completed ones, so completion is recomputed in
 // the same transaction — previously this trigger was missing entirely.
 func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip string) (courseID int64, err error) {
-	var newlyCompleted []int64
 	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT course_id FROM assessments WHERE id = $1 FOR UPDATE`, assessmentID).Scan(&courseID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -251,11 +251,12 @@ func (s *Service) Delete(ctx context.Context, actorID, assessmentID int64, ip st
 		}); err != nil {
 			return err
 		}
-		newlyCompleted, err = s.recomputeTx(ctx, tx, courseID, ip)
-		return err
+		return nil
 	})
-	if err == nil && s.completionEval != nil && len(newlyCompleted) > 0 {
-		s.completionEval.AfterCompletionCommit(ctx, newlyCompleted...)
+	if err == nil {
+		if rerr := s.recomputeAfterCommit(ctx, courseID, ip); rerr != nil {
+			return courseID, rerr
+		}
 	}
 	return courseID, err
 }
