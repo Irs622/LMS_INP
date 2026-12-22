@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"inpartner-lms/internal/audit"
@@ -24,6 +26,8 @@ const (
 	// pdfClaimLease bounds how long one renderer may hold the claim before
 	// another renderer may take over.
 	pdfClaimLease = 2 * time.Minute
+	// pdfWorkerConcurrency bounds parallel PDF renders per worker tick.
+	pdfWorkerConcurrency = 4
 )
 
 // pdfRetryBackoff returns the delay before the next automatic attempt after
@@ -291,7 +295,7 @@ func (s *Service) ProcessPendingPDFs(ctx context.Context) int {
 		  AND (pdf_claim_token = '' OR pdf_claimed_at IS NULL
 		       OR pdf_claimed_at < NOW() - make_interval(secs => $2))
 		ORDER BY pdf_next_retry_at ASC NULLS FIRST, issued_at ASC
-		LIMIT 20
+		LIMIT 60
 	`
 	rows, err := s.pool.Query(ctx, q, pdfMaxAttempts, int(pdfClaimLease.Seconds()))
 	if err != nil {
@@ -309,22 +313,43 @@ func (s *Service) ProcessPendingPDFs(ctx context.Context) int {
 	if err := rows.Err(); err != nil {
 		slog.Warn("query pending certificate pdfs failed", "error", err)
 	}
-
-	rendered := 0
-	for _, id := range ids {
-		err := s.RenderPDF(ctx, id)
-		switch {
-		case err == nil:
-			rendered++
-		case errors.Is(err, ErrPDFInProgress), errors.Is(err, ErrPDFNotDue),
-			errors.Is(err, ErrPDFAlreadyGenerated), errors.Is(err, ErrAlreadyRevoked):
-			// Lost the claim race or state changed since the SELECT;
-			// whoever owns it now is responsible for it.
-		default:
-			slog.Warn("render pending certificate pdf failed", "certificate_id", id, "error", err)
-		}
+	if len(ids) == 0 {
+		return 0
 	}
-	return rendered
+
+	workers := pdfWorkerConcurrency
+	if len(ids) < workers {
+		workers = len(ids)
+	}
+	jobs := make(chan int64, len(ids))
+	for _, id := range ids {
+		jobs <- id
+	}
+	close(jobs)
+
+	var rendered atomic.Int64
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wg.Done()
+			for id := range jobs {
+				err := s.RenderPDF(ctx, id)
+				switch {
+				case err == nil:
+					rendered.Add(1)
+				case errors.Is(err, ErrPDFInProgress), errors.Is(err, ErrPDFNotDue),
+					errors.Is(err, ErrPDFAlreadyGenerated), errors.Is(err, ErrAlreadyRevoked):
+					// Lost the claim race or state changed since the SELECT;
+					// whoever owns it now is responsible for it.
+				default:
+					slog.Warn("render pending certificate pdf failed", "certificate_id", id, "error", err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	return int(rendered.Load())
 }
 
 // ProcessPDFForEnrollment renders the pending PDF of one enrollment's
