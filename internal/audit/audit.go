@@ -62,15 +62,43 @@ var sensitiveMetadataKeys = map[string]bool{
 
 // SanitizeMetadata returns a PII-minimal copy of metadata, recursing into
 // nested maps and slices so a sensitive key cannot hide one level down.
+// Free-text *_filter values are restricted to safe short identifiers so
+// arbitrary admin input cannot persist in the append-only audit trail.
 func SanitizeMetadata(meta map[string]any) map[string]any {
 	out := make(map[string]any, len(meta))
 	for k, v := range meta {
-		if sensitiveMetadataKeys[strings.ToLower(k)] {
+		lower := strings.ToLower(k)
+		if sensitiveMetadataKeys[lower] {
 			continue
+		}
+		if strings.HasSuffix(lower, "_filter") {
+			if s, ok := v.(string); ok {
+				if !isSafeFilterToken(s) {
+					out[k] = "[redacted]"
+					continue
+				}
+			}
 		}
 		out[k] = sanitizeValue(v)
 	}
 	return out
+}
+
+func isSafeFilterToken(s string) bool {
+	if s == "" {
+		return true
+	}
+	if len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func sanitizeValue(v any) any {
