@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"inpartner-lms/internal/audit"
+	"inpartner-lms/internal/auth"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/web"
 )
@@ -66,7 +67,12 @@ func (s *Service) ListEligibleInstructors(ctx context.Context) ([]InstructorInfo
 }
 
 // AssignInstructor assigns an active instructor to a course idempotently.
-func (s *Service) AssignInstructor(ctx context.Context, actorID, courseID, userID int64, ip string) error {
+// Re-authenticates the acting admin so a hijacked session alone cannot grant
+// persistent course/PII/answer-key access to an instructor account.
+func (s *Service) AssignInstructor(ctx context.Context, actorID, courseID, userID int64, ip, actorPassword string) error {
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
+		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; instruktur tidak ditugaskan", ErrValidation)
+	}
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var lockedCourse int64
 		if err := tx.QueryRow(ctx, `SELECT id FROM courses WHERE id = $1 FOR UPDATE`, courseID).Scan(&lockedCourse); err != nil {

@@ -382,7 +382,7 @@ func TestPhase4_InstructorAssignmentAndMaterialSecurity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create course: %v", err)
 	}
-	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instAssignedID, "127.0.0.1"); err != nil {
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instAssignedID, "127.0.0.1", "Pass12345!"); err != nil {
 		t.Fatalf("assign instructor: %v", err)
 	}
 	schedID, err := env.schedSvc.Create(ctx, adminID, schedule.SaveInput{
@@ -679,7 +679,7 @@ func TestPhase4_EnrollmentBusinessRulesAndPlayerAccess(t *testing.T) {
 
 	// 9. Assigned instructor without learner role cannot enroll into their assigned course (ADR-009)
 	instOnlyID := env.createUser(t, "inst_conflict", "internal", "Pass12345!", web.RoleInstructor)
-	if err := env.courseSvc.AssignInstructor(ctx, adminID, selfEnrollID, instOnlyID, "127.0.0.1"); err != nil {
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, selfEnrollID, instOnlyID, "127.0.0.1", "Pass12345!"); err != nil {
 		t.Fatalf("assign instructor for conflict test: %v", err)
 	}
 	if _, err := env.enrollSvc.Enroll(ctx, instOnlyID, instOnlyID, selfEnrollID, nil, true, "127.0.0.1"); !errors.Is(err, enrollment.ErrInstructorConflict) {
@@ -862,7 +862,7 @@ func TestCatalogPage_FiltersTabsSortAndAudienceIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create public course: %v", err)
 	}
-	if err := env.courseSvc.AssignInstructor(ctx, adminID, pubID, instID, "127.0.0.1"); err != nil {
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, pubID, instID, "127.0.0.1", "Pass12345!"); err != nil {
 		t.Fatalf("assign instructor: %v", err)
 	}
 	modID, err := env.modSvc.Create(ctx, adminID, pubID, "Modul Katalog", "", 1, true, "127.0.0.1")

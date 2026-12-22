@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/web"
@@ -16,15 +17,17 @@ import (
 
 // Handler serves admin reports, CSV export, audit log inspection, super_admin settings, and instructor course reports.
 type Handler struct {
-	svc       *Service
-	courseSvc *course.Service
+	svc           *Service
+	courseSvc     *course.Service
+	exportLimiter *web.RateLimiter
 }
 
 // NewHandler constructs a report Handler.
 func NewHandler(svc *Service, courseSvc *course.Service) *Handler {
 	return &Handler{
-		svc:       svc,
-		courseSvc: courseSvc,
+		svc:           svc,
+		courseSvc:     courseSvc,
+		exportLimiter: web.NewRateLimiter(10, 5*time.Minute),
 	}
 }
 
@@ -131,6 +134,18 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 }
 
 func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	if h.exportLimiter != nil {
+		key := "exp:u:" + strconv.FormatInt(p.UserID, 10)
+		if !h.exportLimiter.TryAcquire(key) {
+			w.Header().Set("Retry-After", strconv.Itoa(int(h.exportLimiter.RetryAfter(key).Seconds())+1))
+			web.Render(w, r, http.StatusTooManyRequests, web.ErrorPage(
+				"429: Terlalu Banyak Ekspor",
+				"Batas ekspor laporan CSV tercapai. Silakan tunggu beberapa menit lalu coba lagi.",
+				"/admin/reports"))
+			return
+		}
+	}
 	f, err := readReportFilter(r)
 	if err != nil {
 		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Filter Tidak Valid", err.Error(), "/admin/reports"))
@@ -145,7 +160,6 @@ func (h *Handler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	// Stream every filtered row; ExportEnrollmentsCSV fetches the first
 	// chunk before writing, so validation/query errors arrive with zero
 	// bytes sent and can still become a proper error response.
-	p := web.PrincipalFromContext(r.Context())
 	out := &countingWriter{w: w}
 	if _, err := h.svc.ExportEnrollmentsCSV(r.Context(), p.UserID, f, out, web.ClientIP(r)); err != nil {
 		if out.n > 0 {

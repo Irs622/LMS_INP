@@ -253,7 +253,7 @@ func TestPhase5_AssessmentCRUDAndSecurityBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create course: %v", err)
 	}
-	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instYesID, "127.0.0.1"); err != nil {
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instYesID, "127.0.0.1", "Pass12345!"); err != nil {
 		t.Fatalf("assign instructor: %v", err)
 	}
 
@@ -500,7 +500,7 @@ func TestPhase5_ProgressAndCompletionPolicyEvaluation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create course: %v", err)
 	}
-	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instID, "127.0.0.1"); err != nil {
+	if err := env.courseSvc.AssignInstructor(ctx, adminID, courseID, instID, "127.0.0.1", "Pass12345!"); err != nil {
 		t.Fatalf("assign instructor: %v", err)
 	}
 
