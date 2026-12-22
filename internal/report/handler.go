@@ -36,7 +36,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(admin chi.Router) {
 		admin.Use(web.RequireRole(web.RoleSuperAdmin, web.RoleLearningAdmin))
 		admin.Get("/admin/reports", h.adminReports)
-		admin.Get("/admin/reports/export.csv", h.exportCSV)
+		admin.Post("/admin/reports/export.csv", h.exportCSV)
 		admin.Get("/admin/audit-logs", h.auditLogs)
 	})
 
