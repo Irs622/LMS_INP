@@ -49,7 +49,7 @@ type EnrollmentService interface {
 
 // ProgressService is the read-only learner progress surface used by the API.
 type ProgressService interface {
-	ListLearnerProgress(ctx context.Context, userID int64) ([]progress.LearnerProgressItem, error)
+	ListLearnerProgressPaged(ctx context.Context, userID int64, page, pageSize int) ([]progress.LearnerProgressItem, int, error)
 }
 
 // ReportService is the read-only reporting surface used by the API.
@@ -432,15 +432,13 @@ func (h *Handler) myEnrollments(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_pagination", err.Error())
 		return
 	}
-	items, err := h.deps.Progress.ListLearnerProgress(r.Context(), p.UserID)
+	items, total, err := h.deps.Progress.ListLearnerProgressPaged(r.Context(), p.UserID, page, pageSize)
 	if err != nil {
 		h.internalError(w, r, "list my enrollments", err)
 		return
 	}
-	total := len(items)
-	start, end := pageBounds(page, pageSize, total)
-	dtos := make([]myEnrollmentDTO, 0, end-start)
-	for _, item := range items[start:end] {
+	dtos := make([]myEnrollmentDTO, 0, len(items))
+	for _, item := range items {
 		dtos = append(dtos, toMyEnrollmentDTO(item))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": dtos, "meta": pageMeta(page, pageSize, total)})

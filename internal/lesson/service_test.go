@@ -3,6 +3,9 @@ package lesson
 import (
 	"archive/zip"
 	"bytes"
+	"image"
+	"image/color"
+	"image/png"
 	"strings"
 	"testing"
 )
@@ -169,5 +172,23 @@ func TestHasActivePDFContent(t *testing.T) {
 		if !hasActivePDFContent(strings.NewReader(bad), int64(len(bad))) {
 			t.Errorf("expected active PDF payload to be rejected: %q", bad)
 		}
+	}
+}
+
+func TestSanitizeMaterialImageStripsTrailingPayload(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	img.Set(0, 0, color.RGBA{R: 255, G: 0, B: 0, A: 255})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	marker := []byte("POLYGLOT_TAIL_PAYLOAD")
+	withTail := append(buf.Bytes(), marker...)
+	clean, err := sanitizeMaterialImage(".png", bytes.NewReader(withTail))
+	if err != nil {
+		t.Fatalf("sanitizeMaterialImage: %v", err)
+	}
+	if bytes.Contains(clean, marker) {
+		t.Fatal("expected trailing payload to be stripped after re-encode")
 	}
 }
