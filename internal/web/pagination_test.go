@@ -24,3 +24,18 @@ func TestPageURLEscapesQueryValues(t *testing.T) {
 		t.Errorf("unexpected parameter order: %s", got)
 	}
 }
+
+func TestClampPage(t *testing.T) {
+	if got := ClampPage(0); got != 1 {
+		t.Fatalf("ClampPage(0) = %d, want 1", got)
+	}
+	if got := ClampPage(-5); got != 1 {
+		t.Fatalf("ClampPage(-5) = %d, want 1", got)
+	}
+	if got := ClampPage(42); got != 42 {
+		t.Fatalf("ClampPage(42) = %d, want 42", got)
+	}
+	if got := ClampPage(MaxPage + 999999); got != MaxPage {
+		t.Fatalf("ClampPage(overflow) = %d, want %d", got, MaxPage)
+	}
+}

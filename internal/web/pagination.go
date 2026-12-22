@@ -19,6 +19,21 @@ func QueryString(page int, pairs ...string) string {
 	return strings.Join(parts, "&")
 }
 
+// MaxPage bounds OFFSET-based list pagination across admin and catalog services
+// so extreme page numbers cannot cause integer overflow or huge full-table skips.
+const MaxPage = 1000
+
+// ClampPage restricts page to the valid range [1, MaxPage].
+func ClampPage(page int) int {
+	if page < 1 {
+		return 1
+	}
+	if page > MaxPage {
+		return MaxPage
+	}
+	return page
+}
+
 // PageURL builds path + "?" + QueryString(page, pairs...).
 func PageURL(path string, page int, pairs ...string) string {
 	return path + "?" + QueryString(page, pairs...)

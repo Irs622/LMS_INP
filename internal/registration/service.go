@@ -207,9 +207,7 @@ func (s *Service) RegisterExternal(ctx context.Context, in RegisterInput, ip str
 
 // ListRequests queries registration requests filtered by status and search term with pagination.
 func (s *Service) ListRequests(ctx context.Context, statusFilter, search string, page, pageSize int) ([]RequestRow, int, error) {
-	if page < 1 {
-		page = 1
-	}
+	page = web.ClampPage(page)
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 20
 	}

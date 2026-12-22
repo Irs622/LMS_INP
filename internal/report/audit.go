@@ -17,6 +17,8 @@ import (
 func (s *Service) ListAuditLogs(ctx context.Context, viewerIsSuperAdmin bool, actionFilter, entityFilter, search string, page, pageSize int) ([]AuditLogRow, int, error) {
 	if page < 1 {
 		page = 1
+	} else if page > 1000 {
+		page = 1000
 	}
 	if pageSize <= 0 || pageSize > 100 {
 		pageSize = 30

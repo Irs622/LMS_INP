@@ -94,9 +94,7 @@ func NewService(pool *pgxpool.Pool, roleSvc *role.Service) *Service {
 
 // List returns filtered, paginated users with their roles loaded in a single batch query.
 func (s *Service) List(ctx context.Context, f ListFilter) ([]UserItem, int, error) {
-	if f.Page < 1 {
-		f.Page = 1
-	}
+	f.Page = web.ClampPage(f.Page)
 	if f.PageSize <= 0 || f.PageSize > 100 {
 		f.PageSize = 20
 	}
