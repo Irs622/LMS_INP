@@ -18,6 +18,7 @@ set -uo pipefail
 #   MONITOR_DISK_PATHS   (default "/ /var/lib/inpartner-lms /var/backups/inpartner-lms")
 #   MONITOR_DISK_MAX_PCT (default 85)
 #   MONITOR_TLS_CERT_FILE (default /etc/letsencrypt/live/lms.inpartner.co.id/fullchain.pem; empty disables)
+#   MONITOR_TLS_HOST     (optional live host[:port] for openssl s_client probe)
 #   MONITOR_TLS_MIN_DAYS (default 14)
 #   BACKUP_MAX_AGE_HOURS (default 30; daily backup + margin)
 #   MONITOR_STATE_FILE   (default <BACKUP_LOCAL_DIR>/.monitor-state)
@@ -38,7 +39,7 @@ if [[ -r "${ENV_FILE}" ]]; then
   load_env_file "${ENV_FILE}" \
     ALERT_WEBHOOK_URL APP_ENV APP_TIMEZONE BACKUP_LOCAL_DIR BACKUP_FAILURE_MARKER \
     BACKUP_MAX_AGE_HOURS MONITOR_DISK_PATHS MONITOR_DISK_MAX_PCT \
-    MONITOR_TLS_CERT_FILE MONITOR_TLS_MIN_DAYS MONITOR_SERVICE_NAME MONITOR_STATE_FILE \
+    MONITOR_TLS_CERT_FILE MONITOR_TLS_HOST MONITOR_TLS_MIN_DAYS MONITOR_SERVICE_NAME MONITOR_STATE_FILE \
     MONITOR_HEALTH_URL MONITOR_DEADMAN_URL MONITOR_ALERT_REPEAT_HOURS \
     || echo "WARN: could not parse ${ENV_FILE}; using process environment/defaults" >&2
 fi
@@ -47,6 +48,7 @@ SERVICE_NAME="${MONITOR_SERVICE_NAME:-inpartner-lms.service}"
 DISK_PATHS="${MONITOR_DISK_PATHS:-/ /var/lib/inpartner-lms /var/backups/inpartner-lms}"
 DISK_MAX_PCT="${MONITOR_DISK_MAX_PCT:-85}"
 TLS_CERT_FILE="${MONITOR_TLS_CERT_FILE-/etc/letsencrypt/live/lms.inpartner.co.id/fullchain.pem}"
+TLS_HOST="${MONITOR_TLS_HOST:-}"
 TLS_MIN_DAYS="${MONITOR_TLS_MIN_DAYS:-14}"
 BACKUP_MAX_AGE_HOURS="${BACKUP_MAX_AGE_HOURS:-30}"
 BACKUP_DIR="${BACKUP_LOCAL_DIR:-/var/backups/inpartner-lms}"
@@ -129,6 +131,35 @@ if [[ -n "${TLS_CERT_FILE}" ]]; then
     fi
   else
     alert "tls_missing" "TLS certificate file not readable: ${TLS_CERT_FILE} (set MONITOR_TLS_CERT_FILE= to disable if TLS terminates elsewhere)"
+  fi
+fi
+
+# 3b. Optional live TLS probe (verifies the certificate actually served by nginx,
+# catching renewals where certbot updated the file without reloading nginx).
+if [[ -n "${TLS_HOST}" ]]; then
+  if command -v openssl >/dev/null 2>&1; then
+    tls_connect="${TLS_HOST}"
+    if [[ "${tls_connect}" != *:* ]]; then
+      tls_connect="${tls_connect}:443"
+    fi
+    tls_sni="${tls_connect%:*}"
+    live_enddate="$(
+      openssl s_client -connect "${tls_connect}" -servername "${tls_sni}" </dev/null 2>/dev/null \
+        | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2- || true
+    )"
+    live_epoch="$(date -d "${live_enddate}" +%s 2>/dev/null || date -j -f '%b %d %T %Y %Z' "${live_enddate}" +%s 2>/dev/null || echo "")"
+    if [[ "${live_epoch}" =~ ^[0-9]+$ ]]; then
+      live_days_left=$(( (live_epoch - $(date +%s)) / 86400 ))
+      if [[ "${live_days_left}" -lt "${TLS_MIN_DAYS}" ]]; then
+        alert "tls_live_expiring" "live TLS certificate on ${tls_connect} expires in ${live_days_left} days (${live_enddate}); check nginx reload after certbot renewal"
+      else
+        ok "live TLS certificate on ${tls_connect} valid ${live_days_left} more days"
+      fi
+    else
+      alert "tls_live_unreachable" "could not probe live TLS certificate from ${tls_connect}"
+    fi
+  else
+    echo "[monitor] WARN: openssl not available; live TLS probe skipped" >&2
   fi
 fi
 
