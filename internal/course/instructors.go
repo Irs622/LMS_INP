@@ -141,13 +141,26 @@ func (s *Service) RemoveInstructor(ctx context.Context, actorID, courseID, userI
 		if _, err := tx.Exec(ctx, `DELETE FROM course_instructors WHERE course_id = $1 AND user_id = $2`, courseID, userID); err != nil {
 			return fmt.Errorf("remove instructor: %w", err)
 		}
+		// Clear schedule assignments for this course so the revoked instructor
+		// does not keep privileged access to schedule links.
+		res, err := tx.Exec(ctx, `
+			UPDATE training_schedules
+			SET instructor_id = NULL, updated_at = NOW()
+			WHERE course_id = $1 AND instructor_id = $2
+		`, courseID, userID)
+		if err != nil {
+			return fmt.Errorf("clear schedule instructor assignments: %w", err)
+		}
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "course.instructor_removed",
 			EntityType:  "course",
 			EntityID:    &courseID,
-			Metadata:    map[string]any{"instructor_user_id": userID},
-			IPAddress:   ip,
+			Metadata: map[string]any{
+				"instructor_user_id": userID,
+				"schedules_cleared":  res.RowsAffected(),
+			},
+			IPAddress: ip,
 		})
 	})
 }

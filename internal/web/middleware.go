@@ -168,7 +168,13 @@ func SecurityHeaders(isProd bool) func(http.Handler) http.Handler {
 			h := w.Header()
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("X-Frame-Options", "DENY")
-			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			referrerPolicy := "strict-origin-when-cross-origin"
+			if isCertificateVerifyPath(r.URL.Path) {
+				// Prevent verification tokens in /verify/{token} from leaking
+				// via the Referer header into /static/ or external access logs.
+				referrerPolicy = "no-referrer"
+			}
+			h.Set("Referrer-Policy", referrerPolicy)
 			h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 			if isProd {
 				h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -176,6 +182,13 @@ func SecurityHeaders(isProd bool) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func isCertificateVerifyPath(path string) bool {
+	return path == "/verify" ||
+		strings.HasPrefix(path, "/verify/") ||
+		path == "/api/v1/certificates/verify" ||
+		strings.HasPrefix(path, "/api/v1/certificates/verify/")
 }
 
 // Render writes a Templ component with explicit HTTP status and UTF-8 HTML content type.
