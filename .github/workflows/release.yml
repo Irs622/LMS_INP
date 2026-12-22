@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    name: Build & Publish Linux Release Artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Resolve version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="${INPUT_VERSION:-${REF_NAME}}"
+          if [[ -z "${version}" || "${version}" == *"/"* || "${version}" == *" "* ]]; then
+            echo "ERROR: invalid release version '${version}'" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build static Linux amd64 release binaries and checksums
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          make build-linux VERSION="${VERSION}"
+          for bin in server migrate seed ops; do
+            test -x "bin/linux-amd64/${bin}"
+          done
+          stamped="$(./bin/linux-amd64/server version | head -n 1 | tr -d '[:space:]' || true)"
+          echo "Built server version stamp: ${stamped}"
+          mkdir -p dist
+          tar -C bin/linux-amd64 -czf "dist/inpartner-lms-${VERSION}-linux-amd64.tar.gz" server migrate seed ops
+          (cd bin/linux-amd64 && sha256sum server migrate seed ops > SHA256SUMS && sha256sum -c SHA256SUMS)
+          cp bin/linux-amd64/SHA256SUMS "dist/SHA256SUMS.binaries"
+          (cd dist && sha256sum "inpartner-lms-${VERSION}-linux-amd64.tar.gz" > "inpartner-lms-${VERSION}-linux-amd64.tar.gz.sha256")
+          (cd dist && sha256sum -c "inpartner-lms-${VERSION}-linux-amd64.tar.gz.sha256")
+
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if gh release view "${VERSION}" >/dev/null 2>&1; then
+            gh release upload "${VERSION}" --clobber \
+              "dist/inpartner-lms-${VERSION}-linux-amd64.tar.gz" \
+              "dist/inpartner-lms-${VERSION}-linux-amd64.tar.gz.sha256" \
+              "dist/SHA256SUMS.binaries"
+          else
+            gh release create "${VERSION}" \
+              "dist/inpartner-lms-${VERSION}-linux-amd64.tar.gz" \
+              "dist/inpartner-lms-${VERSION}-linux-amd64.tar.gz.sha256" \
+              "dist/SHA256SUMS.binaries" \
+              --title "INPARTNER LMS ${VERSION}" \
+              --generate-notes
+          fi

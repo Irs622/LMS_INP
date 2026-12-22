@@ -388,5 +388,5 @@ Tabel `audit_logs` bersifat **append-only** (dijaga trigger PostgreSQL + role `i
 - **Arsip tahunan aman (tanpa memutus hash chain v2):**
   1. Verifikasi integritas rantai saat ini dengan `migrate verify-audit`.
   2. Ekspor rentang periode yang akan diarsipkan (beserta baris terakhir `prev_hash` dan `row_hash` sebagai titik jangkar / *checkpoint*) ke berkas terenkripsi AEAD (`ops`) dan unggah ke storage offsite ber-retensi.
-  3. Catat hash `row_hash` penutup periode arsip di runbook/sistem eksternal yang tidak dapat diubah oleh aplikasi.
+  3. Catat hash `entry_hash` penutup periode arsip di runbook/sistem eksternal yang tidak dapat diubah oleh aplikasi. Untuk anchor berkala harian/mingguan, jalankan `migrate audit-checkpoint` (output JSON `{id, entry_hash, hash_version, created_at, exported_at}`) lalu kirim hasilnya ke penyimpanan append-only di luar VPS.
   4. Penghapusan baris lama dari database **tidak** dilakukan otomatis oleh aplikasi dan hanya boleh dijalankan lewat prosedur maintenance manual menggunakan role `inpartner_migrate` setelah arsip terverifikasi dapat di-restore.

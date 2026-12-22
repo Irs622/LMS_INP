@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -14,7 +15,7 @@ import (
 	"inpartner-lms/internal/database"
 )
 
-const usage = "usage: migrate <up|down|down-to <version>|status|version|expected|compat|verify-audit>"
+const usage = "usage: migrate <up|down|down-to <version>|status|version|expected|compat|verify-audit|audit-checkpoint>"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -24,7 +25,7 @@ func main() {
 	direction := os.Args[1]
 	var downToTarget int64
 	switch direction {
-	case "up", "down", "status", "version", "expected", "compat", "verify-audit":
+	case "up", "down", "status", "version", "expected", "compat", "verify-audit", "audit-checkpoint":
 		if len(os.Args) != 2 {
 			fmt.Fprintln(os.Stderr, usage)
 			os.Exit(2)
@@ -109,6 +110,17 @@ func main() {
 		fmt.Printf("SCHEMA_VERSION=%d\nEXPECTED_SCHEMA=%d\nBINARY_VERSION=%s\n", live, expected, buildinfo.Version)
 		if live != expected {
 			logger.Error("schema incompatible with this binary", "live", live, "expected", expected)
+			os.Exit(1)
+		}
+		return
+	case "audit-checkpoint":
+		cp, err := audit.LatestCheckpoint(ctx, pool)
+		if err != nil {
+			logger.Error("read audit checkpoint failed", "error", err)
+			os.Exit(1)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(cp); err != nil {
+			logger.Error("encode audit checkpoint failed", "error", err)
 			os.Exit(1)
 		}
 		return
