@@ -321,6 +321,96 @@ func (s *Service) ListForViewer(ctx context.Context, courseID int64, viewer *web
 	return out, rows.Err()
 }
 
+// ListForViewerPaged returns a single SQL-paginated page of course schedules
+// scoped to the viewer (matching ListForViewer visibility rules).
+func (s *Service) ListForViewerPaged(ctx context.Context, courseID int64, viewer *web.Principal, page, pageSize int) ([]Schedule, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if page > web.MaxPage {
+		page = web.MaxPage
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	var viewerID int64
+	isAdmin := false
+	if viewer != nil {
+		viewerID = viewer.UserID
+		isAdmin = viewer.IsAdmin()
+	}
+	now := time.Now()
+	const baseCTE = `
+		WITH scoped AS (
+			SELECT ts.id, ts.course_id, c.title AS course_title, c.code AS course_code,
+			       ts.instructor_id, COALESCE(u.full_name, '') AS instructor_name,
+			       ts.title, ts.delivery_mode, ts.location_or_link, ts.starts_at, ts.ends_at,
+			       ts.capacity, ts.status,
+			       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count,
+			       ($3::bool
+			        OR (EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+			                    WHERE ur.user_id = $2 AND r.code = 'instructor')
+			            AND (EXISTS (SELECT 1 FROM course_instructors ci WHERE ci.course_id = ts.course_id AND ci.user_id = $2)
+			                 OR ts.instructor_id = $2))) AS privileged,
+			       EXISTS (SELECT 1 FROM enrollments en
+			               WHERE en.course_id = ts.course_id AND en.user_id = $2 AND en.status = 'active'
+			                 AND (en.schedule_id IS NULL OR en.schedule_id = ts.id)) AS enrolled_relevant
+			FROM training_schedules ts
+			JOIN courses c ON c.id = ts.course_id
+			LEFT JOIN users u ON u.id = ts.instructor_id
+			LEFT JOIN enrollments e ON e.schedule_id = ts.id
+			WHERE ts.course_id = $1
+			GROUP BY ts.id, c.title, c.code, u.full_name
+		),
+		visible AS (
+			SELECT * FROM scoped
+			WHERE privileged OR (status IN ('scheduled', 'ongoing') AND ends_at > $4)
+		)
+	`
+	var total int
+	if err := s.pool.QueryRow(ctx, baseCTE+`SELECT COUNT(*)::int FROM visible`, courseID, viewerID, isAdmin, now).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count schedules for viewer: %w", err)
+	}
+	if total == 0 {
+		return nil, 0, nil
+	}
+	rows, err := s.pool.Query(ctx, baseCTE+`
+		SELECT id, course_id, course_title, course_code, instructor_id, instructor_name,
+		       title, delivery_mode, location_or_link, starts_at, ends_at, capacity, status,
+		       enrolled_count, privileged, enrolled_relevant
+		FROM visible
+		ORDER BY starts_at ASC, id ASC
+		LIMIT $5 OFFSET $6
+	`, courseID, viewerID, isAdmin, now, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list schedules for viewer paged: %w", err)
+	}
+	defer rows.Close()
+
+	var out []Schedule
+	for rows.Next() {
+		var sc Schedule
+		var privileged, enrolledRelevant bool
+		if err := rows.Scan(
+			&sc.ID, &sc.CourseID, &sc.CourseTitle, &sc.CourseCode, &sc.InstructorID, &sc.InstructorName,
+			&sc.Title, &sc.DeliveryMode, &sc.LocationOrLink, &sc.StartsAt, &sc.EndsAt, &sc.Capacity, &sc.Status,
+			&sc.EnrolledCount, &privileged, &enrolledRelevant,
+		); err != nil {
+			return nil, 0, fmt.Errorf("scan schedule for viewer paged: %w", err)
+		}
+		if privileged || enrolledRelevant {
+			sc.LocationVisible = true
+		} else {
+			sc.LocationOrLink = ""
+		}
+		out = append(out, sc)
+	}
+	return out, total, rows.Err()
+}
+
 // GetByID fetches a single schedule.
 func (s *Service) GetByID(ctx context.Context, id int64) (Schedule, error) {
 	const q = `

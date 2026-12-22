@@ -39,7 +39,7 @@ type CourseService interface {
 // ScheduleService is the read-only schedule surface used by the API.
 type ScheduleService interface {
 	ListAdminPaged(ctx context.Context, courseID int64, statusFilter string, upcoming bool, page, pageSize int) ([]schedule.Schedule, int, error)
-	ListForViewer(ctx context.Context, courseID int64, viewer *web.Principal) ([]schedule.Schedule, error)
+	ListForViewerPaged(ctx context.Context, courseID int64, viewer *web.Principal, page, pageSize int) ([]schedule.Schedule, int, error)
 }
 
 // EnrollmentService is the read-only enrollment surface used by the API.
@@ -411,15 +411,13 @@ func (h *Handler) courseSchedules(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_pagination", err.Error())
 		return
 	}
-	items, err := h.deps.Schedules.ListForViewer(r.Context(), c.ID, p)
+	items, total, err := h.deps.Schedules.ListForViewerPaged(r.Context(), c.ID, p, page, pageSize)
 	if err != nil {
 		h.internalError(w, r, "list course schedules", err)
 		return
 	}
-	total := len(items)
-	start, end := pageBounds(page, pageSize, total)
-	dtos := make([]scheduleDTO, 0, end-start)
-	for _, s := range items[start:end] {
+	dtos := make([]scheduleDTO, 0, len(items))
+	for _, s := range items {
 		dtos = append(dtos, toScheduleDTO(s))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": dtos, "meta": pageMeta(page, pageSize, total)})
@@ -442,18 +440,6 @@ func (h *Handler) myEnrollments(w http.ResponseWriter, r *http.Request) {
 		dtos = append(dtos, toMyEnrollmentDTO(item))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": dtos, "meta": pageMeta(page, pageSize, total)})
-}
-
-func pageBounds(page, pageSize, total int) (int, int) {
-	start := (page - 1) * pageSize
-	if start > total {
-		start = total
-	}
-	end := start + pageSize
-	if end > total {
-		end = total
-	}
-	return start, end
 }
 
 func (h *Handler) verifyCertificate(w http.ResponseWriter, r *http.Request) {
