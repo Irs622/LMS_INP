@@ -42,10 +42,29 @@ func (s *Service) MaxUploadBytes(ctx context.Context) int64 {
 
 // Upload bounds: explicit limits so a hostile or accidental giant
 // filename/title never reaches the database or a Content-Disposition header.
+// Per-course and per-user quotas prevent repeated valid uploads from filling disk.
 const (
 	MaxMaterialTitleRunes    = 200
 	MaxMaterialFilenameBytes = 255
+	MaxCourseMaterialFiles   = 200
+	MaxCourseMaterialBytes   = 500 << 20 // 500 MiB per course
+	MaxUserMaterialBytes     = 1 << 30   // 1 GiB total per uploader
 )
+
+var uploadSem = make(chan struct{}, 4)
+
+func checkUploadQuota(courseFiles int, courseBytes, userBytes, addBytes int64) error {
+	if courseFiles >= MaxCourseMaterialFiles {
+		return fmt.Errorf("%w: kuota jumlah berkas materi kursus tercapai (maks. %d berkas)", ErrValidation, MaxCourseMaterialFiles)
+	}
+	if courseBytes+addBytes > MaxCourseMaterialBytes {
+		return fmt.Errorf("%w: kuota penyimpanan materi kursus tercapai (maks. 500 MB)", ErrValidation)
+	}
+	if userBytes+addBytes > MaxUserMaterialBytes {
+		return fmt.Errorf("%w: kuota total unggahan pengguna tercapai (maks. 1 GB)", ErrValidation)
+	}
+	return nil
+}
 
 func cleanMaterialTitle(title, originalFilename string) (string, string, error) {
 	safeOrig := filepath.Base(strings.TrimSpace(originalFilename))
@@ -111,6 +130,13 @@ func (s *Service) UploadMaterialStream(ctx context.Context, actorID, lessonID in
 		return 0, err
 	}
 
+	select {
+	case uploadSem <- struct{}{}:
+		defer func() { <-uploadSem }()
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+
 	tmp, err := os.CreateTemp("", "inpartner-upload-*")
 	if err != nil {
 		return 0, fmt.Errorf("spool upload: %w", err)
@@ -159,6 +185,28 @@ func (s *Service) UploadMaterialStream(ctx context.Context, actorID, lessonID in
 			return fmt.Errorf("lookup lesson course for material upload: %w", err)
 		}
 		if err := ensureCanManageTx(ctx, tx, actorID, courseID); err != nil {
+			return err
+		}
+		var courseFiles int
+		var courseBytes int64
+		if err := tx.QueryRow(ctx, `
+			SELECT COUNT(*)::int, COALESCE(SUM(lm.size_bytes), 0)::bigint
+			FROM lesson_materials lm
+			JOIN lessons l ON l.id = lm.lesson_id
+			JOIN course_modules cm ON cm.id = l.module_id
+			WHERE cm.course_id = $1
+		`, courseID).Scan(&courseFiles, &courseBytes); err != nil {
+			return fmt.Errorf("check course material quota: %w", err)
+		}
+		var userBytes int64
+		if err := tx.QueryRow(ctx, `
+			SELECT COALESCE(SUM(size_bytes), 0)::bigint
+			FROM lesson_materials
+			WHERE uploaded_by = $1
+		`, actorID).Scan(&userBytes); err != nil {
+			return fmt.Errorf("check user material quota: %w", err)
+		}
+		if err := checkUploadQuota(courseFiles, courseBytes, userBytes, sizeBytes); err != nil {
 			return err
 		}
 		const q = `

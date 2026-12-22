@@ -196,9 +196,10 @@ func (l *LoginRateLimiter) pruneLocked(key string, now time.Time) []time.Time {
 // pages, the catalog, and session-backed views cannot be hammered without
 // limit. Authenticated traffic (validated session principal from LoadSession)
 // gets a higher ceiling (HTMX partials); anonymous traffic — landing, catalog,
-// login, verify — a lower one. Mutating routes keep their own stricter limiters
-// (login, registration, autosave, re-auth); this is the floor, not the ceiling,
-// for those. Static assets and /healthz are mounted outside this middleware.
+// login, verify — a lower one. Mutating requests (POST/PUT/PATCH/DELETE) are
+// bounded per user+IP (authenticated) or per IP (anonymous) so expensive
+// mutations cannot be abused without limit. Static assets and /healthz are
+// mounted outside this middleware.
 // Optional anon/authed limiters may be supplied so the caller can run periodic
 // cleanup; defaults are allocated when omitted.
 func PublicRateLimitMiddleware(limiters ...*RateLimiter) func(http.Handler) http.Handler {
@@ -215,17 +216,31 @@ func PublicRateLimitMiddleware(limiters ...*RateLimiter) func(http.Handler) http
 	if authed == nil {
 		authed = NewRateLimiter(600, time.Minute)
 	}
+	postAnon := NewRateLimiter(60, time.Minute)
+	postAuthed := NewRateLimiter(120, time.Minute)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodGet && r.Method != http.MethodHead {
-				next.ServeHTTP(w, r)
-				return
-			}
-			limiter := anon
-			key := "pub:" + ClientIP(r)
-			if PrincipalFromContext(r.Context()) != nil {
-				limiter = authed
-				key = "web:" + ClientIP(r)
+			p := PrincipalFromContext(r.Context())
+			ip := ClientIP(r)
+			var limiter *RateLimiter
+			var key string
+			switch r.Method {
+			case http.MethodGet, http.MethodHead:
+				if p != nil {
+					limiter = authed
+					key = "web:" + ip
+				} else {
+					limiter = anon
+					key = "pub:" + ip
+				}
+			default:
+				if p != nil {
+					limiter = postAuthed
+					key = "post:u:" + strconv.FormatInt(p.UserID, 10) + ":" + ip
+				} else {
+					limiter = postAnon
+					key = "post:ip:" + ip
+				}
 			}
 			if !limiter.TryAcquire(key) {
 				w.Header().Set("Retry-After", strconv.Itoa(int(limiter.RetryAfter(key).Seconds())+1))

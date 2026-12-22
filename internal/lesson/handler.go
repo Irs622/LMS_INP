@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"inpartner-lms/internal/course"
 	"inpartner-lms/internal/module"
@@ -20,20 +21,38 @@ import (
 
 // Handler serves curriculum (module/lesson/material) management and authorized material downloads.
 type Handler struct {
-	svc           *Service
-	courseSvc     *course.Service
-	moduleSvc     *module.Service
-	enrollChecker EnrollmentChecker
+	svc             *Service
+	courseSvc       *course.Service
+	moduleSvc       *module.Service
+	enrollChecker   EnrollmentChecker
+	downloadLimiter *web.RateLimiter
 }
 
 // NewHandler constructs a lesson Handler.
 func NewHandler(svc *Service, courseSvc *course.Service, moduleSvc *module.Service, enrollChecker EnrollmentChecker) *Handler {
 	return &Handler{
-		svc:           svc,
-		courseSvc:     courseSvc,
-		moduleSvc:     moduleSvc,
-		enrollChecker: enrollChecker,
+		svc:             svc,
+		courseSvc:       courseSvc,
+		moduleSvc:       moduleSvc,
+		enrollChecker:   enrollChecker,
+		downloadLimiter: web.NewRateLimiter(60, time.Minute),
 	}
+}
+
+func (h *Handler) allowMaterialDownload(w http.ResponseWriter, r *http.Request, userID int64) bool {
+	if h.downloadLimiter == nil {
+		return true
+	}
+	key := "dl:u:" + strconv.FormatInt(userID, 10)
+	if !h.downloadLimiter.TryAcquire(key) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.downloadLimiter.RetryAfter(key).Seconds())+1))
+		web.Render(w, r, http.StatusTooManyRequests, web.ErrorPage(
+			"429: Terlalu Banyak Unduhan",
+			"Anda terlalu sering mengunduh atau membuka materi. Silakan tunggu sebentar lalu coba lagi.",
+			"/my-courses"))
+		return false
+	}
+	return true
 }
 
 // lessonErrorMessage returns a user-safe message; unexpected (500) errors
@@ -467,6 +486,9 @@ func (h *Handler) viewMaterial(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !h.allowMaterialDownload(w, r, p.UserID) {
+		return
+	}
 	if !strings.EqualFold(info.Material.MimeType, "application/pdf") && !strings.HasSuffix(strings.ToLower(info.Material.OriginalFilename), ".pdf") {
 		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Pratinjau Tidak Didukung", "Pratinjau langsung di browser hanya tersedia untuk berkas PDF.", "/my-courses"))
 		return
@@ -508,6 +530,9 @@ func (h *Handler) downloadMaterial(w http.ResponseWriter, r *http.Request) {
 
 	info, isManager, ok := h.authorizeMaterialAccess(w, r, p, matID)
 	if !ok {
+		return
+	}
+	if !h.allowMaterialDownload(w, r, p.UserID) {
 		return
 	}
 	if !isManager {

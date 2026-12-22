@@ -139,3 +139,18 @@ func TestSafeVideoEmbedURLAndSafeURL(t *testing.T) {
 		t.Fatal("expected ValidateSafeURL to reject javascript:")
 	}
 }
+
+func TestCheckUploadQuota(t *testing.T) {
+	if err := checkUploadQuota(0, 0, 0, 10<<20); err != nil {
+		t.Fatalf("expected normal upload to pass quota: %v", err)
+	}
+	if err := checkUploadQuota(MaxCourseMaterialFiles, 0, 0, 1024); err == nil {
+		t.Fatal("expected course file count quota error")
+	}
+	if err := checkUploadQuota(1, MaxCourseMaterialBytes, 0, 1); err == nil {
+		t.Fatal("expected course byte quota error")
+	}
+	if err := checkUploadQuota(1, 0, MaxUserMaterialBytes, 1); err == nil {
+		t.Fatal("expected user byte quota error")
+	}
+}
