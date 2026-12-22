@@ -137,7 +137,13 @@ cat > "${STUB_BIN}/psql" <<'STUB'
 echo "psql $* PGDATABASE=${PGDATABASE:-}" >> "${STUB_LOG}"
 args="$*"
 case "${args}" in
-  *has_table_privilege*) echo "ok" ;;
+  *has_table_privilege*)
+    if [[ "${args}" == *"audit_logs"* ]]; then
+      echo "${FAKE_AUDIT_TAMPER:-f}"
+    else
+      echo "ok"
+    fi
+    ;;
   *goose_db_version*) echo "${FAKE_SCHEMA_VERSION:-9}" ;;
   *rolcreatedb*) echo "${FAKE_CREATEDB:-t}" ;;
   *COUNT*) echo 3 ;;
@@ -218,7 +224,13 @@ case "${cmd}" in
     f="${TMPDIR}/rclone-remote/$(basename "${last}")"
     if [[ -f "${f}" ]]; then sha256sum "${f}"; else echo "unsupported" >&2; exit 1; fi
     ;;
-  lsf) echo "inpartner-lms-20261220T000000Z.tar.enc" ;;
+  lsf)
+    printf '%s\n' \
+      'inpartner-lms-20261220T000000Z.tar.enc' \
+      'inpartner-lms-20261219T000000Z.tar.enc' \
+      'inpartner-lms-20261218T000000Z.tar.enc' \
+      'inpartner-lms-20200101T000000Z.tar.enc'
+    ;;
   delete) ;;
 esac
 exit 0
@@ -250,6 +262,8 @@ case "${args}" in
   *list-objects-v2*)
     if [[ "${args}" == *"NextContinuationToken"* ]]; then
       echo "None"
+    elif [[ "${args}" == *"ends_with"* ]]; then
+      echo "prod/inpartner-lms-20261220T000000Z.tar.enc prod/inpartner-lms-20261219T000000Z.tar.enc prod/inpartner-lms-20261218T000000Z.tar.enc prod/inpartner-lms-20200101T000000Z.tar.enc"
     elif [[ "${args}" == *"sort_by"* ]]; then
       echo "prod/inpartner-lms-20261220T000000Z.tar.enc"
     else
@@ -437,6 +451,19 @@ check_rc_nonzero "backup refuses symlink in storage"
 check_contains "symlink named" "${OUT}" 'evil-link'
 log_not_contains "pg_dump not called when storage has symlink" 'pg_dump'
 
+# World-readable passphrase refused in production before dump.
+cp "${TMP}/backup.key" "${TMP}/world.key"
+chmod 644 "${TMP}/world.key"
+clear_log
+run_case "DATABASE_URL=${DB_URL}" "STORAGE_DIR=${TMP}/storage_src" \
+  "BACKUP_ENCRYPTION_PASSPHRASE_FILE=${TMP}/world.key" \
+  APP_ENV=production OFFSITE_TOOL=rclone OFFSITE_REMOTE=r2:bucket \
+  "RCLONE_CONFIG=${TMP}/nope/rclone.conf" -- \
+  bash "${SCRIPT_DIR}/backup.sh" --output-dir "${TMP}/out_worldkey"
+check_rc_nonzero "backup refuses world-readable passphrase in production"
+check_contains "world-readable key message" "${OUT}" 'must be 600 or 400 in production'
+log_not_contains "pg_dump not called with world-readable passphrase" 'pg_dump'
+
 # Short passphrase refused before dump.
 printf 'short\n' > "${TMP}/short.key"
 chmod 600 "${TMP}/short.key"
@@ -614,6 +641,18 @@ else
 fi
 check_file "storage restored from archive" "${TARGET_STORAGE}/cert.txt"
 check_no_file "old storage file replaced" "${TARGET_STORAGE}/old.txt"
+
+# Restore fails if append-only audit verification detects tamper privilege.
+mkdir -p "${TMP}/target_storage_audit"
+echo "old" > "${TMP}/target_storage_audit/old.txt"
+clear_log
+run_case FAKE_AUDIT_TAMPER=t -- bash "${SCRIPT_DIR}/restore.sh" \
+  --archive "${ARCHIVE}" --passphrase-file "${TMP}/backup.key" \
+  --database-url "${DB_URL}" --storage-dir "${TMP}/target_storage_audit" \
+  --confirm-target 127.0.0.1:5432/inpartner_lms \
+  --confirm-storage "${TMP}/target_storage_audit"
+check_rc_nonzero "restore fails when audit_logs tamper check returns true"
+check_contains "audit tamper message" "${OUT}" 'can still tamper with audit_logs'
 
 # Service that cannot be stopped aborts the restore.
 mkdir -p "${TMP}/target_storage2"
@@ -986,15 +1025,32 @@ OFFSITE_TOOL=rclone
 OFFSITE_REMOTE=fake:bucket
 BACKUP_ENCRYPTION_PASSPHRASE_FILE=${TMP}/backup.key
 EOF
+cat > "${TMP}/migrate.env" <<EOF
+APP_ENV=production
+DATABASE_URL=postgres://inpartner_migrate:secret@127.0.0.1:5432/inpartner_lms?sslmode=disable
+EOF
+chmod 600 "${TMP}/migrate.env"
 DEPLOY_ENV=(
   "INPARTNER_APP_ROOT=${DEPLOY_ROOT}"
   "INPARTNER_ENV_FILE=${TMP}/app.env"
+  "INPARTNER_MIGRATE_ENV=${TMP}/migrate.env"
   "INPARTNER_BACKUP_ENV=${TMP}/backup.env"
   "INPARTNER_PRE_DEPLOY_BACKUP_DIR=${TMP}/predeploy"
   INPARTNER_HEALTH_ATTEMPTS=2
   INPARTNER_HEALTH_INTERVAL=0
 )
 echo "active" > "${SERVICE_STATE}"
+
+# Production deploy refuses missing migrate.env.
+clear_log
+run_case "INPARTNER_APP_ROOT=${DEPLOY_ROOT}" "INPARTNER_ENV_FILE=${TMP}/app.env" \
+  "INPARTNER_MIGRATE_ENV=${TMP}/missing-migrate.env" "INPARTNER_BACKUP_ENV=${TMP}/backup.env" \
+  "INPARTNER_PRE_DEPLOY_BACKUP_DIR=${TMP}/predeploy" \
+  INPARTNER_HEALTH_ATTEMPTS=2 INPARTNER_HEALTH_INTERVAL=0 FAKE_HEALTH_VERSION=v2.0.0 -- \
+  bash "${SCRIPT_DIR}/deploy-release.sh" v2.0.0 "${TMP}/artifact" --skip-backup
+check_rc_nonzero "production deploy refuses missing migrate.env"
+check_contains "missing migrate.env message" "${OUT}" 'missing migrate env file'
+log_not_contains "migrate not run without migrate.env" 'artifact-migrate up'
 
 clear_log
 run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v2.0.0 -- \

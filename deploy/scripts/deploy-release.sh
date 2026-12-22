@@ -18,8 +18,8 @@ set -euo pipefail
 # the exact manual rollback command.
 #
 # Path overrides (tests / non-standard layouts):
-#   INPARTNER_APP_ROOT, INPARTNER_ENV_FILE, INPARTNER_BACKUP_ENV,
-#   INPARTNER_SERVICE_NAME, INPARTNER_HEALTH_URL,
+#   INPARTNER_APP_ROOT, INPARTNER_ENV_FILE, INPARTNER_MIGRATE_ENV,
+#   INPARTNER_BACKUP_ENV, INPARTNER_SERVICE_NAME, INPARTNER_HEALTH_URL,
 #   INPARTNER_HEALTH_ATTEMPTS, INPARTNER_HEALTH_INTERVAL,
 #   INPARTNER_PRE_DEPLOY_BACKUP_DIR, INPARTNER_OPS_BIN
 
@@ -56,6 +56,7 @@ CURRENT_LINK="${APP_ROOT}/current"
 PREV_FILE="${APP_ROOT}/.previous_release"
 PREV_SCHEMA_FILE="${APP_ROOT}/.previous_schema"
 ENV_FILE="${INPARTNER_ENV_FILE:-/etc/inpartner-lms/env}"
+MIGRATE_ENV_FILE="${INPARTNER_MIGRATE_ENV:-/etc/inpartner-lms/migrate.env}"
 BACKUP_ENV="${INPARTNER_BACKUP_ENV:-/etc/inpartner-lms/backup.env}"
 SERVICE_NAME="${INPARTNER_SERVICE_NAME:-inpartner-lms.service}"
 HEALTH_URL="${INPARTNER_HEALTH_URL:-http://127.0.0.1:8080/healthz}"
@@ -119,9 +120,9 @@ APP_ENV_VARS=(
 )
 
 schema_version_of() {
-  # $1 = migrate binary; prints version or "unknown". Env loaded by caller.
+  # $1 = migrate binary; prints version or "unknown". Uses MIGRATE_DATABASE_URL.
   local out=""
-  out="$("$1" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)" || true
+  out="$(DATABASE_URL="${MIGRATE_DATABASE_URL}" "$1" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)" || true
   if [[ "${out}" =~ ^[0-9]+$ ]]; then
     printf '%s' "${out}"
   else
@@ -209,6 +210,28 @@ else
 fi
 
 load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
+MIGRATE_DATABASE_URL=""
+if [[ -r "${MIGRATE_ENV_FILE}" ]]; then
+  mig_mode="$(stat -c '%a' "${MIGRATE_ENV_FILE}" 2>/dev/null || stat -f '%Lp' "${MIGRATE_ENV_FILE}" 2>/dev/null || echo "")"
+  if [[ -n "${mig_mode}" && "${mig_mode}" != "600" && "${mig_mode}" != "400" ]]; then
+    if [[ "${APP_ENV:-}" == "production" ]]; then
+      echo "ERROR: migrate env file ${MIGRATE_ENV_FILE} has unsafe permissions (${mig_mode}); require 0600 or 0400 root:root in production. Nothing changed." >&2
+      exit 1
+    fi
+    echo "[deploy] WARN: migrate env file permissions (${mig_mode}) should be 600 or 400: ${MIGRATE_ENV_FILE}" >&2
+  fi
+  MIGRATE_DATABASE_URL="$(ops_env_file_get "${MIGRATE_ENV_FILE}" DATABASE_URL)"
+  if [[ -z "${MIGRATE_DATABASE_URL}" ]]; then
+    echo "ERROR: DATABASE_URL is missing in migrate env file ${MIGRATE_ENV_FILE}. Nothing changed." >&2
+    exit 1
+  fi
+elif [[ "${APP_ENV:-}" == "production" ]]; then
+  echo "ERROR: missing migrate env file: ${MIGRATE_ENV_FILE} (required in production so the app env stays least-privilege inpartner_app). Create ${MIGRATE_ENV_FILE} (0600 root:root) from deploy/env/migrate.env.example. Nothing changed." >&2
+  exit 1
+else
+  echo "[deploy] WARN: ${MIGRATE_ENV_FILE} not found; falling back to DATABASE_URL from ${ENV_FILE} (non-production only)." >&2
+  MIGRATE_DATABASE_URL="${DATABASE_URL:-}"
+fi
 SCHEMA_BEFORE="unknown"
 if [[ "${PREV_VERSION}" != "none" && -x "${CURRENT_LINK}/migrate" ]]; then
   SCHEMA_BEFORE="$(schema_version_of "${CURRENT_LINK}/migrate")"
@@ -233,7 +256,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${SERVIC
 fi
 
 echo "[deploy] Running Goose migrations (migrate up) with the app stopped..."
-if ! "${RELEASE_DIR}/migrate" up; then
+if ! DATABASE_URL="${MIGRATE_DATABASE_URL}" "${RELEASE_DIR}/migrate" up; then
   SCHEMA_NOW="$(schema_version_of "${RELEASE_DIR}/migrate" || true)"
   echo "ERROR: migrate up failed for ${VERSION}." >&2
   echo "       The current symlink still points at ${PREV_VERSION}; the new release was NOT activated." >&2

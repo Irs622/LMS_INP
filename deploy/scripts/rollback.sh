@@ -27,8 +27,9 @@ set -euo pipefail
 # - Serialized with deploy/backup/restore via the shared ops flock.
 #
 # Path overrides (tests / non-standard layouts):
-#   INPARTNER_APP_ROOT, INPARTNER_ENV_FILE, INPARTNER_SERVICE_NAME,
-#   INPARTNER_HEALTH_URL, INPARTNER_HEALTH_ATTEMPTS, INPARTNER_HEALTH_INTERVAL
+#   INPARTNER_APP_ROOT, INPARTNER_ENV_FILE, INPARTNER_MIGRATE_ENV,
+#   INPARTNER_SERVICE_NAME, INPARTNER_HEALTH_URL,
+#   INPARTNER_HEALTH_ATTEMPTS, INPARTNER_HEALTH_INTERVAL
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ ! -r "${SCRIPT_DIR}/env-lib.sh" ]]; then
@@ -44,6 +45,7 @@ CURRENT_LINK="${APP_ROOT}/current"
 PREV_FILE="${APP_ROOT}/.previous_release"
 PREV_SCHEMA_FILE="${APP_ROOT}/.previous_schema"
 ENV_FILE="${INPARTNER_ENV_FILE:-/etc/inpartner-lms/env}"
+MIGRATE_ENV_FILE="${INPARTNER_MIGRATE_ENV:-/etc/inpartner-lms/migrate.env}"
 SERVICE_NAME="${INPARTNER_SERVICE_NAME:-inpartner-lms.service}"
 HEALTH_URL="${INPARTNER_HEALTH_URL:-http://127.0.0.1:8080/healthz}"
 HEALTH_ATTEMPTS="${INPARTNER_HEALTH_ATTEMPTS:-15}"
@@ -73,6 +75,7 @@ while [[ $# -gt 0 ]]; do
     --backup-env-file) BACKUP_ENV_FILE="${2:-}"; shift 2 ;;
     --ack-schema-compat) ACK_SCHEMA_COMPAT="${2:-}"; shift 2 ;;
     --env-file) ENV_FILE="${2:-}"; shift 2 ;;
+    --migrate-env-file) MIGRATE_ENV_FILE="${2:-}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --*) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 1 ;;
     *)
@@ -121,6 +124,33 @@ APP_ENV_VARS=(
   SESSION_COOKIE_NAME SESSION_TTL_HOURS SESSION_IDLE_TIMEOUT_MINUTES
   API_DOCS_ENABLED STORAGE_DIR TRUSTED_PROXIES
 )
+
+load_migrate_dsn() {
+  # Resolves MIGRATE_DATABASE_URL from MIGRATE_ENV_FILE (required in
+  # production) without overwriting the running app env's DATABASE_URL.
+  MIGRATE_DATABASE_URL=""
+  if [[ -r "${MIGRATE_ENV_FILE}" ]]; then
+    local mig_mode=""
+    mig_mode="$(stat -c '%a' "${MIGRATE_ENV_FILE}" 2>/dev/null || stat -f '%Lp' "${MIGRATE_ENV_FILE}" 2>/dev/null || echo "")"
+    if [[ -n "${mig_mode}" && "${mig_mode}" != "600" && "${mig_mode}" != "400" ]]; then
+      if [[ "${APP_ENV:-}" == "production" ]]; then
+        echo "ERROR: migrate env file ${MIGRATE_ENV_FILE} has unsafe permissions (${mig_mode}); require 0600 or 0400 root:root in production. Nothing was changed." >&2
+        exit 1
+      fi
+      echo "[rollback] WARN: migrate env file permissions (${mig_mode}) should be 600 or 400: ${MIGRATE_ENV_FILE}" >&2
+    fi
+    MIGRATE_DATABASE_URL="$(ops_env_file_get "${MIGRATE_ENV_FILE}" DATABASE_URL)"
+    if [[ -z "${MIGRATE_DATABASE_URL}" ]]; then
+      echo "ERROR: DATABASE_URL is missing in migrate env file ${MIGRATE_ENV_FILE}. Nothing was changed." >&2
+      exit 1
+    fi
+  elif [[ "${APP_ENV:-}" == "production" ]]; then
+    echo "ERROR: missing migrate env file: ${MIGRATE_ENV_FILE} (required in production for migrate operations). Create ${MIGRATE_ENV_FILE} (0600 root:root) from deploy/env/migrate.env.example. Nothing was changed." >&2
+    exit 1
+  else
+    MIGRATE_DATABASE_URL="${DATABASE_URL:-}"
+  fi
+}
 
 if [[ "${MIGRATE_DOWN}" == "true" ]]; then
   echo "[rollback] ============================================================" >&2
@@ -212,7 +242,8 @@ if [[ "${MIGRATE_DOWN}" == "true" ]]; then
   fi
   # Bind to the LIVE schema version before stopping anything.
   load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
-  LIVE_SCHEMA="$("${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)"
+  load_migrate_dsn
+  LIVE_SCHEMA="$(DATABASE_URL="${MIGRATE_DATABASE_URL}" "${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)"
   if [[ ! "${LIVE_SCHEMA}" =~ ^[0-9]+$ ]]; then
     echo "ERROR: could not read live schema version via ${CURRENT_LINK}/migrate version. Nothing was changed." >&2
     exit 1
@@ -235,7 +266,8 @@ fi
 LIVE_SCHEMA_NOW=""
 if [[ -r "${ENV_FILE}" && -x "${CURRENT_LINK}/migrate" ]]; then
   load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
-  LIVE_SCHEMA_NOW="$("${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)"
+  load_migrate_dsn
+  LIVE_SCHEMA_NOW="$(DATABASE_URL="${MIGRATE_DATABASE_URL}" "${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1)"
   [[ "${LIVE_SCHEMA_NOW}" =~ ^[0-9]+$ ]] || LIVE_SCHEMA_NOW=""
 fi
 SCHEMA_AFTER_ROLLBACK="${LIVE_SCHEMA_NOW}"
@@ -285,11 +317,12 @@ fi
 if [[ "${MIGRATE_DOWN}" == "true" ]]; then
   echo "[rollback] Running migrate down-to ${SCHEMA_TO} from current release (app stopped)..."
   load_env_file "${ENV_FILE}" "${APP_ENV_VARS[@]}"
+  load_migrate_dsn
   # Guards above (explicit from/to + exact confirmation + verified backup)
   # are the operator acknowledgement the Go migrate guard requires.
-  if ! ALLOW_PRODUCTION_MIGRATE_DOWN="I_UNDERSTAND_SCHEMA_ROLLBACK" \
+  if ! DATABASE_URL="${MIGRATE_DATABASE_URL}" ALLOW_PRODUCTION_MIGRATE_DOWN="I_UNDERSTAND_SCHEMA_ROLLBACK" \
       "${CURRENT_LINK}/migrate" down-to "${SCHEMA_TO}"; then
-    SCHEMA_NOW="$("${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1 || true)"
+    SCHEMA_NOW="$(DATABASE_URL="${MIGRATE_DATABASE_URL}" "${CURRENT_LINK}/migrate" version 2>/dev/null | sed -n 's/^SCHEMA_VERSION=//p' | tail -n 1 || true)"
     echo "ERROR: migrate down-to ${SCHEMA_TO} failed; symlink still points at ${CURRENT_VERSION}." >&2
     echo "       Schema before rollback: ${SCHEMA_FROM}; live schema now: ${SCHEMA_NOW:-unknown}." >&2
     if [[ "${SERVICE_WAS_ACTIVE}" == "true" ]]; then

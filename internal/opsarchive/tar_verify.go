@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -46,6 +47,7 @@ func ExtractArchive(r io.Reader, destDir string) ([]string, error) {
 	tr := tar.NewReader(r)
 	var written []string
 	var total int64
+	warnedTotal := false
 	seen := map[string]bool{}
 	for {
 		hdr, err := tr.Next()
@@ -86,6 +88,10 @@ func ExtractArchive(r io.Reader, destDir string) ([]string, error) {
 		total += hdr.Size
 		if total > MaxArchiveTotalBytes {
 			return written, fmt.Errorf("archive payload exceeds total quota %d bytes", MaxArchiveTotalBytes)
+		}
+		if !warnedTotal && total*100 >= int64(MaxArchiveTotalBytes)*QuotaWarnPercent {
+			warnedTotal = true
+			slog.Warn("archive extraction crossed quota warning threshold", "used_bytes", total, "quota_bytes", MaxArchiveTotalBytes, "threshold_pct", QuotaWarnPercent)
 		}
 		out, err := os.OpenFile(filepath.Join(destDir, clean), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
