@@ -60,6 +60,7 @@ func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]Co
 		WHERE ($1::bigint = 0 OR c.id = $1)
 		GROUP BY c.id
 		ORDER BY c.title ASC
+		LIMIT 500
 	`
 	rows, err := s.pool.Query(ctx, q, f.CourseID, status, fromTime, toTime)
 	if err != nil {
@@ -94,7 +95,7 @@ func (s *Service) ListEnrollmentReport(ctx context.Context, f ReportFilter, page
 	} else if page > 1000 {
 		page = 1000
 	}
-	if pageSize <= 0 || pageSize > 5000 {
+	if pageSize <= 0 || pageSize > 200 {
 		pageSize = 25
 	}
 	fromTime, toTime, err := s.parseDateRangeValidated(f.FromDate, f.ToDate)
