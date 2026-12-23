@@ -1,6 +1,7 @@
 package course
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -158,6 +159,49 @@ func audienceLabel(a string) string {
 		return "Khusus Internal"
 	}
 	return "Umum (Internal & Eksternal)"
+}
+
+// FactsLine is the one-line summary under the course title.
+func (vm DetailVM) FactsLine() string {
+	access := "Terbuka untuk umum"
+	if vm.Course.Audience == "internal_only" {
+		access = "Khusus internal"
+	}
+	parts := []string{access}
+	lessons := 0
+	for _, m := range vm.Syllabus {
+		lessons += len(m.Lessons)
+	}
+	if len(vm.Syllabus) > 0 {
+		parts = append(parts, fmt.Sprintf("%d modul", len(vm.Syllabus)))
+	}
+	if lessons > 0 {
+		parts = append(parts, fmt.Sprintf("%d pelajaran", lessons))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// About is the long text of the course page, or the summary without one.
+func (vm DetailVM) About() string {
+	if vm.Course.Description != "" {
+		return vm.Course.Description
+	}
+	return vm.Course.Summary
+}
+
+// CanSelfEnroll reports whether the page shows the sign-up form.
+func (vm DetailVM) CanSelfEnroll(ctx context.Context) bool {
+	joined := vm.Enrolled && (vm.EnrollStatus == "active" || vm.EnrollStatus == "completed")
+	return web.PrincipalFromContext(ctx) != nil && !joined && vm.Course.EnrollmentMode == "self_enroll"
+}
+
+// courseDetailBody lines the page up with the site header for guests; inside
+// the workspace the shell already sets the outer padding.
+func courseDetailBody(ctx context.Context) string {
+	if web.PrincipalFromContext(ctx) != nil {
+		return "pt-6 lg:pt-8"
+	}
+	return "max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-8 lg:py-12"
 }
 
 func enrollmentModeLabel(m string) string {
@@ -608,95 +652,81 @@ templ catalogIconUsers() {
 }
 
 templ CatalogDetailPage(vm DetailVM) {
-	@web.BaseLayout(vm.Course.Title) {
-		<div class="flex flex-col gap-6">
-			<section class="inp-course-head">
-				<div class="p-5 sm:p-8 lg:p-12 flex flex-col">
-					<a href="/courses" class="self-start inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold underline underline-offset-4">Katalog kursus</a>
-					<h1 class="mt-10 lg:mt-auto pt-6 inp-display inp-display-lg break-words">{ vm.Course.Title }</h1>
-					<p class="mt-4 text-sm font-semibold">{ audienceLabel(vm.Course.Audience) }</p>
-				</div>
-				if vm.Course.ThumbnailStorageKey != "" {
-					<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 800) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 100vw, 50vw" alt="" width="800" height="500" loading="eager" decoding="async"/>
-				} else {
-					@web.Photo("discussion", "", "(max-width: 1023px) 100vw, 50vw", "")
+	@web.CatalogLayout(vm.Course.Title) {
+		if web.PrincipalFromContext(ctx) != nil {
+			<section class="inp-page-header">
+				<a href="/courses" class="self-start inline-flex items-center min-h-[44px] text-sm font-semibold underline underline-offset-4">Katalog kursus</a>
+				<h1 class="mt-2 inp-h1 break-words">{ vm.Course.Title }</h1>
+				if vm.Course.Summary != "" && vm.Course.Description != "" {
+					<p class="mt-3 text-base leading-6">{ vm.Course.Summary }</p>
 				}
+				<p class="mt-1 text-sm leading-6 inp-tabular">{ vm.FactsLine() }</p>
 			</section>
-			if vm.ErrorMsg != "" {
-				<div class="alert alert-error text-sm" role="alert"><span>{ vm.ErrorMsg }</span></div>
-			}
-			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-				<div class="lg:col-span-8 flex flex-col gap-5 min-w-0">
-					if vm.Course.Description != "" {
-						<p class="max-w-[65ch] text-base sm:text-lg text-inp-ink whitespace-pre-wrap leading-8">{ vm.Course.Description }</p>
-					} else if vm.Course.Summary != "" {
-						<p class="max-w-[65ch] text-base sm:text-lg text-inp-ink leading-8">{ vm.Course.Summary }</p>
-					}
-					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-4">
-						<div class="flex items-baseline justify-between gap-2 pb-3 border-b border-inp-border">
-							<h2 class="text-lg font-bold text-inp-ink">Silabus</h2>
-							if len(vm.Syllabus) > 0 {
-								<span class="text-xs font-medium text-inp-muted inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Syllabus)) }</span>
-							}
-						</div>
-						if len(vm.Syllabus) == 0 {
-							<p class="text-sm text-inp-muted">Silabus modul belum tersedia.</p>
-						} else {
-							<div class="divide-y divide-inp-border">
-								for idx, m := range vm.Syllabus {
-									<div class="py-4 first:pt-1 last:pb-0 flex flex-col gap-2">
-										<div class="flex items-baseline gap-2.5">
-											<span class="inp-mono text-xs font-semibold text-inp-muted shrink-0">{ fmt.Sprintf("%02d", idx+1) }</span>
-											<h3 class="font-semibold text-sm sm:text-base text-inp-ink">{ m.Title }</h3>
-										</div>
-										if len(m.Lessons) > 0 {
-											<ul class="pl-7 flex flex-col gap-1.5 text-sm text-inp-body">
-												for _, l := range m.Lessons {
-													<li class="leading-snug">{ l.Title }</li>
-												}
-											</ul>
-										}
-									</div>
-								}
-							</div>
+		} else {
+			<section class="inp-course-head">
+				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-8 lg:py-12 lg:min-h-[22rem] grid grid-cols-1 lg:grid-cols-12 gap-x-12">
+					<div class="lg:col-span-8 min-w-0 flex flex-col">
+						<a href="/courses" class="self-start inline-flex items-center min-h-[44px] text-sm font-semibold underline underline-offset-4">Katalog kursus</a>
+						<h1 class="mt-4 inp-display text-5xl lg:text-7xl break-words">{ vm.Course.Title }</h1>
+						if vm.Course.Summary != "" && vm.Course.Description != "" {
+							<p class="mt-4 max-w-[60ch] text-base sm:text-lg leading-7">{ vm.Course.Summary }</p>
 						}
-					</section>
+						<p class="mt-4 text-sm font-semibold inp-tabular">{ vm.FactsLine() }</p>
+					</div>
 				</div>
-				<aside class="lg:col-span-4 lg:sticky lg:top-24">
-					<div class="inp-surface overflow-hidden divide-y divide-inp-border">
-						<div class="bg-inp-sky-50 p-5 sm:p-6 flex flex-col gap-3">
-							<h2 class="text-xs font-semibold text-inp-muted">Pendaftaran</h2>
+			</section>
+		}
+		<div class={ courseDetailBody(ctx) }>
+			if vm.ErrorMsg != "" {
+				<div class="mb-6 alert alert-error text-sm" role="alert"><span>{ vm.ErrorMsg }</span></div>
+			}
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-10 items-start">
+				// First in the source so signing up follows the title on phones.
+				<aside class={ templ.KV("inp-course-aside", web.PrincipalFromContext(ctx) == nil), "lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-stretch" }>
+					<div class="inp-surface lg:h-full flex flex-col overflow-hidden divide-y divide-inp-border">
+						// The cover only sells the course to guests.
+						if web.PrincipalFromContext(ctx) == nil {
+							if vm.Course.ThumbnailStorageKey != "" {
+								<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 800) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 1px, 400px" alt="" width="800" height="400" loading="lazy" decoding="async" class="hidden lg:block shrink-0 w-full aspect-[2/1] object-cover"/>
+							} else {
+								@web.Photo("discussion", "", "(max-width: 1023px) 1px, 400px", "hidden lg:block shrink-0 w-full aspect-[2/1] object-cover")
+							}
+						}
+						<div class="grow p-5 sm:p-6 lg:p-4 xl:p-6 flex flex-col gap-4">
+							<h2 class="inp-display text-3xl text-inp-ink">Pendaftaran</h2>
 							if p := web.PrincipalFromContext(ctx); p == nil {
-								<a href="/login" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Masuk untuk Mendaftar</a>
+								<a href="/login" class="inline-flex items-center justify-center w-full min-h-[52px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-base font-bold transition-colors">Masuk untuk mendaftar</a>
+								<p class="text-sm text-inp-body">Belum punya akun? <a href="/register" class="font-semibold text-inp-blue underline underline-offset-4">Daftar akun</a></p>
 							} else if vm.Enrolled && (vm.EnrollStatus == "active" || vm.EnrollStatus == "completed") {
 								<p class="text-sm font-medium text-inp-success">Anda sudah terdaftar.</p>
-								<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Lanjutkan Belajar</a>
-							} else if vm.Course.EnrollmentMode == "self_enroll" {
-								<form method="post" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/enroll", vm.Course.ID)) } class="flex flex-col gap-3">
+								<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", vm.Course.ID)) } class="inline-flex items-center justify-center w-full min-h-[52px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-base font-bold transition-colors">Lanjutkan belajar</a>
+							} else if vm.CanSelfEnroll(ctx) {
+								<form method="post" action={ templ.SafeURL(fmt.Sprintf("/courses/%d/enroll", vm.Course.ID)) } class="flex flex-col gap-4">
 									<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 									if len(vm.Schedules) > 0 {
 										<label class="form-control w-full">
-											<div class="label py-1"><span class="label-text text-xs font-semibold text-inp-ink">Jadwal</span></div>
-											<select name="schedule_id" class="select select-bordered w-full min-h-[44px] bg-white">
+											<div class="label py-1"><span class="label-text text-base font-semibold text-inp-ink">Pilih jadwal kelas</span></div>
+											<select name="schedule_id" class="select select-bordered w-full min-h-[52px] bg-white pl-3 pr-8 text-ellipsis">
 												<option value="">Tanpa jadwal khusus</option>
 												for _, sc := range vm.Schedules {
 													<option value={ fmt.Sprintf("%d", sc.ID) }>
-														{ fmt.Sprintf("%s (%s)", sc.Title, web.DateID(sc.StartsAt)) }
+														{ fmt.Sprintf("%s · %s", web.DateTimeID(sc.StartsAt), sc.Title) }
 													</option>
 												}
 											</select>
 										</label>
 									}
-									<button type="submit" class="inline-flex items-center justify-center w-full min-h-[44px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">Daftar Sekarang</button>
+									<button type="submit" class="inline-flex items-center justify-center w-full min-h-[52px] rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-base font-bold transition-colors">Daftar sekarang</button>
 								</form>
 							} else {
 								<p class="text-sm text-inp-body leading-6">Dikelola oleh administrator INPARTNER.</p>
 							}
 						</div>
-						if len(vm.Schedules) > 0 {
-							<div class="p-5 sm:p-6 flex flex-col gap-2.5">
-								<h2 class="text-xs font-semibold text-inp-muted">Jadwal kelas</h2>
-								<ul class="flex flex-col gap-2.5 text-sm text-inp-ink">
+						// The sign-up form already lists the schedules.
+						if len(vm.Schedules) > 0 && !vm.CanSelfEnroll(ctx) {
+							<div class="grow p-5 sm:p-6 lg:p-4 xl:p-6 flex flex-col gap-4">
+								<h2 class="inp-display text-3xl text-inp-ink">Jadwal kelas</h2>
+								<ul class="flex flex-col gap-3 text-base text-inp-ink">
 									for _, sc := range vm.Schedules {
 										<li>
 											<span class="block font-semibold inp-tabular">{ web.DateTimeID(sc.StartsAt) }</span>
@@ -707,9 +737,9 @@ templ CatalogDetailPage(vm DetailVM) {
 							</div>
 						}
 						if vm.Course.RequireMandatoryLessons || vm.Course.RequireAssessments || vm.Course.RequireAttendance {
-							<div class="p-5 sm:p-6 flex flex-col gap-2.5">
-								<h2 class="text-xs font-semibold text-inp-muted">Syarat Lulus</h2>
-								<ul class="flex flex-col gap-1.5 text-sm text-inp-ink">
+							<div class="grow p-5 sm:p-6 lg:p-4 xl:p-6 flex flex-col gap-4">
+								<h2 class="inp-display text-3xl text-inp-ink">Syarat lulus</h2>
+								<ul class="flex flex-col gap-2.5 text-base text-inp-ink">
 									if vm.Course.RequireMandatoryLessons {
 										<li>Selesaikan materi wajib</li>
 									}
@@ -727,15 +757,15 @@ templ CatalogDetailPage(vm DetailVM) {
 							</div>
 						}
 						if len(vm.Instructors) > 0 {
-							<div class="p-5 sm:p-6 flex flex-col gap-3">
-								<h2 class="text-xs font-semibold text-inp-muted">Instruktur</h2>
+							<div class="grow p-5 sm:p-6 lg:p-4 xl:p-6 flex flex-col gap-4">
+								<h2 class="inp-display text-3xl text-inp-ink">Instruktur</h2>
 								<ul class="flex flex-col gap-2.5">
 									for _, inst := range vm.Instructors {
 										<li class="flex items-center gap-3">
-											<span class="w-8 h-8 rounded-full bg-inp-blue text-white text-xs font-bold inline-flex items-center justify-center shrink-0" aria-hidden="true">
+											<span class="w-10 h-10 rounded-full bg-inp-blue text-white text-sm font-bold inline-flex items-center justify-center shrink-0" aria-hidden="true">
 												{ web.UserInitials(inst.FullName) }
 											</span>
-											<span class="text-sm font-medium text-inp-ink">{ inst.FullName }</span>
+											<span class="text-base text-inp-ink">{ inst.FullName }</span>
 										</li>
 									}
 								</ul>
@@ -743,6 +773,35 @@ templ CatalogDetailPage(vm DetailVM) {
 						}
 					</div>
 				</aside>
+				<div class="lg:col-span-8 lg:col-start-1 lg:row-start-1 flex flex-col gap-10 min-w-0">
+					if about := vm.About(); about != "" {
+						<section>
+							<h2 class="inp-display text-4xl text-inp-ink">Tentang kursus</h2>
+							<p class="mt-4 max-w-[65ch] text-base sm:text-lg text-inp-ink whitespace-pre-wrap leading-8">{ about }</p>
+						</section>
+					}
+					<section>
+						<h2 class="inp-display text-4xl text-inp-ink">Silabus</h2>
+						if len(vm.Syllabus) == 0 {
+							<p class="mt-4 text-base text-inp-body">Silabus modul belum tersedia.</p>
+						} else {
+							<ol class="mt-4 border-y border-inp-border-ui divide-y divide-inp-border-ui">
+								for _, m := range vm.Syllabus {
+									<li class="py-5 grid sm:grid-cols-2 gap-x-8 gap-y-2">
+										<h3 class="font-bold text-base text-inp-ink">{ m.Title }</h3>
+										if len(m.Lessons) > 0 {
+											<ul class="flex flex-col gap-1.5 text-base text-inp-body">
+												for _, l := range m.Lessons {
+													<li class="leading-6">{ l.Title }</li>
+												}
+											</ul>
+										}
+									</li>
+								}
+							</ol>
+						}
+					</section>
+				</div>
 			</div>
 		</div>
 	}
