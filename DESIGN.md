@@ -137,7 +137,7 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 - `/gallery`: mozaik foto ilustrasi, dengan keterangan jujur di bawahnya. Hapus keterangan itu hanya bila semua foto sudah diganti foto kegiatan asli.
 - `/about` dan `/contact`: fakta dan alamat diambil dari inpartner.id. Jangan menambah angka atau klaim tanpa sumber.
 - `/verify`: pita foto untuk pengunjung, kartu di ruang kerja untuk pengguna yang sudah masuk.
-- `/login` dan `/register`: satu layar penuh tanpa bilah pengumuman, header, dan footer (`web.AuthLayout`). Panel foto di samping formulir (`inp-split`); logo di atas foto adalah jalan kembali ke beranda.
+- `/login` dan `/register`: satu layar penuh tanpa bilah pengumuman, header, dan footer (`web.AuthLayout`). Panel foto di samping formulir (`inp-split`); logo di atas foto adalah jalan kembali ke beranda. Di `/register` panel hanya berisi logo dan foto; judul halamannya ada di formulir.
 
 ---
 

@@ -439,6 +439,10 @@
     min-height: 17rem;
     padding: 1rem 1rem 2rem;
   }
+  /* Logo and photo only: a short strip above the form on phones. */
+  .inp-split-photo.is-plain {
+    min-height: 9rem;
+  }
   .inp-split-form {
     display: flex;
     justify-content: center;
