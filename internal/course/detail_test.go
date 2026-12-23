@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/a-h/templ"
+
 	"inpartner-lms/internal/web"
 )
 
@@ -65,4 +67,47 @@ func TestCatalogDetailPage_SchedulesShownOnce(t *testing.T) {
 			t.Errorf("%s: sign-up form = %t, want %t", name, got, tc.form)
 		}
 	}
+}
+
+// Moving fields around the page must not drop one from the form that saves it.
+func TestCourseForms_KeepEveryField(t *testing.T) {
+	fields := []string{
+		"code", "slug", "title", "summary", "description", "status", "audience", "enrollment_mode",
+		"require_mandatory_lessons", "require_assessments", "require_attendance", "min_assessment_score",
+	}
+	render := func(c templ.Component) string {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := c.Render(t.Context(), &buf); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	// form returns the markup of the form that posts to action.
+	form := func(html, action string) string {
+		t.Helper()
+		_, rest, ok := strings.Cut(html, `action="`+action+`"`)
+		if !ok {
+			t.Fatalf("no form posts to %s", action)
+		}
+		body, _, _ := strings.Cut(rest, "</form>")
+		return body
+	}
+	check := func(name, body string, fields []string) {
+		t.Helper()
+		if strings.Contains(body, "<form") {
+			t.Errorf("%s: a form is nested inside it", name)
+		}
+		for _, f := range fields {
+			if n := strings.Count(body, `name="`+f+`"`); n != 1 {
+				t.Errorf("%s: field %q rendered %d times, want 1", name, f, n)
+			}
+		}
+	}
+
+	people := []InstructorInfo{{UserID: 3, FullName: "Rina", Email: "rina@example.test"}}
+	edit := render(EditCoursePage(Course{ID: 7, Title: "Kursus"}, SaveInput{}, people, people, nil, "", ""))
+	check("edit", form(edit, "/admin/courses/7"), append([]string{"thumbnail"}, fields...))
+	check("assign instructor", form(edit, "/admin/courses/7/instructors"), []string{"user_id", "actor_password"})
+	check("create", form(render(CreateCoursePage(SaveInput{}, "")), "/admin/courses"), fields)
 }
