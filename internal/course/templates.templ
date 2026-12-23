@@ -925,7 +925,7 @@ func StatusLabel(status string) string {
 
 templ CreateCoursePage(in SaveInput, errMsg string) {
 	@web.BaseLayout("Buat Kursus Baru") {
-		<div class="inp-form-page flex flex-col gap-6">
+		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<h1 class="inp-h1 text-inp-ink">Buat <span class="text-inp-blue">Kursus Baru</span></h1>
 			</section>
@@ -997,7 +997,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 				</div>
 				<section class="p-5 sm:p-6 flex flex-col gap-3 border-t border-inp-border">
 					<h2 class="text-base font-bold text-inp-ink">Kebijakan Kelulusan &amp; Penerbitan Sertifikat</h2>
-					@coursePolicyFields(in, "sm:grid-cols-2 xl:grid-cols-3")
+					@coursePolicyFields(in)
 				</section>
 				<div class="px-5 sm:px-6 py-4 flex justify-end border-t border-inp-border">
 					<button type="submit" class="btn btn-primary">Simpan Perubahan</button>
@@ -1045,7 +1045,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 	}
 }
 
-// courseFormFields stacks every field for the narrow create page.
+// courseFormFields stacks every field for the create page.
 templ courseFormFields(in SaveInput) {
 	@courseInfoFields(in)
 	<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1053,7 +1053,7 @@ templ courseFormFields(in SaveInput) {
 	</div>
 	<div class="border-t border-inp-border pt-5 flex flex-col gap-3">
 		<div class="font-bold text-sm text-inp-ink">Kebijakan Kelulusan &amp; Penerbitan Sertifikat</div>
-		@coursePolicyFields(in, "sm:grid-cols-2")
+		@coursePolicyFields(in)
 	</div>
 }
 
@@ -1107,8 +1107,8 @@ templ coursePublishFields(in SaveInput) {
 	</label>
 }
 
-templ coursePolicyFields(in SaveInput, columns string) {
-	<div class={ "grid grid-cols-1 gap-2 text-sm", columns }>
+templ coursePolicyFields(in SaveInput) {
+	<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 text-sm">
 		<label class="label cursor-pointer justify-start gap-2">
 			<input type="checkbox" name="require_mandatory_lessons" checked?={ in.RequireMandatoryLessons } class="checkbox checkbox-primary checkbox-sm"/>
 			<span>Seluruh materi wajib selesai</span>

@@ -383,7 +383,7 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 
 templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 	@web.BaseLayout("Pengaturan Sistem") {
-		<div class="inp-form-page flex flex-col gap-6">
+		<div class="flex flex-col gap-6">
 			<section class="inp-page-header">
 				<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="text-inp-blue">Sistem</span></h1>
 				<p class="text-sm text-inp-body mt-1">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p>
@@ -397,25 +397,27 @@ templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 			<div class="inp-surface p-5 sm:p-6">
 				<form method="post" action="/admin/settings" class="flex flex-col gap-4">
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-					for _, st := range items {
+					<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+						for _, st := range items {
+							<label class="form-control w-full">
+								<div class="label">
+									<span class="label-text font-medium">{ settingLabel(st.Key) }</span>
+								</div>
+								<input type="text" name={ st.Key } value={ st.Value } required class="input input-bordered w-full"/>
+								if st.Description != "" {
+									<div class="label"><span class="label-text-alt text-xs text-inp-muted">{ st.Description }</span></div>
+								}
+							</label>
+						}
+					</div>
+					<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4 items-end pt-5 border-t border-inp-border">
 						<label class="form-control w-full">
 							<div class="label">
-								<span class="label-text font-medium">{ settingLabel(st.Key) }</span>
+								<span class="label-text font-medium">Kata sandi Anda (konfirmasi)</span>
 							</div>
-							<input type="text" name={ st.Key } value={ st.Value } required class="input input-bordered w-full"/>
-							if st.Description != "" {
-								<div class="label"><span class="label-text-alt text-xs text-inp-muted">{ st.Description }</span></div>
-							}
+							<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
 						</label>
-					}
-					<label class="form-control w-full">
-						<div class="label">
-							<span class="label-text font-medium">Kata sandi Anda (konfirmasi)</span>
-						</div>
-						<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
-					</label>
-					<div class="flex justify-end pt-2">
-						<button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+						<button type="submit" class="btn btn-primary justify-self-end">Simpan Pengaturan</button>
 					</div>
 				</form>
 			</div>
