@@ -98,7 +98,7 @@ rm -rf /tmp/inpartner-scripts
 | File | Isi | Dibaca oleh |
 |---|---|---|
 | `/etc/inpartner-lms/env` (dari `deploy/env/production.env.example`) | Konfigurasi **aplikasi**: `APP_*`, `DATABASE_URL` (`inpartner_app`), `DB_MAX_CONNS`, `DB_MIN_CONNS`, `STORAGE_DIR`, `SESSION_*` (termasuk `SESSION_IDLE_TIMEOUT_MINUTES`), `API_DOCS_ENABLED`, `TRUSTED_PROXIES`, seed awal | systemd unit aplikasi, `seed` |
-| `/etc/inpartner-lms/migrate.env` (dari `deploy/env/migrate.env.example`) | Konfigurasi **DDL/migrasi**: `APP_ENV`, `DATABASE_URL` (`inpartner_migrate`). **Wajib `chown root:root` & `chmod 0600`** | `deploy-release.sh`, `rollback.sh` (`--migrate-down`), `restore.sh` |
+| `/etc/inpartner-lms/migrate.env` (dari `deploy/env/migrate.env.example`) | Konfigurasi **DDL/migrasi**: `APP_ENV`, `APP_BASE_URL` (sama dengan file aplikasi), `DATABASE_URL` (`inpartner_migrate`). **Wajib `chown root:root` & `chmod 0600`** | `deploy-release.sh`, `rollback.sh` (`--migrate-down`), `restore.sh` |
 | `/etc/inpartner-lms/backup.env` (dari `deploy/env/backup.env.example`) | Konfigurasi **operasi**: `OFFSITE_*`, kredensial AWS/rclone, `ALERT_WEBHOOK_URL`, `BACKUP_*`, `MONITOR_*`, `DRILL_LOGIN_*` | `backup.sh`, `alert.sh`, `monitor.sh`, `restore-drill.sh`, unit backup/monitor/alert |
 
 Variabel offsite/alert yang diisi di file aplikasi **tidak berpengaruh apa-apa** — script hanya membacanya dari `backup.env`. Kedua template sudah memuat `APP_TIMEZONE=Asia/Jakarta`; tidak ada lagi variabel yang harus ditambahkan manual.
@@ -250,7 +250,7 @@ sudo -u inpartner /opt/inpartner-lms/scripts/restore-drill.sh \
 
 Drill memverifikasi: sidecar + AEAD + checksum dalam + metadata, manifest hash storage, `schema_version` scratch = metadata arsip, file material dan PDF sertifikat dari DB ada di storage hasil restore (PDF berawalan `%PDF`), skema scratch di-`migrate up` + `compat` terhadap binary, aplikasi boot di atas DB scratch dan `/healthz` dalam menjawab versi `drill`, serta login smoke (alur CSRF asli) bila `DRILL_LOGIN_*` diisi — bila tidak, dilaporkan `SKIPPED`, bukan lulus.
 
-**Mode strict** (`--strict`, otomatis untuk `--offsite`): PASS wajib membuktikan semuanya — arsip offsite terbaru berumur ≤ `DRILL_MAX_AGE_HOURS` (default 48), boot lulus, login lulus, material dan PDF ada. Item `SKIPPED` adalah **kegagalan**, bukan lulus berbintang. CI menjalankan drill `--strict` dengan baris material/sertifikat asli.
+**Mode strict** (`--strict`, otomatis untuk `--offsite`): PASS wajib membuktikan semuanya — arsip offsite terbaru berumur ≤ `DRILL_MAX_AGE_HOURS` (default 48), boot lulus, login lulus, material dan PDF ada. Item `SKIPPED` adalah **kegagalan**, bukan lulus berbintang. Di server baru, siapkan dulu minimal satu lampiran materi dan satu sertifikat yang PDF-nya sudah terbit, lalu jalankan backup; tanpa keduanya drill `--offsite` pasti gagal. CI menjalankan drill `--strict` dengan baris material/sertifikat asli.
 
 Mode lain: tanpa flag = backup lokal segar lalu restore (bukti jalur lokal); `--archive <file>` = arsip tertentu. Passphrase yang terkonfigurasi tapi tidak terbaca = **gagal** (tidak ada substitusi ephemeral diam-diam). Kunci ephemeral hanya dengan `--allow-ephemeral-key` di luar production (CI memakai `APP_ENV=test`) dan tidak pernah untuk `--offsite`/`--archive`. User DB butuh `CREATEDB` (§2).
 
