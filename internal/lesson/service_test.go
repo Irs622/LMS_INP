@@ -159,9 +159,9 @@ func TestCheckUploadQuota(t *testing.T) {
 	}
 }
 
-func TestHasActivePDFContent(t *testing.T) {
+func TestCheckPDF(t *testing.T) {
 	clean := []byte("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\n")
-	if hasActivePDFContent(strings.NewReader(string(clean)), int64(len(clean))) {
+	if checkPDF(bytes.NewReader(clean), int64(len(clean))) != nil {
 		t.Fatal("clean PDF flagged as active")
 	}
 	for _, bad := range []string{
@@ -169,7 +169,7 @@ func TestHasActivePDFContent(t *testing.T) {
 		"%PDF-1.7\n<< /S /Launch /F (cmd.exe) >>",
 		"%PDF-1.7\n<< /Type /EmbeddedFile >>",
 	} {
-		if !hasActivePDFContent(strings.NewReader(bad), int64(len(bad))) {
+		if checkPDF(strings.NewReader(bad), int64(len(bad))) == nil {
 			t.Errorf("expected active PDF payload to be rejected: %q", bad)
 		}
 	}

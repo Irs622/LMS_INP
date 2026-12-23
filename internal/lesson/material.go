@@ -1,7 +1,6 @@
 package lesson
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
@@ -21,6 +20,7 @@ import (
 
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/imaging"
 	"inpartner-lms/internal/storage"
 	"inpartner-lms/internal/validate"
 
@@ -386,6 +386,8 @@ func sanitizeMaterialImage(ext string, r io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, ErrInvalidFile
 	}
+	// Re-encoding drops EXIF, so bake the orientation into the pixels first.
+	img = imaging.ApplyOrientation(img, imaging.JPEGOrientation(data))
 	var out bytes.Buffer
 	switch ext {
 	case ".jpg":
@@ -416,23 +418,35 @@ func validateUploadReaderAt(filename string, ra io.ReaderAt, size int64) (ext, m
 
 	switch ext {
 	case ".pdf":
-		if detected != "application/pdf" || hasActivePDFContent(ra, size) {
+		if detected != "application/pdf" {
 			return "", "", ErrInvalidFile
+		}
+		if err := checkPDF(ra, size); err != nil {
+			return "", "", err
 		}
 		return ".pdf", "application/pdf", nil
 	case ".docx":
-		if detected != "application/zip" || !validateOOXMLZip(ra, size, "word/document.xml", "wordprocessingml.document.main") {
+		if detected != "application/zip" {
 			return "", "", ErrInvalidFile
+		}
+		if err := validateOOXMLZip(ra, size, "word/document.xml", "wordprocessingml.document.main", true); err != nil {
+			return "", "", err
 		}
 		return ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", nil
 	case ".pptx":
-		if detected != "application/zip" || !validateOOXMLZip(ra, size, "ppt/presentation.xml", "presentationml.presentation.main") {
+		if detected != "application/zip" {
 			return "", "", ErrInvalidFile
+		}
+		if err := validateOOXMLZip(ra, size, "ppt/presentation.xml", "presentationml.presentation.main", true); err != nil {
+			return "", "", err
 		}
 		return ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", nil
 	case ".xlsx":
-		if detected != "application/zip" || !validateOOXMLZip(ra, size, "xl/workbook.xml", "spreadsheetml.sheet.main") {
+		if detected != "application/zip" {
 			return "", "", ErrInvalidFile
+		}
+		if err := validateOOXMLZip(ra, size, "xl/workbook.xml", "spreadsheetml.sheet.main", true); err != nil {
+			return "", "", err
 		}
 		return ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nil
 	case ".png":
@@ -453,134 +467,6 @@ func validateUploadReaderAt(filename string, ra io.ReaderAt, size int64) (ext, m
 	default:
 		return "", "", ErrInvalidFile
 	}
-}
-
-// validateOOXMLZip checks more than entry presence: bounded entry count and
-// total uncompressed size (zip-bomb), no absolute/escaping entry names, no
-// macro/ActiveX payloads, and [Content_Types].xml must actually declare the
-// expected main part content type (a renamed zip with two planted entries
-// is not a document).
-func validateOOXMLZip(ra io.ReaderAt, size int64, requiredEntry, mainContentType string) bool {
-	zr, err := zip.NewReader(ra, size)
-	if err != nil || len(zr.File) == 0 || len(zr.File) > 2000 {
-		return false
-	}
-	var totalUncompressed uint64
-	// Cap expansion: at most ~20x the archive and 512 MiB absolute.
-	expansionCap := uint64(size)*20 + (10 << 20)
-	if expansionCap > 512<<20 {
-		expansionCap = 512 << 20
-	}
-	var hasRequired bool
-	var contentTypes *zip.File
-	for _, f := range zr.File {
-		name := f.Name
-		if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "\\") {
-			return false
-		}
-		for _, seg := range strings.Split(name, "/") {
-			if seg == ".." {
-				return false
-			}
-		}
-		lower := strings.ToLower(name)
-		if strings.Contains(lower, "vbaproject") || strings.HasPrefix(lower, "word/macros/") ||
-			strings.HasPrefix(lower, "xl/macrosheets/") || strings.Contains(lower, "/activex/") ||
-			strings.Contains(lower, "/embeddings/") ||
-			strings.HasSuffix(lower, ".bin") && strings.Contains(lower, "macro") {
-			return false // macro/ActiveX/OLE payload in a macro-free extension
-		}
-		if strings.HasSuffix(lower, ".rels") && f.UncompressedSize64 <= 1<<20 {
-			rc, err := f.Open()
-			if err != nil {
-				return false
-			}
-			relsRaw, err := io.ReadAll(io.LimitReader(rc, (1<<20)+1))
-			_ = rc.Close()
-			if err != nil || len(relsRaw) > 1<<20 {
-				return false
-			}
-			if bytes.Contains(bytes.ToLower(relsRaw), []byte(`targetmode="external"`)) {
-				return false
-			}
-		}
-		totalUncompressed += f.UncompressedSize64
-		if totalUncompressed > expansionCap {
-			return false
-		}
-		switch name {
-		case "[Content_Types].xml":
-			contentTypes = f
-		case requiredEntry:
-			hasRequired = true
-		}
-	}
-	if !hasRequired || contentTypes == nil || contentTypes.UncompressedSize64 > 1<<20 {
-		return false
-	}
-	rc, err := contentTypes.Open()
-	if err != nil {
-		return false
-	}
-	defer rc.Close()
-	raw, err := io.ReadAll(io.LimitReader(rc, (1<<20)+1))
-	if err != nil || len(raw) > 1<<20 {
-		return false
-	}
-	ct := string(raw)
-	return strings.Contains(ct, mainContentType) && strings.Contains(ct, "/"+requiredEntry)
-}
-
-var dangerousPDFTokens = [][]byte{
-	[]byte("/JavaScript"),
-	[]byte("/JS "),
-	[]byte("/JS("),
-	[]byte("/JS<"),
-	[]byte("/JS\n"),
-	[]byte("/JS\r"),
-	[]byte("/OpenAction"),
-	[]byte("/Launch"),
-	[]byte("/EmbeddedFile"),
-	[]byte("/RichMedia"),
-	[]byte("/XFA"),
-}
-
-// hasActivePDFContent performs a bounded scan for active/executable PDF
-// dictionary actions so uploaded materials cannot deliver scripts or embedded
-// payloads to viewers.
-func hasActivePDFContent(ra io.ReaderAt, size int64) bool {
-	const maxScan = 16 << 20
-	scanSize := size
-	if scanSize > maxScan {
-		scanSize = maxScan
-	}
-	const chunkSize = 64 << 10
-	const overlap = 32
-	buf := make([]byte, chunkSize)
-	var offset int64
-	for offset < scanSize {
-		toRead := scanSize - offset
-		if toRead > chunkSize {
-			toRead = chunkSize
-		}
-		n, err := ra.ReadAt(buf[:toRead], offset)
-		if n > 0 {
-			chunk := buf[:n]
-			for _, tok := range dangerousPDFTokens {
-				if bytes.Contains(chunk, tok) {
-					return true
-				}
-			}
-		}
-		if err != nil {
-			break
-		}
-		if offset+int64(n) >= scanSize {
-			break
-		}
-		offset += int64(n) - overlap
-	}
-	return false
 }
 
 // ValidateSafeURL allows empty URLs or http/https URLs with a non-empty host.

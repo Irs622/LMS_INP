@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"inpartner-lms/internal/imaging"
 	"inpartner-lms/internal/storage"
 )
 
@@ -270,7 +271,7 @@ func TestPrepareThumbnailUploadEXIFOrientation(t *testing.T) {
 	withEXIF = append(withEXIF, 0xff, 0xe1, byte(segLen>>8), byte(segLen))
 	withEXIF = append(withEXIF, exif...)
 	withEXIF = append(withEXIF, raw[2:]...)
-	if got := jpegEXIFOrientation(withEXIF); got != 6 {
+	if got := imaging.JPEGOrientation(withEXIF); got != 6 {
 		t.Fatalf("orientation = %d, want 6", got)
 	}
 	stored, ext, err := prepareThumbnailUpload(".jpg", withEXIF)

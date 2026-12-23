@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strings"
 
+	"inpartner-lms/internal/imaging"
 	"inpartner-lms/internal/storage"
 
 	"github.com/jackc/pgx/v5"
@@ -60,6 +61,9 @@ func encodeAvatarJPEG(raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: file gambar rusak atau tidak didukung", ErrValidation)
 	}
+
+	// Re-encoding drops EXIF, so bake the orientation into the pixels first.
+	src = imaging.ApplyOrientation(src, imaging.JPEGOrientation(raw))
 
 	bounds := src.Bounds()
 	w := bounds.Dx()
