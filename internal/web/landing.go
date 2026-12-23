@@ -25,8 +25,7 @@ type LandingShowcase struct {
 	Courses []LandingCourse
 	// LoadError is true when loading live courses failed; the page shows an
 	// honest error state instead of inventing showcase courses.
-	LoadError   bool
-	HasInternal bool
+	LoadError bool
 }
 
 // LandingCourseProvider loads published courses for the home showcase without importing internal/course.
@@ -40,17 +39,9 @@ type LandingCourseProvider interface {
 // instructors, seat counts, and internal examples are never presented as
 // real offerings.
 func BuildLandingShowcase(live []LandingCourse, loadErr bool) LandingShowcase {
-	hasInternal := false
-	for _, c := range live {
-		if c.AccessKey == "internal" {
-			hasInternal = true
-		}
-	}
-
 	return LandingShowcase{
-		Courses:     live,
-		LoadError:   loadErr,
-		HasInternal: hasInternal,
+		Courses:   live,
+		LoadError: loadErr,
 	}
 }
 
@@ -63,12 +54,4 @@ func (c LandingCourse) MetaLabel() string {
 		}
 	}
 	return strings.Join(parts, " · ")
-}
-
-// InstructorLabel names the teacher, or nothing when none is assigned.
-func (c LandingCourse) InstructorLabel() string {
-	if c.Instructor == "" {
-		return ""
-	}
-	return "Bersama " + c.Instructor
 }

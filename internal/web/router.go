@@ -218,7 +218,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			var liveCourses []LandingCourse
 			loadErr := false
 			if deps.LandingCourses != nil {
-				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), PrincipalFromContext(r.Context()), 8)
+				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), PrincipalFromContext(r.Context()), 4)
 				if err != nil {
 					slog.Warn("load landing courses failed", "error", err)
 					loadErr = true

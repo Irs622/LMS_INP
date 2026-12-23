@@ -100,7 +100,7 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div></section><!-- Pilihan kursus: large titles that link to each course; the panel beside\n\t\t     them only previews the row under the pointer or focus. --> <section id=\"kursus\" class=\"bg-white\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-20 pb-8 lg:pb-10\"><div class=\"flex flex-wrap items-end justify-between gap-x-8 gap-y-4\"><h2 class=\"inp-display inp-display-lg\">Pilihan kursus</h2>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div></section><!-- Pilihan kursus: up to four courses, each one a single link. --> <section id=\"kursus\" class=\"bg-white\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-x-8 gap-y-4\"><h2 class=\"inp-display inp-display-lg\">Pilihan kursus</h2>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -112,158 +112,49 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			if showcase.HasInternal {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div role=\"group\" aria-label=\"Filter akses kursus\" class=\"mt-6 flex flex-wrap gap-2\"><a href=\"/courses\" aria-current=\"true\" data-course-filter=\"all\" class=\"inp-filter-chip\">Semua</a> <a href=\"/courses?audience=public\" data-course-filter=\"public\" class=\"inp-filter-chip\">Publik</a> <a href=\"/courses?audience=internal\" data-course-filter=\"internal\" class=\"inp-filter-chip\">Internal</a></div>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-			}
 			if len(showcase.Courses) == 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"mt-6 rounded-xl border border-inp-border bg-inp-sky-50 px-6 py-10 text-center\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<div class=\"mt-6 rounded-xl border border-inp-border bg-inp-sky-50 px-6 py-10 text-center\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 				if showcase.LoadError {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<h3 class=\"text-lg font-bold text-inp-ink\">Daftar kursus belum dapat dimuat</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Terjadi kendala saat memuat kursus. Silakan muat ulang halaman ini beberapa saat lagi, atau buka katalog lengkap.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<h3 class=\"text-lg font-bold text-inp-ink\">Daftar kursus belum dapat dimuat</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Terjadi kendala saat memuat kursus. Silakan muat ulang halaman ini beberapa saat lagi, atau buka katalog lengkap.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				} else {
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<h3 class=\"text-lg font-bold text-inp-ink\">Belum ada kursus yang diterbitkan</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Kursus yang diterbitkan akan tampil di sini. Sementara itu, Anda dapat melihat katalog atau mencoba latihan studi kasus di bawah.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<h3 class=\"text-lg font-bold text-inp-ink\">Belum ada kursus yang diterbitkan</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Kursus yang diterbitkan akan tampil di sini. Sementara itu, Anda dapat melihat katalog atau mencoba latihan studi kasus di bawah.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<a href=\"/courses\" class=\"mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors\">Buka katalog kursus</a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<a href=\"/courses\" class=\"mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors\">Buka katalog kursus</a></div>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div>")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
 			}
 			if len(showcase.Courses) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<div class=\"inp-showcase\"><ul data-course-list class=\"inp-showcase-list\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<ul class=\"inp-course-grid mt-8 lg:mt-12\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				for idx, item := range showcase.Courses {
-					templ_7745c5c3_Err = courseShowcaseRow(item, idx == 0).Render(ctx, templ_7745c5c3_Buffer)
+				for _, item := range showcase.Courses {
+					templ_7745c5c3_Err = courseCard(item).Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</ul><a data-course-detail href=\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var5 string
-				templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(showcase.Courses[0].Href)).ResolveURL(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 85, Col: 73}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\" tabindex=\"-1\" aria-hidden=\"true\" class=\"inp-showcase-panel\"><img data-detail-img src=\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var6 string
-				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(showcase.Courses[0].ImageURL).ResolveURL(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 88, Col: 41}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" srcset=\"")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var7 string
-				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(showcase.Courses[0].ImageSrcSet).ResolveSrcset(ctx)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 89, Col: 47}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "\" sizes=\"(max-width: 1023px) 1px, 42vw\" alt=\"\" width=\"960\" height=\"960\" loading=\"lazy\" decoding=\"async\"> <span class=\"inp-showcase-caption\"><span data-detail-meta class=\"text-sm font-semibold\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var8 string
-				templ_7745c5c3_Var8, templ_7745c5c3_Err = templ.JoinStringErrs(showcase.Courses[0].MetaLabel())
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 98, Col: 93}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var8))
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</span> <span data-detail-title class=\"mt-3 inp-display text-6xl xl:text-7xl\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var9 string
-				templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(showcase.Courses[0].FullTitle)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 99, Col: 108}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</span> <span data-detail-summary class=\"mt-4 max-w-lg text-base leading-7 line-clamp-3\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var10 string
-				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(showcase.Courses[0].Summary)
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 100, Col: 117}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</span> <span class=\"mt-6 pt-5 border-t border-white/35 flex items-center justify-between gap-4\"><span data-detail-instructor class=\"text-sm font-semibold\">")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				var templ_7745c5c3_Var11 string
-				templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(showcase.Courses[0].InstructorLabel())
-				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 102, Col: 106}
-				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</span> <span class=\"inp-cta shrink-0\"><span>Lihat silabus</span>")
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = arrowIcon().Render(ctx, templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err != nil {
-					return templ_7745c5c3_Err
-				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</span></span></span></a></div>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</ul>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if len(schedules) > 0 {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<!-- Next classes, set as large as a programme poster. --> <section id=\"jadwal\" class=\"bg-inp-sky-100\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><h2 class=\"inp-display inp-display-lg\">Kelas terdekat</h2>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<!-- Next classes, set as large as a programme poster. --> <section id=\"jadwal\" class=\"bg-inp-sky-100\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><div class=\"flex flex-wrap items-end justify-between gap-4\"><h2 class=\"inp-display inp-display-lg\">Kelas terdekat</h2>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -271,7 +162,7 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "</div><ul class=\"inp-schedule-list mt-8\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div><ul class=\"inp-schedule-list mt-8\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -281,64 +172,12 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "</ul></div></section>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</ul></div></section>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, " <!-- Latihan studi kasus: topic blocks, then the story beside the question. --> <section id=\"latihan\" class=\"inp-dark-band\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-24 pb-8 lg:pb-12 flex flex-wrap items-end justify-between gap-6\"><div class=\"max-w-4xl\"><h2 class=\"inp-display inp-display-lg text-white\">Latihan studi kasus</h2><p class=\"mt-4 max-w-xl text-base sm:text-lg text-white leading-7\">Tiga kasus dari pekerjaan sehari-hari. Coba tanpa masuk, hasilnya tidak memengaruhi nilai kursus.</p></div><p data-case-progress-text aria-live=\"polite\" class=\"text-base font-semibold text-inp-sky inp-tabular\">0 dari 3 kasus selesai</p></div><div role=\"group\" aria-label=\"Topik latihan studi kasus\" class=\"inp-case-tabs grid grid-cols-3\"><button type=\"button\" data-case-tab=\"0\" aria-pressed=\"true\" class=\"inp-case-tab\"><span class=\"inp-display text-2xl sm:text-4xl lg:text-5xl\">AI</span> <span data-case-state class=\"text-xs sm:text-sm font-semibold\">Sedang dibuka</span></button> <button type=\"button\" data-case-tab=\"1\" aria-pressed=\"false\" class=\"inp-case-tab\"><span class=\"inp-display text-2xl sm:text-4xl lg:text-5xl\">Evaluasi program</span> <span data-case-state class=\"text-xs sm:text-sm font-semibold\">Belum dicoba</span></button> <button type=\"button\" data-case-tab=\"2\" aria-pressed=\"false\" class=\"inp-case-tab\"><span class=\"inp-display text-2xl sm:text-4xl lg:text-5xl\">Keuangan</span> <span data-case-state class=\"text-xs sm:text-sm font-semibold\">Belum dicoba</span></button></div><div class=\"inp-case\"><div class=\"inp-case-story\"><img data-case-img data-case-images=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var12 string
-			templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(AssetURL("/static/img/photo/teamwork-800.webp") + "|" + AssetURL("/static/img/photo/stickynotes-800.webp") + "|" + AssetURL("/static/img/photo/finance-800.webp")).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 158, Col: 186}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "\" data-case-srcsets=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var13 string
-			templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(AssetURL("/static/img/photo/teamwork-800.webp") + " 800w, " + AssetURL("/static/img/photo/teamwork-1600.webp") + " 1600w" + "|" + AssetURL("/static/img/photo/stickynotes-800.webp") + " 800w, " + AssetURL("/static/img/photo/stickynotes-1600.webp") + " 1600w" + "|" + AssetURL("/static/img/photo/finance-800.webp") + " 800w, " + AssetURL("/static/img/photo/finance-1600.webp") + " 1600w").ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 159, Col: 411}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\" src=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var14 string
-			templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(AssetURL("/static/img/photo/teamwork-800.webp")).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 160, Col: 59}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "\" srcset=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var15 string
-			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(AssetURL("/static/img/photo/teamwork-800.webp") + " 800w, " + AssetURL("/static/img/photo/teamwork-1600.webp") + " 1600w").ResolveSrcset(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 161, Col: 136}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\" sizes=\"(max-width: 1023px) 100vw, 50vw\" alt=\"\" width=\"1600\" height=\"1067\" loading=\"lazy\" decoding=\"async\"><h3 data-case-title class=\"inp-display text-5xl lg:text-6xl\">Tenggat dalam ringkasan rapat</h3><p data-case-desc class=\"mt-5 max-w-xl text-base sm:text-lg leading-7 sm:leading-8\">Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.</p><a data-case-syllabus href=\"/courses?q=AI\" class=\"mt-4 self-start inline-flex items-center min-h-[44px] text-sm font-bold underline underline-offset-4\">Lihat kursus</a></div><div class=\"inp-case-question\"><h3 data-case-question tabindex=\"-1\" class=\"text-2xl sm:text-3xl font-bold leading-tight\">Apa yang Anda lakukan sebelum membagikan ringkasan?</h3><fieldset class=\"mt-7\"><legend class=\"sr-only\">Pilih langkah terbaik</legend><div data-case-options class=\"flex flex-col gap-3\"><label class=\"inp-case-option\"><input type=\"radio\" name=\"case_choice\" value=\"0\" class=\"radio radio-primary\"> <span>Gunakan tanggal dari rapat sebelumnya</span></label> <label class=\"inp-case-option\"><input type=\"radio\" name=\"case_choice\" value=\"1\" class=\"radio radio-primary\"> <span>Tandai tenggat untuk dikonfirmasi</span></label> <label class=\"inp-case-option\"><input type=\"radio\" name=\"case_choice\" value=\"2\" class=\"radio radio-primary\"> <span>Kirim ringkasan tanpa mengubahnya</span></label></div></fieldset><div data-case-feedback tabindex=\"-1\" aria-live=\"polite\" class=\"hidden mt-5 border-l-4 px-5 py-4 text-base leading-7\"></div><div class=\"mt-7 flex flex-wrap items-center gap-3\"><button type=\"button\" data-case-submit disabled class=\"inp-case-submit\">Periksa jawaban</button> <button type=\"button\" data-case-next class=\"hidden inp-cta\"><span>Kasus berikutnya</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " <!-- Latihan studi kasus: one short question at a time. --> <section id=\"latihan\" class=\"inp-dark-band\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid lg:grid-cols-2 gap-8 lg:gap-16 items-start\"><div><h2 class=\"inp-display inp-display-lg text-white\">Latihan studi kasus</h2><p class=\"mt-4 max-w-md text-base sm:text-lg text-white leading-7\">Pilih satu jawaban, penjelasannya langsung muncul. Tidak perlu masuk.</p></div><div class=\"inp-case\"><p data-case-count class=\"text-sm font-semibold text-inp-muted inp-tabular\">Soal 1 dari 3</p><h3 data-case-question tabindex=\"-1\" class=\"mt-2 text-xl sm:text-2xl font-bold leading-snug\">Ringkasan rapat dari AI memuat tenggat yang tidak ada di catatan. Apa langkah Anda?</h3><div data-case-options role=\"group\" aria-label=\"Pilihan jawaban\" class=\"mt-6 flex flex-col gap-2\"><button type=\"button\" class=\"inp-case-option\"><span class=\"inp-case-letter\">A</span><span data-case-label>Pakai tanggal rapat sebelumnya</span></button> <button type=\"button\" class=\"inp-case-option\"><span class=\"inp-case-letter\">B</span><span data-case-label>Konfirmasi tenggatnya dulu</span></button> <button type=\"button\" class=\"inp-case-option\"><span class=\"inp-case-letter\">C</span><span data-case-label>Kirim apa adanya</span></button></div><p data-case-feedback aria-live=\"polite\" class=\"mt-5 text-base leading-7\"></p><button type=\"button\" data-case-next class=\"hidden inp-cta mt-4\"><span>Soal berikutnya</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -346,7 +185,15 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "</button></div></div></div><noscript><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pb-16\"><div class=\"bg-white text-inp-ink rounded-xl p-6 sm:p-8\"><h3 class=\"text-lg font-bold\">Pembahasan latihan studi kasus</h3><p class=\"mt-2 text-sm text-inp-body leading-6\">Tanpa JavaScript, ketiga kasus dan pembahasannya ditampilkan langsung di sini.</p><ul class=\"mt-4 flex flex-col gap-4 text-sm leading-6 text-inp-body\"><li><strong class=\"text-inp-ink\">AI: Tenggat dalam ringkasan rapat.</strong> Tandai tenggat untuk dikonfirmasi. AI dapat menyisipkan detail yang tidak ada di catatan sumber, jadi tandai bagian yang belum terkonfirmasi sebelum dibagikan. <a href=\"/courses?q=AI\" class=\"font-bold text-inp-blue hover:underline\">Lihat silabus terkait</a></li><li><strong class=\"text-inp-ink\">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href=\"/courses\" class=\"font-bold text-inp-blue hover:underline\">Lihat silabus terkait</a></li><li><strong class=\"text-inp-ink\">Keuangan: Deviasi anggaran pos logistik.</strong> Verifikasi bukti transaksi dan tinjau ulang deviasi bersama tim keuangan. Penundaan atau pengalihan pos tanpa otorisasi menyembunyikan risiko biaya. <a href=\"/courses?q=Keuangan\" class=\"font-bold text-inp-blue hover:underline\">Lihat silabus terkait</a></li></ul></div></div></noscript></section><!-- Cara belajar: four steps as blocks, always open. --> <section id=\"cara-belajar\" class=\"bg-white\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-24 pb-8 lg:pb-12 flex flex-wrap items-end justify-between gap-6\"><h2 class=\"inp-display inp-display-lg max-w-3xl\">Empat langkah sampai sertifikat</h2></div><ol class=\"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "</button> <a href=\"/courses\" data-case-done class=\"hidden inp-cta mt-4\"><span>Selesai, lihat kursus</span>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = arrowIcon().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</a><noscript><p class=\"text-base leading-7\">Jawaban: konfirmasi tenggatnya dulu. AI bisa menambahkan detail yang tidak ada di sumber.</p></noscript></div></div></section><!-- Cara belajar: four steps as blocks, always open. --> <section id=\"cara-belajar\" class=\"bg-white\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-24 pb-8 lg:pb-12 flex flex-wrap items-end justify-between gap-6\"><h2 class=\"inp-display inp-display-lg max-w-3xl\">Empat langkah sampai sertifikat</h2></div><ol class=\"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -366,7 +213,7 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</ol><div class=\"grid grid-cols-2 lg:grid-cols-4 auto-rows-[11rem] sm:auto-rows-[17rem] lg:auto-rows-[20rem]\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</ol><div class=\"grid grid-cols-2 lg:grid-cols-4 auto-rows-[11rem] sm:auto-rows-[17rem] lg:auto-rows-[20rem]\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -378,7 +225,7 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "<a href=\"/gallery\" class=\"inp-mosaic-link bg-inp-ink text-white hover:bg-inp-blue\"><span class=\"inp-display text-3xl sm:text-5xl\">Lihat suasana belajar</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<a href=\"/gallery\" class=\"inp-mosaic-link bg-inp-ink text-white hover:bg-inp-blue\"><span class=\"inp-display text-3xl sm:text-5xl\">Lihat suasana belajar</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -386,48 +233,27 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</a></div></section><!-- Verifikasi sertifikat: the form as a blue block beside a sample result. --> <section id=\"verifikasi\" class=\"bg-white\"><div class=\"grid grid-cols-1 lg:grid-cols-2\"><div class=\"inp-verify-form\"><h2 class=\"inp-display inp-display-lg text-white\">Verifikasi sertifikat</h2><p class=\"mt-5 max-w-lg text-base sm:text-lg leading-7 sm:leading-8\">Periksa keaslian sertifikat tanpa masuk ke akun. Hasilnya menampilkan nama peserta, kursus, dan tanggal terbit.</p><form method=\"get\" action=\"/verify\" class=\"mt-8 lg:mt-12 max-w-xl\"><label for=\"landing-verify-token\" class=\"block text-base font-semibold\">Nomor sertifikat atau kode verifikasi</label><div class=\"mt-3 flex flex-col sm:flex-row\"><input id=\"landing-verify-token\" type=\"text\" name=\"token\" required autocomplete=\"off\" placeholder=\"INP/CERT/2026/00001\" class=\"inp-mono flex-1 min-w-0 min-h-[64px] px-5 bg-white text-lg text-inp-ink placeholder:text-inp-muted\"> <button type=\"submit\" class=\"min-h-[64px] px-7 bg-inp-ink hover:bg-white hover:text-inp-ink text-white inp-display text-2xl transition-colors shrink-0\">Cek sertifikat</button></div></form></div><div class=\"bg-inp-sky-100 px-4 sm:px-8 lg:px-16 py-14 lg:py-24 flex flex-col items-center justify-center\"><div class=\"w-full max-w-lg bg-white p-2 sm:p-3 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-inp-ink\"><div class=\"px-5 py-6 sm:px-8 sm:py-8 border border-inp-gold\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</a></div></section><!-- Verifikasi sertifikat: one line of text and the form. --> <section id=\"verifikasi\" class=\"bg-white\"><div class=\"inp-verify-form\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20\"><h2 class=\"inp-display inp-display-lg text-white\">Verifikasi sertifikat</h2><p class=\"mt-4 text-base sm:text-lg leading-7\">Masukkan nomor yang tercetak di sertifikat. Nama penerima diisi di langkah berikutnya.</p><form method=\"get\" action=\"/verify\" class=\"mt-8 max-w-3xl\"><label for=\"landing-verify-token\" class=\"block text-base font-semibold\">Nomor sertifikat atau kode verifikasi</label><div class=\"mt-3 flex flex-col sm:flex-row\"><input id=\"landing-verify-token\" type=\"text\" name=\"token\" required autocomplete=\"off\" placeholder=\"INP/CERT/2026/00001\" class=\"inp-mono flex-1 min-w-0 min-h-[56px] px-5 bg-white text-base text-inp-ink placeholder:text-inp-muted\"> <button type=\"submit\" class=\"min-h-[56px] px-7 bg-inp-ink hover:bg-white hover:text-inp-ink text-white font-bold transition-colors shrink-0\">Cek sertifikat</button></div></form></div></div><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-8\"><h2 class=\"inp-display text-5xl lg:text-6xl lg:col-span-4\">Pertanyaan umum</h2><div class=\"lg:col-span-8 divide-y divide-inp-border border-y border-inp-border\" data-faq-accordion>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var16 string
-			templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(AssetURL("/static/img/logo-mark.svg")).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 271, Col: 57}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
+			templ_7745c5c3_Err = faqItem("faq-1", "Bagaimana cara ikut kursus?", "Karyawan masuk dengan akun yang ada. Peserta eksternal mendaftar akun, lalu menunggu persetujuan admin.").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" alt=\"\" decoding=\"async\" width=\"24\" height=\"21\" class=\"w-6 h-5 object-contain shrink-0\"> <span class=\"text-sm font-extrabold text-inp-ink\">INPARTNER Academy</span></div><p class=\"mt-4 text-center inp-cert-serif text-2xl sm:text-4xl text-inp-ink\">Sertifikat Penyelesaian</p><p class=\"mt-5 text-center text-lg font-bold text-inp-ink\">Nadia Kusuma</p><p class=\"mt-1 text-center text-sm text-inp-body\">AI untuk Produktivitas Kerja</p><div class=\"mt-6 pt-5 border-t border-inp-gold-soft flex items-end justify-between gap-4\"><div class=\"text-sm\"><p class=\"text-inp-muted\">Nomor sertifikat</p><p class=\"mt-1 inp-mono font-semibold text-inp-ink\">INP/CERT/2026/00014</p></div><svg viewBox=\"0 0 36 36\" class=\"w-16 h-16 sm:w-20 sm:h-20 shrink-0\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" fill=\"#FFFFFF\"></rect> <rect x=\"2\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"24\" y=\"2\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"27\" y=\"5\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"2\" y=\"24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"#0C2949\" stroke-width=\"2\"></rect> <rect x=\"5\" y=\"27\" width=\"4\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"3\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"19\" y=\"6\" width=\"3\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"11\" width=\"3\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"20\" y=\"14\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"27\" y=\"15\" width=\"7\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"3\" y=\"15\" width=\"8\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"7\" y=\"19\" width=\"4\" height=\"3\" fill=\"#0C2949\"></rect> <rect x=\"14\" y=\"20\" width=\"5\" height=\"5\" fill=\"#095CC3\"></rect> <rect x=\"22\" y=\"20\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect> <rect x=\"28\" y=\"21\" width=\"6\" height=\"4\" fill=\"#0C2949\"></rect> <rect x=\"15\" y=\"28\" width=\"4\" height=\"6\" fill=\"#0C2949\"></rect> <rect x=\"25\" y=\"29\" width=\"4\" height=\"5\" fill=\"#0C2949\"></rect> <rect x=\"31\" y=\"27\" width=\"3\" height=\"7\" fill=\"#0C2949\"></rect></svg></div></div></div></div><div class=\"w-full max-w-lg bg-inp-ink text-white px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1\"><p class=\"inp-display text-3xl\">Sah dan berlaku</p><p class=\"text-sm\">Contoh hasil, bukan sertifikat sungguhan</p></div></div></div><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-8\"><h2 class=\"inp-display text-5xl lg:text-6xl lg:col-span-4\">Pertanyaan umum</h2><div class=\"lg:col-span-8 divide-y divide-inp-border border-y border-inp-border\" data-faq-accordion>")
+			templ_7745c5c3_Err = faqItem("faq-2", "Siapa yang bisa ikut kelas internal?", "Hanya karyawan. Kursus berlabel Publik terbuka juga untuk peserta eksternal.").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = faqItem(
-				"faq-1",
-				"Di mana saya menemukan kode verifikasi?",
-				"Lihat nomor atau kode verifikasi pada sertifikat digital. Anda juga bisa memindai kode QR dengan kamera ponsel untuk langsung membuka hasil verifikasi.",
-			).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = faqItem("faq-3", "Kapan sertifikat terbit?", "Otomatis, setelah semua syarat lulus kursus terpenuhi.").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = faqItem(
-				"faq-2",
-				"Apa arti status sah dan dicabut?",
-				"Sah berarti sertifikat tercatat dan masih berlaku. Dicabut berarti penerbit telah membatalkan sertifikat. Halaman hasil menampilkan alasan pencabutan jika tersedia.",
-			).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = faqItem("faq-4", "Bagaimana jika sertifikat tidak ditemukan?", "Periksa lagi nomor dan nama penerima, persis seperti yang tercetak. Jika tetap tidak ditemukan, hubungi admin pembelajaran.").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = faqItem(
-				"faq-3",
-				"Bagaimana jika sertifikat tidak ditemukan?",
-				"Salin kembali kode lengkap, termasuk tanda hubung atau garis miring. Jika masih belum ditemukan, hubungi admin pembelajaran untuk memeriksa status penerbitan.",
-			).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</div></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</div></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -441,7 +267,7 @@ func HomePage(showcase LandingShowcase, schedules []PublicSchedule) templ.Compon
 	})
 }
 
-func courseShowcaseRow(item LandingCourse, active bool) templ.Component {
+func courseCard(item LandingCourse) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -458,185 +284,72 @@ func courseShowcaseRow(item LandingCourse, active bool) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<li data-course-row data-access=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<li><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var18 string
-		templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.AccessKey).Resolve(ctx)
+		var templ_7745c5c3_Var6 string
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(item.Href)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 339, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 181, Col: 36}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\">")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		{
-			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
-			templ_7745c5c3_Buffer := templ.GetBuffer()
-			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "<a href=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var19 string
-			templ_7745c5c3_Var19, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(item.Href)).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 341, Col: 34}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var19)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, "\" data-course-item data-title=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var20 string
-			templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.FullTitle).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 343, Col: 30}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "\" data-meta=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var21 string
-			templ_7745c5c3_Var21, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.MetaLabel()).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 344, Col: 31}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var21)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "\" data-summary=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var22 string
-			templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.Summary).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 345, Col: 30}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "\" data-instructor=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var23 string
-			templ_7745c5c3_Var23, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.InstructorLabel()).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 346, Col: 43}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var23)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "\" data-image=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var24 string
-			templ_7745c5c3_Var24, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.ImageURL).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 347, Col: 29}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var24)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" data-image-srcset=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var25 string
-			templ_7745c5c3_Var25, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.ImageSrcSet).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 348, Col: 39}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var25)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" class=\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var26 = []any{"inp-course-row", templ.KV("is-active", active)}
-			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var26...)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			var templ_7745c5c3_Var27 string
-			templ_7745c5c3_Var27, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var26).String()).Resolve(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var27)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "\"")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "><span class=\"min-w-0\"><span class=\"block inp-display text-4xl sm:text-5xl\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "\" class=\"inp-course-card\"><img src=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var28 string
-		templ_7745c5c3_Var28, templ_7745c5c3_Err = templ.JoinStringErrs(item.FullTitle)
+		var templ_7745c5c3_Var7 string
+		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.ImageURL).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 352, Col: 73}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 183, Col: 23}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var28))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 50, "</span> <span class=\"block mt-2 text-sm leading-5 inp-tabular\">")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var29 string
-		templ_7745c5c3_Var29, templ_7745c5c3_Err = templ.JoinStringErrs(item.MetaLabel())
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 353, Col: 77}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var29))
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" srcset=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 51, "</span></span>")
+		var templ_7745c5c3_Var8 string
+		templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(item.ImageSrcSet).ResolveSrcset(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 184, Col: 29}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = arrowIcon().Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 27, "\" sizes=\"(max-width: 639px) 112px, (max-width: 1023px) 50vw, 310px\" alt=\"\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\"> <span class=\"min-w-0\"><span class=\"block inp-display text-2xl sm:text-3xl\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</a></li>")
+		var templ_7745c5c3_Var9 string
+		templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(item.FullTitle)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 193, Col: 73}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 28, "</span> <span class=\"block mt-2 text-sm leading-6 text-inp-body inp-tabular\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var10 string
+		templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(item.MetaLabel())
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 194, Col: 91}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "</span></span></a></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -665,25 +378,25 @@ func learningStep(num, title, body, href, linkLabel, tone string) templ.Componen
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, "<li class=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<li class=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var31 = []any{"p-6 sm:p-8 lg:p-10 lg:min-h-[26rem] flex flex-col", tone}
-			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var31...)
+			var templ_7745c5c3_Var12 = []any{"p-6 sm:p-8 lg:p-10 lg:min-h-[26rem] flex flex-col", tone}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var12...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var32 string
-			templ_7745c5c3_Var32, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var31).String()).Resolve(ctx)
+			var templ_7745c5c3_Var13 string
+			templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var12).String()).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var32)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 31, "\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -697,72 +410,72 @@ func learningStep(num, title, body, href, linkLabel, tone string) templ.Componen
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 55, "><span class=\"inp-display text-7xl lg:text-8xl\" aria-hidden=\"true\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "><span class=\"inp-display text-7xl lg:text-8xl\" aria-hidden=\"true\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var33 string
-		templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs(num)
+		var templ_7745c5c3_Var14 string
+		templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(num)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 362, Col: 73}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 202, Col: 73}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var33))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 56, "</span><h3 class=\"mt-8 lg:mt-auto inp-display text-4xl\">")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var34 string
-		templ_7745c5c3_Var34, templ_7745c5c3_Err = templ.JoinStringErrs(title)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 363, Col: 58}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var34))
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "</span><h3 class=\"mt-8 lg:mt-auto inp-display text-4xl\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 57, "</h3><p class=\"mt-3 text-base leading-7\">")
+		var templ_7745c5c3_Var15 string
+		templ_7745c5c3_Var15, templ_7745c5c3_Err = templ.JoinStringErrs(title)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 203, Col: 58}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var15))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var35 string
-		templ_7745c5c3_Var35, templ_7745c5c3_Err = templ.JoinStringErrs(body)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 364, Col: 44}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var35))
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 34, "</h3><p class=\"mt-3 text-base leading-7\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "</p><a href=\"")
+		var templ_7745c5c3_Var16 string
+		templ_7745c5c3_Var16, templ_7745c5c3_Err = templ.JoinStringErrs(body)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 204, Col: 44}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var16))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var36 string
-		templ_7745c5c3_Var36, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(href)).ResolveURL(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 365, Col: 31}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var36)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "</p><a href=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 59, "\" class=\"mt-3 self-start inline-flex items-center min-h-[44px] text-sm font-bold underline underline-offset-4\">")
+		var templ_7745c5c3_Var17 string
+		templ_7745c5c3_Var17, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(href)).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 205, Col: 31}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var17)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var37 string
-		templ_7745c5c3_Var37, templ_7745c5c3_Err = templ.JoinStringErrs(linkLabel)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 365, Col: 154}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var37))
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "\" class=\"mt-3 self-start inline-flex items-center min-h-[44px] text-sm font-bold underline underline-offset-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "</a></li>")
+		var templ_7745c5c3_Var18 string
+		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(linkLabel)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 205, Col: 154}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</a></li>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -791,38 +504,38 @@ func topicTile(href, label, photo, class string) templ.Component {
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
 			var templ_7745c5c3_ElementScripts []templ.ComponentScript
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 61, "<a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var39 string
-			templ_7745c5c3_Var39, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(href)).ResolveURL(ctx)
+			var templ_7745c5c3_Var20 string
+			templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(href)).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 370, Col: 30}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 210, Col: 30}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var39)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "\" class=\"")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var40 = []any{"inp-tile group", class}
-			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var40...)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "\" class=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var41 string
-			templ_7745c5c3_Var41, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var40).String()).Resolve(ctx)
+			var templ_7745c5c3_Var21 = []any{"inp-tile group", class}
+			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var21...)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var22 string
+			templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.CSSClasses(templ_7745c5c3_Var21).String()).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 1, Col: 0}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var41)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 63, "\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -836,7 +549,7 @@ func topicTile(href, label, photo, class string) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 41, ">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -844,20 +557,20 @@ func topicTile(href, label, photo, class string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 65, "<span class=\"inp-tile-label\"><span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "<span class=\"inp-tile-label\"><span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var42 string
-		templ_7745c5c3_Var42, templ_7745c5c3_Err = templ.JoinStringErrs(label)
+		var templ_7745c5c3_Var23 string
+		templ_7745c5c3_Var23, templ_7745c5c3_Err = templ.JoinStringErrs(label)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 373, Col: 16}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 213, Col: 16}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var42))
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var23))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 66, "</span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 43, "</span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -865,7 +578,7 @@ func topicTile(href, label, photo, class string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "</span></a>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</span></a>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -891,46 +604,46 @@ func faqItem(id, question, answer string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 68, "<details data-faq-item><summary data-faq-trigger class=\"w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer\"><span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 45, "<details data-faq-item><summary data-faq-trigger class=\"w-full min-h-[56px] py-5 flex items-center justify-between gap-4 text-left text-lg font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer\"><span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var44 string
-		templ_7745c5c3_Var44, templ_7745c5c3_Err = templ.JoinStringErrs(question)
+		var templ_7745c5c3_Var25 string
+		templ_7745c5c3_Var25, templ_7745c5c3_Err = templ.JoinStringErrs(question)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 383, Col: 19}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 223, Col: 19}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var44))
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 69, "</span> <svg data-faq-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-inp-ink shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var25))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var45 string
-		templ_7745c5c3_Var45, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 388, Col: 14}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var45)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</span> <svg data-faq-chevron xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" viewBox=\"0 0 16 16\" stroke=\"currentColor\" stroke-width=\"1.5\" class=\"w-4 h-4 text-inp-ink shrink-0 transition-transform\" aria-hidden=\"true\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M4 6l4 4 4-4\"></path></svg></summary><div id=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, "\" data-faq-panel class=\"pb-5 pr-6 max-w-2xl\"><p class=\"text-sm text-inp-body leading-7\">")
+		var templ_7745c5c3_Var26 string
+		templ_7745c5c3_Var26, templ_7745c5c3_Err = templruntime.NewAttributeExpression(id).Resolve(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 228, Col: 14}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var26)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var46 string
-		templ_7745c5c3_Var46, templ_7745c5c3_Err = templ.JoinStringErrs(answer)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 389, Col: 54}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var46))
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "\" data-faq-panel class=\"pb-5 pr-6 max-w-2xl\"><p class=\"text-base text-inp-body leading-7\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 71, "</p></div></details>")
+		var templ_7745c5c3_Var27 string
+		templ_7745c5c3_Var27, templ_7745c5c3_Err = templ.JoinStringErrs(answer)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/web/home.templ`, Line: 229, Col: 56}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var27))
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 48, "</p></div></details>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

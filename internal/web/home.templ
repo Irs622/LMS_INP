@@ -44,22 +44,13 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 				</div>
 			</div>
 		</section>
-		<!-- Pilihan kursus: large titles that link to each course; the panel beside
-		     them only previews the row under the pointer or focus. -->
+		<!-- Pilihan kursus: up to four courses, each one a single link. -->
 		<section id="kursus" class="bg-white">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-20 pb-8 lg:pb-10">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20">
 				<div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
 					<h2 class="inp-display inp-display-lg">Pilihan kursus</h2>
 					@CTALink("/courses", "Semua kursus")
 				</div>
-				// Without internal courses "Semua" and "Publik" list the same thing.
-				if showcase.HasInternal {
-					<div role="group" aria-label="Filter akses kursus" class="mt-6 flex flex-wrap gap-2">
-						<a href="/courses" aria-current="true" data-course-filter="all" class="inp-filter-chip">Semua</a>
-						<a href="/courses?audience=public" data-course-filter="public" class="inp-filter-chip">Publik</a>
-						<a href="/courses?audience=internal" data-course-filter="internal" class="inp-filter-chip">Internal</a>
-					</div>
-				}
 				if len(showcase.Courses) == 0 {
 					<div class="mt-6 rounded-xl border border-inp-border bg-inp-sky-50 px-6 py-10 text-center">
 						if showcase.LoadError {
@@ -72,43 +63,14 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 						<a href="/courses" class="mt-5 inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors">Buka katalog kursus</a>
 					</div>
 				}
-			</div>
-			if len(showcase.Courses) > 0 {
-				<div class="inp-showcase">
-					<ul data-course-list class="inp-showcase-list">
-						for idx, item := range showcase.Courses {
-							@courseShowcaseRow(item, idx == 0)
+				if len(showcase.Courses) > 0 {
+					<ul class="inp-course-grid mt-8 lg:mt-12">
+						for _, item := range showcase.Courses {
+							@courseCard(item)
 						}
 					</ul>
-					// A mouse-only duplicate of the active row, so it stays out of
-					// the tab order and the accessibility tree.
-					<a data-course-detail href={ templ.SafeURL(showcase.Courses[0].Href) } tabindex="-1" aria-hidden="true" class="inp-showcase-panel">
-						<img
-							data-detail-img
-							src={ showcase.Courses[0].ImageURL }
-							srcset={ showcase.Courses[0].ImageSrcSet }
-							sizes="(max-width: 1023px) 1px, 42vw"
-							alt=""
-							width="960"
-							height="960"
-							loading="lazy"
-							decoding="async"
-						/>
-						<span class="inp-showcase-caption">
-							<span data-detail-meta class="text-sm font-semibold">{ showcase.Courses[0].MetaLabel() }</span>
-							<span data-detail-title class="mt-3 inp-display text-6xl xl:text-7xl">{ showcase.Courses[0].FullTitle }</span>
-							<span data-detail-summary class="mt-4 max-w-lg text-base leading-7 line-clamp-3">{ showcase.Courses[0].Summary }</span>
-							<span class="mt-6 pt-5 border-t border-white/35 flex items-center justify-between gap-4">
-								<span data-detail-instructor class="text-sm font-semibold">{ showcase.Courses[0].InstructorLabel() }</span>
-								<span class="inp-cta shrink-0">
-									<span>Lihat silabus</span>
-									@arrowIcon()
-								</span>
-							</span>
-						</span>
-					</a>
-				</div>
-			}
+				}
+			</div>
 		</section>
 		if len(schedules) > 0 {
 			<!-- Next classes, set as large as a programme poster. -->
@@ -126,96 +88,35 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 				</div>
 			</section>
 		}
-		<!-- Latihan studi kasus: topic blocks, then the story beside the question. -->
+		<!-- Latihan studi kasus: one short question at a time. -->
 		<section id="latihan" class="inp-dark-band">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-24 pb-8 lg:pb-12 flex flex-wrap items-end justify-between gap-6">
-				<div class="max-w-4xl">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid lg:grid-cols-2 gap-8 lg:gap-16 items-start">
+				<div>
 					<h2 class="inp-display inp-display-lg text-white">Latihan studi kasus</h2>
-					<p class="mt-4 max-w-xl text-base sm:text-lg text-white leading-7">
-						Tiga kasus dari pekerjaan sehari-hari. Coba tanpa masuk, hasilnya tidak memengaruhi nilai kursus.
-					</p>
+					<p class="mt-4 max-w-md text-base sm:text-lg text-white leading-7">Pilih satu jawaban, penjelasannya langsung muncul. Tidak perlu masuk.</p>
 				</div>
-				<p data-case-progress-text aria-live="polite" class="text-base font-semibold text-inp-sky inp-tabular">0 dari 3 kasus selesai</p>
-			</div>
-			<div role="group" aria-label="Topik latihan studi kasus" class="inp-case-tabs grid grid-cols-3">
-				<button type="button" data-case-tab="0" aria-pressed="true" class="inp-case-tab">
-					<span class="inp-display text-2xl sm:text-4xl lg:text-5xl">AI</span>
-					<span data-case-state class="text-xs sm:text-sm font-semibold">Sedang dibuka</span>
-				</button>
-				<button type="button" data-case-tab="1" aria-pressed="false" class="inp-case-tab">
-					<span class="inp-display text-2xl sm:text-4xl lg:text-5xl">Evaluasi program</span>
-					<span data-case-state class="text-xs sm:text-sm font-semibold">Belum dicoba</span>
-				</button>
-				<button type="button" data-case-tab="2" aria-pressed="false" class="inp-case-tab">
-					<span class="inp-display text-2xl sm:text-4xl lg:text-5xl">Keuangan</span>
-					<span data-case-state class="text-xs sm:text-sm font-semibold">Belum dicoba</span>
-				</button>
-			</div>
-			<div class="inp-case">
-				<div class="inp-case-story">
-					<img
-						data-case-img
-						data-case-images={ AssetURL("/static/img/photo/teamwork-800.webp") + "|" + AssetURL("/static/img/photo/stickynotes-800.webp") + "|" + AssetURL("/static/img/photo/finance-800.webp") }
-						data-case-srcsets={ AssetURL("/static/img/photo/teamwork-800.webp") + " 800w, " + AssetURL("/static/img/photo/teamwork-1600.webp") + " 1600w" + "|" + AssetURL("/static/img/photo/stickynotes-800.webp") + " 800w, " + AssetURL("/static/img/photo/stickynotes-1600.webp") + " 1600w" + "|" + AssetURL("/static/img/photo/finance-800.webp") + " 800w, " + AssetURL("/static/img/photo/finance-1600.webp") + " 1600w" }
-						src={ AssetURL("/static/img/photo/teamwork-800.webp") }
-						srcset={ AssetURL("/static/img/photo/teamwork-800.webp") + " 800w, " + AssetURL("/static/img/photo/teamwork-1600.webp") + " 1600w" }
-						sizes="(max-width: 1023px) 100vw, 50vw"
-						alt=""
-						width="1600"
-						height="1067"
-						loading="lazy"
-						decoding="async"
-					/>
-					<h3 data-case-title class="inp-display text-5xl lg:text-6xl">Tenggat dalam ringkasan rapat</h3>
-					<p data-case-desc class="mt-5 max-w-xl text-base sm:text-lg leading-7 sm:leading-8">
-						Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.
-					</p>
-					<a data-case-syllabus href="/courses?q=AI" class="mt-4 self-start inline-flex items-center min-h-[44px] text-sm font-bold underline underline-offset-4">Lihat kursus</a>
-				</div>
-				<div class="inp-case-question">
-					<h3 data-case-question tabindex="-1" class="text-2xl sm:text-3xl font-bold leading-tight">
-						Apa yang Anda lakukan sebelum membagikan ringkasan?
-					</h3>
-					<fieldset class="mt-7">
-						<legend class="sr-only">Pilih langkah terbaik</legend>
-								<div data-case-options class="flex flex-col gap-3">
-									<label class="inp-case-option">
-										<input type="radio" name="case_choice" value="0" class="radio radio-primary"/>
-										<span>Gunakan tanggal dari rapat sebelumnya</span>
-									</label>
-									<label class="inp-case-option">
-										<input type="radio" name="case_choice" value="1" class="radio radio-primary"/>
-										<span>Tandai tenggat untuk dikonfirmasi</span>
-									</label>
-									<label class="inp-case-option">
-										<input type="radio" name="case_choice" value="2" class="radio radio-primary"/>
-										<span>Kirim ringkasan tanpa mengubahnya</span>
-									</label>
-								</div>
-					</fieldset>
-					<div data-case-feedback tabindex="-1" aria-live="polite" class="hidden mt-5 border-l-4 px-5 py-4 text-base leading-7"></div>
-					<div class="mt-7 flex flex-wrap items-center gap-3">
-						<button type="button" data-case-submit disabled class="inp-case-submit">Periksa jawaban</button>
-						<button type="button" data-case-next class="hidden inp-cta">
-							<span>Kasus berikutnya</span>
-							@arrowIcon()
-						</button>
+				<div class="inp-case">
+					<p data-case-count class="text-sm font-semibold text-inp-muted inp-tabular">Soal 1 dari 3</p>
+					<h3 data-case-question tabindex="-1" class="mt-2 text-xl sm:text-2xl font-bold leading-snug">Ringkasan rapat dari AI memuat tenggat yang tidak ada di catatan. Apa langkah Anda?</h3>
+					<div data-case-options role="group" aria-label="Pilihan jawaban" class="mt-6 flex flex-col gap-2">
+						<button type="button" class="inp-case-option"><span class="inp-case-letter">A</span><span data-case-label>Pakai tanggal rapat sebelumnya</span></button>
+						<button type="button" class="inp-case-option"><span class="inp-case-letter">B</span><span data-case-label>Konfirmasi tenggatnya dulu</span></button>
+						<button type="button" class="inp-case-option"><span class="inp-case-letter">C</span><span data-case-label>Kirim apa adanya</span></button>
 					</div>
+					<p data-case-feedback aria-live="polite" class="mt-5 text-base leading-7"></p>
+					<button type="button" data-case-next class="hidden inp-cta mt-4">
+						<span>Soal berikutnya</span>
+						@arrowIcon()
+					</button>
+					<a href="/courses" data-case-done class="hidden inp-cta mt-4">
+						<span>Selesai, lihat kursus</span>
+						@arrowIcon()
+					</a>
+					<noscript>
+						<p class="text-base leading-7">Jawaban: konfirmasi tenggatnya dulu. AI bisa menambahkan detail yang tidak ada di sumber.</p>
+					</noscript>
 				</div>
 			</div>
-			<noscript>
-				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pb-16">
-					<div class="bg-white text-inp-ink rounded-xl p-6 sm:p-8">
-						<h3 class="text-lg font-bold">Pembahasan latihan studi kasus</h3>
-						<p class="mt-2 text-sm text-inp-body leading-6">Tanpa JavaScript, ketiga kasus dan pembahasannya ditampilkan langsung di sini.</p>
-						<ul class="mt-4 flex flex-col gap-4 text-sm leading-6 text-inp-body">
-							<li><strong class="text-inp-ink">AI: Tenggat dalam ringkasan rapat.</strong> Tandai tenggat untuk dikonfirmasi. AI dapat menyisipkan detail yang tidak ada di catatan sumber, jadi tandai bagian yang belum terkonfirmasi sebelum dibagikan. <a href="/courses?q=AI" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
-							<li><strong class="text-inp-ink">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href="/courses" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
-							<li><strong class="text-inp-ink">Keuangan: Deviasi anggaran pos logistik.</strong> Verifikasi bukti transaksi dan tinjau ulang deviasi bersama tim keuangan. Penundaan atau pengalihan pos tanpa otorisasi menyembunyikan risiko biaya. <a href="/courses?q=Keuangan" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
-						</ul>
-					</div>
-				</div>
-			</noscript>
 		</section>
 		<!-- Cara belajar: four steps as blocks, always open. -->
 		<section id="cara-belajar" class="bg-white">
@@ -237,15 +138,13 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 				</a>
 			</div>
 		</section>
-		<!-- Verifikasi sertifikat: the form as a blue block beside a sample result. -->
+		<!-- Verifikasi sertifikat: one line of text and the form. -->
 		<section id="verifikasi" class="bg-white">
-			<div class="grid grid-cols-1 lg:grid-cols-2">
-				<div class="inp-verify-form">
+			<div class="inp-verify-form">
+				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20">
 					<h2 class="inp-display inp-display-lg text-white">Verifikasi sertifikat</h2>
-					<p class="mt-5 max-w-lg text-base sm:text-lg leading-7 sm:leading-8">
-						Periksa keaslian sertifikat tanpa masuk ke akun. Hasilnya menampilkan nama peserta, kursus, dan tanggal terbit.
-					</p>
-					<form method="get" action="/verify" class="mt-8 lg:mt-12 max-w-xl">
+					<p class="mt-4 text-base sm:text-lg leading-7">Masukkan nomor yang tercetak di sertifikat. Nama penerima diisi di langkah berikutnya.</p>
+					<form method="get" action="/verify" class="mt-8 max-w-3xl">
 						<label for="landing-verify-token" class="block text-base font-semibold">
 							Nomor sertifikat atau kode verifikasi
 						</label>
@@ -257,102 +156,43 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 								required
 								autocomplete="off"
 								placeholder="INP/CERT/2026/00001"
-								class="inp-mono flex-1 min-w-0 min-h-[64px] px-5 bg-white text-lg text-inp-ink placeholder:text-inp-muted"
+								class="inp-mono flex-1 min-w-0 min-h-[56px] px-5 bg-white text-base text-inp-ink placeholder:text-inp-muted"
 							/>
-							<button type="submit" class="min-h-[64px] px-7 bg-inp-ink hover:bg-white hover:text-inp-ink text-white inp-display text-2xl transition-colors shrink-0">Cek sertifikat</button>
+							<button type="submit" class="min-h-[56px] px-7 bg-inp-ink hover:bg-white hover:text-inp-ink text-white font-bold transition-colors shrink-0">Cek sertifikat</button>
 						</div>
 					</form>
-				</div>
-				<div class="bg-inp-sky-100 px-4 sm:px-8 lg:px-16 py-14 lg:py-24 flex flex-col items-center justify-center">
-					<div class="w-full max-w-lg bg-white p-2 sm:p-3 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
-						<div class="p-1 border-2 border-inp-ink">
-							<div class="px-5 py-6 sm:px-8 sm:py-8 border border-inp-gold">
-								<div class="flex items-center justify-center gap-2">
-									<img src={ AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="24" height="21" class="w-6 h-5 object-contain shrink-0"/>
-									<span class="text-sm font-extrabold text-inp-ink">INPARTNER Academy</span>
-								</div>
-								<p class="mt-4 text-center inp-cert-serif text-2xl sm:text-4xl text-inp-ink">Sertifikat Penyelesaian</p>
-								<p class="mt-5 text-center text-lg font-bold text-inp-ink">Nadia Kusuma</p>
-								<p class="mt-1 text-center text-sm text-inp-body">AI untuk Produktivitas Kerja</p>
-								<div class="mt-6 pt-5 border-t border-inp-gold-soft flex items-end justify-between gap-4">
-									<div class="text-sm">
-										<p class="text-inp-muted">Nomor sertifikat</p>
-										<p class="mt-1 inp-mono font-semibold text-inp-ink">INP/CERT/2026/00014</p>
-									</div>
-											<svg viewBox="0 0 36 36" class="w-16 h-16 sm:w-20 sm:h-20 shrink-0" aria-hidden="true">
-												<rect width="36" height="36" fill="#FFFFFF"></rect>
-												<rect x="2" y="2" width="10" height="10" fill="none" stroke="#0C2949" stroke-width="2"></rect>
-												<rect x="5" y="5" width="4" height="4" fill="#0C2949"></rect>
-												<rect x="24" y="2" width="10" height="10" fill="none" stroke="#0C2949" stroke-width="2"></rect>
-												<rect x="27" y="5" width="4" height="4" fill="#0C2949"></rect>
-												<rect x="2" y="24" width="10" height="10" fill="none" stroke="#0C2949" stroke-width="2"></rect>
-												<rect x="5" y="27" width="4" height="4" fill="#0C2949"></rect>
-												<rect x="15" y="3" width="3" height="3" fill="#0C2949"></rect>
-												<rect x="19" y="6" width="3" height="3" fill="#0C2949"></rect>
-												<rect x="15" y="11" width="3" height="6" fill="#0C2949"></rect>
-												<rect x="20" y="14" width="4" height="3" fill="#0C2949"></rect>
-												<rect x="27" y="15" width="7" height="3" fill="#0C2949"></rect>
-												<rect x="3" y="15" width="8" height="3" fill="#0C2949"></rect>
-												<rect x="7" y="19" width="4" height="3" fill="#0C2949"></rect>
-												<rect x="14" y="20" width="5" height="5" fill="#095CC3"></rect>
-												<rect x="22" y="20" width="3" height="7" fill="#0C2949"></rect>
-												<rect x="28" y="21" width="6" height="4" fill="#0C2949"></rect>
-												<rect x="15" y="28" width="4" height="6" fill="#0C2949"></rect>
-												<rect x="25" y="29" width="4" height="5" fill="#0C2949"></rect>
-												<rect x="31" y="27" width="3" height="7" fill="#0C2949"></rect>
-											</svg>
-								</div>
-							</div>
-						</div>
-					</div>
-					<div class="w-full max-w-lg bg-inp-ink text-white px-5 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-						<p class="inp-display text-3xl">Sah dan berlaku</p>
-						<p class="text-sm">Contoh hasil, bukan sertifikat sungguhan</p>
-					</div>
 				</div>
 			</div>
 			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-8">
 				<h2 class="inp-display text-5xl lg:text-6xl lg:col-span-4">Pertanyaan umum</h2>
 				<div class="lg:col-span-8 divide-y divide-inp-border border-y border-inp-border" data-faq-accordion>
-						@faqItem(
-							"faq-1",
-							"Di mana saya menemukan kode verifikasi?",
-							"Lihat nomor atau kode verifikasi pada sertifikat digital. Anda juga bisa memindai kode QR dengan kamera ponsel untuk langsung membuka hasil verifikasi.",
-						)
-						@faqItem(
-							"faq-2",
-							"Apa arti status sah dan dicabut?",
-							"Sah berarti sertifikat tercatat dan masih berlaku. Dicabut berarti penerbit telah membatalkan sertifikat. Halaman hasil menampilkan alasan pencabutan jika tersedia.",
-						)
-						@faqItem(
-							"faq-3",
-							"Bagaimana jika sertifikat tidak ditemukan?",
-							"Salin kembali kode lengkap, termasuk tanda hubung atau garis miring. Jika masih belum ditemukan, hubungi admin pembelajaran untuk memeriksa status penerbitan.",
-						)
+					@faqItem("faq-1", "Bagaimana cara ikut kursus?", "Karyawan masuk dengan akun yang ada. Peserta eksternal mendaftar akun, lalu menunggu persetujuan admin.")
+					@faqItem("faq-2", "Siapa yang bisa ikut kelas internal?", "Hanya karyawan. Kursus berlabel Publik terbuka juga untuk peserta eksternal.")
+					@faqItem("faq-3", "Kapan sertifikat terbit?", "Otomatis, setelah semua syarat lulus kursus terpenuhi.")
+					@faqItem("faq-4", "Bagaimana jika sertifikat tidak ditemukan?", "Periksa lagi nomor dan nama penerima, persis seperti yang tercetak. Jika tetap tidak ditemukan, hubungi admin pembelajaran.")
 				</div>
 			</div>
 		</section>
 	}
 }
 
-templ courseShowcaseRow(item LandingCourse, active bool) {
-	<li data-course-row data-access={ item.AccessKey }>
-		<a
-			href={ templ.SafeURL(item.Href) }
-			data-course-item
-			data-title={ item.FullTitle }
-			data-meta={ item.MetaLabel() }
-			data-summary={ item.Summary }
-			data-instructor={ item.InstructorLabel() }
-			data-image={ item.ImageURL }
-			data-image-srcset={ item.ImageSrcSet }
-			class={ "inp-course-row", templ.KV("is-active", active) }
-		>
+templ courseCard(item LandingCourse) {
+	<li>
+		<a href={ templ.SafeURL(item.Href) } class="inp-course-card">
+			<img
+				src={ item.ImageURL }
+				srcset={ item.ImageSrcSet }
+				sizes="(max-width: 639px) 112px, (max-width: 1023px) 50vw, 310px"
+				alt=""
+				width="800"
+				height="600"
+				loading="lazy"
+				decoding="async"
+			/>
 			<span class="min-w-0">
-				<span class="block inp-display text-4xl sm:text-5xl">{ item.FullTitle }</span>
-				<span class="block mt-2 text-sm leading-5 inp-tabular">{ item.MetaLabel() }</span>
+				<span class="block inp-display text-2xl sm:text-3xl">{ item.FullTitle }</span>
+				<span class="block mt-2 text-sm leading-6 text-inp-body inp-tabular">{ item.MetaLabel() }</span>
 			</span>
-			@arrowIcon()
 		</a>
 	</li>
 }
@@ -379,14 +219,14 @@ templ topicTile(href, label, photo, class string) {
 // faqItem is a native <details> so the FAQ works without JS.
 templ faqItem(id, question, answer string) {
 	<details data-faq-item>
-		<summary data-faq-trigger class="w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-left text-base font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer">
+		<summary data-faq-trigger class="w-full min-h-[56px] py-5 flex items-center justify-between gap-4 text-left text-lg font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer">
 			<span>{ question }</span>
 			<svg data-faq-chevron xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-inp-ink shrink-0 transition-transform" aria-hidden="true">
 				<path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"></path>
 			</svg>
 		</summary>
 		<div id={ id } data-faq-panel class="pb-5 pr-6 max-w-2xl">
-			<p class="text-sm text-inp-body leading-7">{ answer }</p>
+			<p class="text-base text-inp-body leading-7">{ answer }</p>
 		</div>
 	</details>
 }
