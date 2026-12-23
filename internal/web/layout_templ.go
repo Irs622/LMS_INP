@@ -677,7 +677,7 @@ func siteHeader() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "</a><div class=\"flex items-stretch\"><nav aria-label=\"Navigasi utama\" class=\"hidden lg:flex items-stretch gap-6 xl:gap-8 pr-8\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "</a><div class=\"flex items-stretch\"><nav aria-label=\"Navigasi utama\" class=\"hidden lg:flex items-stretch gap-5 xl:gap-8 pr-6 xl:pr-8\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

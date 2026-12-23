@@ -173,24 +173,20 @@ func (s *Service) queryLandingCourses(ctx context.Context, includeInternal bool,
 			accessKey = "internal"
 			accessLabel = "Internal"
 		}
-		_, durationLabel, hasSeatCap, remainingSeats, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
+		_, durationLabel, _, _, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
 
 		items = append(items, web.LandingCourse{
-			ID:             slug,
-			ShortTitle:     title,
-			FullTitle:      title,
-			AccessLabel:    accessLabel,
-			AccessKey:      accessKey,
-			DurationSort:   lessonCount,
-			DurationLabel:  durationLabel,
-			RemainingSeats: remainingSeats,
-			HasSeatCap:     hasSeatCap,
-			SeatLabel:      seatLabel,
-			Summary:        cleanSummary,
-			Instructor:     cleanInstructor,
-			ImageURL:       imageURL,
-			ImageSrcSet:    imageSrcSet,
-			Href:           "/courses/" + slug,
+			ID:            slug,
+			FullTitle:     title,
+			AccessLabel:   accessLabel,
+			AccessKey:     accessKey,
+			DurationLabel: durationLabel,
+			SeatLabel:     seatLabel,
+			Summary:       cleanSummary,
+			Instructor:    cleanInstructor,
+			ImageURL:      imageURL,
+			ImageSrcSet:   imageSrcSet,
+			Href:          "/courses/" + slug,
 		})
 	}
 	if err := rows.Err(); err != nil {

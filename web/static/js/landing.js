@@ -1,176 +1,54 @@
 (function () {
-  // 1. Course Showcase: Filter Tabs, Sort, and Master-Detail Switching
+  // 1. Course showcase: rows are plain links. Pointing at or focusing one
+  // shows it in the panel; the filter narrows the list in place.
+  var courseItems = Array.prototype.slice.call(document.querySelectorAll("[data-course-item]"));
   var filterTabs = document.querySelectorAll("[data-course-filter]");
-  var sortSelect = document.querySelector("[data-course-sort]");
-  var courseList = document.querySelector("[data-course-list]");
-  var courseCountEl = document.querySelector("[data-course-count]");
-  var courseSeatsTotalEl = document.querySelector("[data-course-seats-total]");
+  var panel = document.querySelector("[data-course-detail]");
 
-  var detailPanel = document.querySelector("[data-course-detail]");
-  var detailImg = document.querySelector("[data-detail-img]");
-  var detailAccess = document.querySelector("[data-detail-access]");
-  var detailDuration = document.querySelector("[data-detail-duration]");
-  var detailSeats = document.querySelector("[data-detail-seats]");
-  var detailTitle = document.querySelector("[data-detail-title]");
-  var detailSummary = document.querySelector("[data-detail-summary]");
-  var detailInstructor = document.querySelector("[data-detail-instructor]");
-  var detailCta = document.querySelector("[data-detail-cta]");
+  if (courseItems.length && panel) {
+    var panelImg = panel.querySelector("[data-detail-img]");
 
-  if (courseList) {
-    var activeFilter = "all";
-    var courseItems = Array.prototype.slice.call(
-      courseList.querySelectorAll("[data-course-item]")
-    );
-
-    function selectCourseRow(item) {
-      if (!item) return;
+    var previewCourse = function (item) {
+      if (item.classList.contains("is-active")) return;
       courseItems.forEach(function (row) {
-        var isTarget = row === item;
-        row.setAttribute("aria-pressed", isTarget ? "true" : "false");
-        row.classList.toggle("bg-inp-sky-100", isTarget);
-        row.classList.toggle("border-l-inp-blue", isTarget);
-        row.classList.toggle("bg-white", !isTarget);
-        row.classList.toggle("hover:bg-inp-sky-50", !isTarget);
-        row.classList.toggle("border-l-transparent", !isTarget);
-        var titleSpan = row.querySelector("[data-row-title]");
-        if (titleSpan) {
-          titleSpan.classList.toggle("text-inp-blue-dark", isTarget);
-          titleSpan.classList.toggle("text-inp-ink", !isTarget);
-          titleSpan.classList.toggle("group-hover:text-inp-blue", !isTarget);
-        }
-        var chevron = row.querySelector("[data-row-chevron]");
-        if (chevron) {
-          chevron.classList.toggle("text-inp-blue", isTarget);
-          chevron.classList.toggle("translate-x-0.5", isTarget);
-          chevron.classList.toggle("text-inp-muted/70", !isTarget);
-          chevron.classList.toggle("group-hover:text-inp-blue", !isTarget);
-        }
+        row.classList.toggle("is-active", row === item);
       });
-
-      function updateDetail() {
-        var title = item.getAttribute("data-title") || "";
-        if (detailImg) {
-          detailImg.src = item.getAttribute("data-image") || "";
-          detailImg.srcset = item.getAttribute("data-image-srcset") || "";
-          detailImg.alt = "Pratinjau kursus " + title;
-          detailImg.classList.add("inp-loaded");
-        }
-        if (detailAccess) detailAccess.textContent = item.getAttribute("data-access-label") || "";
-        if (detailDuration) {
-          detailDuration.textContent =
-            item.getAttribute("data-duration-label") ||
-            (item.getAttribute("data-duration") || "0") + " jam";
-        }
-        if (detailSeats) detailSeats.textContent = item.getAttribute("data-seat-label") || "";
-        if (detailTitle) detailTitle.textContent = title;
-        if (detailSummary) detailSummary.textContent = item.getAttribute("data-summary") || "";
-        if (detailInstructor) detailInstructor.textContent = item.getAttribute("data-instructor") || "";
-        if (detailCta) detailCta.setAttribute("href", item.getAttribute("data-cta") || "/courses");
-      }
-
-      var reduceMotion =
-        window.matchMedia &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (detailPanel && !reduceMotion) {
-        detailPanel.classList.add("opacity-60");
-        updateDetail();
-        window.requestAnimationFrame(function () {
-          detailPanel.classList.remove("opacity-60");
-        });
-      } else {
-        updateDetail();
-      }
-    }
-
-    function applyFilterAndSort() {
-      var sortKey = sortSelect ? sortSelect.value : "recommended";
-      var sorted = courseItems.slice().sort(function (a, b) {
-        if (sortKey === "duration-asc") {
-          return Number(a.getAttribute("data-duration")) - Number(b.getAttribute("data-duration"));
-        }
-        if (sortKey === "seats-desc") {
-          return Number(b.getAttribute("data-seats")) - Number(a.getAttribute("data-seats"));
-        }
-        return Number(a.getAttribute("data-order")) - Number(b.getAttribute("data-order"));
+      panel.setAttribute("href", item.getAttribute("href"));
+      ["title", "meta", "summary", "instructor"].forEach(function (key) {
+        panel.querySelector("[data-detail-" + key + "]").textContent = item.getAttribute("data-" + key) || "";
       });
+      panelImg.srcset = item.getAttribute("data-image-srcset") || "";
+      panelImg.src = item.getAttribute("data-image") || "";
+    };
 
-      var visibleRows = [];
-      var seatsSum = 0;
-      var hasSeatCap = false;
-
-      sorted.forEach(function (row) {
-        courseList.appendChild(row);
-        var access = row.getAttribute("data-access");
-        var visible = activeFilter === "all" || access === activeFilter;
-        row.classList.toggle("hidden", !visible);
-        if (visible) {
-          visibleRows.push(row);
-          if (row.getAttribute("data-has-seat-cap") === "true") {
-            hasSeatCap = true;
-            seatsSum += Number(row.getAttribute("data-seats") || 0);
-          }
-        }
-      });
-
-      if (courseCountEl) {
-        courseCountEl.textContent = "Menampilkan " + visibleRows.length + " kursus";
-      }
-      if (courseSeatsTotalEl) {
-        if (hasSeatCap) {
-          courseSeatsTotalEl.textContent = seatsSum + " kursi tersisa";
-          courseSeatsTotalEl.classList.remove("hidden");
-        } else {
-          courseSeatsTotalEl.classList.add("hidden");
-        }
-      }
-
-      var currentSelected = visibleRows.find(function (row) {
-        return row.getAttribute("aria-pressed") === "true";
-      });
-      if (!currentSelected && visibleRows.length > 0) {
-        selectCourseRow(visibleRows[0]);
-      }
-    }
-
-    courseItems.forEach(function (row) {
-      row.addEventListener("click", function () {
-        selectCourseRow(row);
-      });
+    courseItems.forEach(function (item) {
+      item.addEventListener("pointerenter", function () { previewCourse(item); });
+      item.addEventListener("focus", function () { previewCourse(item); });
     });
 
     filterTabs.forEach(function (tab) {
       tab.addEventListener("click", function (e) {
-        // Tabs are links to the filtered catalog for no-JS; with JS
-        // they filter the showcase in place instead.
+        // Without JS these links open the filtered catalog instead.
         e.preventDefault();
-        activeFilter = tab.getAttribute("data-course-filter") || "all";
+        var filter = tab.getAttribute("data-course-filter");
         filterTabs.forEach(function (t) {
-          var active = t === tab;
-          // Filter tabs are links (no-JS fallback), so aria-current --
-          // not aria-pressed, which is invalid on <a> -- marks the active one.
-          if (active) {
-            t.setAttribute("aria-current", "true");
-          } else {
-            t.removeAttribute("aria-current");
-          }
-          t.classList.toggle("border-inp-blue", active);
-          t.classList.toggle("text-inp-blue", active);
-          t.classList.toggle("border-transparent", !active);
-          t.classList.toggle("text-inp-muted", !active);
+          if (t === tab) t.setAttribute("aria-current", "true");
+          else t.removeAttribute("aria-current");
         });
-        applyFilterAndSort();
+        var visible = courseItems.filter(function (item) {
+          var row = item.closest("[data-course-row]");
+          var show = filter === "all" || row.getAttribute("data-access") === filter;
+          row.classList.toggle("hidden", !show);
+          return show;
+        });
+        if (visible.length) previewCourse(visible[0]);
       });
     });
-
-    if (sortSelect) {
-      sortSelect.addEventListener("change", applyFilterAndSort);
-    }
   }
 
   // 2. Case Study Interactive Practice (#latihan)
   var cases = [
     {
-      imageAlt: "Seorang karyawan memaparkan hasil kerja di depan tim",
       title: "Tenggat dalam ringkasan rapat",
       desc: "Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.",
       syllabusHref: "/courses?q=AI",
@@ -185,7 +63,6 @@
       explanationWrong: "Kurang tepat. Mengisi atau mengirim tanggal yang belum terverifikasi berisiko memicu kekeliruan jadwal kerja tim. Pilihan terbaik adalah menandai tenggat untuk dikonfirmasi."
     },
     {
-      imageAlt: "Ilustrasi seseorang mengamati perbukitan dengan teropong",
       title: "Jumlah peserta tidak mencerminkan hasil",
       desc: "Laporan bulanan mitra menunjukkan 120 orang menghadiri pelatihan lapangan, tetapi tidak menjelaskan apakah peserta benar-benar menerapkan prosedur baru di lokasi.",
       syllabusHref: "/courses",
@@ -200,7 +77,6 @@
       explanationWrong: "Kurang tepat. Daftar hadir baru mengukur keterlibatan awal. Tambahkan indikator penerapan praktik dan verifikasi lapangan agar evaluasi bermakna."
     },
     {
-      imageAlt: "Ilustrasi tumpukan koin yang makin tinggi dengan panah naik",
       title: "Deviasi anggaran pos logistik",
       desc: "Pada pertengahan kuartal, realisasi biaya logistik proyek mencapai 22% di atas rencana bulanan tanpa catatan persetujuan perubahan ruang lingkup.",
       syllabusHref: "/courses?q=Keuangan",
@@ -225,168 +101,109 @@
   var caseOptionsWrap = document.querySelector("[data-case-options]");
   var caseFeedback = document.querySelector("[data-case-feedback]");
   var caseSubmit = document.querySelector("[data-case-submit]");
+  var caseNext = document.querySelector("[data-case-next]");
   var caseProgressText = document.querySelector("[data-case-progress-text]");
-  var caseBars = document.querySelectorAll("[data-case-bar]");
 
-  if (caseOptionsWrap && caseSubmit) {
+  if (caseOptionsWrap && caseSubmit && caseNext) {
     var activeCaseIdx = 0;
     var selectedAnswers = [null, null, null];
-    var completedCases = [false, false, false];
+    // The answer that was last checked per case; null means not tried yet.
+    var checkedAnswers = [null, null, null];
+    // Versioned, responsive URLs rendered by the server into data attributes.
+    var images = caseImg.getAttribute("data-case-images").split("|");
+    var srcsets = caseImg.getAttribute("data-case-srcsets").split("|");
 
-    function updateProgress() {
-      var done = completedCases.filter(Boolean).length;
-      if (caseProgressText) {
-        caseProgressText.textContent = done + " dari " + cases.length + " kasus selesai";
+    var nextUntried = function () {
+      for (var step = 1; step < cases.length; step++) {
+        var i = (activeCaseIdx + step) % cases.length;
+        if (checkedAnswers[i] === null) return i;
       }
-      caseBars.forEach(function (bar, i) {
-        var filled = Boolean(completedCases[i]);
-        bar.classList.toggle("bg-inp-sky", filled);
-        bar.classList.toggle("bg-white/25", !filled);
+      return -1;
+    };
+
+    // Everything that depends on the picked and checked answers.
+    var updateState = function () {
+      var picked = selectedAnswers[activeCaseIdx];
+      var checked = checkedAnswers[activeCaseIdx];
+      var item = cases[activeCaseIdx];
+      var judged = checked !== null && checked === picked;
+      var right = judged && picked === item.correctIndex;
+
+      caseOptionsWrap.querySelectorAll("label").forEach(function (label, i) {
+        label.classList.toggle("is-picked", i === picked);
+        label.classList.toggle("is-right", i === picked && right);
+        label.classList.toggle("is-wrong", i === picked && judged && !right);
       });
-    }
+      caseFeedback.classList.toggle("hidden", !judged);
+      caseFeedback.classList.toggle("is-right", right);
+      caseFeedback.classList.toggle("is-wrong", judged && !right);
+      caseFeedback.textContent = judged ? (right ? item.explanationCorrect : item.explanationWrong) : "";
+      caseSubmit.disabled = picked === null;
+      caseSubmit.classList.toggle("hidden", judged);
+      caseNext.classList.toggle("hidden", !judged || nextUntried() < 0);
 
-    function setSubmitEnabled(enabled) {
-      caseSubmit.disabled = !enabled;
-      caseSubmit.classList.toggle("bg-inp-blue", enabled);
-      caseSubmit.classList.toggle("hover:bg-inp-blue-dark", enabled);
-      caseSubmit.classList.toggle("text-white", enabled);
-      caseSubmit.classList.toggle("bg-inp-canvas", !enabled);
-      caseSubmit.classList.toggle("text-inp-muted", !enabled);
-    }
+      caseTabs.forEach(function (tab, i) {
+        tab.setAttribute("aria-pressed", i === activeCaseIdx ? "true" : "false");
+        tab.querySelector("[data-case-state]").textContent =
+          checkedAnswers[i] !== null ? "Selesai" : i === activeCaseIdx ? "Sedang dibuka" : "Belum dicoba";
+      });
+      var done = checkedAnswers.filter(function (a) { return a !== null; }).length;
+      caseProgressText.textContent = done + " dari " + cases.length + " kasus selesai";
+    };
 
-    function showFeedback(isCorrect, text) {
-      if (!caseFeedback) return;
-      caseFeedback.textContent = text;
-      caseFeedback.classList.remove(
-        "hidden",
-        "bg-inp-success-bg",
-        "border-inp-success-border",
-        "text-inp-success",
-        "bg-inp-gold-bg",
-        "border-inp-gold-soft",
-        "text-inp-gold-dark"
-      );
-      if (isCorrect) {
-        caseFeedback.classList.add("bg-inp-success-bg", "border-inp-success-border", "text-inp-success");
-      } else {
-        caseFeedback.classList.add("bg-inp-gold-bg", "border-inp-gold-soft", "text-inp-gold-dark");
-      }
-    }
-
-    function renderCase(idx) {
+    var renderCase = function (idx) {
       activeCaseIdx = idx;
       var item = cases[idx];
-      caseTabs.forEach(function (tab, i) {
-        var active = i === idx;
-        tab.setAttribute("aria-pressed", active ? "true" : "false");
-        tab.classList.toggle("border-inp-sky", active);
-        tab.classList.toggle("text-inp-sky", active);
-        tab.classList.toggle("border-transparent", !active);
-        tab.classList.toggle("text-inp-sky-100", !active);
-      });
+      caseImg.srcset = srcsets[idx];
+      caseImg.src = images[idx];
+      caseTitle.textContent = item.title;
+      caseDesc.textContent = item.desc;
+      caseSyllabus.setAttribute("href", item.syllabusHref);
+      caseQuestion.textContent = item.question;
 
-      if (caseImg) {
-        // Versioned, responsive URLs rendered by the server into data
-        // attributes: hardcoding /static/img/*.jpg here would download
-        // the full-size original a second time under an unversioned URL.
-        var images = (caseImg.getAttribute("data-case-images") || "").split("|");
-        var srcsets = (caseImg.getAttribute("data-case-srcsets") || "").split("|");
-        if (images[idx]) caseImg.src = images[idx];
-        if (srcsets[idx]) caseImg.srcset = srcsets[idx];
-        caseImg.alt = item.imageAlt;
-      }
-      if (caseTitle) caseTitle.textContent = item.title;
-      if (caseDesc) caseDesc.textContent = item.desc;
-      if (caseSyllabus) caseSyllabus.setAttribute("href", item.syllabusHref);
-      if (caseQuestion) caseQuestion.textContent = item.question;
-
-      caseOptionsWrap.innerHTML = "";
+      caseOptionsWrap.textContent = "";
       item.options.forEach(function (optText, optIdx) {
         var label = document.createElement("label");
-        var isPicked = selectedAnswers[idx] === optIdx;
-        label.className =
-          "min-h-[48px] px-4 py-3 rounded-lg border flex items-center gap-3 text-sm font-semibold text-inp-ink transition-colors " +
-          (isPicked ? "border-inp-blue bg-inp-sky-50" : "border-inp-border-alt hover:border-inp-blue");
-
+        label.className = "inp-case-option";
         var input = document.createElement("input");
         input.type = "radio";
         input.name = "case_choice";
         input.value = String(optIdx);
-        input.className = "radio radio-primary radio-sm";
-        input.checked = isPicked;
-
+        input.className = "radio radio-primary";
+        input.checked = selectedAnswers[idx] === optIdx;
         var span = document.createElement("span");
         span.textContent = optText;
-
         label.appendChild(input);
         label.appendChild(span);
         caseOptionsWrap.appendChild(label);
       });
-
-      if (caseFeedback) {
-        if (completedCases[idx] && selectedAnswers[idx] !== null) {
-          var correct = selectedAnswers[idx] === item.correctIndex;
-          showFeedback(correct, correct ? item.explanationCorrect : item.explanationWrong);
-        } else {
-          caseFeedback.classList.add("hidden");
-          caseFeedback.textContent = "";
-        }
-      }
-
-      setSubmitEnabled(selectedAnswers[idx] !== null);
-    }
+      updateState();
+    };
 
     caseOptionsWrap.addEventListener("change", function (e) {
-      if (e.target && e.target.name === "case_choice") {
-        selectedAnswers[activeCaseIdx] = Number(e.target.value);
-        setSubmitEnabled(true);
-        var labels = caseOptionsWrap.querySelectorAll("label");
-        labels.forEach(function (lbl, i) {
-          var active = i === selectedAnswers[activeCaseIdx];
-          lbl.classList.toggle("border-inp-blue", active);
-          lbl.classList.toggle("bg-inp-sky-50", active);
-          lbl.classList.toggle("border-inp-border-alt", !active);
-        });
-      }
+      selectedAnswers[activeCaseIdx] = Number(e.target.value);
+      updateState();
     });
-
     caseSubmit.addEventListener("click", function () {
-      var chosen = selectedAnswers[activeCaseIdx];
-      if (chosen === null) return;
-      var item = cases[activeCaseIdx];
-      var isCorrect = chosen === item.correctIndex;
-      completedCases[activeCaseIdx] = true;
-      updateProgress();
-      showFeedback(isCorrect, isCorrect ? item.explanationCorrect : item.explanationWrong);
+      checkedAnswers[activeCaseIdx] = selectedAnswers[activeCaseIdx];
+      updateState();
+      // The pressed button is gone now; keep keyboard users in place.
+      caseFeedback.focus({ preventScroll: true });
     });
-
+    caseNext.addEventListener("click", function () {
+      var idx = nextUntried();
+      if (idx < 0) return;
+      renderCase(idx);
+      caseQuestion.focus({ preventScroll: true });
+    });
     caseTabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
-        var idx = Number(tab.getAttribute("data-case-tab") || 0);
-        renderCase(idx);
+        renderCase(Number(tab.getAttribute("data-case-tab")));
       });
     });
 
     renderCase(0);
-    updateProgress();
   }
 
-  // 3. Cara belajar steps are native <details> (no JS needed).
-
-  // 4. Certificate Verification Helpers (#verifikasi)
-  var sampleDetails = document.getElementById("sample-verify-details");
-  var sampleResultBox = document.getElementById("sample-verify-result");
-  var sampleQrBtn = document.querySelector("[data-sample-qr-btn]");
-
-  if (sampleQrBtn && sampleDetails && sampleResultBox) {
-    sampleQrBtn.addEventListener("click", function () {
-      sampleDetails.open = true;
-      sampleResultBox.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "nearest"
-      });
-    });
-  }
-
-  // 5. FAQ items are native <details> (no JS needed).
+  // 3. The learning steps, the verify form, and the FAQ need no JS.
 })();

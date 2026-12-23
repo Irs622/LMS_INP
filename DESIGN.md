@@ -88,7 +88,7 @@ Token yang sama dideklarasikan sebagai warna tema Tailwind (`@theme` di `web/sty
 | `#FFFFFF` di atas `#095CC3` (teks putih di tombol biru) | `6.31:1` | `4.5:1` | Lulus AA |
 | `#305473` di atas `#FFFFFF` (teks isi di putih) | `7.95:1` | `4.5:1` | Lulus AAA |
 | `#506981` di atas `#FFFFFF` (teks sekunder di putih) | `5.71:1` | `4.5:1` | Lulus AA |
-| `#064F95` di atas `#DFF1FE` (judul kursus aktif di tint biru) | `7.09:1` | `4.5:1` | Lulus AAA |
+| `#064F95` di atas `#DFF1FE` (tautan di tint biru) | `7.09:1` | `4.5:1` | Lulus AAA |
 | `#305473` di atas `#DFF1FE` (teks isi di tint biru) | `6.87:1` | `4.5:1` | Lulus AA |
 | `#506981` di atas `#DFF1FE` (metadata di tint biru) | `4.93:1` | `4.5:1` | Lulus AA |
 | `#095CC3` di atas `#DFF1FE` (tautan biru di tint biru) | `5.45:1` | `4.5:1` | Lulus AA |
@@ -124,10 +124,10 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 
 1. **Bilah pengumuman + header (`80px`):** Ajakan mendaftar untuk tamu, lalu logo, `Kursus`, `Jadwal`, `Galeri`, `Tentang`, `Kontak`, `Verifikasi`, dan blok `Daftar` / `Masuk` (atau `Dashboard`) yang menempel ke tepi kanan. Di bawah 1024px diganti blok `Menu`.
 2. **Hero (`#beranda`) dan kotak topik:** Foto kelas di bawah navy dengan tepi bawah melengkung, lalu satu kotak foto besar dan empat kecil (`topicTile`). Kotak hanya menuju bagian atau halaman yang pasti ada, bukan hasil pencarian yang bisa kosong.
-3. **Pilihan kursus (`#kursus`) dan Kelas terdekat (`#jadwal`):** Daftar master-detail dari database dengan filter dan urutan, lalu empat jadwal terdekat. Bagian jadwal hilang bila belum ada kelas.
-4. **Latihan studi kasus (`#latihan`, `#0C2949`):** 3 topik latihan (`01 AI`, `02 Evaluasi program`, `03 Keuangan`), penghitung progres selesai, pilihan radio, dan umpan balik jawaban langsung di `web/static/js/landing.js`. Gambar kasus AI adalah orang yang memaparkan hasil di depan tim, sesuai isi kasusnya (ringkasan rapat).
+3. **Pilihan kursus (`#kursus`) dan Kelas terdekat (`#jadwal`):** Judul kursus besar yang langsung menjadi tautan ke silabus. Di layar lebar, baris yang disorot atau difokus berwarna biru dan panel di sampingnya menampilkan sampul, ringkasan, dan pengajar. Panel hanya pratinjau: di bawah 1024px hilang dan tidak ada informasi penting yang ikut hilang. Urutan ada di katalog; filter akses hanya muncul bila ada kursus internal. Lalu empat jadwal terdekat, yang hilang bila belum ada kelas.
+4. **Latihan studi kasus (`#latihan`, `#0C2949`):** Tiga blok topik (`AI`, `Evaluasi program`, `Keuangan`) dengan status masing-masing, lalu cerita kasus di atas foto bersebelahan dengan soal. Setelah diperiksa, jawaban dan penjelasannya berwarna hijau atau emas, dan tombol periksa berganti menjadi `Kasus berikutnya`. Logika ada di `web/static/js/landing.js`; tanpa JavaScript pembahasan ditampilkan langsung.
 5. **Empat langkah (`#cara-belajar`):** Empat blok warna yang selalu terbuka, disusul mozaik foto menuju galeri. Nomor dipakai karena isinya memang berurutan.
-6. **Verifikasi sertifikat (`#verifikasi`, `#FFFFFF`):** Formulir cek sertifikat nyata (`GET /verify?token=...`). Satu kolom menerima nomor, kode, atau tautan verifikasi: nomor dibawa ke formulir `/verify` yang sudah terisi dan meminta nama penerima, kode langsung ke hasil. Lalu pratinjau hasil contoh, kartu sertifikat berbingkai `#0C2949` + `#C49A55`, dan akordeon `Pertanyaan umum`.
+6. **Verifikasi sertifikat (`#verifikasi`, blok `#095CC3` + `#DFF1FE`):** Formulir cek sertifikat nyata (`GET /verify?token=...`). Satu kolom menerima nomor, kode, atau tautan verifikasi: nomor dibawa ke formulir `/verify` yang sudah terisi dan meminta nama penerima, kode langsung ke hasil. Di sebelahnya kartu sertifikat contoh berbingkai `#0C2949` + `#C49A55` dengan pita hasil yang tertulis sebagai contoh. Akordeon `Pertanyaan umum` ada di bawahnya.
 7. **Footer:** Foto di bawah navy, kalimat besar, tautan, kontak, dan media sosial.
 
 ### Halaman publik lain
@@ -216,7 +216,7 @@ Seluruh pengguna yang telah masuk (`super_admin`, `learning_admin`, `instructor`
 - **Dilarang** memakai atribut `style=`: CSP memblokirnya diam-diam. Bilah progres memakai `<progress>` native.
 - **Dilarang** menaruh `<script>` inline atau `onclick=` karena CSP menuntut `script-src 'self'`.
 - Seluruh tombol/tautan interaktif minimal berukuran sentuh `44px`, memiliki `cursor: pointer`, dan fokus keyboard `:focus-visible`.
-- Contoh sertifikat di beranda dinyatakan jujur sebagai data simulasi pada kartunya; daftar kursus beranda selalu data live (state kosong/error jujur bila belum ada kursus terbit).
+- Contoh sertifikat di beranda dinyatakan jujur sebagai contoh pada pita hasilnya; daftar kursus beranda selalu data live (state kosong/error jujur bila belum ada kursus terbit).
 - Target sentuh interaktif minimal 44px di semua ukuran layar (kontrol daisyUI dinaikkan di `@layer utilities`; daisyUI 5 berada di layer itu, sehingga penimpaan di `components` tidak berpengaruh), label form tidak pernah placeholder-only, dan zoom gambar kartu hanya aktif pada perangkat dengan hover sungguhan.
 - Performa: HTML/JSON ter-gzip (middleware Go + Nginx), aset statis berversi hash persis `immutable` setahun (satu `Cache-Control` dari aplikasi; Nginx tidak menimpanya) dengan ETag/Last-Modified, dan banner error HTMX global tersedia di semua layout termasuk landing.
 

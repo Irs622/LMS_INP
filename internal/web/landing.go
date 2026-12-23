@@ -2,37 +2,31 @@ package web
 
 import (
 	"context"
-	"fmt"
+	"strings"
 )
 
 // LandingCourse holds one item rendered in the home page course showcase.
 type LandingCourse struct {
-	ID             string
-	ShortTitle     string
-	FullTitle      string
-	AccessLabel    string
-	AccessKey      string
-	DurationSort   int
-	DurationLabel  string
-	RemainingSeats int
-	HasSeatCap     bool
-	SeatLabel      string
-	Summary        string
-	Instructor     string
-	ImageURL       string
-	ImageSrcSet    string
-	Href           string
+	ID            string
+	FullTitle     string
+	AccessLabel   string
+	AccessKey     string
+	DurationLabel string
+	SeatLabel     string
+	Summary       string
+	Instructor    string
+	ImageURL      string
+	ImageSrcSet   string
+	Href          string
 }
 
-// LandingShowcase groups home page showcase courses along with aggregate display metadata.
+// LandingShowcase groups home page showcase courses.
 type LandingShowcase struct {
 	Courses []LandingCourse
 	// LoadError is true when loading live courses failed; the page shows an
 	// honest error state instead of inventing showcase courses.
-	LoadError     bool
-	HasInternal   bool
-	TotalSeats    int
-	HasAnySeatCap bool
+	LoadError   bool
+	HasInternal bool
 }
 
 // LandingCourseProvider loads published courses for the home showcase without importing internal/course.
@@ -46,37 +40,35 @@ type LandingCourseProvider interface {
 // instructors, seat counts, and internal examples are never presented as
 // real offerings.
 func BuildLandingShowcase(live []LandingCourse, loadErr bool) LandingShowcase {
-	var hasInternal, hasAnySeatCap bool
-	totalSeats := 0
+	hasInternal := false
 	for _, c := range live {
 		if c.AccessKey == "internal" {
 			hasInternal = true
 		}
-		if c.HasSeatCap {
-			hasAnySeatCap = true
-			totalSeats += c.RemainingSeats
-		}
 	}
 
 	return LandingShowcase{
-		Courses:       live,
-		LoadError:     loadErr,
-		HasInternal:   hasInternal,
-		TotalSeats:    totalSeats,
-		HasAnySeatCap: hasAnySeatCap,
+		Courses:     live,
+		LoadError:   loadErr,
+		HasInternal: hasInternal,
 	}
 }
 
-// InitialSeatsSummary formats the aggregate course/seat summary shown above the showcase list.
-func (s LandingShowcase) InitialSeatsSummary() string {
-	if s.LoadError {
-		return "Daftar kursus belum dapat dimuat"
+// MetaLabel is the one-line summary under a course title.
+func (c LandingCourse) MetaLabel() string {
+	parts := make([]string, 0, 3)
+	for _, v := range []string{c.AccessLabel, c.DurationLabel, c.SeatLabel} {
+		if v != "" {
+			parts = append(parts, v)
+		}
 	}
-	if len(s.Courses) == 0 {
-		return "Belum ada kursus tersedia"
+	return strings.Join(parts, " · ")
+}
+
+// InstructorLabel names the teacher, or nothing when none is assigned.
+func (c LandingCourse) InstructorLabel() string {
+	if c.Instructor == "" {
+		return ""
 	}
-	if s.HasAnySeatCap {
-		return fmt.Sprintf("%d kursi tersisa", s.TotalSeats)
-	}
-	return fmt.Sprintf("%d kursus tersedia", len(s.Courses))
+	return "Bersama " + c.Instructor
 }
