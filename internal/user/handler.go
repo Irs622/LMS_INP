@@ -326,6 +326,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		u.FullName = in.FullName
 		u.Phone = in.Phone
 		u.OrganizationName = in.OrganizationName
+		u.Roles = in.Roles
 		roles, _ := h.availableRoles(r, actorIsSuper)
 		web.Render(w, r, mapUserErrorStatus(err), EditUserPage(u, roles, web.SafeErrorMessage(mapUserErrorStatus(err), err), ""))
 		return
