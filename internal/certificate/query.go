@@ -233,7 +233,13 @@ func (s *Service) ListAdmin(ctx context.Context, statusFilter, pdfStatusFilter, 
 	return items, total, err
 }
 
-// ListCompletedWithoutCertificate returns completed enrollments that do not yet have a certificate.
+// EligibleOptionLimit bounds the manual-issue dropdown. Issued entries leave
+// the list, so older ones become selectable as the backlog is worked off; the
+// page says so when the limit is reached.
+const EligibleOptionLimit = 500
+
+// ListCompletedWithoutCertificate returns the most recently completed
+// enrollments that do not yet have a certificate, at most EligibleOptionLimit.
 func (s *Service) ListCompletedWithoutCertificate(ctx context.Context) ([]CompletedEnrollmentOption, error) {
 	const q = `
 		SELECT e.id, u.full_name, u.email, c.title, e.completed_at
@@ -243,9 +249,9 @@ func (s *Service) ListCompletedWithoutCertificate(ctx context.Context) ([]Comple
 		LEFT JOIN certificates cert ON cert.enrollment_id = e.id
 		WHERE e.status = 'completed' AND cert.id IS NULL
 		ORDER BY e.completed_at DESC
-		LIMIT 100
+		LIMIT $1
 	`
-	rows, err := s.pool.Query(ctx, q)
+	rows, err := s.pool.Query(ctx, q, EligibleOptionLimit)
 	if err != nil {
 		return nil, fmt.Errorf("list completed enrollments without certificate: %w", err)
 	}

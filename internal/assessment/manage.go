@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
+	"inpartner-lms/internal/web"
 	"math"
 )
 
@@ -402,8 +403,12 @@ func ensureAssessmentMutableTx(ctx context.Context, tx pgx.Tx, assessmentID int6
 	return nil
 }
 
-// ListResultsForManage returns all participant attempts on assessmentID for instructors and admins.
-func (s *Service) ListResultsForManage(ctx context.Context, assessmentID int64) (Assessment, []ParticipantAttemptRow, error) {
+// ResultsPageSize is the number of attempts per page on the results screen.
+const ResultsPageSize = 200
+
+// ListResultsForManage returns one page of participant attempts on
+// assessmentID for instructors and admins; Assessment.AttemptCount is the total.
+func (s *Service) ListResultsForManage(ctx context.Context, assessmentID int64, page int) (Assessment, []ParticipantAttemptRow, error) {
 	a, _, err := s.GetForManage(ctx, assessmentID)
 	if err != nil {
 		return Assessment{}, nil, err
@@ -418,9 +423,9 @@ func (s *Service) ListResultsForManage(ctx context.Context, assessmentID int64) 
 		JOIN users u ON u.id = e.user_id
 		WHERE aa.assessment_id = $1
 		ORDER BY aa.started_at DESC, aa.id DESC
-		LIMIT 500
+		LIMIT $2 OFFSET $3
 	`
-	rows, err := s.pool.Query(ctx, q, assessmentID)
+	rows, err := s.pool.Query(ctx, q, assessmentID, ResultsPageSize, (web.ClampPage(page)-1)*ResultsPageSize)
 	if err != nil {
 		return Assessment{}, nil, fmt.Errorf("list assessment results: %w", err)
 	}

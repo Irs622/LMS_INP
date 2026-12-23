@@ -182,7 +182,9 @@ func (h *Handler) showAttendance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sc, rows, err := h.svc.ListAttendanceForSchedule(r.Context(), scheduleID)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page = web.ClampPage(page)
+	sc, rows, total, err := h.svc.ListAttendanceForSchedule(r.Context(), scheduleID, page)
 	if err != nil {
 		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Jadwal Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
@@ -198,7 +200,7 @@ func (h *Handler) showAttendance(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("flash") == "saved" {
 		flash = "Kehadiran peserta berhasil disimpan."
 	}
-	web.Render(w, r, http.StatusOK, AttendancePage(sc, rows, flash))
+	web.Render(w, r, http.StatusOK, AttendancePage(AttendanceVM{Schedule: sc, Rows: rows, Page: page, Total: total, Flash: flash}))
 }
 
 func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
@@ -232,7 +234,9 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	web.Redirect(w, r, fmt.Sprintf("/manage/schedules/%d/attendance?flash=saved", scheduleID))
+	// Return to the page the instructor was marking.
+	page, _ := strconv.Atoi(r.FormValue("page"))
+	web.Redirect(w, r, fmt.Sprintf("/manage/schedules/%d/attendance?flash=saved&page=%d", scheduleID, web.ClampPage(page)))
 }
 
 func readScheduleInput(r *http.Request, defaultCourseID int64) SaveInput {

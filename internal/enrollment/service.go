@@ -607,30 +607,43 @@ func (s *Service) GetActiveEnrollment(ctx context.Context, userID, courseID int6
 	return row, nil
 }
 
-// ListActiveUsersMinimal returns active users for admin enrollment dropdowns (capped at 500).
-func (s *Service) ListActiveUsersMinimal(ctx context.Context) ([]ActiveUserOption, error) {
+// activeUserOptionLimit bounds the participant dropdown; anyone beyond it is
+// reachable through the search box.
+const activeUserOptionLimit = 500
+
+// ListActiveUsersMinimal returns active users whose name or email matches
+// search (all when empty) for the admin enrollment dropdown. truncated reports
+// that more users matched than were returned, so the page can say so instead
+// of silently hiding them.
+func (s *Service) ListActiveUsersMinimal(ctx context.Context, search string) (list []ActiveUserOption, truncated bool, err error) {
 	const q = `
 		SELECT id, full_name, email, category
 		FROM users
 		WHERE status = 'active'
-		ORDER BY full_name ASC
-		LIMIT 500
+		  AND ($1 = '' OR LOWER(full_name) LIKE $1 OR LOWER(email) LIKE $1)
+		ORDER BY full_name ASC, id ASC
+		LIMIT $2
 	`
-	rows, err := s.pool.Query(ctx, q)
+	rows, err := s.pool.Query(ctx, q, validate.LikePattern(search), activeUserOptionLimit+1)
 	if err != nil {
-		return nil, fmt.Errorf("list active users minimal: %w", err)
+		return nil, false, fmt.Errorf("list active users minimal: %w", err)
 	}
 	defer rows.Close()
 
-	var list []ActiveUserOption
 	for rows.Next() {
 		var u ActiveUserOption
 		if err := rows.Scan(&u.ID, &u.FullName, &u.Email, &u.Category); err != nil {
-			return nil, fmt.Errorf("scan active user option: %w", err)
+			return nil, false, fmt.Errorf("scan active user option: %w", err)
 		}
 		list = append(list, u)
 	}
-	return list, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, false, fmt.Errorf("iterate active user options: %w", err)
+	}
+	if len(list) > activeUserOptionLimit {
+		return list[:activeUserOptionLimit], true, nil
+	}
+	return list, false, nil
 }
 
 func scanEnrollmentRows(rows pgx.Rows) ([]EnrollmentRow, error) {

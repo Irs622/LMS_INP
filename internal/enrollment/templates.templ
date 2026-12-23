@@ -14,6 +14,7 @@ type AdminEnrollmentsVM struct {
 	Items        []EnrollmentRow
 	Courses      []course.Course
 	Users        []ActiveUserOption
+	UsersTrunc   bool
 	Schedules    []schedule.Schedule
 	CourseFilter int64
 	StatusFilter string
@@ -34,6 +35,11 @@ func (v AdminEnrollmentsVM) TotalPages() int {
 		return 1
 	}
 	return p
+}
+
+func (v AdminEnrollmentsVM) PageURL(page int) string {
+	return web.PageURL("/admin/enrollments", page,
+		"q", v.Search, "course_id", fmt.Sprintf("%d", v.CourseFilter), "status", v.StatusFilter)
 }
 
 type PlayerVM struct {
@@ -109,15 +115,28 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 
 			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
 				<h2 class="text-base font-bold text-inp-ink">Daftarkan Peserta Baru</h2>
+				// Outside the form so pressing Enter here never submits the enrollment.
+				<label class="form-control w-full md:max-w-sm">
+					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Pengguna</span></div>
+					<input
+						type="search"
+						name="user_q"
+						placeholder="Ketik nama atau email untuk menyaring pilihan..."
+						autocomplete="off"
+						hx-get="/admin/enrollments/user-options"
+						hx-trigger="input changed delay:400ms, search"
+						hx-target="#enroll-user-select"
+						hx-swap="innerHTML"
+						hx-sync="this:replace"
+						class="input input-bordered input-sm w-full"
+					/>
+				</label>
 				<form method="post" action="/admin/enrollments" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 					<label class="form-control">
 						<div class="label py-1"><span class="label-text text-xs font-medium">Pengguna Aktif *</span></div>
-						<select name="user_id" required class="select select-bordered select-sm w-full">
-							<option value="">Pilih pengguna...</option>
-							for _, u := range vm.Users {
-								<option value={ fmt.Sprintf("%d", u.ID) }>{ u.FullName } ({ u.Email } - { web.CategoryLabel(u.Category) })</option>
-							}
+						<select id="enroll-user-select" name="user_id" required class="select select-bordered select-sm w-full">
+							@ActiveUserOptions(vm.Users, vm.UsersTrunc)
 						</select>
 					</label>
 					<label class="form-control">
@@ -246,6 +265,47 @@ templ EnrollmentsTablePartial(vm AdminEnrollmentsVM) {
 			</table>
 		</div>
 	</div>
+	if vm.TotalPages() > 1 {
+		<div class="flex items-center justify-between text-xs text-inp-muted mt-3">
+			<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
+			<div class="join">
+				if vm.Page > 1 {
+					<a
+						href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
+						hx-get={ vm.PageURL(vm.Page - 1) }
+						hx-target="#enrollments-table"
+						hx-swap="innerHTML"
+						hx-push-url="true"
+						class="join-item btn btn-xs"
+					>Sebelumnya</a>
+				}
+				if vm.Page < vm.TotalPages() {
+					<a
+						href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
+						hx-get={ vm.PageURL(vm.Page + 1) }
+						hx-target="#enrollments-table"
+						hx-swap="innerHTML"
+						hx-push-url="true"
+						class="join-item btn btn-xs"
+					>Berikutnya</a>
+				}
+			</div>
+		</div>
+	}
+}
+
+// ActiveUserOptions renders the participant dropdown content.
+templ ActiveUserOptions(users []ActiveUserOption, truncated bool) {
+	if len(users) == 0 {
+		<option value="">Tidak ada pengguna yang cocok</option>
+	} else if truncated {
+		<option value="">{ fmt.Sprintf("Pilih pengguna... (%d pertama; gunakan pencarian untuk lainnya)", len(users)) }</option>
+	} else {
+		<option value="">Pilih pengguna...</option>
+	}
+	for _, u := range users {
+		<option value={ fmt.Sprintf("%d", u.ID) }>{ u.FullName } ({ u.Email } - { web.CategoryLabel(u.Category) })</option>
+	}
 }
 
 templ InstructorCoursesPage(courses []course.Course) {

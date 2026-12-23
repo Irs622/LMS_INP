@@ -323,19 +323,36 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 	}
 }
 
-templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
+// AttendanceVM is one page of the attendance sheet for a schedule.
+type AttendanceVM struct {
+	Schedule Schedule
+	Rows     []AttendanceRow
+	Page     int
+	Total    int
+	Flash    string
+}
+
+func (vm AttendanceVM) TotalPages() int {
+	return max(1, (vm.Total+AttendancePageSize-1)/AttendancePageSize)
+}
+
+func (vm AttendanceVM) PageURL(page int) string {
+	return web.PageURL(fmt.Sprintf("/manage/schedules/%d/attendance", vm.Schedule.ID), page)
+}
+
+templ AttendancePage(vm AttendanceVM) {
 	@web.BaseLayout("Absensi Pelatihan") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Absensi: { sc.Title }</h1>
-					<p class="text-sm text-inp-body mt-1">{ sc.CourseTitle } &bull; { sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</p>
+					<h1 class="inp-h1 text-inp-ink">Absensi: { vm.Schedule.Title }</h1>
+					<p class="text-sm text-inp-body mt-1">{ vm.Schedule.CourseTitle } &bull; { vm.Schedule.StartsAt.Local().Format("02 Jan 2006 15:04") }</p>
 				</div>
 				<a href="/dashboard" class="btn btn-outline min-h-[44px]">Kembali</a>
 			</section>
 
-			if flash != "" {
-				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
+			if vm.Flash != "" {
+				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 
 			<div class="inp-surface overflow-hidden">
@@ -349,10 +366,10 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 							</tr>
 						</thead>
 						<tbody>
-							if len(rows) == 0 {
+							if len(vm.Rows) == 0 {
 								<tr><td colspan="3" class="text-center py-8 text-inp-muted">Belum ada peserta terdaftar pada kursus ini.</td></tr>
 							} else {
-								for _, row := range rows {
+								for _, row := range vm.Rows {
 									<tr>
 										<td>
 											<div class="font-semibold">{ row.FullName }</div>
@@ -370,8 +387,9 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 											}
 										</td>
 										<td>
-											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="flex flex-wrap items-center gap-2">
+											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", vm.Schedule.ID)) } class="flex flex-wrap items-center gap-2">
 												<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+												<input type="hidden" name="page" value={ fmt.Sprintf("%d", vm.Page) }/>
 												<input type="hidden" name="enrollment_id" value={ fmt.Sprintf("%d", row.EnrollmentID) }/>
 												<select name="status" class="select select-bordered select-xs">
 													<option value="present" selected?={ row.Status == "present" || row.Status == "" }>Hadir</option>
@@ -389,6 +407,20 @@ templ AttendancePage(sc Schedule, rows []AttendanceRow, flash string) {
 					</table>
 				</div>
 			</div>
+
+			if vm.TotalPages() > 1 {
+				<div class="flex items-center justify-between text-xs text-inp-muted">
+					<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d peserta)", vm.Page, vm.TotalPages(), vm.Total) }</span>
+					<div class="join">
+						if vm.Page > 1 {
+							<a href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) } class="join-item btn btn-xs">Sebelumnya</a>
+						}
+						if vm.Page < vm.TotalPages() {
+							<a href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) } class="join-item btn btn-xs">Berikutnya</a>
+						}
+					</div>
+				</div>
+			}
 		</div>
 	}
 }

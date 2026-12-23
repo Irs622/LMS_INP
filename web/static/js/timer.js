@@ -174,9 +174,18 @@
     return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
   }
 
+  // Count down on the server's clock: a device clock that runs fast would
+  // otherwise auto-submit early, and a slow one would promise time the server
+  // will not grant. The offset is measured once, when the page loads.
+  var clockOffset = 0;
+  nodes.forEach(function (el) {
+    var serverNow = Date.parse(el.getAttribute("data-server-now") || "");
+    if (!Number.isNaN(serverNow)) clockOffset = serverNow - Date.now();
+  });
+
   var autoSubmitted = false;
   function tick() {
-    var now = Date.now();
+    var now = Date.now() + clockOffset;
     var expired = false;
     nodes.forEach(function (el) {
       var target = Date.parse(el.getAttribute("data-expires-at") || "");

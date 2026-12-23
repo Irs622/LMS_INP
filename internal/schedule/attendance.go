@@ -10,15 +10,35 @@ import (
 	"inpartner-lms/internal/audit"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/validate"
+	"inpartner-lms/internal/web"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// ListAttendanceForSchedule returns eligible enrollees for the schedule's course along with any marked attendance.
-func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int64) (Schedule, []AttendanceRow, error) {
+// AttendancePageSize is the number of participants per attendance page.
+const AttendancePageSize = 200
+
+// ListAttendanceForSchedule returns one page of eligible enrollees for the
+// schedule's course along with any marked attendance, plus the total number of
+// eligible enrollees.
+func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int64, page int) (Schedule, []AttendanceRow, int, error) {
 	sc, err := s.GetByID(ctx, scheduleID)
 	if err != nil {
-		return Schedule{}, nil, err
+		return Schedule{}, nil, 0, err
+	}
+
+	const countQ = `
+		SELECT COUNT(*)::int
+		FROM enrollments e
+		JOIN training_schedules ts ON ts.id = $2
+		WHERE e.course_id = $1
+		  AND e.status IN ('active', 'completed')
+		  AND (e.schedule_id IS NULL OR e.schedule_id = $2)
+		  AND e.enrolled_at <= ts.ends_at
+	`
+	var total int
+	if err := s.pool.QueryRow(ctx, countQ, sc.CourseID, scheduleID).Scan(&total); err != nil {
+		return sc, nil, 0, fmt.Errorf("count attendance rows: %w", err)
 	}
 
 	const q = `
@@ -32,12 +52,12 @@ func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int6
 		  AND e.status IN ('active', 'completed')
 		  AND (e.schedule_id IS NULL OR e.schedule_id = $2)
 		  AND e.enrolled_at <= ts.ends_at
-		ORDER BY u.full_name ASC
-		LIMIT 500
+		ORDER BY u.full_name ASC, e.id ASC
+		LIMIT $3 OFFSET $4
 	`
-	rows, err := s.pool.Query(ctx, q, sc.CourseID, scheduleID)
+	rows, err := s.pool.Query(ctx, q, sc.CourseID, scheduleID, AttendancePageSize, (web.ClampPage(page)-1)*AttendancePageSize)
 	if err != nil {
-		return sc, nil, fmt.Errorf("list attendance rows: %w", err)
+		return sc, nil, 0, fmt.Errorf("list attendance rows: %w", err)
 	}
 	defer rows.Close()
 
@@ -45,11 +65,11 @@ func (s *Service) ListAttendanceForSchedule(ctx context.Context, scheduleID int6
 	for rows.Next() {
 		var r AttendanceRow
 		if err := rows.Scan(&r.EnrollmentID, &r.UserID, &r.FullName, &r.Email, &r.Status, &r.Notes, &r.MarkedAt); err != nil {
-			return sc, nil, fmt.Errorf("scan attendance row: %w", err)
+			return sc, nil, 0, fmt.Errorf("scan attendance row: %w", err)
 		}
 		list = append(list, r)
 	}
-	return sc, list, rows.Err()
+	return sc, list, total, rows.Err()
 }
 
 // MarkAttendance upserts manual attendance for an enrollment in scheduleID.

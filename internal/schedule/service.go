@@ -154,7 +154,7 @@ func (s *Service) ListAdmin(ctx context.Context, courseID int64, statusFilter, s
 	return items, total, err
 }
 
-// ListAll returns training schedules optionally filtered by courseID and status (capped at 500).
+// ListAll returns training schedules optionally filtered by courseID and status (safety cap 5000).
 func (s *Service) ListAll(ctx context.Context, courseID int64, statusFilter string) ([]Schedule, error) {
 	status := strings.TrimSpace(statusFilter)
 	if status != "scheduled" && status != "ongoing" && status != "completed" && status != "cancelled" {
@@ -173,7 +173,7 @@ func (s *Service) ListAll(ctx context.Context, courseID int64, statusFilter stri
 		  AND ($2 = 'all' OR ts.status = $2)
 		GROUP BY ts.id, c.title, c.code, u.full_name
 		ORDER BY ts.starts_at DESC, ts.id DESC
-		LIMIT 500
+		LIMIT 5000
 	`
 	rows, err := s.pool.Query(ctx, q, courseID, status)
 	if err != nil {
