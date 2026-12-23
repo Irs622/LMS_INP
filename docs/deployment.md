@@ -375,6 +375,19 @@ sudo journalctl -u inpartner-lms-backup -u inpartner-lms-monitor -n 50 --no-page
 df -h /var/lib/inpartner-lms /var/backups/inpartner-lms
 ```
 
+**Metrik di log (#25):** setiap 5 menit aplikasi menulis dua baris metrik ke journal. Tidak ada endpoint metrik, jadi tidak ada yang terbuka ke publik.
+
+```bash
+sudo journalctl -u inpartner-lms --since "1 hour ago" -o cat | grep metrics
+```
+
+| Baris log | Yang perlu diperhatikan |
+| :--- | :--- |
+| `database pool metrics` | `in_use` sering sama dengan `max`, atau `waits` dan `wait_ms` terus naik: permintaan menunggu koneksi, lihat penyesuaian `DB_MAX_CONNS` di §4. `canceled` di atas 0: ada permintaan yang batal saat menunggu koneksi. |
+| `certificate pdf queue metrics` | `due` atau `oldest_due_seconds` terus naik: pembuatan PDF tertinggal. `exhausted` di atas 0: ada PDF yang gagal 5 kali dan harus dicoba ulang dari halaman admin Sertifikat. |
+
+`acquires`, `waits`, `wait_ms`, dan `canceled` adalah jumlah selama 5 menit terakhir, bukan total sejak aplikasi menyala.
+
 ---
 
 ## 10. Parser Env Aman & Test Operasi
