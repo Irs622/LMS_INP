@@ -140,6 +140,7 @@ func main() {
 	})
 	startWorker(func() { runCertificatePDFWorker(workerCtx, certSvc, logger) })
 	startWorker(func() { runAssessmentExpiryLoop(workerCtx, assessmentSvc, logger) })
+	startWorker(func() { runMetricsLoop(workerCtx, pool, certSvc, logger, metricsInterval) })
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:              logger,
