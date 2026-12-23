@@ -100,6 +100,7 @@ func main() {
 	scheduleSvc := schedule.NewService(pool, cfg.Location, progressSvc)
 	reportSvc := report.NewService(pool, cfg.Location)
 
+	// Failed logins per IP+email; auth.Handler adds a looser per-IP cap.
 	rateLimiter := web.NewLoginRateLimiter(5, 5*time.Minute)
 	// Public registration: at most 10 attempts/hour per IP and per email.
 	registrationLimiter := web.NewRateLimiter(10, time.Hour)
@@ -135,7 +136,7 @@ func main() {
 	}
 	startWorker(func() { runSessionCleanupLoop(workerCtx, authSvc, logger) })
 	startWorker(func() {
-		runRateLimiterCleanupLoop(workerCtx, rateLimiter, authHandler.ChangeLimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
+		runRateLimiterCleanupLoop(workerCtx, rateLimiter, authHandler.IPLimiter(), authHandler.ChangeLimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
 	})
 	startWorker(func() { runCertificatePDFWorker(workerCtx, certSvc, logger) })
 	startWorker(func() { runAssessmentExpiryLoop(workerCtx, assessmentSvc, logger) })

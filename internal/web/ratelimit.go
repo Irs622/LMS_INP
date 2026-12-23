@@ -205,6 +205,23 @@ func (l *LoginRateLimiter) Reset(key string) {
 	delete(l.attempts, key)
 }
 
+// Release gives back one attempt previously taken with TryAcquire. Unlike
+// Reset it leaves the other recorded attempts in place, so one success does
+// not wipe the failure history of everyone sharing the key.
+func (l *LoginRateLimiter) Release(key string) {
+	if l == nil || key == "" {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	recent := l.pruneLocked(key, time.Now())
+	if len(recent) <= 1 {
+		delete(l.attempts, key)
+		return
+	}
+	l.attempts[key] = recent[:len(recent)-1]
+}
+
 func (l *LoginRateLimiter) pruneLocked(key string, now time.Time) []time.Time {
 	cutoff := now.Add(-l.window)
 	existing := l.attempts[key]
@@ -228,7 +245,8 @@ func (l *LoginRateLimiter) pruneLocked(key string, now time.Time) []time.Time {
 // PublicRateLimitMiddleware bounds general web traffic per IP so public
 // pages, the catalog, and session-backed views cannot be hammered without
 // limit. Authenticated traffic (validated session principal from LoadSession)
-// gets a higher ceiling (HTMX partials); anonymous traffic — landing, catalog,
+// is counted per user+IP with a higher ceiling (HTMX partials); anonymous
+// traffic — landing, catalog,
 // login, verify — a lower one. Mutating requests (POST/PUT/PATCH/DELETE) are
 // bounded per user+IP (authenticated) or per IP (anonymous) so expensive
 // mutations cannot be abused without limit. Static assets and /healthz are
@@ -249,7 +267,9 @@ func PublicRateLimitMiddleware(limiters ...*RateLimiter) func(http.Handler) http
 	if authed == nil {
 		authed = NewRateLimiter(600, time.Minute)
 	}
-	postAnon := NewRateLimiter(60, time.Minute)
+	// Login, registration, and verification have their own tighter limiters;
+	// this is only a flood guard, sized for ~100 people logging in from one IP.
+	postAnon := NewRateLimiter(240, time.Minute)
 	postAuthed := NewRateLimiter(120, time.Minute)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +281,9 @@ func PublicRateLimitMiddleware(limiters ...*RateLimiter) func(http.Handler) http
 			case http.MethodGet, http.MethodHead:
 				if p != nil {
 					limiter = authed
-					key = "web:" + ip
+					// Per user, not per IP: a whole office or training
+					// class commonly shares one public address.
+					key = "web:u:" + strconv.FormatInt(p.UserID, 10) + ":" + ip
 				} else {
 					limiter = anon
 					key = "pub:" + ip

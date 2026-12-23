@@ -1,6 +1,6 @@
 # Entity Relationship Diagram (ERD) & Spesifikasi Skema Database — INPARTNER LMS
 
-Dokumen ini merupakan spesifikasi final skema PostgreSQL untuk **INPARTNER LMS** (**24 tabel**: 18 entitas inti PRD + 6 tabel pendukung teknis, termasuk `assessment_answer_drafts` dari migration `00004`; skema saat ini sampai migration `00012`, mencakup `audit_logs.hash_version`, trigger `TRUNCATE` append-only, constraint `chk_assessment_attempts_score_range`, `chk_sessions_expiry_after_creation`, dan `users.avatar_storage_key`). Seluruh PK menggunakan `BIGINT GENERATED ALWAYS AS IDENTITY` kecuali tabel lookup/konfigurasi dengan primary key alami (`certificate_sequences.year`, `system_settings.key`, serta composite PK pada `user_roles` dan `course_instructors`).
+Dokumen ini merupakan spesifikasi final skema PostgreSQL untuk **INPARTNER LMS** (**24 tabel**: 18 entitas inti PRD + 6 tabel pendukung teknis, termasuk `assessment_answer_drafts` dari migration `00004`; skema saat ini sampai migration `00013` (indeks performa), mencakup `audit_logs.hash_version`, trigger `TRUNCATE` append-only, constraint `chk_assessment_attempts_score_range`, `chk_sessions_expiry_after_creation`, dan `users.avatar_storage_key`). Seluruh PK menggunakan `BIGINT GENERATED ALWAYS AS IDENTITY` kecuali tabel lookup/konfigurasi dengan primary key alami (`certificate_sequences.year`, `system_settings.key`, serta composite PK pada `user_roles` dan `course_instructors`).
 
 ---
 

@@ -290,6 +290,11 @@ func TestPhase3_AuthenticationLifecycle(t *testing.T) {
 	if blockedCode != http.StatusTooManyRequests {
 		t.Fatalf("expected 429 after 5 failed attempts, got %d", blockedCode)
 	}
+	// A colleague behind the same public IP must still be able to log in.
+	env.createDirectUser(t, "samenat", "internal", "active", false, "Pass12345!", web.RoleLearner)
+	if _, code, _ := loginClient(t, env, env.prefix+"samenat@test.inpartner.local", "Pass12345!"); code == http.StatusTooManyRequests || code >= 400 {
+		t.Fatalf("other user on the same IP got %d, want a successful login", code)
+	}
 }
 
 func TestPhase3_MustChangePasswordAndInstantSuspension(t *testing.T) {

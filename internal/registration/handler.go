@@ -71,12 +71,12 @@ func (h *Handler) submitRegister(w http.ResponseWriter, r *http.Request) {
 	// let an attacker lock a victim's email out of registration entirely.
 	// TryAcquire reserves quota atomically for concurrent bursts.
 	ip := web.ClientIP(r)
-	ipKey := "register-ip:" + ip
+	ipKey := "register-ip:" + web.RateLimitIP(ip)
 	emailForKey := strings.ToLower(strings.TrimSpace(in.Email))
 	if len(emailForKey) > 254 {
 		emailForKey = emailForKey[:254]
 	}
-	emailKey := "register-ipemail:" + ip + ":" + emailForKey
+	emailKey := "register-ipemail:" + web.RateLimitIP(ip) + ":" + emailForKey
 	if !h.rateLimiter.TryAcquire(ipKey) {
 		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(ipKey).Seconds())+1))
 		in.Password = ""

@@ -244,7 +244,7 @@ func (s *Service) CreateInternal(ctx context.Context, actorID int64, actorIsSupe
 	// a hijacked admin session alone must not mint new admins or persistent instructors.
 	if hasAdminRole(in.Roles) || slices.Contains(in.Roles, web.RoleInstructor) {
 		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, in.ActorPassword, ip); err != nil {
-			return 0, fmt.Errorf("%w: kata sandi Anda tidak sesuai; akun admin/instruktur tidak dibuat", ErrValidation)
+			return 0, fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; akun admin/instruktur tidak dibuat"))
 		}
 	}
 
@@ -318,7 +318,7 @@ func (s *Service) UpdateByAdmin(ctx context.Context, actorID int64, actorIsSuper
 		slices.Contains(in.Roles, web.RoleSuperAdmin) != slices.Contains(current.Roles, web.RoleSuperAdmin) ||
 		slices.Contains(in.Roles, web.RoleInstructor) != slices.Contains(current.Roles, web.RoleInstructor) {
 		if err := auth.VerifyActorPassword(ctx, s.pool, actorID, in.ActorPassword, ip); err != nil {
-			return fmt.Errorf("%w: kata sandi Anda tidak sesuai; perubahan role admin/instruktur tidak dilakukan", ErrValidation)
+			return fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; perubahan role admin/instruktur tidak dilakukan"))
 		}
 	}
 
@@ -460,7 +460,7 @@ func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actor
 	// Re-authentication is mandatory at the service boundary: a hijacked
 	// admin session alone must not reset other accounts' passwords.
 	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
-		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; reset tidak dilakukan", ErrValidation)
+		return fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; reset tidak dilakukan"))
 	}
 
 	target, err := s.GetByID(ctx, targetID)

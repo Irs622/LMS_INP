@@ -71,7 +71,7 @@ func (s *Service) ListEligibleInstructors(ctx context.Context) ([]InstructorInfo
 // persistent course/PII/answer-key access to an instructor account.
 func (s *Service) AssignInstructor(ctx context.Context, actorID, courseID, userID int64, ip, actorPassword string) error {
 	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
-		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; instruktur tidak ditugaskan", ErrValidation)
+		return fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; instruktur tidak ditugaskan"))
 	}
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var lockedCourse int64

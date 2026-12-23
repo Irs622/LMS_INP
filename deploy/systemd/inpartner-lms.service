@@ -8,7 +8,7 @@ Documentation=https://github.com/Irs622/LMS_INP
 After=network-online.target postgresql.service postgresql@16-main.service
 Wants=network-online.target postgresql.service
 OnFailure=inpartner-lms-alert.service
-# Crash-loop guard: >5 starts in 5 minutes marks the unit failed (and
+# Crash-loop guard: >10 starts in 5 minutes marks the unit failed (and
 # fires OnFailure) instead of restarting forever; monitor.sh also alerts
 # on NRestarts growth.
 StartLimitIntervalSec=300
