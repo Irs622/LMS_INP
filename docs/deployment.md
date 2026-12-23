@@ -168,9 +168,17 @@ curl -I https://lms.inpartner.co.id/
 sudo certbot renew --dry-run
 ```
 
-Validasi artefak deploy tanpa VPS: `make validate-deploy` (`nginx -t` kedua site dengan sertifikat dummy + `systemd-analyze verify` semua unit; CI menjalankannya dengan `VALIDATE_DEPLOY_REQUIRE=1`).
+Validasi artefak deploy tanpa VPS: `make validate-deploy` (`nginx -t` kedua site dengan sertifikat dummy + uji langsung bahwa token verifikasi tidak masuk log Nginx + `systemd-analyze verify` semua unit; CI menjalankannya dengan `VALIDATE_DEPLOY_REQUIRE=1`).
 
-Konfigurasi Nginx termasuk OCSP stapling dan `access_log off` pada `/verify` serta `/api/v1/certificates/verify` (token verifikasi di URL tidak boleh masuk log). Header `Host` dipaku ke `$server_name` (tidak memantulkan Host dari request), location aplikasi memakai `proxy_buffering off` + `proxy_cache off` (unduhan besar/HTMX tidak ditahan buffer disk), dan `/static/` meneruskan tepat satu `Cache-Control` dari aplikasi Go — satu-satunya pihak yang tahu hash konten yang berlaku (`immutable` setahun hanya untuk `?v=<hash persis>`; URL lain `must-revalidate`; Nginx tidak menimpa header ini). `APP_ADDR` production dipaksa loopback oleh validasi config, dan file lock operasi (`.ops.lock`) selalu `0660` grup aplikasi, tidak pernah world-writable. Selalu `nginx -t` sebelum reload; verifikasi stapling dengan `openssl s_client -connect lms.inpartner.co.id:443 -status`.
+Konfigurasi Nginx termasuk OCSP stapling dan `access_log off` dan `error_log /dev/null` pada `/verify` serta `/api/v1/certificates/verify`, di port 80 maupun 443 (token verifikasi di URL tidak boleh masuk log; permintaan itu tetap tercatat di log aplikasi dengan token disamarkan). Header `Host` dipaku ke `$server_name` (tidak memantulkan Host dari request), location aplikasi memakai `proxy_buffering off` + `proxy_cache off` (unduhan besar/HTMX tidak ditahan buffer disk), dan `/static/` meneruskan tepat satu `Cache-Control` dari aplikasi Go — satu-satunya pihak yang tahu hash konten yang berlaku (`immutable` setahun hanya untuk `?v=<hash persis>`; URL lain `must-revalidate`; Nginx tidak menimpa header ini). `APP_ADDR` production dipaksa loopback oleh validasi config, dan file lock operasi (`.ops.lock`) selalu `0660` grup aplikasi, tidak pernah world-writable. Selalu `nginx -t` sebelum reload; verifikasi stapling dengan `openssl s_client -connect lms.inpartner.co.id:443 -status`.
+
+**Log lama yang memuat token (#29):** server yang pernah memakai konfigurasi sebelumnya bisa menyimpan token di log Nginx. Setelah konfigurasi baru aktif, cari berkasnya (perintah ini hanya menampilkan nama berkas, bukan token):
+
+```bash
+sudo zgrep -lE '/verify/[A-Za-z0-9_-]{16,}' /var/log/nginx/*.log*
+```
+
+Jika ada hasil, hapus berkas tersebut sesuai kebijakan retensi (untuk log yang sedang aktif: `sudo truncate -s 0 <berkas>`), termasuk salinannya di backup atau pengumpul log. Bila log itu sempat dibaca pihak yang tidak berwenang, minta pemilik sertifikat membuat tautan baru dari halaman **Sertifikat Saya**; tautan lama langsung tidak berlaku.
 
 **Health check dalam (`/healthz`):** `status:ok` hanya bila DB menjawab, versi skema hidup **persis** sama dengan skema yang diharapkan binary (`expected_schema`), transaksi tulis yang di-rollback berhasil, dan storage bisa ditulis user aplikasi. Skema tak cocok / storage milik root / jalur tulis rusak = `503 degraded` dengan field `schema`/`storage`/`write` — rollback atau restore yang setengah benar tidak lagi dinyatakan sehat.
 
