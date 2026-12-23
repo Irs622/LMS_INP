@@ -663,11 +663,12 @@ templ CatalogDetailPage(vm DetailVM) {
 				<p class="mt-1 text-sm leading-6 inp-tabular">{ vm.FactsLine() }</p>
 			</section>
 		} else {
-			<section class="inp-course-head">
-				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-8 lg:py-12 lg:min-h-[22rem] grid grid-cols-1 lg:grid-cols-12 gap-x-12">
-					<div class="lg:col-span-8 min-w-0 flex flex-col">
+			<section class="inp-band inp-dark-band text-white">
+				@web.Photo("writing", "", "100vw", "inp-band-photo")
+				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-8 lg:py-12">
+					<div class="max-w-5xl flex flex-col">
 						<a href="/courses" class="self-start inline-flex items-center min-h-[44px] text-sm font-semibold underline underline-offset-4">Katalog kursus</a>
-						<h1 class="mt-4 inp-display text-5xl lg:text-7xl break-words">{ vm.Course.Title }</h1>
+						<h1 class="mt-4 inp-display text-5xl lg:text-7xl break-words text-white">{ vm.Course.Title }</h1>
 						if vm.Course.Summary != "" && vm.Course.Description != "" {
 							<p class="mt-4 max-w-[60ch] text-base sm:text-lg leading-7">{ vm.Course.Summary }</p>
 						}
@@ -682,16 +683,8 @@ templ CatalogDetailPage(vm DetailVM) {
 			}
 			<div class="grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-10 items-start">
 				// First in the source so signing up follows the title on phones.
-				<aside class={ templ.KV("inp-course-aside", web.PrincipalFromContext(ctx) == nil), "lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-stretch" }>
+				<aside class="lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-stretch">
 					<div class="inp-surface lg:h-full flex flex-col overflow-hidden divide-y divide-inp-border">
-						// The cover only sells the course to guests.
-						if web.PrincipalFromContext(ctx) == nil {
-							if vm.Course.ThumbnailStorageKey != "" {
-								<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 800) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 1px, 400px" alt="" width="800" height="400" loading="lazy" decoding="async" class="hidden lg:block shrink-0 w-full aspect-[2/1] object-cover"/>
-							} else {
-								@web.Photo("discussion", "", "(max-width: 1023px) 1px, 400px", "hidden lg:block shrink-0 w-full aspect-[2/1] object-cover")
-							}
-						}
 						<div class="grow p-5 sm:p-6 lg:p-4 xl:p-6 flex flex-col gap-4">
 							<h2 class="inp-display text-3xl text-inp-ink">Pendaftaran</h2>
 							if p := web.PrincipalFromContext(ctx); p == nil {

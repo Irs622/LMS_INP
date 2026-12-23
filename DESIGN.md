@@ -157,10 +157,10 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 
 ### Halaman detail kursus (`/courses/{slug}`)
 
-- Pita `#095CC3` berisi judul, ringkasan, dan satu baris fakta (akses, modul, pelajaran). Untuk tamu pita selebar layar dan sejajar dengan header.
-- Kartu pendaftaran di kanan naik ke dalam pita sehingga tombolnya terlihat tanpa menggulir. Sampul kursus hanya gambar kecil di atas kartu, karena sampul unggahan bisa berupa pola tanpa isi. Kotak putihnya memanjang sampai sejajar dengan akhir silabus. Bagian di dalamnya membagi rata sisa tinggi, dengan ukuran teks sama seperti isi kiri. Di bawah 1024px sampul hilang dan kartu tampil tepat setelah judul.
+- Tamu dan pengguna yang sudah masuk melihat susunan yang sama. Kepala halaman navy berfoto berisi judul, ringkasan, dan satu baris fakta (akses, modul, pelajaran): selebar layar untuk tamu, `inp-page-header` di ruang kerja. Tanpa sampul kursus, karena sampul unggahan bisa berupa pola tanpa isi.
+- Kartu pendaftaran di kanan sejajar dengan isi dan memanjang sampai akhir silabus. Bagian di dalamnya membagi rata sisa tinggi, dengan ukuran teks sama seperti isi kiri. Di bawah 1024px kartu tampil tepat setelah judul.
 - Silabus berupa daftar bergaris tanpa kotak: modul di kiri, pelajaran di kanan. Tanpa nomor tambahan karena judul modul biasanya sudah bernomor.
-- Di ruang kerja halaman ini memakai `inp-page-header` seperti halaman lain, tanpa pita biru dan sampul. Jadwal hanya muncul sekali: di pilihan formulir bila bisa mendaftar, atau sebagai daftar bila tidak.
+- Jadwal hanya muncul sekali: di pilihan formulir bila bisa mendaftar, atau sebagai daftar bila tidak.
 
 ---
 

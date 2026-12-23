@@ -467,23 +467,6 @@
     }
   }
 
-  /* --- Course page: title band, with the sign-up card rising into it --- */
-  .inp-course-head {
-    background-color: var(--inp-blue-700);
-    color: #ffffff;
-  }
-  .inp-course-head h1 {
-    color: #ffffff;
-  }
-  .inp-course-head :focus-visible {
-    outline-color: #ffffff;
-  }
-  @media (width >= 64rem) {
-    .inp-course-aside {
-      margin-top: -16rem;
-    }
-  }
-
   /* --- Homepage: course cards --- */
   .inp-course-grid {
     display: grid;
