@@ -329,7 +329,9 @@ func (h *Handler) resultsManage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a, rows, err := h.svc.ListResultsForManage(r.Context(), assessID)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page = web.ClampPage(page)
+	a, rows, err := h.svc.ListResultsForManage(r.Context(), assessID, page)
 	if err != nil {
 		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("Asesmen Tidak Ditemukan", web.SafeErrorMessage(mapErrorStatus(err), err), "/dashboard"))
 		return
@@ -341,7 +343,7 @@ func (h *Handler) resultsManage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c, _ := h.courseSvc.GetByID(r.Context(), a.CourseID)
-	web.Render(w, r, http.StatusOK, AssessmentResultsPage(c, a, rows))
+	web.Render(w, r, http.StatusOK, AssessmentResultsPage(c, a, rows, page))
 }
 
 func (h *Handler) learnerOverview(w http.ResponseWriter, r *http.Request) {

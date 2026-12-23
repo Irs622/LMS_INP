@@ -60,7 +60,7 @@ func (s *Service) ListCourseSummaries(ctx context.Context, f ReportFilter) ([]Co
 		WHERE ($1::bigint = 0 OR c.id = $1)
 		GROUP BY c.id
 		ORDER BY c.title ASC
-		LIMIT 500
+		LIMIT 5000
 	`
 	rows, err := s.pool.Query(ctx, q, f.CourseID, status, fromTime, toTime)
 	if err != nil {

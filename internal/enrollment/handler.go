@@ -47,6 +47,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(admin chi.Router) {
 		admin.Use(web.RequireRole(web.RoleSuperAdmin, web.RoleLearningAdmin))
 		admin.Get("/admin/enrollments", h.listAdmin)
+		admin.Get("/admin/enrollments/user-options", h.userOptions)
 		admin.Post("/admin/enrollments", h.enrollByAdmin)
 		admin.Post("/admin/enrollments/{id}/status", h.updateStatus)
 	})
@@ -86,7 +87,10 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	courses, _ := h.courseSvc.ListAllMinimal(r.Context())
-	users, _ := h.svc.ListActiveUsersMinimal(r.Context())
+	users, usersTruncated, err := h.svc.ListActiveUsersMinimal(r.Context(), "")
+	if err != nil {
+		slog.Error("list enrollment user options failed", "error", err)
+	}
 	schedules, _ := h.scheduleSvc.ListAll(r.Context(), 0, "all")
 
 	flash := ""
@@ -101,6 +105,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 		Items:        items,
 		Courses:      courses,
 		Users:        users,
+		UsersTrunc:   usersTruncated,
 		Schedules:    schedules,
 		CourseFilter: courseID,
 		StatusFilter: statusFilter,
@@ -116,6 +121,18 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Render(w, r, http.StatusOK, AdminEnrollmentsPage(vm))
+}
+
+// userOptions returns the <option> list for the participant dropdown, filtered
+// by the search box.
+func (h *Handler) userOptions(w http.ResponseWriter, r *http.Request) {
+	users, truncated, err := h.svc.ListActiveUsersMinimal(r.Context(), r.URL.Query().Get("user_q"))
+	if err != nil {
+		slog.Error("search enrollment user options failed", "error", err)
+		http.Error(w, "Gagal memuat daftar pengguna.", http.StatusInternalServerError)
+		return
+	}
+	web.Render(w, r, http.StatusOK, ActiveUserOptions(users, truncated))
 }
 
 func (h *Handler) enrollByAdmin(w http.ResponseWriter, r *http.Request) {

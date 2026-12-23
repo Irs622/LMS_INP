@@ -233,6 +233,33 @@ function storage(initial = {}) {
     beacons.length === 1 && beacons[0].data.answers === "v3");
 }
 
+// ---------- timer.js counts down on the server clock ----------
+for (const [label, skewMs, leftMs, text, submits] of [
+  ["fast device clock does not submit early", 10 * 60000, 5 * 60000, "05:00", 0],
+  ["slow device clock does not hide expiry", -10 * 60000, -1000, "Waktu habis", 1],
+]) {
+  const doc = makeDocument();
+  const form = new El("form");
+  let submitted = 0;
+  form.requestSubmit = () => { submitted++; };
+  const badge = new El("span");
+  const device = Date.UTC(2026, 0, 1, 3, 0, 0);
+  const server = device - skewMs;
+  badge.setAttribute("data-server-now", new Date(server).toISOString());
+  badge.setAttribute("data-expires-at", new Date(server + leftMs).toISOString());
+  doc.querySelector = (sel) => (sel === "[data-attempt-form]" ? form : null);
+  doc.querySelectorAll = (sel) => (sel === "[data-expires-at]" ? [badge] : []);
+  const sandbox = {
+    document: doc, console,
+    Date: { now: () => device, parse: Date.parse },
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0,
+    window: { addEventListener: () => {} },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync("web/static/js/timer.js", "utf8"), sandbox);
+  check("timer: " + label, badge.textContent === text && submitted === submits);
+}
+
 // ---------- static a11y checks over templ sources ----------
 function* walk(dir) {
   for (const name of readdirSync(dir)) {

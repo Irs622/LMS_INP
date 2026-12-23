@@ -679,6 +679,9 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 						</label>
 						<button type="submit" class="btn btn-primary btn-sm">Terbitkan Sertifikat</button>
 					</form>
+					if len(vm.Eligible) >= EligibleOptionLimit {
+						<p class="text-xs text-inp-muted">{ fmt.Sprintf("Menampilkan %d enrollment terbaru. Enrollment yang lebih lama muncul setelah sebagian daftar ini diterbitkan.", EligibleOptionLimit) }</p>
+					}
 				</div>
 			}
 

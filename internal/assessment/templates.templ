@@ -311,7 +311,15 @@ templ AssessmentFormPage(c course.Course, existing *Assessment, in SaveAssessmen
 	}
 }
 
-templ AssessmentResultsPage(c course.Course, a Assessment, rows []ParticipantAttemptRow) {
+func resultsTotalPages(total int) int {
+	return max(1, (total+ResultsPageSize-1)/ResultsPageSize)
+}
+
+func resultsPageURL(assessmentID int64, page int) string {
+	return web.PageURL(fmt.Sprintf("/manage/assessments/%d/results", assessmentID), page)
+}
+
+templ AssessmentResultsPage(c course.Course, a Assessment, rows []ParticipantAttemptRow, page int) {
 	@web.BaseLayout("Hasil Asesmen: " + a.Title) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -380,6 +388,20 @@ templ AssessmentResultsPage(c course.Course, a Assessment, rows []ParticipantAtt
 					</table>
 				</div>
 			</div>
+
+			if pages := resultsTotalPages(a.AttemptCount); pages > 1 {
+				<div class="flex items-center justify-between text-xs text-inp-muted">
+					<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d percobaan)", page, pages, a.AttemptCount) }</span>
+					<div class="join">
+						if page > 1 {
+							<a href={ templ.SafeURL(resultsPageURL(a.ID, page-1)) } class="join-item btn btn-xs">Sebelumnya</a>
+						}
+						if page < pages {
+							<a href={ templ.SafeURL(resultsPageURL(a.ID, page+1)) } class="join-item btn btn-xs">Berikutnya</a>
+						}
+					</div>
+				</div>
+			}
 		</div>
 	}
 }
@@ -523,7 +545,8 @@ templ TakeAttemptPage(v LearnerAttemptView, errMsg string) {
 					<span class="text-[11px] uppercase tracking-wider text-inp-sky-100">Sisa Waktu</span>
 					<span
 						class="badge badge-lg bg-inp-gold-bg text-inp-gold-dark border border-inp-gold font-mono font-bold inp-tabular mt-1"
-						data-expires-at={ v.ExpiresAt.UTC().Format(time.RFC3339) }
+						data-expires-at={ v.ExpiresAt.UTC().Format("2006-01-02T15:04:05.000Z") }
+						data-server-now={ time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 					>--:--</span>
 				</div>
 			</section>
