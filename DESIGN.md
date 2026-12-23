@@ -127,7 +127,7 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 3. **Pilihan kursus (`#kursus`) dan Kelas terdekat (`#jadwal`):** Paling banyak empat kursus, masing-masing satu tautan berisi foto, judul, dan satu baris keterangan. Empat kolom di layar lebar, daftar ringkas dengan foto kecil di HP. Tanpa filter dan panel pratinjau; penyaringan ada di katalog. Lalu empat jadwal terdekat, yang hilang bila belum ada kelas.
 4. **Latihan studi kasus (`#latihan`, `#0C2949`):** Judul di kiri, satu panel putih di kanan berisi satu soal pendek dengan tiga pilihan. Pilihan ditandai A, B, C. Memilih jawaban langsung menampilkan penjelasan, menandai jawaban yang tepat, dan memunculkan tombol `Soal berikutnya`; soal terakhir berakhir di tautan ke katalog. Tanpa foto dan tab topik. Logika ada di `web/static/js/landing.js`; tanpa JavaScript jawaban soal pertama ditampilkan langsung.
 5. **Empat langkah (`#cara-belajar`):** Empat blok warna yang selalu terbuka, disusul mozaik foto menuju galeri. Nomor dipakai karena isinya memang berurutan.
-6. **Verifikasi sertifikat (`#verifikasi`, blok `#095CC3`):** Formulir cek sertifikat nyata (`GET /verify?token=...`). Satu kolom menerima nomor, kode, atau tautan verifikasi: nomor dibawa ke formulir `/verify` yang sudah terisi dan meminta nama penerima, kode langsung ke hasil. Judul, satu kalimat, lalu formulir, tersusun dari atas ke bawah tanpa kartu sertifikat contoh. Akordeon `Pertanyaan umum` di bawahnya menjawab soal pendaftaran, kelas internal, dan sertifikat; pertanyaan khusus verifikasi ada di `/verify`.
+6. **Verifikasi sertifikat (`#verifikasi`, blok `#095CC3` + `#DFF1FE`):** Formulir cek sertifikat nyata (`GET /verify?token=...`). Satu kolom menerima nomor, kode, atau tautan verifikasi: nomor dibawa ke formulir `/verify` yang sudah terisi dan meminta nama penerima, kode langsung ke hasil. Dua blok sejajar yang sama tinggi: judul, satu kalimat, dan formulir di kiri; akordeon `Pertanyaan umum` di kanan (satu jawaban terbuka pada satu waktu). Di bawah 1024px keduanya bertumpuk. Akordeon menjawab soal pendaftaran, kelas internal, dan sertifikat; pertanyaan khusus verifikasi ada di `/verify`.
 7. **Footer:** Foto di bawah navy, kalimat besar, tautan, kontak, dan media sosial.
 
 ### Halaman publik lain
@@ -137,7 +137,7 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 - `/gallery`: mozaik foto ilustrasi, dengan keterangan jujur di bawahnya. Hapus keterangan itu hanya bila semua foto sudah diganti foto kegiatan asli.
 - `/about` dan `/contact`: fakta dan alamat diambil dari inpartner.id. Jangan menambah angka atau klaim tanpa sumber.
 - `/verify`: pita foto untuk pengunjung, kartu di ruang kerja untuk pengguna yang sudah masuk.
-- `/login` dan `/register`: satu layar penuh tanpa bilah pengumuman, header, dan footer (`web.AuthLayout`). Panel foto di samping formulir (`inp-split`); logo di atas foto adalah jalan kembali ke beranda. Di `/register` panel hanya berisi logo dan foto; judul halamannya ada di formulir.
+- `/login` dan `/register`: satu layar penuh tanpa bilah pengumuman, header, dan footer (`web.AuthLayout`). Panel foto di samping formulir (`inp-split`); logo di atas foto adalah jalan kembali ke beranda. Panel hanya berisi logo dan foto; judul halamannya ada di formulir.
 
 ---
 

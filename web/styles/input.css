@@ -565,7 +565,36 @@
     color: var(--inp-gold-800);
   }
 
-  /* --- Homepage: certificate check --- */
+  /* --- Homepage: certificate check beside the FAQ --- */
+  .inp-pair {
+    /* Lines text up with the 1392px container while blocks run edge to edge. */
+    --inp-edge: 1rem;
+    display: grid;
+  }
+  .inp-pair > div {
+    min-width: 0;
+    padding: 3.5rem var(--inp-edge);
+  }
+  @media (width >= 40rem) {
+    .inp-pair {
+      --inp-edge: 2rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .inp-pair {
+      --inp-edge: max(4rem, calc((100vw - 1392px) / 2 + 4rem));
+      grid-template-columns: 1fr 1fr;
+    }
+    .inp-pair > div {
+      padding-block: 5rem;
+    }
+    .inp-pair > :first-child {
+      padding-right: 4rem;
+    }
+    .inp-pair > :last-child {
+      padding-left: 4rem;
+    }
+  }
   .inp-verify-form {
     background-color: var(--inp-blue-700);
     color: #ffffff;

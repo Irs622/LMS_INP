@@ -138,34 +138,32 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 				</a>
 			</div>
 		</section>
-		<!-- Verifikasi sertifikat: one line of text and the form. -->
-		<section id="verifikasi" class="bg-white">
+		<!-- Verifikasi sertifikat and the FAQ: two blocks of equal height. -->
+		<section id="verifikasi" class="inp-pair">
 			<div class="inp-verify-form">
-				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20">
-					<h2 class="inp-display inp-display-lg text-white">Verifikasi sertifikat</h2>
-					<p class="mt-4 text-base sm:text-lg leading-7">Masukkan nomor yang tercetak di sertifikat. Nama penerima diisi di langkah berikutnya.</p>
-					<form method="get" action="/verify" class="mt-8 max-w-3xl">
-						<label for="landing-verify-token" class="block text-base font-semibold">
-							Nomor sertifikat atau kode verifikasi
-						</label>
-						<div class="mt-3 flex flex-col sm:flex-row">
-							<input
-								id="landing-verify-token"
-								type="text"
-								name="token"
-								required
-								autocomplete="off"
-								placeholder="INP/CERT/2026/00001"
-								class="inp-mono flex-1 min-w-0 min-h-[56px] px-5 bg-white text-base text-inp-ink placeholder:text-inp-muted"
-							/>
-							<button type="submit" class="min-h-[56px] px-7 bg-inp-ink hover:bg-white hover:text-inp-ink text-white font-bold transition-colors shrink-0">Cek sertifikat</button>
-						</div>
-					</form>
-				</div>
+				<h2 class="inp-display inp-display-lg text-white">Verifikasi sertifikat</h2>
+				<p class="mt-4 max-w-lg text-base sm:text-lg leading-7">Masukkan nomor yang tercetak di sertifikat. Nama penerima diisi di langkah berikutnya.</p>
+				<form method="get" action="/verify" class="mt-8 lg:mt-10">
+					<label for="landing-verify-token" class="block text-base font-semibold">
+						Nomor sertifikat atau kode verifikasi
+					</label>
+					<div class="mt-3 flex flex-col sm:flex-row">
+						<input
+							id="landing-verify-token"
+							type="text"
+							name="token"
+							required
+							autocomplete="off"
+							placeholder="INP/CERT/2026/00001"
+							class="inp-mono flex-1 min-w-0 min-h-[56px] px-5 bg-white text-base text-inp-ink placeholder:text-inp-muted"
+						/>
+						<button type="submit" class="min-h-[56px] px-7 bg-inp-ink hover:bg-white hover:text-inp-ink text-white font-bold transition-colors shrink-0">Cek sertifikat</button>
+					</div>
+				</form>
 			</div>
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-8">
-				<h2 class="inp-display text-5xl lg:text-6xl lg:col-span-4">Pertanyaan umum</h2>
-				<div class="lg:col-span-8 divide-y divide-inp-border border-y border-inp-border" data-faq-accordion>
+			<div class="bg-inp-sky-100">
+				<h2 class="inp-display inp-display-lg text-inp-ink">Pertanyaan umum</h2>
+				<div class="mt-6 border-y border-inp-ink/20 divide-y divide-inp-ink/20" data-faq-accordion>
 					@faqItem("faq-1", "Bagaimana cara ikut kursus?", "Karyawan masuk dengan akun yang ada. Peserta eksternal mendaftar akun, lalu menunggu persetujuan admin.")
 					@faqItem("faq-2", "Siapa yang bisa ikut kelas internal?", "Hanya karyawan. Kursus berlabel Publik terbuka juga untuk peserta eksternal.")
 					@faqItem("faq-3", "Kapan sertifikat terbit?", "Otomatis, setelah semua syarat lulus kursus terpenuhi.")
@@ -218,7 +216,7 @@ templ topicTile(href, label, photo, class string) {
 
 // faqItem is a native <details> so the FAQ works without JS.
 templ faqItem(id, question, answer string) {
-	<details data-faq-item>
+	<details data-faq-item name="faq">
 		<summary data-faq-trigger class="w-full min-h-[56px] py-5 flex items-center justify-between gap-4 text-left text-lg font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer">
 			<span>{ question }</span>
 			<svg data-faq-chevron xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 text-inp-ink shrink-0 transition-transform" aria-hidden="true">
