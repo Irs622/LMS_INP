@@ -430,7 +430,8 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding: 6rem 1rem 2rem;
+    min-height: 17rem;
+    padding: 1rem 1rem 2rem;
   }
   .inp-split-form {
     display: flex;
@@ -446,10 +447,13 @@
   @media (width >= 64rem) {
     .inp-split {
       grid-template-columns: 1fr 1fr;
-      min-height: calc(100svh - 7.75rem);
+      min-height: 100svh;
     }
     .inp-split-photo {
-      padding: 4rem;
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      padding: 3rem 4rem 4rem;
     }
     .inp-split-form {
       align-items: center;
@@ -1001,11 +1005,11 @@
   }
   .inp-page-header .btn-outline {
     border-color: #ffffff;
-    background-color: rgba(8, 29, 53, 0.5);
-    color: #ffffff;
+    background-color: #ffffff;
+    color: var(--inp-navy-900);
   }
   .inp-page-header .btn-outline:hover {
-    background-color: #ffffff;
+    background-color: var(--inp-sky-100);
     color: var(--inp-navy-900);
   }
   .inp-page-header :focus-visible {

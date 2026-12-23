@@ -188,7 +188,7 @@
       imageAlt: "Ilustrasi seseorang mengamati perbukitan dengan teropong",
       title: "Jumlah peserta tidak mencerminkan hasil",
       desc: "Laporan bulanan mitra menunjukkan 120 orang menghadiri pelatihan lapangan, tetapi tidak menjelaskan apakah peserta benar-benar menerapkan prosedur baru di lokasi.",
-      syllabusHref: "/courses?q=MEAL",
+      syllabusHref: "/courses",
       question: "Tindakan evaluasi mana yang paling tepat ditambahkan?",
       options: [
         "Gunakan daftar hadir saja sebagai indikator dampak akhir",

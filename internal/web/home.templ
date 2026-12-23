@@ -32,16 +32,17 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 				</div>
 			</div>
 		</section>
-		<!-- Topics: one large photo tile and four small ones. -->
+		<!-- Shortcuts: one large photo tile and four small ones. They lead to
+		     sections that always exist, never to a search that may be empty. -->
 		<section aria-labelledby="topik-judul" class="bg-white">
 			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-14 lg:pt-20 pb-6">
-				<h2 id="topik-judul" class="inp-display inp-display-lg text-center max-w-4xl mx-auto">Pilih yang Anda butuhkan di pekerjaan</h2>
+				<h2 id="topik-judul" class="inp-display inp-display-lg text-center max-w-4xl mx-auto">Mulai dari yang Anda butuhkan</h2>
 				<div data-reveal class="mt-10 lg:mt-14 grid grid-cols-2 lg:grid-cols-4 auto-rows-[11rem] sm:auto-rows-[15rem] lg:auto-rows-[17rem] gap-3 sm:gap-4">
 					@topicTile("/courses", "Semua kursus", "laptops", "col-span-2 row-span-2")
-					@topicTile("/courses?q=AI", "AI", "code", "")
-					@topicTile("/courses?q=MEAL", "Evaluasi program", "stickynotes", "")
-					@topicTile("/courses?q=Keuangan", "Keuangan", "finance", "")
+					@topicTile("#latihan", "Latihan studi kasus", "stickynotes", "")
 					@topicTile("/schedules", "Jadwal kelas", "seminar", "")
+					@topicTile("#cara-belajar", "Cara belajar", "writing", "")
+					@topicTile("#verifikasi", "Cek sertifikat", "finance", "")
 				</div>
 			</div>
 		</section>
@@ -280,7 +281,7 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 								Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.
 							</p>
 							<a data-case-syllabus href="/courses?q=AI" class="mt-auto pt-4 inline-flex items-center gap-2 min-h-[44px] text-sm font-bold text-inp-blue hover:text-inp-blue-dark">
-								<span>Lihat silabus</span>
+								<span>Lihat kursus</span>
 								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
 									<path stroke-linecap="round" stroke-linejoin="round" d="M3.333 8h9.334m0 0L8.667 4m4 4l-4 4"></path>
 								</svg>
@@ -334,7 +335,7 @@ templ HomePage(showcase LandingShowcase, schedules []PublicSchedule) {
 						<p class="mt-2 text-sm text-inp-body leading-6">Tanpa JavaScript, ketiga kasus dan pembahasannya ditampilkan langsung di sini.</p>
 						<ul class="mt-4 flex flex-col gap-4 text-sm leading-6 text-inp-body">
 							<li><strong class="text-inp-ink">AI: Tenggat dalam ringkasan rapat.</strong> Tandai tenggat untuk dikonfirmasi. AI dapat menyisipkan detail yang tidak ada di catatan sumber, jadi tandai bagian yang belum terkonfirmasi sebelum dibagikan. <a href="/courses?q=AI" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
-							<li><strong class="text-inp-ink">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href="/courses?q=MEAL" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
+							<li><strong class="text-inp-ink">Evaluasi program: Jumlah peserta tidak mencerminkan hasil.</strong> Tambahkan indikator perubahan praktik dan verifikasi lapangan. Daftar hadir hanya mengukur keluaran, bukan capaian. <a href="/courses" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
 							<li><strong class="text-inp-ink">Keuangan: Deviasi anggaran pos logistik.</strong> Verifikasi bukti transaksi dan tinjau ulang deviasi bersama tim keuangan. Penundaan atau pengalihan pos tanpa otorisasi menyembunyikan risiko biaya. <a href="/courses?q=Keuangan" class="font-bold text-inp-blue hover:underline">Lihat silabus terkait</a></li>
 						</ul>
 					</div>

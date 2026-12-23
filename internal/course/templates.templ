@@ -662,7 +662,7 @@ templ CatalogDetailPage(vm DetailVM) {
 						}
 					</section>
 				</div>
-				<aside class="lg:col-span-4 lg:sticky lg:top-20">
+				<aside class="lg:col-span-4 lg:sticky lg:top-24">
 					<div class="inp-surface overflow-hidden divide-y divide-inp-border">
 						<div class="bg-inp-sky-50 p-5 sm:p-6 flex flex-col gap-3">
 							<h2 class="text-xs font-semibold text-inp-muted">Pendaftaran</h2>
@@ -693,6 +693,19 @@ templ CatalogDetailPage(vm DetailVM) {
 								<p class="text-sm text-inp-body leading-6">Dikelola oleh administrator INPARTNER.</p>
 							}
 						</div>
+						if len(vm.Schedules) > 0 {
+							<div class="p-5 sm:p-6 flex flex-col gap-2.5">
+								<h2 class="text-xs font-semibold text-inp-muted">Jadwal kelas</h2>
+								<ul class="flex flex-col gap-2.5 text-sm text-inp-ink">
+									for _, sc := range vm.Schedules {
+										<li>
+											<span class="block font-semibold inp-tabular">{ web.DateTimeID(sc.StartsAt) }</span>
+											<span class="block text-inp-body">{ sc.Title }</span>
+										</li>
+									}
+								</ul>
+							</div>
+						}
 						if vm.Course.RequireMandatoryLessons || vm.Course.RequireAssessments || vm.Course.RequireAttendance {
 							<div class="p-5 sm:p-6 flex flex-col gap-2.5">
 								<h2 class="text-xs font-semibold text-inp-muted">Syarat Lulus</h2>

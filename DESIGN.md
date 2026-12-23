@@ -123,7 +123,7 @@ Label huruf kapital kecil hanya untuk judul kelompok menu navigasi. Tidak ada ey
 Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsung dalam binary Go (`web/embed.go`):
 
 1. **Bilah pengumuman + header (`80px`):** Ajakan mendaftar untuk tamu, lalu logo, `Kursus`, `Jadwal`, `Galeri`, `Tentang`, `Kontak`, `Verifikasi`, dan blok `Daftar` / `Masuk` (atau `Dashboard`) yang menempel ke tepi kanan. Di bawah 1024px diganti blok `Menu`.
-2. **Hero (`#beranda`) dan kotak topik:** Foto kelas di bawah navy dengan tepi bawah melengkung, lalu satu kotak foto besar dan empat kecil (`topicTile`).
+2. **Hero (`#beranda`) dan kotak topik:** Foto kelas di bawah navy dengan tepi bawah melengkung, lalu satu kotak foto besar dan empat kecil (`topicTile`). Kotak hanya menuju bagian atau halaman yang pasti ada, bukan hasil pencarian yang bisa kosong.
 3. **Pilihan kursus (`#kursus`) dan Kelas terdekat (`#jadwal`):** Daftar master-detail dari database dengan filter dan urutan, lalu empat jadwal terdekat. Bagian jadwal hilang bila belum ada kelas.
 4. **Latihan studi kasus (`#latihan`, `#0C2949`):** 3 topik latihan (`01 AI`, `02 Evaluasi program`, `03 Keuangan`), penghitung progres selesai, pilihan radio, dan umpan balik jawaban langsung di `web/static/js/landing.js`. Gambar kasus AI adalah orang yang memaparkan hasil di depan tim, sesuai isi kasusnya (ringkasan rapat).
 5. **Empat langkah (`#cara-belajar`):** Empat blok warna yang selalu terbuka, disusul mozaik foto menuju galeri. Nomor dipakai karena isinya memang berurutan.
@@ -133,10 +133,11 @@ Seluruh gambar berasal dari aset lokal di `web/static/img/` yang di-embed langsu
 ### Halaman publik lain
 
 - Pembuka seragam `web.PublicBand(judul, keterangan, foto)`.
-- `/schedules`: kelas mendatang dari kursus terbit. Kursus internal hanya tampil bagi yang berhak, dan lokasi atau tautan rapat tidak pernah diambil dari database untuk halaman ini.
+- `/schedules`: kelas mendatang dari kursus terbit. Pengguna yang sudah masuk melihatnya di dalam ruang kerja (menu `Jadwal Kelas`). Kursus internal hanya tampil bagi yang berhak, dan lokasi atau tautan rapat tidak pernah diambil dari database untuk halaman ini.
 - `/gallery`: mozaik foto ilustrasi, dengan keterangan jujur di bawahnya. Hapus keterangan itu hanya bila semua foto sudah diganti foto kegiatan asli.
 - `/about` dan `/contact`: fakta dan alamat diambil dari inpartner.id. Jangan menambah angka atau klaim tanpa sumber.
-- Masuk dan Daftar: panel foto di samping formulir (`inp-split`).
+- `/verify`: pita foto untuk pengunjung, kartu di ruang kerja untuk pengguna yang sudah masuk.
+- `/login` dan `/register`: satu layar penuh tanpa bilah pengumuman, header, dan footer (`web.AuthLayout`). Panel foto di samping formulir (`inp-split`); logo di atas foto adalah jalan kembali ke beranda.
 
 ---
 

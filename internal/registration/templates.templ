@@ -33,10 +33,11 @@ func (v AdminListVM) TotalPages() int {
 }
 
 templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
-	@web.CatalogLayout("Pendaftaran Peserta Eksternal") {
+	@web.AuthLayout("Pendaftaran Peserta Eksternal") {
 		<section class="inp-split">
 					<div class="inp-split-photo inp-band inp-dark-band">
 						<img src={ web.AssetURL("/static/img/photo/library-1600.webp") } srcset={ web.AssetURL("/static/img/photo/library-800.webp") + " 800w, " + web.AssetURL("/static/img/photo/library-1600.webp") + " 1600w" } sizes="(max-width: 1023px) 100vw, 50vw" alt="" width="1600" height="1067" decoding="async" class="inp-band-photo"/>
+						@web.AuthHomeLink()
 						<h1 class="inp-display inp-display-xl text-white">Daftar akun peserta</h1>
 						<ol class="mt-6 max-w-md text-base text-white leading-7 list-decimal pl-5 flex flex-col gap-1">
 							<li>Isi formulir dengan email yang aktif.</li>
@@ -66,13 +67,8 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 									</div>
 								</div>
 							} else {
-								<div class="flex items-start gap-3">
-									<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="28" height="24" class="w-7 h-6 object-contain shrink-0 mt-0.5"/>
-									<div>
 										<h2 class="text-xl font-bold text-inp-ink">Formulir Pendaftaran</h2>
 										<p class="mt-0.5 text-sm text-inp-muted">Kolom bertanda * wajib diisi.</p>
-									</div>
-								</div>
 								if errMsg != "" {
 									<div class="mt-5 rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger" role="alert">
 										{ errMsg }

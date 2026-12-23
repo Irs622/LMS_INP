@@ -71,3 +71,42 @@ func TestPublicScheduleTimeLabelAcrossDays(t *testing.T) {
 		t.Fatalf("TimeLabel = %q", got)
 	}
 }
+
+func TestSchedulesPageForMembersUsesWorkspace(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/schedules", nil)
+	req = req.WithContext(WithPrincipal(req.Context(), &Principal{UserID: 1, FullName: "Peserta Uji", Category: "internal", Roles: []string{RoleLearner}}))
+	rec := httptest.NewRecorder()
+	if err := SchedulesPage(nil, false).Render(req.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`id="workspace-sidebar"`, `href="/schedules"`, "Belum ada kelas terjadwal"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("member schedule page missing %q", want)
+		}
+	}
+}
+
+func TestWorkspaceArea(t *testing.T) {
+	for path, want := range map[string]string{
+		"/dashboard": "home", "/my-courses": "learn", "/schedules": "teach", "/manage/courses/1/curriculum": "teach",
+		"/admin/users": "people", "/admin/certificates": "certificate", "/admin/settings": "control",
+	} {
+		if got := workspaceArea(path); got != want {
+			t.Errorf("workspaceArea(%q) = %q, want %q", path, got, want)
+		}
+	}
+}
+
+// Shortcuts on the homepage must not lead to a search that can come up empty.
+func TestHomepageShortcutsAvoidSearches(t *testing.T) {
+	body := getPublic(t, nil, "/")
+	start := strings.Index(body, `id="topik-judul"`)
+	end := strings.Index(body, `id="kursus"`)
+	if start < 0 || end < start {
+		t.Fatal("homepage shortcut section not found")
+	}
+	if strings.Contains(body[start:end], "?q=") {
+		t.Error("shortcut tiles must not link to a search")
+	}
+}

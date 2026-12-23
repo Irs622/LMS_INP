@@ -190,18 +190,25 @@ templ verifyQRSpecimen() {
 	</svg>
 }
 
+const verifyLead = "Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima."
+
 templ VerifyLookupPage(errMsg string, initialNumber string) {
 	@web.CatalogLayout("Verifikasi Sertifikat") {
+		if web.PrincipalFromContext(ctx) == nil {
+			@web.PublicBand("Verifikasi sertifikat", verifyLead, "office")
+		}
 		@verifyShell() {
 			@verifyMainBand() {
 				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
 					<div class="lg:col-span-7 min-w-0">
-						<h1 class="inp-display inp-display-lg text-inp-ink">
-							Verifikasi <span class="text-inp-blue">sertifikat</span>
-						</h1>
-						<p class="mt-4 max-w-lg text-base text-inp-body leading-7">
-							Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.
-						</p>
+						if web.PrincipalFromContext(ctx) != nil {
+							<h1 class="inp-display inp-display-lg text-inp-ink">
+								Verifikasi <span class="text-inp-blue">sertifikat</span>
+							</h1>
+							<p class="mt-4 max-w-lg text-base text-inp-body leading-7">{ verifyLead }</p>
+						} else {
+							<h2 class="text-xl font-bold">Isi data sertifikat</h2>
+						}
 						if errMsg != "" {
 							<div class="mt-5 max-w-[612px] rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger" role="alert">
 								{ errMsg }
@@ -283,7 +290,7 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 										Sertifikat Penyelesaian
 									</p>
 									<div class="mt-2 mx-auto w-48 pb-1 border-b-2 border-inp-gold text-center">
-										<span class="inp-mono text-xs sm:text-sm text-inp-ink">INP/INP/CERT/2026/000014</span>
+										<span class="inp-mono text-xs sm:text-sm text-inp-ink">INP/CERT/2026/00014</span>
 									</div>
 									<div class="mt-5 pt-3 border-t border-inp-gold-soft flex items-center justify-between gap-4">
 										<div>

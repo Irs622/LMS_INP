@@ -12,7 +12,6 @@ jadi jangan diberi keterangan seolah kegiatan nyata.
 | whiteboard | https://images.unsplash.com/photo-1552664730-d307ca884978 |
 | stickynotes | https://images.unsplash.com/photo-1512758017271-d7b84c2113f1 |
 | finance | https://images.unsplash.com/photo-1554224155-6726b3ff858f |
-| code | https://images.unsplash.com/photo-1555949963-aa79dcee981c |
 | audience | https://images.unsplash.com/photo-1515187029135-18ee286d815b |
 | seminar | https://images.unsplash.com/photo-1523580494863-6f3031224c94 |
 | notebook | https://images.unsplash.com/photo-1529070538774-1843cb3265df |

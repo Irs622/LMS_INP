@@ -1,6 +1,10 @@
 package web
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 templ BaseLayout(title string) {
 	<!DOCTYPE html>
@@ -19,7 +23,7 @@ templ BaseLayout(title string) {
 				@siteHeader()
 				@mobileNavDrawer()
 				@noScriptMobileNav()
-				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
+				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-6 sm:py-10 min-w-0">
 					@globalHTMXErrorBanner()
 					{ children... }
 				</main>
@@ -50,6 +54,29 @@ templ LandingLayout(title string) {
 			@siteFooter()
 		</body>
 	</html>
+}
+
+// AuthLayout is a full screen with no header or footer, so signing in or
+// registering is the only task on it. AuthHomeLink is the way back.
+templ AuthLayout(title string) {
+	<!DOCTYPE html>
+	<html lang="id" data-theme="inpartner">
+		@siteHead(title, false)
+		<body class="min-h-screen bg-white text-inp-ink overflow-x-hidden" hx-headers={ CSRFHeaderJSON(ctx) }>
+			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
+			<main id="main-content" tabindex="-1" class="inp-page-enter w-full min-w-0">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+templ AuthHomeLink() {
+	<a href="/" class="self-start mb-auto box-content pb-8 inline-flex items-center gap-3 min-h-[44px] text-base font-extrabold tracking-tight text-white hover:text-inp-sky transition-colors">
+		@brandLogoMark(true)
+		<span>{ BrandingFromContext(ctx).AppName }</span>
+		<span class="sr-only">, kembali ke beranda</span>
+	</a>
 }
 
 templ CatalogLayout(title string) {
@@ -192,6 +219,7 @@ templ mobileNavDrawer() {
 					<div class="px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider text-inp-muted">Utama</div>
 					@drawerNavLink("/dashboard", "Dashboard")
 					@drawerNavLink("/courses", "Katalog Kursus")
+					@drawerNavLink("/schedules", "Jadwal Kelas")
 					if p.HasRole(RoleLearner) {
 						<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-inp-muted">Pembelajaran Saya</div>
 						@drawerNavLink("/my-courses", "Kursus Saya")
@@ -257,6 +285,7 @@ templ noScriptMobileNav() {
 				if p := PrincipalFromContext(ctx); p != nil {
 					<a href="/dashboard" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Dashboard</a>
 					<a href="/courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Katalog Kursus</a>
+					<a href="/schedules" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Jadwal Kelas</a>
 					if p.HasRole(RoleLearner) {
 						<a href="/my-courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Kursus Saya</a>
 						<a href="/my-certificates" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Sertifikat Saya</a>
@@ -319,7 +348,7 @@ templ siteFooter() {
 				</div>
 			</div>
 			<div class="mt-14 py-6 border-t border-white/25 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-				<p class="text-xs">&copy; 2026 { BrandingFromContext(ctx).OrgName }. Hak cipta dilindungi.</p>
+				<p class="text-xs">&copy; { fmt.Sprint(time.Now().Year()) } { BrandingFromContext(ctx).OrgName }. Hak cipta dilindungi.</p>
 				<div class="flex items-center -ml-3">
 					<a href="https://www.instagram.com/inpartnerconsulting" target="_blank" rel="noopener noreferrer" aria-label="Instagram INPARTNER" class="w-11 h-11 inline-flex items-center justify-center text-white hover:text-inp-sky transition-colors">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"> <rect x="3" y="3" width="18" height="18" rx="5"></rect> <circle cx="12" cy="12" r="4"></circle> <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle> </svg>
@@ -525,6 +554,7 @@ templ workspaceSidebarContent(p *Principal, isMobile bool) {
 			<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Utama</div>
 			@sidebarNavLink("/dashboard", "Dashboard", isSidebarLinkActive(CurrentPathFromContext(ctx), "/dashboard"), "dashboard")
 			@sidebarNavLink("/courses", "Katalog Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/courses"), "catalog")
+			@sidebarNavLink("/schedules", "Jadwal Kelas", isSidebarLinkActive(CurrentPathFromContext(ctx), "/schedules"), "schedule")
 		</div>
 		if p.HasRole(RoleLearner) {
 			<div class="flex flex-col gap-0.5">

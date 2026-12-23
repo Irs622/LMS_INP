@@ -25,7 +25,7 @@ templ RolesPage(roles []Role) {
 							<span class="badge badge-info inp-tabular">{ fmt.Sprintf("%d pengguna", r.UserCount) }</span>
 						</div>
 						<p class="text-xs font-mono text-inp-muted">{ r.Code }</p>
-						<p class="text-sm text-inp-body leading-relaxed">{ r.Description }</p>
+						<p class="text-sm text-inp-body leading-relaxed">{ roleDescription(r.Code, r.Description) }</p>
 					</div>
 				}
 			</div>

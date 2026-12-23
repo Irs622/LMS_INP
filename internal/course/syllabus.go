@@ -64,14 +64,15 @@ func (s *Service) GetPublicSyllabus(ctx context.Context, courseID int64) ([]Cata
 	return mods, lRows.Err()
 }
 
-// ListOpenSchedulesPreview returns scheduled/ongoing cohorts for courseID.
+// ListOpenSchedulesPreview returns scheduled/ongoing cohorts for courseID that
+// have not ended yet, whatever their stored status still says.
 func (s *Service) ListOpenSchedulesPreview(ctx context.Context, courseID int64) ([]CatalogSchedulePreview, error) {
 	const q = `
 		SELECT ts.id, ts.title, ts.delivery_mode, ts.starts_at, ts.ends_at, ts.capacity,
 		       COUNT(e.id) FILTER (WHERE e.status = 'active')::int AS enrolled_count
 		FROM training_schedules ts
 		LEFT JOIN enrollments e ON e.schedule_id = ts.id
-		WHERE ts.course_id = $1 AND ts.status IN ('scheduled', 'ongoing')
+		WHERE ts.course_id = $1 AND ts.status IN ('scheduled', 'ongoing') AND ts.ends_at > NOW()
 		GROUP BY ts.id
 		ORDER BY ts.starts_at ASC
 	`

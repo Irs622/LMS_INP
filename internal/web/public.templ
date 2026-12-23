@@ -66,10 +66,10 @@ templ scheduleRow(s PublicSchedule) {
 				<span class="block font-semibold inp-tabular">{ s.TimeLabel() }</span>
 				<span class="block">
 					{ deliveryModeLabel(s.DeliveryMode) }
-					if s.Internal {
-						, khusus internal
-					}
 				</span>
+				if s.Internal {
+					<span class="block">Khusus internal</span>
+				}
 				if s.SeatLabel != "" {
 					<span class="block inp-tabular">{ s.SeatLabel }</span>
 				}
@@ -79,37 +79,54 @@ templ scheduleRow(s PublicSchedule) {
 }
 
 templ SchedulesPage(items []PublicSchedule, failed bool) {
-	@LandingLayout("Jadwal Kelas") {
-		@PublicBand("Jadwal kelas", "Kelas yang akan datang, diurutkan dari yang paling dekat. Pilih satu untuk melihat silabus dan cara mendaftar.", "seminar")
-		<section class="bg-white">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
-				if failed {
-					<div role="alert" class="max-w-xl">
-						<h2 class="inp-display text-4xl">Jadwal belum dapat dimuat</h2>
-						<p class="mt-3 text-base text-inp-body leading-7">Muat ulang halaman ini beberapa saat lagi, atau lihat kursusnya di katalog.</p>
-						<div class="mt-5">
-							@CTALink("/courses", "Buka katalog")
-						</div>
-					</div>
-				} else if len(items) == 0 {
-					<div class="max-w-xl">
-						<h2 class="inp-display text-4xl">Belum ada kelas terjadwal</h2>
-						<p class="mt-3 text-base text-inp-body leading-7">Kelas baru tampil di sini setelah dijadwalkan. Kursus tanpa jadwal tetap bisa dilihat di katalog.</p>
-						<div class="mt-5">
-							@CTALink("/courses", "Buka katalog")
-						</div>
-					</div>
-				} else {
-					<h2 class="sr-only">Kelas mendatang</h2>
-					<ul class="inp-schedule-list">
-						for _, s := range items {
-							@scheduleRow(s)
-						}
-					</ul>
-					<p class="mt-8 max-w-xl text-sm text-inp-muted leading-6">Lokasi dan tautan rapat hanya ditampilkan kepada peserta yang sudah terdaftar.</p>
-				}
+	@CatalogLayout("Jadwal Kelas") {
+		if PrincipalFromContext(ctx) != nil {
+			<div class="flex flex-col gap-6">
+				<section class="inp-page-header">
+					<h1 class="inp-h1">Jadwal <span class="text-inp-blue">Kelas</span></h1>
+					<p class="mt-2 text-sm">{ schedulesLead }</p>
+				</section>
+				<section class="inp-surface p-5 sm:p-8">
+					@schedulesBody(items, failed)
+				</section>
 			</div>
-		</section>
+		} else {
+			@PublicBand("Jadwal kelas", schedulesLead, "seminar")
+			<section class="bg-white">
+				<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
+					@schedulesBody(items, failed)
+				</div>
+			</section>
+		}
+	}
+}
+
+// schedulesBody is the class list with its empty and error states.
+templ schedulesBody(items []PublicSchedule, failed bool) {
+	if failed {
+		<div role="alert" class="max-w-xl">
+			<h2 class="inp-display text-4xl">Jadwal belum dapat dimuat</h2>
+			<p class="mt-3 text-base text-inp-body leading-7">Muat ulang halaman ini beberapa saat lagi, atau lihat kursusnya di katalog.</p>
+			<div class="mt-5">
+				@CTALink("/courses", "Buka katalog")
+			</div>
+		</div>
+	} else if len(items) == 0 {
+		<div class="max-w-xl">
+			<h2 class="inp-display text-4xl">Belum ada kelas terjadwal</h2>
+			<p class="mt-3 text-base text-inp-body leading-7">Kelas baru tampil di sini setelah dijadwalkan. Kursus tanpa jadwal tetap bisa dilihat di katalog.</p>
+			<div class="mt-5">
+				@CTALink("/courses", "Buka katalog")
+			</div>
+		</div>
+	} else {
+		<h2 class="sr-only">Kelas mendatang</h2>
+		<ul class="inp-schedule-list">
+			for _, s := range items {
+				@scheduleRow(s)
+			}
+		</ul>
+		<p class="mt-8 max-w-xl text-sm text-inp-muted leading-6">Lokasi dan tautan rapat hanya ditampilkan kepada peserta yang sudah terdaftar.</p>
 	}
 }
 
@@ -121,7 +138,7 @@ templ galleryTile(photo, alt, class string) {
 
 templ GalleryPage() {
 	@LandingLayout("Galeri") {
-		@PublicBand("Suasana belajar", "Diskusi, lokakarya, dan kerja kelompok: gambaran cara belajar di kelas kami.", "workshop")
+		@PublicBand("Suasana belajar", "Diskusi, lokakarya, dan kerja kelompok: ilustrasi cara belajar yang kami tuju.", "workshop")
 		<section aria-label="Foto" class="bg-white">
 			<div class="grid grid-cols-2 lg:grid-cols-4 auto-rows-[11rem] sm:auto-rows-[16rem] lg:auto-rows-[19rem]">
 				@galleryTile("whiteboard", "Seorang fasilitator menunjuk catatan tempel di dinding di depan peserta", "col-span-2 row-span-2")
@@ -238,11 +255,13 @@ templ ContactPage() {
 		</section>
 		<section class="bg-inp-sky-100">
 			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-16 grid grid-cols-1 md:grid-cols-2 gap-10">
-				<div>
-					<h2 class="text-xl font-bold">Belum punya akun?</h2>
-					<p class="mt-2 mb-3 max-w-md text-base text-inp-body leading-7">Peserta dari luar INPARTNER bisa mengajukan akun sendiri. Admin akan meninjaunya.</p>
-					@CTALink("/register", "Daftar akun")
-				</div>
+				if PrincipalFromContext(ctx) == nil {
+					<div>
+						<h2 class="text-xl font-bold">Belum punya akun?</h2>
+						<p class="mt-2 mb-3 max-w-md text-base text-inp-body leading-7">Peserta dari luar INPARTNER bisa mengajukan akun sendiri. Admin akan meninjaunya.</p>
+						@CTALink("/register", "Daftar akun")
+					</div>
+				}
 				<div>
 					<h2 class="text-xl font-bold">Memeriksa sertifikat?</h2>
 					<p class="mt-2 mb-3 max-w-md text-base text-inp-body leading-7">Tidak perlu menghubungi kami. Masukkan nomor sertifikat dan nama penerimanya.</p>
