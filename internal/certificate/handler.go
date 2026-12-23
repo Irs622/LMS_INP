@@ -67,11 +67,33 @@ func (h *Handler) verifyForm(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
 		return
 	}
-	if tok := strings.TrimSpace(r.URL.Query().Get("token")); tok != "" {
-		web.Redirect(w, r, "/verify/"+url.PathEscape(tok))
+	if tok := normalizeVerifyInput(r.URL.Query().Get("token")); tok != "" {
+		web.Redirect(w, r, verifyTarget(tok))
 		return
 	}
 	web.Render(w, r, http.StatusOK, VerifyLookupPage("", strings.TrimSpace(r.URL.Query().Get("number"))))
+}
+
+// normalizeVerifyInput accepts what people really paste into the public
+// form: a certificate number, a bare verification code, or the whole
+// verification link.
+func normalizeVerifyInput(raw string) string {
+	in := strings.TrimSpace(raw)
+	if i := strings.LastIndex(in, "/verify/"); i >= 0 {
+		in = strings.TrimSpace(in[i+len("/verify/"):])
+	}
+	return in
+}
+
+// verifyTarget picks the lookup page for one input. Certificate numbers
+// contain slashes (INP/CERT/2026/00001) and need the recipient name too,
+// so they go to the prefilled form; verification codes never contain a
+// slash and resolve directly.
+func verifyTarget(in string) string {
+	if strings.Contains(in, "/") {
+		return "/verify?number=" + url.QueryEscape(in)
+	}
+	return "/verify/" + url.PathEscape(in)
 }
 
 func (h *Handler) verifySubmit(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +125,16 @@ func (h *Handler) verifyToken(w http.ResponseWriter, r *http.Request) {
 		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
 		return
 	}
-	token := strings.TrimSpace(chi.URLParam(r, "token"))
+	// chi matches on the raw path, so the parameter is still escaped.
+	token := chi.URLParam(r, "token")
+	if decoded, err := url.PathUnescape(token); err == nil {
+		token = decoded
+	}
+	token = strings.TrimSpace(token)
+	if strings.Contains(token, "/") {
+		web.Redirect(w, r, verifyTarget(token))
+		return
+	}
 	cert, err := h.svc.GetByVerificationToken(r.Context(), token)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -154,7 +185,7 @@ func (h *Handler) regenerateToken(w http.ResponseWriter, r *http.Request) {
 		items = nil
 	}
 	flash := "Tautan verifikasi baru (hanya ditampilkan sekali, simpan sekarang): /verify/" + token +
-		" — tautan lama tidak berlaku lagi."
+		". Tautan lama tidak berlaku lagi."
 	web.Render(w, r, http.StatusOK, MyCertificatesPage(items, flash))
 }
 
@@ -239,7 +270,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if cert.PDFStatus != "generated" || cert.PDFStorageKey == "" {
-		msg := "Dokumen PDF sertifikat sedang diproses atau gagal dibuat. Silakan hubungi administrator untuk retry PDF."
+		msg := "Dokumen PDF sertifikat sedang diproses atau gagal dibuat. Silakan hubungi administrator untuk membuat ulang PDF."
 		if errors.Is(renderErr, ErrPDFInProgress) {
 			msg = "Dokumen PDF sertifikat sedang dibuat. Silakan coba unduh lagi sebentar lagi."
 		}
@@ -297,9 +328,9 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	case "issued":
 		flash = "Sertifikat berhasil diterbitkan."
 	case "issued_pdf_failed":
-		flash = "Sertifikat berhasil diterbitkan, tetapi PDF-nya gagal dibuat dan akan dicoba lagi secara otomatis. Gunakan Retry PDF bila perlu."
+		flash = "Sertifikat berhasil diterbitkan, tetapi PDF-nya gagal dibuat dan akan dicoba lagi secara otomatis. Gunakan tombol Buat ulang PDF bila perlu."
 	case "already_active":
-		flash = "Sertifikat untuk enrollment ini sudah aktif sebelumnya, jadi tidak diterbitkan ulang."
+		flash = "Sertifikat untuk pendaftaran ini sudah aktif sebelumnya, jadi tidak diterbitkan ulang."
 	case "retried":
 		flash = "Pembuatan PDF sertifikat berhasil dijalankan ulang."
 	case "revoked":
@@ -330,7 +361,7 @@ func (h *Handler) issueManual(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	enrollmentID, err := strconv.ParseInt(r.FormValue("enrollment_id"), 10, 64)
 	if err != nil || enrollmentID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Enrollment Tidak Valid", "Pilih enrollment selesai yang valid.", "/admin/certificates"))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Pendaftaran Tidak Valid", "Pilih pendaftaran selesai yang valid.", "/admin/certificates"))
 		return
 	}
 	result, err := h.svc.IssueManual(r.Context(), p.UserID, enrollmentID, web.ClientIP(r))

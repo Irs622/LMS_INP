@@ -426,8 +426,8 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 	verBodyBytes, _ := io.ReadAll(verResp.Body)
 	_ = verResp.Body.Close()
 	verStatus, verBody := verResp.StatusCode, string(verBodyBytes)
-	if verStatus != http.StatusOK || !strings.Contains(verBody, "SAH / VALID") || !strings.Contains(verBody, "Ahmad Fauzi") {
-		t.Fatalf("expected 200 SAH / VALID on public verify, got %d", verStatus)
+	if verStatus != http.StatusOK || !strings.Contains(verBody, "Sertifikat Resmi") || !strings.Contains(verBody, "Ahmad Fauzi") {
+		t.Fatalf("expected 200 valid certificate on public verify, got %d", verStatus)
 	}
 
 	// Public verification unknown token -> 404
@@ -487,7 +487,7 @@ func TestPhase6_PublicVerifyRevocationAndPDFRetry(t *testing.T) {
 	revBodyBytes, _ := io.ReadAll(revResp.Body)
 	_ = revResp.Body.Close()
 	revVerStatus, revVerBody := revResp.StatusCode, string(revBodyBytes)
-	if revVerStatus != http.StatusOK || !strings.Contains(revVerBody, "DICABUT (REVOKED)") || !strings.Contains(revVerBody, "Kesalahan data peserta") {
+	if revVerStatus != http.StatusOK || !strings.Contains(revVerBody, "Sertifikat Ini Telah Dicabut") || !strings.Contains(revVerBody, "Kesalahan data peserta") {
 		t.Fatalf("expected public verify to display DICABUT + reason, got %d", revVerStatus)
 	}
 }
@@ -534,11 +534,11 @@ func TestPhase6_ReportsCSVSanitizationAuditAndSettingsRBAC(t *testing.T) {
 
 	// Learning Admin can view /admin/reports, /admin/audit-logs, and export CSV with formula injection neutralized
 	csrfRep, repStatus, repBody := getWithCSRF(t, lAdminClient, env.server.URL+"/admin/reports")
-	if repStatus != http.StatusOK || !strings.Contains(repBody, "Laporan &amp; Analitik Pembelajaran") {
+	if repStatus != http.StatusOK || !strings.Contains(repBody, "Ringkasan per Kursus") {
 		t.Fatalf("expected 200 on /admin/reports, got %d", repStatus)
 	}
 	_, audStatus, audBody := getWithCSRF(t, lAdminClient, env.server.URL+"/admin/audit-logs")
-	if audStatus != http.StatusOK || !strings.Contains(audBody, "Audit Log Sistem") {
+	if audStatus != http.StatusOK || !strings.Contains(audBody, "Catatan aktivitas sensitif") {
 		t.Fatalf("expected 200 on /admin/audit-logs, got %d", audStatus)
 	}
 

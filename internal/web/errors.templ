@@ -4,9 +4,6 @@ templ ErrorPage(heading, message, backURL string) {
 	@BaseLayout(heading) {
 		<div class="max-w-xl mx-auto mt-6 sm:mt-10">
 			<section class="inp-surface overflow-hidden">
-				<div class="px-6 py-3 bg-inp-danger-bg border-b border-inp-danger-border flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-inp-danger">
-					<span>Status Permintaan</span>
-				</div>
 				<div class="p-6 sm:p-8 flex flex-col gap-4">
 					<h1 class="inp-h2 text-inp-danger">{ heading }</h1>
 					<p class="text-sm sm:text-base text-inp-body leading-relaxed">{ message }</p>

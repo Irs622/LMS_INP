@@ -21,8 +21,8 @@ import (
 )
 
 var (
-	ErrNotFound               = errors.New("sertifikat atau enrollment tidak ditemukan")
-	ErrEnrollmentNotCompleted = errors.New("sertifikat hanya dapat diterbitkan untuk enrollment yang sudah selesai")
+	ErrNotFound               = errors.New("sertifikat atau pendaftaran tidak ditemukan")
+	ErrEnrollmentNotCompleted = errors.New("sertifikat hanya dapat diterbitkan untuk pendaftaran yang sudah selesai")
 	// ErrAlreadyRevoked is returned when an operation needs an active
 	// certificate but it has been revoked. Re-issuing a revoked certificate
 	// is a product decision that this code deliberately does not make:

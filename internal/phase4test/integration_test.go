@@ -923,7 +923,7 @@ func TestCatalogPage_FiltersTabsSortAndAudienceIsolation(t *testing.T) {
 		"Katalog",
 		"kursus",
 		"Judul, topik, atau instruktur",
-		"Semua topik",
+		"Semua kode kursus",
 		pubTitle,
 		"User cat_inst",
 		"1 pelajaran",

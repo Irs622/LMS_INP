@@ -54,7 +54,7 @@ func pdfStatusLabel(s string) string {
 	case "pending":
 		return "Menunggu PDF"
 	case "failed":
-		return "Gagal Render"
+		return "PDF Gagal"
 	default:
 		return s
 	}
@@ -118,8 +118,8 @@ templ verifyQuickForm(title, subtitle, initialToken string) {
 				required
 				autocomplete="off"
 				value={ initialToken }
-				placeholder="Contoh: CERT/2026/0001"
-				class="inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+				placeholder="Contoh: INP/CERT/2026/00001"
+				class="inp-mono w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 			/>
 			<label for="verify-name-retry" class="block text-sm font-semibold text-inp-ink leading-5">
 				Nama penerima
@@ -131,7 +131,7 @@ templ verifyQuickForm(title, subtitle, initialToken string) {
 				required
 				autocomplete="off"
 				placeholder="Nama lengkap penerima sertifikat"
-				class="w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+				class="w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 			/>
 			<button
 				type="submit"
@@ -196,22 +196,22 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 			@verifyMainBand() {
 				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
 					<div class="lg:col-span-7 min-w-0">
-						<p class="text-xs font-semibold uppercase tracking-wider text-inp-blue-dark">
-							Layanan Verifikasi Publik
-						</p>
-						<h1 class="mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight">
+						<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight">
 							Verifikasi <span class="inp-serif font-medium text-inp-blue">sertifikat</span>
 						</h1>
 						<p class="mt-4 max-w-lg text-base text-inp-body leading-7">
 							Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.
 						</p>
-
 						if errMsg != "" {
 							<div class="mt-5 max-w-[612px] rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger" role="alert">
 								{ errMsg }
 							</div>
 						}
-
+						if initialNumber != "" && errMsg == "" {
+							<p class="mt-5 max-w-[612px] rounded-xl border border-inp-info-border bg-inp-sky-50 px-4 py-3 text-sm text-inp-blue-dark" role="status">
+								Nomor sertifikat sudah terisi. Tulis nama penerima untuk melihat hasilnya.
+							</p>
+						}
 						<form method="post" action="/verify" class="mt-7 max-w-[612px]">
 							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 							<label for="verify-number" class="block text-sm font-semibold text-inp-ink leading-5">
@@ -225,8 +225,8 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 									required
 									autocomplete="off"
 									value={ initialNumber }
-									placeholder="Contoh: CERT/2026/0001"
-									class="inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+									placeholder="Contoh: INP/CERT/2026/00001"
+									class="inp-mono flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 								/>
 								<label for="verify-name" class="block text-sm font-semibold text-inp-ink leading-5">
 									Nama penerima (persis seperti tercetak)
@@ -236,9 +236,10 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 									type="text"
 									name="recipient_name"
 									required
+									autofocus?={ initialNumber != "" }
 									autocomplete="off"
 									placeholder="Nama lengkap penerima sertifikat"
-									class="flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+									class="flex-1 min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 								/>
 								<button
 									type="submit"
@@ -252,26 +253,24 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 								Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.
 							</p>
 						</form>
-
 						<div class="mt-9 pt-6 border-t border-inp-border grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]">
 							<div>
-								<p class="inp-mono text-xs font-bold text-inp-blue">01</p>
+								<p class="inp-mono text-xs font-bold text-inp-blue">1</p>
 								<p class="mt-1 text-sm font-bold text-inp-ink">Salin atau pindai QR</p>
 								<p class="mt-1 text-xs text-inp-muted leading-5">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p>
 							</div>
 							<div>
-								<p class="inp-mono text-xs font-bold text-inp-blue">02</p>
+								<p class="inp-mono text-xs font-bold text-inp-blue">2</p>
 								<p class="mt-1 text-sm font-bold text-inp-ink">Periksa status resmi</p>
 								<p class="mt-1 text-xs text-inp-muted leading-5">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p>
 							</div>
 							<div>
-								<p class="inp-mono text-xs font-bold text-inp-blue">03</p>
+								<p class="inp-mono text-xs font-bold text-inp-blue">3</p>
 								<p class="mt-1 text-sm font-bold text-inp-ink">Cocokkan identitas</p>
 								<p class="mt-1 text-xs text-inp-muted leading-5">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p>
 							</div>
 						</div>
 					</div>
-
 					<div class="lg:col-span-5 bg-inp-sky-100 rounded-2xl p-6 sm:p-9 flex flex-col items-center">
 						<div class="w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
 							<div class="p-1 border-2 border-inp-ink">
@@ -284,7 +283,7 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 										Sertifikat Penyelesaian
 									</p>
 									<div class="mt-2 mx-auto w-48 pb-1 border-b-2 border-inp-gold text-center">
-										<span class="inp-mono text-xs sm:text-sm text-inp-ink">INP/CERT/2026/00014</span>
+										<span class="inp-mono text-xs sm:text-sm text-inp-ink">INP/INP/CERT/2026/000014</span>
 									</div>
 									<div class="mt-5 pt-3 border-t border-inp-gold-soft flex items-center justify-between gap-4">
 										<div>
@@ -304,7 +303,6 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 					</div>
 				</div>
 			}
-
 			@verifyFAQBand() {
 				<div>
 					<h2 class="text-2xl sm:text-3xl font-bold text-inp-ink leading-9">Pertanyaan umum</h2>
@@ -347,7 +345,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 								Nomor sertifikat <span class="inp-mono text-xs bg-inp-sky-50 border border-inp-border px-2 py-0.5 rounded text-inp-ink">{ token }</span> tidak ditemukan atau nama penerima tidak cocok pada sistem { web.BrandingFromContext(ctx).AppName }. Pastikan seluruh karakter disalin dengan benar atau pindai langsung kode QR pada dokumen sertifikat resmi.
 							</p>
 							<div>
-								<a href="/verify" class="btn btn-outline min-h-[44px] w-fit">Kembali ke Halaman Verifikasi</a>
+								<a href="/verify" class="btn btn-outline w-fit">Kembali ke Halaman Verifikasi</a>
 							</div>
 						</div>
 						<div class="lg:col-span-5">
@@ -359,7 +357,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 						<div class="lg:col-span-7 min-w-0 flex flex-col gap-5">
 							<div class="flex flex-wrap items-center gap-3">
 								<span class="inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger">
-									DICABUT (REVOKED)
+									Dicabut
 								</span>
 								<span class="inp-mono text-xs font-semibold text-inp-body">{ cert.CertificateNumber }</span>
 							</div>
@@ -399,7 +397,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 						<div class="lg:col-span-6 min-w-0 flex flex-col gap-5">
 							<div class="flex flex-wrap items-center gap-3">
 								<span class="inp-pop inline-flex items-center rounded-full bg-inp-success-bg border border-inp-success-border px-3 py-1 text-xs font-bold text-inp-success">
-									SAH / VALID
+									Sah
 								</span>
 								<span class="inp-mono text-xs font-semibold text-inp-body">{ cert.CertificateNumber }</span>
 							</div>
@@ -441,11 +439,10 @@ templ VerifyResultPage(cert *Certificate, token string) {
 								</div>
 							</dl>
 							<div class="flex flex-wrap items-center gap-3 pt-1">
-								<a href="/verify" class="btn btn-outline min-h-[44px]">Verifikasi Sertifikat Lain</a>
+								<a href="/verify" class="btn btn-outline">Verifikasi Sertifikat Lain</a>
 								<a href="/courses" class="btn btn-ghost text-inp-blue min-h-[44px]">Lihat Katalog Kursus</a>
 							</div>
 						</div>
-
 						<div class="lg:col-span-6 bg-inp-sky-100 rounded-2xl p-6 sm:p-10 flex flex-col items-center">
 							<div class="w-full max-w-md bg-white p-2.5 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
 								<div class="p-1.5 border-2 border-inp-ink">
@@ -494,19 +491,17 @@ templ VerifyResultPage(cert *Certificate, token string) {
 
 templ MyCertificatesPage(items []Certificate, flash string) {
 	@web.BaseLayout("Sertifikat Saya") {
-		<div class="w-full max-w-5xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="inp-serif font-medium text-inp-blue">Saya</span></h1>
 					<p class="text-sm text-inp-body mt-1">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p>
 				</div>
 				<a href="/my-courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors">Kursus Saya</a>
 			</section>
-
 			if flash != "" {
 				<div class="rounded-xl border border-inp-success-border bg-inp-success-bg px-4 py-3 text-sm text-inp-success break-all" role="status">{ flash }</div>
 			}
-
 			if len(items) == 0 {
 				<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
 					<h2 class="text-base font-bold text-inp-ink">Belum ada sertifikat terbit</h2>
@@ -514,9 +509,9 @@ templ MyCertificatesPage(items []Certificate, flash string) {
 					<a href="/my-progress" class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors mt-1">Lihat Progres Belajar</a>
 				</div>
 			} else {
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+				<div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6">
 					for _, c := range items {
-						<article class="bg-inp-sky-100 rounded-2xl border border-inp-border p-5 sm:p-6 flex flex-col gap-5">
+						<article class="bg-inp-sky-100 rounded-xl border border-inp-border p-5 sm:p-6 flex flex-col gap-5">
 							<div class={ "bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]", templ.KV("opacity-85", c.Status != "active") }>
 								<div class={ "p-1 border-2", templ.KV("border-inp-ink", c.Status == "active"), templ.KV("border-inp-border-ui", c.Status != "active") }>
 									<div class={ "px-5 py-5 border flex flex-col items-center text-center", templ.KV("border-inp-gold", c.Status == "active"), templ.KV("border-inp-border-alt", c.Status != "active") }>
@@ -531,18 +526,15 @@ templ MyCertificatesPage(items []Certificate, flash string) {
 												<span class="inline-flex items-center rounded-md bg-inp-danger-bg px-2 py-0.5 text-[11px] font-bold text-inp-danger shrink-0">Dicabut</span>
 											}
 										</div>
-
 										<p class="mt-4 inp-cert-serif text-xl sm:text-2xl text-inp-ink leading-tight">
 											Sertifikat Penyelesaian
 										</p>
 										<div class={ "mt-2 px-3 pb-1 border-b-2", templ.KV("border-inp-gold", c.Status == "active"), templ.KV("border-inp-border-alt", c.Status != "active") }>
 											<span class="inp-mono text-xs sm:text-sm text-inp-ink">{ c.CertificateNumber }</span>
 										</div>
-
 										<h2 class="mt-4 text-base font-bold text-inp-ink leading-snug line-clamp-2">
 											{ c.CourseTitleSnapshot }
 										</h2>
-
 										<div class={ "mt-4 pt-3 w-full border-t flex flex-wrap items-center justify-between gap-2 text-left", templ.KV("border-inp-gold-soft", c.Status == "active"), templ.KV("border-inp-border", c.Status != "active") }>
 											<div class="min-w-0">
 												<p class="text-[11px] text-inp-muted">Penerima</p>
@@ -556,11 +548,9 @@ templ MyCertificatesPage(items []Certificate, flash string) {
 									</div>
 								</div>
 							</div>
-
 							if c.Status == "revoked" && c.RevocationReason != "" {
 								<p class="text-xs font-medium text-inp-danger px-1">Alasan dicabut: { c.RevocationReason }</p>
 							}
-
 							<div class="mt-auto flex flex-col gap-2">
 								<div class="flex flex-wrap items-center gap-2.5">
 									if c.Status == "active" {
@@ -590,17 +580,16 @@ templ MyCertificatesPage(items []Certificate, flash string) {
 templ CourseCertificatesPage(c course.Course, items []Certificate) {
 	@web.BaseLayout("Sertifikat Kursus: " + c.Title) {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 class="inp-h1 text-inp-ink">Sertifikat Terbit: { c.Title }</h1>
-					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code }</p>
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="inp-serif font-medium text-inp-blue">Terbit</span></h1>
+					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
-				<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-outline min-h-[44px]">Kembali ke Peserta</a>
 			</section>
-
+			@web.CourseTabs(c.ID, "certificates")
 			<div class="inp-surface overflow-hidden">
-				<div class="overflow-x-auto">
-					<table class="table table-zebra text-sm">
+				<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Sertifikat kursus">
+					<table class="table inp-table-stack text-sm">
 						<thead>
 							<tr>
 								<th scope="col">Nomor Sertifikat</th>
@@ -616,25 +605,25 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 							} else {
 								for _, cert := range items {
 									<tr>
-										<td class="font-mono text-xs">{ cert.CertificateNumber }</td>
-										<td>
+										<td data-label="Nomor Sertifikat" class="font-mono text-xs">{ cert.CertificateNumber }</td>
+										<td data-label="Penerima">
 											<div class="font-medium">{ cert.RecipientNameSnapshot }</div>
 											if cert.RecipientOrgSnapshot != "" {
 												<div class="text-xs text-inp-muted">{ cert.RecipientOrgSnapshot }</div>
 											}
 										</td>
-										<td class="text-xs">{ FormatDateID(cert.IssuedAt) }</td>
-										<td>
+										<td data-label="Tanggal Terbit" class="text-xs">{ FormatDateID(cert.IssuedAt) }</td>
+										<td data-label="Status">
 											if cert.Status == "active" {
-												<span class="badge badge-success badge-xs">Sah</span>
+												<span class="badge badge-success">Sah</span>
 											} else {
-												<span class="badge badge-error badge-xs">Dicabut</span>
+												<span class="badge badge-error">Dicabut</span>
 											}
 										</td>
-										<td>
-											<div class="flex gap-2">
-												<a href={ templ.SafeURL("/verify?number=" + cert.CertificateNumber) } class="btn btn-ghost btn-xs">Verifikasi</a>
-												<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-xs">PDF</a>
+										<td data-label="Aksi">
+											<div class="inp-row-actions">
+												<a href={ templ.SafeURL("/verify?number=" + cert.CertificateNumber) } class="btn btn-ghost btn-sm">Verifikasi</a>
+												<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-sm">Unduh</a>
 											</div>
 										</td>
 									</tr>
@@ -651,27 +640,25 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 templ AdminCertificatesPage(vm AdminCertificatesVM) {
 	@web.BaseLayout("Manajemen Sertifikat") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6">
+			<section class="inp-page-header">
 				<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Sertifikat</span></h1>
-				<p class="text-sm text-inp-body mt-1">Kelola sertifikat otomatis, terbitkan manual untuk enrollment selesai, retry PDF gagal, dan pencabutan sertifikat.</p>
+				<p class="text-sm text-inp-body mt-1">Kelola sertifikat otomatis, terbitkan manual untuk peserta yang sudah selesai, buat ulang PDF yang gagal, dan cabut sertifikat.</p>
 			</section>
-
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 			if vm.ErrorMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ vm.ErrorMsg }</span></div>
 			}
-
 			if len(vm.Eligible) > 0 {
 				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
-					<h2 class="text-base font-bold text-inp-ink">Terbitkan Sertifikat Manual (Enrollment Selesai)</h2>
+					<h2 class="text-base font-bold text-inp-ink">Terbitkan Sertifikat Manual (Peserta yang Sudah Selesai)</h2>
 					<form method="post" action="/admin/certificates/issue" class="flex flex-wrap gap-3 items-end">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<label class="form-control flex-1 min-w-64">
-							<div class="label py-1"><span class="label-text text-xs font-medium">Pilih Peserta &amp; Kursus</span></div>
-							<select name="enrollment_id" required class="select select-bordered select-sm w-full">
-								<option value="">Pilih enrollment...</option>
+							<div class="label"><span class="label-text font-medium">Pilih Peserta &amp; Kursus</span></div>
+							<select name="enrollment_id" required class="select select-bordered w-full">
+								<option value="">Pilih peserta...</option>
 								for _, opt := range vm.Eligible {
 									<option value={ fmt.Sprintf("%d", opt.EnrollmentID) }>{ opt.FullName } ({ opt.Email }) - { opt.CourseTitle }</option>
 								}
@@ -680,11 +667,10 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 						<button type="submit" class="btn btn-primary btn-sm">Terbitkan Sertifikat</button>
 					</form>
 					if len(vm.Eligible) >= EligibleOptionLimit {
-						<p class="text-xs text-inp-muted">{ fmt.Sprintf("Menampilkan %d enrollment terbaru. Enrollment yang lebih lama muncul setelah sebagian daftar ini diterbitkan.", EligibleOptionLimit) }</p>
+						<p class="text-xs text-inp-muted">{ fmt.Sprintf("Menampilkan %d pendaftaran terbaru. Pendaftaran yang lebih lama muncul setelah sebagian daftar ini diterbitkan.", EligibleOptionLimit) }</p>
 					}
 				</div>
 			}
-
 			<form
 				method="get"
 				action="/admin/certificates"
@@ -693,23 +679,23 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 				hx-swap="innerHTML"
 				hx-push-url="true"
 				hx-indicator="#cert-loading"
-				class="inp-surface p-4 flex flex-wrap items-end gap-3"
+				class="inp-surface inp-filter"
 			>
 				<label class="form-control flex-1 min-w-48">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Nomor / Nama / Kursus</span></div>
-					<input type="search" name="q" value={ vm.Search } placeholder="Ketik nomor sertifikat, peserta, kursus..." class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Cari Nomor / Nama / Kursus</span></div>
+					<input type="search" name="q" value={ vm.Search } placeholder="Ketik nomor sertifikat, peserta, kursus..." class="input input-bordered w-full"/>
 				</label>
 				<label class="form-control w-40">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-					<select name="status" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Status</span></div>
+					<select name="status" class="select select-bordered w-full">
 						<option value="all" selected?={ vm.StatusFilter == "all" }>Semua</option>
 						<option value="active" selected?={ vm.StatusFilter == "active" }>Aktif</option>
 						<option value="revoked" selected?={ vm.StatusFilter == "revoked" }>Dicabut</option>
 					</select>
 				</label>
 				<label class="form-control w-44">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Status PDF</span></div>
-					<select name="pdf_status" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Status PDF</span></div>
+					<select name="pdf_status" class="select select-bordered w-full">
 						<option value="all" selected?={ vm.PDFStatusFilter == "all" }>Semua</option>
 						<option value="generated" selected?={ vm.PDFStatusFilter == "generated" }>PDF Siap</option>
 						<option value="pending" selected?={ vm.PDFStatusFilter == "pending" }>Menunggu</option>
@@ -719,7 +705,6 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
 				<span id="cert-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat sertifikat...</span>
 			</form>
-
 			<div id="certificates-table">
 				@AdminCertificatesTablePartial(vm)
 			</div>
@@ -730,8 +715,8 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 	<div class="flex flex-col gap-4">
 		<div class="inp-surface overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-sm">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar sertifikat">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
 							<th scope="col">Nomor &amp; Tanggal</th>
@@ -747,50 +732,59 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 						} else {
 							for _, cert := range vm.Items {
 								<tr>
-									<td>
+									<td data-label="Nomor &amp; Tanggal">
 										<div class="font-mono text-xs font-semibold">{ cert.CertificateNumber }</div>
 										<div class="text-xs text-inp-muted">{ FormatDateID(cert.IssuedAt) }</div>
 									</td>
-									<td>
+									<td data-label="Penerima &amp; Kursus">
 										<div class="font-medium">{ cert.RecipientNameSnapshot }</div>
 										<div class="text-xs text-inp-muted">{ cert.CourseTitleSnapshot }</div>
 										if cert.Status == "revoked" && cert.RevocationReason != "" {
 											<div class="text-xs text-error mt-1">Alasan: { cert.RevocationReason }</div>
 										}
 									</td>
-									<td>
+									<td data-label="Status">
 										if cert.Status == "active" {
-											<span class="badge badge-success badge-xs">{ certStatusLabel(cert.Status) }</span>
+											<span class="badge badge-success">{ certStatusLabel(cert.Status) }</span>
 										} else {
-											<span class="badge badge-error badge-xs">{ certStatusLabel(cert.Status) }</span>
+											<span class="badge badge-error">{ certStatusLabel(cert.Status) }</span>
 										}
 									</td>
-									<td>
-										<span class="badge badge-outline badge-xs">{ pdfStatusLabel(cert.PDFStatus) }</span>
+									<td data-label="PDF">
+										<span class="badge badge-outline">{ pdfStatusLabel(cert.PDFStatus) }</span>
 										if cert.PDFError != "" {
-											<div class="text-[11px] text-error max-w-44 truncate" title={ cert.PDFError }>{ cert.PDFError }</div>
+											<div class="text-xs text-error max-w-44 truncate" title={ cert.PDFError }>{ cert.PDFError }</div>
 										}
 									</td>
-									<td>
-										<div class="flex flex-col gap-2">
-											<div class="flex flex-wrap gap-1.5">
-												<a href={ templ.SafeURL("/verify?number=" + cert.CertificateNumber) } class="btn btn-ghost btn-xs">Verifikasi</a>
+									<td data-label="Aksi">
+										<div class="inp-row-actions flex-wrap">
+											<div class="contents">
+												<a href={ templ.SafeURL("/verify?number=" + cert.CertificateNumber) } class="btn btn-ghost btn-sm">Verifikasi</a>
 												if cert.PDFStatus == "generated" {
-													<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-xs">Unduh</a>
+													<a href={ templ.SafeURL(fmt.Sprintf("/certificates/%d/download", cert.ID)) } class="btn btn-outline btn-sm">Unduh</a>
 												} else if cert.Status == "active" {
 													<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/certificates/%d/retry-pdf", cert.ID)) }>
 														<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-														<button type="submit" class="btn btn-warning btn-xs">Retry PDF</button>
+														<button type="submit" class="btn btn-warning btn-sm">Buat ulang PDF</button>
 													</form>
 												}
 											</div>
 											if cert.Status == "active" {
-												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/certificates/%d/revoke", cert.ID)) } hx-boost="true" hx-confirm={ fmt.Sprintf("Cabut sertifikat %s? Tindakan ini tidak dapat dibatalkan.", cert.CertificateNumber) } class="flex gap-1 items-center">
+												<details class="open:basis-full">
+													<summary class="inp-summary btn btn-sm text-error list-none" aria-label={ "Cabut sertifikat " + cert.CertificateNumber }>Cabut</summary>
+													<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/certificates/%d/revoke", cert.ID)) } hx-boost="true" hx-confirm={ fmt.Sprintf("Cabut sertifikat %s? Tindakan ini tidak dapat dibatalkan.", cert.CertificateNumber) } class="mt-1 flex flex-col gap-2 max-w-xs">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-													<input type="text" name="revocation_reason" required aria-label="Alasan pencabutan sertifikat" placeholder="Alasan pencabutan..." class="input input-bordered input-xs w-36"/>
-											<input type="password" name="actor_password" required aria-label="Kata sandi Anda untuk konfirmasi pencabutan" placeholder="Kata sandi Anda" autocomplete="current-password" class="input input-bordered input-xs w-36"/>
-													<button type="submit" class="btn btn-error btn-xs">Cabut</button>
+														<label class="form-control gap-1">
+															<span class="label-text">Alasan pencabutan</span>
+															<input type="text" name="revocation_reason" required class="input w-full"/>
+														</label>
+														<label class="form-control gap-1">
+															<span class="label-text">Kata sandi Anda</span>
+															<input type="password" name="actor_password" required autocomplete="current-password" class="input w-full"/>
+														</label>
+														<button type="submit" class="btn btn-error">Cabut permanen</button>
 												</form>
+												</details>
 											}
 										</div>
 									</td>
@@ -801,33 +795,6 @@ templ AdminCertificatesTablePartial(vm AdminCertificatesVM) {
 				</table>
 			</div>
 		</div>
-
-		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-inp-muted">
-				<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
-				<div class="join">
-					if vm.Page > 1 {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
-							hx-get={ vm.PageURL(vm.Page - 1) }
-							hx-target="#certificates-table"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Sebelumnya</a>
-					}
-					if vm.Page < vm.TotalPages() {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
-							hx-get={ vm.PageURL(vm.Page + 1) }
-							hx-target="#certificates-table"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Berikutnya</a>
-					}
-				</div>
-			</div>
-		}
+		@web.Pager(web.PagerVM{Page: vm.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "sertifikat", URL: vm.PageURL, Target: "certificates-table"})
 	</div>
 }

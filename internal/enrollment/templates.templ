@@ -97,27 +97,26 @@ func adjacentLessons(curriculum []lesson.CurriculumModule, activeID int64) (prev
 }
 
 templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
-	@web.BaseLayout("Manajemen Enrollment") {
+	@web.BaseLayout("Pendaftaran Kursus") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6">
-				<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Enrollment</span></h1>
+			<section class="inp-page-header">
+				<h1 class="inp-h1 text-inp-ink">Pendaftaran <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
 				<p class="text-sm text-inp-body mt-1">
 					Daftarkan pengguna aktif ke kursus yang sudah dipublikasikan dan kelola status kepesertaan.
 				</p>
 			</section>
-
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
 			if vm.ErrorMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ vm.ErrorMsg }</span></div>
 			}
-
 			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
 				<h2 class="text-base font-bold text-inp-ink">Daftarkan Peserta Baru</h2>
 				// Outside the form so pressing Enter here never submits the enrollment.
-				<label class="form-control w-full md:max-w-sm">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Pengguna</span></div>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+				<label class="form-control">
+					<div class="label"><span class="label-text font-medium">Cari Pengguna</span></div>
 					<input
 						type="search"
 						name="user_q"
@@ -128,39 +127,41 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 						hx-target="#enroll-user-select"
 						hx-swap="innerHTML"
 						hx-sync="this:replace"
-						class="input input-bordered input-sm w-full"
+						class="input input-bordered w-full"
 					/>
 				</label>
-				<form method="post" action="/admin/enrollments" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+				<form method="post" action="/admin/enrollments" class="contents">
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 					<label class="form-control">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Pengguna Aktif *</span></div>
-						<select id="enroll-user-select" name="user_id" required class="select select-bordered select-sm w-full">
+						<div class="label"><span class="label-text font-medium">Pengguna Aktif *</span></div>
+						<select id="enroll-user-select" name="user_id" required class="select select-bordered w-full">
 							@ActiveUserOptions(vm.Users, vm.UsersTrunc)
 						</select>
 					</label>
 					<label class="form-control">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Kursus *</span></div>
-						<select name="course_id" required class="select select-bordered select-sm w-full">
+						<div class="label"><span class="label-text font-medium">Kursus *</span></div>
+						<select name="course_id" required class="select select-bordered w-full">
 							<option value="">Pilih kursus...</option>
 							for _, c := range vm.Courses {
-								<option value={ fmt.Sprintf("%d", c.ID) }>{ c.Code } - { c.Title } ({ c.Status })</option>
+								<option value={ fmt.Sprintf("%d", c.ID) }>{ c.Code } - { c.Title }</option>
 							}
 						</select>
 					</label>
 					<label class="form-control">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Jadwal (Opsional)</span></div>
-						<select name="schedule_id" class="select select-bordered select-sm w-full">
+						<div class="label"><span class="label-text font-medium">Jadwal (Opsional)</span></div>
+						<select name="schedule_id" class="select select-bordered w-full">
 							<option value="">Tanpa jadwal khusus</option>
 							for _, sc := range vm.Schedules {
 								<option value={ fmt.Sprintf("%d", sc.ID) }>{ sc.CourseCode }: { sc.Title }</option>
 							}
 						</select>
 					</label>
-					<button type="submit" class="btn btn-primary btn-sm">+ Daftarkan</button>
+					<div class="md:col-span-2 flex justify-end">
+						<button type="submit" class="btn btn-primary">Daftarkan Peserta</button>
+					</div>
 				</form>
+				</div>
 			</div>
-
 			<form
 				method="get"
 				action="/admin/enrollments"
@@ -169,15 +170,15 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 				hx-swap="innerHTML"
 				hx-push-url="true"
 				hx-indicator="#enroll-loading"
-				class="inp-surface p-4 flex flex-wrap items-end gap-3"
+				class="inp-surface inp-filter"
 			>
 				<label class="form-control flex-1 min-w-48">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Peserta / Kursus</span></div>
-					<input type="search" name="q" value={ vm.Search } placeholder="Ketik nama, email, atau judul kursus..." class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Cari Peserta / Kursus</span></div>
+					<input type="search" name="q" value={ vm.Search } placeholder="Ketik nama, email, atau judul kursus..." class="input input-bordered w-full"/>
 				</label>
 				<label class="form-control w-52">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Kursus</span></div>
-					<select name="course_id" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Kursus</span></div>
+					<select name="course_id" class="select select-bordered w-full">
 						<option value="0">Semua Kursus</option>
 						for _, c := range vm.Courses {
 							<option value={ fmt.Sprintf("%d", c.ID) } selected?={ vm.CourseFilter == c.ID }>{ c.Title }</option>
@@ -185,8 +186,8 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 					</select>
 				</label>
 				<label class="form-control w-40">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-					<select name="status" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Status</span></div>
+					<select name="status" class="select select-bordered w-full">
 						<option value="all" selected?={ vm.StatusFilter == "all" }>Semua</option>
 						<option value="active" selected?={ vm.StatusFilter == "active" }>Aktif</option>
 						<option value="completed" selected?={ vm.StatusFilter == "completed" }>Selesai</option>
@@ -194,9 +195,8 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 					</select>
 				</label>
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-				<span id="enroll-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat enrollment...</span>
+				<span id="enroll-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat pendaftaran...</span>
 			</form>
-
 			<div id="enrollments-table">
 				@EnrollmentsTablePartial(vm)
 			</div>
@@ -206,8 +206,8 @@ templ AdminEnrollmentsPage(vm AdminEnrollmentsVM) {
 
 templ EnrollmentsTablePartial(vm AdminEnrollmentsVM) {
 	<div class="inp-surface overflow-hidden">
-		<div class="overflow-x-auto">
-			<table class="table table-zebra text-sm">
+		<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar pendaftaran kursus">
+			<table class="table inp-table-stack text-sm">
 				<thead>
 					<tr>
 						<th scope="col">Peserta</th>
@@ -219,44 +219,46 @@ templ EnrollmentsTablePartial(vm AdminEnrollmentsVM) {
 				</thead>
 				<tbody>
 					if len(vm.Items) == 0 {
-						<tr><td colspan="5" class="text-center py-8 text-inp-muted">Belum ada data enrollment.</td></tr>
+						<tr><td colspan="5" class="text-center py-8 text-inp-muted">Belum ada data pendaftaran.</td></tr>
 					} else {
 						for _, item := range vm.Items {
 							<tr>
-								<td>
+								<td data-label="Peserta">
 									<div class="font-semibold">{ item.UserFullName }</div>
 									<div class="text-xs text-inp-muted">{ item.UserEmail }</div>
 								</td>
-								<td>
+								<td data-label="Kursus &amp; Jadwal">
 									<div class="font-medium">{ item.CourseTitle }</div>
 									if item.ScheduleTitle != "" {
 										<div class="text-xs text-inp-muted">Jadwal: { item.ScheduleTitle }</div>
 									}
 								</td>
-								<td class="text-xs">{ item.EnrolledAt.Local().Format("02 Jan 2006") }</td>
-								<td>
+								<td data-label="Tanggal Daftar" class="text-xs">{ web.DateID(item.EnrolledAt) }</td>
+								<td data-label="Status">
 									if item.Status == "completed" {
-										<span class="badge badge-success badge-sm">Selesai</span>
+										<span class="badge badge-success">Selesai</span>
 									} else if item.Status == "active" {
-										<span class="badge badge-info badge-sm">Aktif</span>
+										<span class="badge badge-info">Aktif</span>
 									} else {
-										<span class="badge badge-ghost badge-sm">Dibatalkan</span>
+										<span class="badge badge-ghost">Dibatalkan</span>
 									}
 								</td>
-								<td>
+								<td data-label="Aksi">
+									<div class="inp-row-actions">
 									if item.Status == "active" {
 										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/enrollments/%d/status", item.ID)) } hx-boost="true" hx-confirm="Batalkan kepesertaan ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 											<input type="hidden" name="status" value="dropped"/>
-											<button type="submit" class="btn btn-ghost btn-xs text-error">Batalkan</button>
+											<button type="submit" class="btn btn-ghost btn-sm text-error">Batalkan</button>
 										</form>
 									} else if item.Status == "dropped" {
 										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/enrollments/%d/status", item.ID)) }>
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 											<input type="hidden" name="status" value="active"/>
-											<button type="submit" class="btn btn-outline btn-xs">Aktifkan</button>
+											<button type="submit" class="btn btn-outline btn-sm">Aktifkan</button>
 										</form>
 									}
+									</div>
 								</td>
 							</tr>
 						}
@@ -265,33 +267,9 @@ templ EnrollmentsTablePartial(vm AdminEnrollmentsVM) {
 			</table>
 		</div>
 	</div>
-	if vm.TotalPages() > 1 {
-		<div class="flex items-center justify-between text-xs text-inp-muted mt-3">
-			<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
-			<div class="join">
-				if vm.Page > 1 {
-					<a
-						href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
-						hx-get={ vm.PageURL(vm.Page - 1) }
-						hx-target="#enrollments-table"
-						hx-swap="innerHTML"
-						hx-push-url="true"
-						class="join-item btn btn-xs"
-					>Sebelumnya</a>
-				}
-				if vm.Page < vm.TotalPages() {
-					<a
-						href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
-						hx-get={ vm.PageURL(vm.Page + 1) }
-						hx-target="#enrollments-table"
-						hx-swap="innerHTML"
-						hx-push-url="true"
-						class="join-item btn btn-xs"
-					>Berikutnya</a>
-				}
-			</div>
-		</div>
-	}
+	<div class="mt-4">
+		@web.Pager(web.PagerVM{Page: vm.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "pendaftaran", URL: vm.PageURL, Target: "enrollments-table"})
+	</div>
 }
 
 // ActiveUserOptions renders the participant dropdown content.
@@ -309,13 +287,12 @@ templ ActiveUserOptions(users []ActiveUserOption, truncated bool) {
 }
 
 templ InstructorCoursesPage(courses []course.Course) {
-	@web.BaseLayout("Kursus yang Ditugaskan") {
+	@web.BaseLayout("Kursus Diampu") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6">
-				<h1 class="inp-h1 text-inp-ink">Kursus yang <span class="inp-serif font-medium text-inp-blue">Ditugaskan</span> (Instruktur)</h1>
+			<section class="inp-page-header">
+				<h1 class="inp-h1 text-inp-ink">Kursus yang <span class="inp-serif font-medium text-inp-blue">Diampu</span></h1>
 				<p class="text-sm text-inp-body mt-1">Kelola modul, materi, jadwal, absensi, dan pantau peserta pada kursus tanggung jawab Anda.</p>
 			</section>
-
 			if len(courses) == 0 {
 				<div class="inp-surface p-10 text-center text-inp-muted">
 					Anda belum ditugaskan pada kursus mana pun.
@@ -325,19 +302,21 @@ templ InstructorCoursesPage(courses []course.Course) {
 					for _, c := range courses {
 						<div class="inp-surface p-5 flex flex-col gap-3">
 							<div class="flex items-center justify-between gap-2">
-								<span class="badge badge-outline badge-xs font-mono">{ c.Code }</span>
-								<span class="badge badge-ghost badge-xs">{ c.Status }</span>
+								<span class="font-mono text-xs text-inp-muted">{ c.Code }</span>
+								<span class={ "badge", templ.KV("badge-success", c.Status == "published"), templ.KV("badge-ghost", c.Status != "published") }>{ course.StatusLabel(c.Status) }</span>
 							</div>
 							<h2 class="text-base font-bold text-inp-ink">{ c.Title }</h2>
 							if c.Summary != "" {
 								<p class="text-sm text-inp-body">{ c.Summary }</p>
 							}
-							<div class="flex flex-wrap justify-end gap-2 pt-2 mt-auto border-t border-inp-border">
-								<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-xs">Modul &amp; Materi</a>
-								<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-xs">Asesmen</a>
-								<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-xs">Sertifikat</a>
-								<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/report", c.ID)) } class="btn btn-outline btn-xs">Laporan</a>
-								<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-primary btn-xs">Peserta &amp; Jadwal</a>
+							<div class="pt-2 mt-auto border-t border-inp-border">
+								<div class="inp-row-actions flex-wrap">
+								<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-sm">Peserta &amp; Jadwal</a>
+								<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-sm">Modul &amp; Materi</a>
+								<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-sm">Asesmen</a>
+								<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-sm">Sertifikat</a>
+								<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/report", c.ID)) } class="btn btn-sm">Laporan</a>
+							</div>
 							</div>
 						</div>
 					}
@@ -350,44 +329,35 @@ templ InstructorCoursesPage(courses []course.Course) {
 templ InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, schedules []schedule.Schedule, progressMap map[int64]CourseProgressSnapshot) {
 	@web.BaseLayout("Peserta: " + c.Title) {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 class="inp-h1 text-inp-ink">Peserta &amp; Jadwal: { c.Title }</h1>
-					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code }</p>
-				</div>
-				<div class="flex flex-wrap gap-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Kurikulum</a>
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Asesmen</a>
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Sertifikat</a>
-					<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/report", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Laporan</a>
-					<a href="/instructor/courses" class="btn btn-ghost btn-sm min-h-[44px]">Kembali</a>
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="inp-h1 text-inp-ink">Peserta &amp; <span class="inp-serif font-medium text-inp-blue">Jadwal</span></h1>
+					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 			</section>
-
+			@web.CourseTabs(c.ID, "participants")
 			if len(schedules) > 0 {
 				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
 					<h2 class="text-base font-bold text-inp-ink">Jadwal Pelatihan &amp; Absensi</h2>
-					<div class="flex flex-wrap gap-3">
+					<div class="divide-y divide-inp-border border-t border-inp-border">
 						for _, sc := range schedules {
-							<div class="border border-inp-border rounded-xl p-3 flex items-center justify-between gap-4 bg-inp-sky-50/50">
+							<div class="py-2.5 flex items-center justify-between gap-4">
 								<div>
 									<div class="font-semibold text-sm text-inp-ink">{ sc.Title }</div>
-									<div class="text-xs text-inp-muted">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</div>
+									<div class="text-xs text-inp-muted">{ web.DateTimeID(sc.StartsAt) }</div>
 								</div>
-								<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-primary btn-xs">Catat Absensi</a>
+								<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-outline btn-sm shrink-0">Catat Absensi</a>
 							</div>
 						}
 					</div>
 				</div>
 			}
-
 			<div class="inp-surface overflow-hidden">
-				<div class="overflow-x-auto">
-					<table class="table table-zebra text-sm">
+				<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar peserta kursus">
+					<table class="table inp-table-stack text-sm">
 						<thead>
 							<tr>
-								<th scope="col">Nama Peserta</th>
-								<th scope="col">Email</th>
+								<th scope="col">Peserta</th>
 								<th scope="col">Kategori</th>
 								<th scope="col">Progres Materi</th>
 								<th scope="col">Asesmen</th>
@@ -397,21 +367,23 @@ templ InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, 
 						</thead>
 						<tbody>
 							if len(participants) == 0 {
-								<tr><td colspan="7" class="text-center py-8 text-inp-muted">Belum ada peserta terdaftar.</td></tr>
+								<tr><td colspan="6" class="text-center py-8 text-inp-muted">Belum ada peserta terdaftar.</td></tr>
 							} else {
 								for _, item := range participants {
 									<tr>
-										<td class="font-medium">{ item.UserFullName }</td>
-										<td>{ item.UserEmail }</td>
-										<td><span class="badge badge-outline badge-xs">{ web.CategoryLabel(item.UserCategory) }</span></td>
-										<td class="text-xs">
+										<td data-label="Peserta">
+											<div class="font-semibold">{ item.UserFullName }</div>
+											<div class="text-xs text-inp-muted">{ item.UserEmail }</div>
+										</td>
+										<td data-label="Kategori"><span class="badge badge-outline">{ web.CategoryLabel(item.UserCategory) }</span></td>
+										<td data-label="Progres Materi" class="text-xs">
 											if snap, ok := progressMap[item.ID]; ok {
 												<span>{ fmt.Sprintf("%d/%d (%d%%)", snap.CompletedMandatoryLessons, snap.TotalMandatoryLessons, snap.LessonPercent) }</span>
 											} else {
 												<span class="text-inp-muted">-</span>
 											}
 										</td>
-										<td class="text-xs">
+										<td data-label="Asesmen" class="text-xs">
 											if snap, ok := progressMap[item.ID]; ok {
 												<span>{ fmt.Sprintf("%d/%d lulus", snap.PassedRequiredAssessments, snap.TotalRequiredAssessments) }</span>
 												if snap.AvgBestScore != nil {
@@ -421,8 +393,8 @@ templ InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, 
 												<span class="text-inp-muted">-</span>
 											}
 										</td>
-										<td><span class="badge badge-info badge-xs">{ enrollmentStatusLabel(item.Status) }</span></td>
-										<td class="text-xs">{ item.EnrolledAt.Local().Format("02 Jan 2006") }</td>
+										<td data-label="Status"><span class={ "badge", templ.KV("badge-success", item.Status == "completed"), templ.KV("badge-info", item.Status == "active"), templ.KV("badge-ghost", item.Status == "dropped") }>{ enrollmentStatusLabel(item.Status) }</span></td>
+										<td data-label="Tanggal Daftar" class="text-xs">{ web.DateID(item.EnrolledAt) }</td>
 									</tr>
 								}
 							}
@@ -436,15 +408,14 @@ templ InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, 
 
 templ MyCoursesPage(cards []LearnerCourseCard, progressMap map[int64]CourseProgressSnapshot) {
 	@web.BaseLayout("Kursus Saya") {
-		<div class="w-full max-w-6xl mx-auto flex flex-col gap-5">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">Kursus <span class="inp-serif font-medium text-inp-blue">Saya</span></h1>
 					<p class="text-sm text-inp-body mt-1">Daftar program pelatihan yang sedang atau telah Anda ikuti.</p>
 				</div>
 				<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors">Jelajahi Katalog</a>
 			</section>
-
 			if len(cards) == 0 {
 				<div class="inp-surface p-8 sm:p-12 flex flex-col items-center text-center gap-3">
 					<h2 class="text-base font-bold text-inp-ink">Belum ada kursus aktif</h2>
@@ -474,7 +445,6 @@ templ MyCoursesPage(cards []LearnerCourseCard, progressMap map[int64]CourseProgr
 									</div>
 								}
 							</a>
-
 							<div class="p-5 flex-1 flex flex-col gap-3">
 								<div class="flex items-center justify-between gap-2">
 									if c.Status == "completed" {
@@ -486,15 +456,12 @@ templ MyCoursesPage(cards []LearnerCourseCard, progressMap map[int64]CourseProgr
 										<span class="text-xs text-inp-muted truncate">{ c.ScheduleTitle }</span>
 									}
 								</div>
-
 								<h2 class="text-base font-bold text-inp-ink leading-snug line-clamp-2">
 									<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", c.CourseID)) } class="hover:text-inp-blue transition-colors">{ c.CourseTitle }</a>
 								</h2>
-
 								if c.CourseSummary != "" {
 									<p class="text-sm text-inp-body leading-6 line-clamp-2">{ c.CourseSummary }</p>
 								}
-
 								<div class="mt-auto pt-2 flex flex-col gap-3">
 									if snap, ok := progressMap[c.EnrollmentID]; ok {
 										<div class="flex flex-col gap-1.5">
@@ -508,13 +475,17 @@ templ MyCoursesPage(cards []LearnerCourseCard, progressMap map[int64]CourseProgr
 												value={ fmt.Sprintf("%d", snap.LessonPercent) }
 												max="100"
 											></progress>
+											if snap.LessonsDoneNotPassed() {
+												<p class="text-xs text-inp-gold-dark leading-5">Materi selesai, belum lulus. { strings.Join(snap.Outstanding(), ". ") }.</p>
+											}
 										</div>
 									}
-
 									<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", c.CourseID)) } class="inline-flex items-center justify-center w-full min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-semibold transition-colors">
 										if c.Status == "completed" {
 											Lihat Kursus
-										} else if snap, ok := progressMap[c.EnrollmentID]; ok && snap.CompletedMandatoryLessons > 0 {
+										} else if snap, ok := progressMap[c.EnrollmentID]; ok && snap.LessonsDoneNotPassed() {
+											Lihat Syarat Lulus
+										} else if ok && snap.CompletedMandatoryLessons > 0 {
 											Lanjutkan Belajar
 										} else {
 											Mulai Belajar
@@ -681,13 +652,12 @@ templ LearningPlayerPage(vm PlayerVM) {
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
-
 			<!-- Single unified workspace container: compact course bar + split pane -->
 			<div class="bg-white rounded-xl border border-inp-border overflow-hidden">
 				<header class="px-5 py-4 sm:px-6 border-b border-inp-border flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white">
 					<div class="min-w-0 flex flex-col gap-1">
 						<div class="flex flex-wrap items-center gap-2 text-xs text-inp-muted">
-							<a href="/my-courses" class="inline-flex items-center gap-1 font-semibold text-inp-body hover:text-inp-blue transition-colors min-h-[28px]">
+							<a href="/my-courses" class="inline-flex items-center gap-1 font-semibold text-inp-body hover:text-inp-blue transition-colors min-h-[44px]">
 								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-3.5 h-3.5" aria-hidden="true">
 									<path stroke-linecap="round" stroke-linejoin="round" d="M10.5 3.5 6 8l4.5 4.5"></path>
 								</svg>
@@ -704,7 +674,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 							{ vm.Course.Title }
 						</h1>
 					</div>
-
 					<div class="flex flex-wrap items-center gap-4 lg:gap-5 shrink-0">
 						<div class="flex flex-col gap-1.5 min-w-[200px] sm:min-w-[220px]">
 							<div class="flex items-baseline justify-between gap-3 text-xs">
@@ -713,21 +682,12 @@ templ LearningPlayerPage(vm PlayerVM) {
 									{ fmt.Sprintf("%d/%d (%d%%)", vm.Progress.CompletedMandatoryLessons, vm.Progress.TotalMandatoryLessons, vm.Progress.LessonPercent) }
 								</span>
 							</div>
-							<div class="h-1.5 w-full rounded-full bg-inp-canvas overflow-hidden">
-								<div
-									class={
-										"h-full rounded-full transition-all",
-										templ.KV("bg-inp-success", isDone),
-										templ.KV("bg-inp-blue", !isDone),
-									}
-									style={ fmt.Sprintf("width: %d%%", vm.Progress.LessonPercent) }
-									role="progressbar"
+							<progress
+								class={ "progress h-1.5 w-full", templ.KV("progress-success", isDone), templ.KV("progress-primary", !isDone) }
 									aria-label="Progres materi wajib"
-									aria-valuenow={ fmt.Sprintf("%d", vm.Progress.LessonPercent) }
-									aria-valuemin="0"
-									aria-valuemax="100"
-								></div>
-							</div>
+								value={ fmt.Sprintf("%d", vm.Progress.LessonPercent) }
+								max="100"
+							></progress>
 							if (vm.Progress.RequireAssessments && vm.Progress.TotalRequiredAssessments > 0) || vm.Progress.RequireAttendance {
 								<div class="flex flex-wrap items-center gap-x-3 text-[11px] text-inp-muted inp-tabular">
 									if vm.Progress.RequireAssessments && vm.Progress.TotalRequiredAssessments > 0 {
@@ -743,7 +703,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 								</div>
 							}
 						</div>
-
 						if isDone {
 							<a href="/my-certificates" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold transition-colors shrink-0">
 								Lihat sertifikat
@@ -751,16 +710,14 @@ templ LearningPlayerPage(vm PlayerVM) {
 						}
 					</div>
 				</header>
-
 				<div class="grid grid-cols-1 lg:grid-cols-12 items-stretch">
 					<!-- Left module accordion rail (NetAcad-style) -->
 					<aside class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-inp-border bg-white">
 						<div class="lg:sticky lg:top-16 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto">
 							<div class="px-5 py-3 border-b border-inp-border flex items-center justify-between gap-2 bg-white">
-								<h2 class="text-[11px] font-bold uppercase tracking-wider text-inp-muted">Silabus</h2>
+								<h2 class="text-sm font-bold text-inp-ink">Silabus</h2>
 								<span class="text-[11px] text-inp-muted inp-tabular">{ fmt.Sprintf("%d modul", len(vm.Curriculum)) }</span>
 							</div>
-
 							if len(vm.Curriculum) == 0 {
 								<p class="px-5 py-8 text-xs text-inp-muted">Belum ada modul yang dipublikasikan.</p>
 							} else {
@@ -805,11 +762,13 @@ templ LearningPlayerPage(vm PlayerVM) {
 												>
 													@lessonTypeIcon(kind, isActive)
 													<div class="flex-1 min-w-0">
-														<div class={
+														<div
+															class={
 															"text-[13px] leading-snug",
 															templ.KV("font-semibold text-inp-ink", isActive),
 															templ.KV("font-normal", !isActive),
-														}>{ l.Title }</div>
+															}
+														>{ l.Title }</div>
 														<div class="text-[11px] text-inp-muted">{ lessonKindLabel(kind) }</div>
 													</div>
 													if isLessonDone {
@@ -819,11 +778,14 @@ templ LearningPlayerPage(vm PlayerVM) {
 															</svg>
 														</span>
 													} else {
-														<span class={
+														<span
+															class={
 															"w-3.5 h-3.5 rounded-full border-2 shrink-0",
 															templ.KV("border-inp-blue", isActive),
 															templ.KV("border-inp-border-alt", !isActive),
-														} aria-hidden="true"></span>
+															}
+															aria-hidden="true"
+														></span>
 													}
 												</a>
 											}
@@ -858,7 +820,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 									</details>
 								}
 							}
-
 							{{ finals := finalAssessments(vm.Assessments, vm.Curriculum) }}
 							if len(finals) > 0 {
 								<details class="group border-t border-inp-border" open>
@@ -905,40 +866,34 @@ templ LearningPlayerPage(vm PlayerVM) {
 									</div>
 								</details>
 							}
-
 							<div class="border-t border-inp-border px-5 py-4 bg-inp-tint/40">
-								<div class="text-[11px] font-bold uppercase tracking-wider text-inp-muted">Status Kelulusan</div>
+								<div class="text-xs font-bold text-inp-ink">Status kelulusan</div>
 								if isDone {
-									<p class="mt-1 text-xs font-bold text-inp-success">Lulus. Nilai dan materi sudah mencukupi.</p>
-									<a href="/my-certificates" class="mt-2 inline-flex items-center min-h-[36px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">
+									<p class="mt-1 text-xs font-bold text-inp-success">Lulus. Semua syarat kursus sudah terpenuhi.</p>
+									<a href="/my-certificates" class="mt-2 inline-flex items-center min-h-[44px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">
 										Buka sertifikat saya
 									</a>
 								} else {
-									<p class="mt-1 text-xs text-inp-body leading-relaxed">
-										if vm.Progress.CompletedMandatoryLessons < vm.Progress.TotalMandatoryLessons {
-											{ fmt.Sprintf("Selesaikan %d materi wajib tersisa", vm.Progress.TotalMandatoryLessons-vm.Progress.CompletedMandatoryLessons) }
-											if vm.Progress.RequireAssessments && vm.Progress.TotalRequiredAssessments > 0 {
-												<span> lalu kerjakan evaluasi pilihan ganda.</span>
-											} else {
-												<span> untuk menyelesaikan kursus.</span>
+									if todo := vm.Progress.Outstanding(); len(todo) > 0 {
+										<p class="mt-1 text-xs text-inp-body leading-relaxed">Syarat yang masih tersisa untuk lulus:</p>
+										<ul class="mt-1 pl-4 list-disc text-xs font-semibold text-inp-ink leading-relaxed">
+											for _, req := range todo {
+												<li>{ req }</li>
 											}
-										} else if vm.Progress.RequireAssessments && vm.Progress.PassedRequiredAssessments < vm.Progress.TotalRequiredAssessments {
-											<span>Materi selesai. Nilai evaluasi pilihan ganda belum mencukupi untuk lulus.</span>
+										</ul>
 										} else {
-											<span>Belum memenuhi seluruh syarat kelulusan kursus.</span>
+										<p class="mt-1 text-xs text-inp-body leading-relaxed">Tidak ada syarat yang tersisa, tetapi kursus belum ditandai lulus. Hubungi administrator pembelajaran bila status ini tidak berubah.</p>
 										}
-									</p>
 								}
 							</div>
-
 							if len(vm.Schedules) > 0 {
 								<div class="border-t border-inp-border">
-									<div class="px-5 pt-4 pb-2 text-[11px] font-bold uppercase tracking-wider text-inp-muted">Jadwal Pelatihan</div>
+									<div class="px-5 pt-4 pb-2 text-xs font-bold text-inp-ink">Jadwal pelatihan</div>
 									<div class="divide-y divide-inp-border/50">
 										for _, sc := range vm.Schedules {
 											<div class="px-5 py-3 text-xs">
 												<div class="font-semibold text-inp-ink">{ sc.Title }</div>
-												<div class="text-inp-muted mt-0.5">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") }</div>
+												<div class="text-inp-muted mt-0.5">{ web.DateTimeID(sc.StartsAt) }</div>
 												if sc.LocationOrLink != "" {
 													<div class="text-inp-muted truncate mt-0.5">{ sc.LocationOrLink }</div>
 												}
@@ -949,7 +904,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 							}
 						</div>
 					</aside>
-
 					<!-- Right reading & media stage -->
 					<section class="lg:col-span-8 min-w-0 bg-white flex flex-col">
 						if vm.ActiveLesson == nil {
@@ -973,11 +927,9 @@ templ LearningPlayerPage(vm PlayerVM) {
 										<span class="truncate">{ activeModule }</span>
 									}
 								</div>
-
 								<h2 class="mt-2.5 text-2xl sm:text-[28px] font-bold tracking-tight text-inp-ink leading-tight pb-5 border-b border-inp-border">
 									{ vm.ActiveLesson.Title }
 								</h2>
-
 							<div class="mt-7 flex flex-col gap-6 flex-1">
 								if vm.EmbedURL != "" {
 									<figure class="w-full flex flex-col gap-2.5">
@@ -1012,11 +964,9 @@ templ LearningPlayerPage(vm PlayerVM) {
 										</a>
 									</div>
 								}
-
 								if vm.ActiveLesson.BodyMarkdown != "" {
 									@web.SafeMarkdown(vm.ActiveLesson.BodyMarkdown)
 								}
-
 								if vm.ActiveLesson.ExternalURL != "" {
 									<div class="border border-inp-border bg-inp-sky-50 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
 										<span class="text-inp-ink font-medium">Tautan Referensi Tambahan</span>
@@ -1028,7 +978,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 										</a>
 									</div>
 								}
-
 								if len(vm.ActiveLesson.Materials) > 0 {
 									{{ downloadUnlocked := canDownloadCourseMaterials(vm) }}
 									<div class="border-t border-inp-border pt-6 flex flex-col gap-5">
@@ -1056,10 +1005,9 @@ templ LearningPlayerPage(vm PlayerVM) {
 												</figure>
 											}
 										}
-
 										<div class="flex flex-col gap-3">
 											<div class="flex flex-wrap items-center justify-between gap-2">
-												<h3 class="text-xs font-bold uppercase tracking-wider text-inp-muted">Materi Unduhan</h3>
+													<h3 class="text-sm font-bold text-inp-ink">Materi unduhan</h3>
 												if !downloadUnlocked {
 													<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-inp-muted">
 														<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5" aria-hidden="true">
@@ -1093,7 +1041,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 									</div>
 								}
 							</div>
-
 							<!-- Bottom editorial action & navigation rule -->
 							<div class="mt-10 pt-6 border-t border-inp-border flex flex-wrap items-center justify-between gap-4">
 								<div class="flex flex-wrap items-center gap-3">
@@ -1113,7 +1060,6 @@ templ LearningPlayerPage(vm PlayerVM) {
 										</form>
 									}
 								</div>
-
 								{{ nextQuiz := nextAssessmentTarget(vm.Assessments) }}
 								if prevLesson != nil || nextLesson != nil || nextQuiz != nil || isDone {
 									<div class="flex flex-wrap items-center gap-3">

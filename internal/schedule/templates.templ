@@ -67,18 +67,16 @@ func scheduleStatusLabel(s string) string {
 templ AdminSchedulesPage(vm AdminSchedulesVM) {
 	@web.BaseLayout("Jadwal Pelatihan") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Jadwal Pelatihan</span></h1>
 					<p class="text-sm text-inp-body mt-1">Atur jadwal pelaksanaan, instruktur, kuota peserta, dan pencatatan kehadiran.</p>
 				</div>
-				<a href="/admin/schedules/new" class="btn btn-primary min-h-[44px]">+ Buat Jadwal</a>
+				<a href="/admin/schedules/new" class="btn btn-primary">+ Buat Jadwal</a>
 			</section>
-
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
-
 			<form
 				method="get"
 				action="/admin/schedules"
@@ -87,15 +85,15 @@ templ AdminSchedulesPage(vm AdminSchedulesVM) {
 				hx-swap="innerHTML"
 				hx-push-url="true"
 				hx-indicator="#schedule-loading"
-				class="inp-surface p-4 flex flex-wrap items-end gap-3"
+				class="inp-surface inp-filter"
 			>
 				<label class="form-control flex-1 min-w-48">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Jadwal / Kursus / Instruktur</span></div>
-					<input type="search" name="q" value={ vm.Search } placeholder="Ketik judul, kode kursus, lokasi..." class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Cari Jadwal / Kursus / Instruktur</span></div>
+					<input type="search" name="q" value={ vm.Search } placeholder="Ketik judul, kode kursus, lokasi..." class="input input-bordered w-full"/>
 				</label>
 				<label class="form-control w-52">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Filter Kursus</span></div>
-					<select name="course_id" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Filter Kursus</span></div>
+					<select name="course_id" class="select select-bordered w-full">
 						<option value="0">Semua Kursus</option>
 						for _, c := range vm.Courses {
 							<option value={ fmt.Sprintf("%d", c.ID) } selected?={ vm.CourseFilter == c.ID }>{ c.Title }</option>
@@ -103,8 +101,8 @@ templ AdminSchedulesPage(vm AdminSchedulesVM) {
 					</select>
 				</label>
 				<label class="form-control w-40">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-					<select name="status" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Status</span></div>
+					<select name="status" class="select select-bordered w-full">
 						<option value="all" selected?={ vm.StatusFilter == "all" }>Semua</option>
 						<option value="scheduled" selected?={ vm.StatusFilter == "scheduled" }>Terjadwal</option>
 						<option value="ongoing" selected?={ vm.StatusFilter == "ongoing" }>Berlangsung</option>
@@ -115,7 +113,6 @@ templ AdminSchedulesPage(vm AdminSchedulesVM) {
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
 				<span id="schedule-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat jadwal...</span>
 			</form>
-
 			<div id="schedules-table">
 				@SchedulesTablePartial(vm)
 			</div>
@@ -126,8 +123,8 @@ templ AdminSchedulesPage(vm AdminSchedulesVM) {
 templ SchedulesTablePartial(vm AdminSchedulesVM) {
 	<div class="flex flex-col gap-4">
 		<div class="inp-surface overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-sm">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar jadwal pelatihan">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
 							<th scope="col">Jadwal &amp; Kursus</th>
@@ -143,33 +140,34 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 						} else {
 							for _, sc := range vm.Items {
 								<tr>
-									<td>
+									<td data-label="Jadwal &amp; Kursus">
 										<div class="font-semibold">{ sc.Title }</div>
-										<div class="text-xs text-inp-muted">{ sc.CourseCode } &bull; { sc.CourseTitle }</div>
+										<div class="text-xs text-inp-muted">{ sc.CourseTitle }</div>
 										if sc.InstructorName != "" {
 											<div class="text-xs text-inp-muted">Instruktur: { sc.InstructorName }</div>
 										}
 									</td>
-									<td>
-										<div class="text-xs">{ sc.StartsAt.Local().Format("02 Jan 2006 15:04") } &ndash; { sc.EndsAt.Local().Format("15:04") }</div>
-										<div class="text-xs text-inp-muted">{ deliveryLabel(sc.DeliveryMode) }
+									<td data-label="Waktu &amp; Metode">
+										<div class="whitespace-nowrap inp-tabular">{ web.DateTimeID(sc.StartsAt) } &ndash; { sc.EndsAt.Local().Format("15:04") }</div>
+										<div class="text-xs text-inp-muted">
+											{ deliveryLabel(sc.DeliveryMode) }
 											if sc.LocationOrLink != "" {
-												&bull; { sc.LocationOrLink }
+												&bull; <span class="break-all">{ sc.LocationOrLink }</span>
 											}
 										</div>
 									</td>
-									<td>
+									<td data-label="Kuota" class="whitespace-nowrap inp-tabular">
 										if sc.Capacity != nil {
 											<span>{ fmt.Sprintf("%d / %d", sc.EnrolledCount, *sc.Capacity) }</span>
 										} else {
-											<span>{ fmt.Sprintf("%d (Tak Terbatas)", sc.EnrolledCount) }</span>
+											<span>{ fmt.Sprintf("%d (tanpa batas)", sc.EnrolledCount) }</span>
 										}
 									</td>
-									<td><span class="badge badge-outline badge-sm">{ scheduleStatusLabel(sc.Status) }</span></td>
-									<td>
-										<div class="flex flex-wrap gap-2">
-											<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-outline btn-xs">Absensi</a>
-											<a href={ templ.SafeURL(fmt.Sprintf("/admin/schedules/%d/edit", sc.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
+									<td data-label="Status"><span class={ "badge", templ.KV("badge-info", sc.Status == "scheduled"), templ.KV("badge-warning", sc.Status == "ongoing"), templ.KV("badge-success", sc.Status == "completed"), templ.KV("badge-ghost", sc.Status == "cancelled") }>{ scheduleStatusLabel(sc.Status) }</span></td>
+									<td data-label="Aksi">
+										<div class="inp-row-actions">
+											<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", sc.ID)) } class="btn btn-outline btn-sm">Absensi</a>
+											<a href={ templ.SafeURL(fmt.Sprintf("/admin/schedules/%d/edit", sc.ID)) } class="btn btn-ghost btn-sm">Ubah</a>
 										</div>
 									</td>
 								</tr>
@@ -179,41 +177,14 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 				</table>
 			</div>
 		</div>
-
-		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-inp-muted">
-				<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
-				<div class="join">
-					if vm.Page > 1 {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
-							hx-get={ vm.PageURL(vm.Page - 1) }
-							hx-target="#schedules-table"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Sebelumnya</a>
-					}
-					if vm.Page < vm.TotalPages() {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
-							hx-get={ vm.PageURL(vm.Page + 1) }
-							hx-target="#schedules-table"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Berikutnya</a>
-					}
-				</div>
-			</div>
-		}
+		@web.Pager(web.PagerVM{Page: vm.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "jadwal", URL: vm.PageURL, Target: "schedules-table"})
 	</div>
 }
 
 templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course, instructors []course.InstructorInfo, errMsg string) {
 	@web.BaseLayout("Form Jadwal Pelatihan") {
-		<div class="max-w-2xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
+		<div class="inp-form-page flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<h1 class="inp-h1 text-inp-ink">
 					if existing == nil {
 						Buat Jadwal Pelatihan
@@ -221,13 +192,10 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 						Ubah Jadwal Pelatihan
 					}
 				</h1>
-				<a href="/admin/schedules" class="btn btn-outline min-h-[44px]">Kembali</a>
 			</section>
-
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
-
 			<div class="inp-surface p-5 sm:p-6">
 				<form
 					method="post"
@@ -239,7 +207,6 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 					class="flex flex-col gap-4"
 				>
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-
 					if existing == nil {
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Kursus *</span></div>
@@ -255,12 +222,10 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 							Kursus: <span class="font-bold text-inp-ink">{ existing.CourseTitle }</span>
 						</div>
 					}
-
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Judul Sesi / Angkatan *</span></div>
 							<input type="text" name="title" value={ in.Title } required placeholder="Mis. Batch Januari 2026" class="input input-bordered w-full"/>
 						</label>
-
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<label class="form-control w-full">
 								<div class="label"><span class="label-text font-medium">Metode Pelaksanaan *</span></div>
@@ -280,12 +245,10 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 								</select>
 							</label>
 						</div>
-
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Lokasi atau Tautan Meeting</span></div>
 							<input type="text" name="location_or_link" value={ in.LocationOrLink } placeholder="Ruang Training / URL Zoom/Meet" class="input input-bordered w-full"/>
 						</label>
-
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<label class="form-control w-full">
 								<div class="label"><span class="label-text font-medium">Waktu Mulai *</span></div>
@@ -296,11 +259,10 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 								<input type="datetime-local" name="ends_at" value={ in.EndsAtStr } required class="input input-bordered w-full"/>
 							</label>
 						</div>
-
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<label class="form-control w-full">
-								<div class="label"><span class="label-text font-medium">Kapasitas Peserta (kosongkan jika tanpa batas)</span></div>
-								<input type="number" min="1" name="capacity" value={ in.CapacityStr } class="input input-bordered w-full"/>
+								<div class="label"><span class="label-text font-medium">Kapasitas Peserta</span></div>
+								<input type="number" min="1" name="capacity" value={ in.CapacityStr } placeholder="Kosongkan bila tanpa batas" class="input input-bordered w-full"/>
 							</label>
 							<label class="form-control w-full">
 								<div class="label"><span class="label-text font-medium">Status</span></div>
@@ -312,9 +274,8 @@ templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course
 								</select>
 							</label>
 						</div>
-
 					<div class="flex justify-end gap-2 pt-2">
-						<a href="/admin/schedules" class="btn btn-ghost btn-sm">Batal</a>
+						<a href="/admin/schedules" class="btn btn-ghost">Batal</a>
 						<button type="submit" class="btn btn-primary">Simpan Jadwal</button>
 					</div>
 				</form>
@@ -343,21 +304,19 @@ func (vm AttendanceVM) PageURL(page int) string {
 templ AttendancePage(vm AttendanceVM) {
 	@web.BaseLayout("Absensi Pelatihan") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">Absensi: { vm.Schedule.Title }</h1>
-					<p class="text-sm text-inp-body mt-1">{ vm.Schedule.CourseTitle } &bull; { vm.Schedule.StartsAt.Local().Format("02 Jan 2006 15:04") }</p>
+					<p class="text-sm text-inp-body mt-1">{ vm.Schedule.CourseTitle } &bull; { web.DateTimeID(vm.Schedule.StartsAt) }</p>
 				</div>
-				<a href="/dashboard" class="btn btn-outline min-h-[44px]">Kembali</a>
+				<a href="/dashboard" class="btn btn-outline">Kembali</a>
 			</section>
-
 			if vm.Flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 			}
-
 			<div class="inp-surface overflow-hidden">
-				<div class="overflow-x-auto">
-					<table class="table table-zebra text-sm">
+				<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Absensi peserta">
+					<table class="table inp-table-stack text-sm">
 						<thead>
 							<tr>
 								<th scope="col">Peserta</th>
@@ -371,33 +330,33 @@ templ AttendancePage(vm AttendanceVM) {
 							} else {
 								for _, row := range vm.Rows {
 									<tr>
-										<td>
+										<td data-label="Peserta">
 											<div class="font-semibold">{ row.FullName }</div>
 											<div class="text-xs text-inp-muted">{ row.Email }</div>
 										</td>
-										<td>
+										<td data-label="Status Saat Ini">
 											if row.Status == "present" {
-												<span class="badge badge-success badge-sm">Hadir</span>
+												<span class="badge badge-success">Hadir</span>
 											} else if row.Status == "absent" {
-												<span class="badge badge-error badge-sm">Tidak Hadir</span>
+												<span class="badge badge-error">Tidak Hadir</span>
 											} else if row.Status == "excused" {
-												<span class="badge badge-warning badge-sm">Izin</span>
+												<span class="badge badge-warning">Izin</span>
 											} else {
-												<span class="badge badge-ghost badge-sm">Belum Dicatat</span>
+												<span class="badge badge-ghost">Belum Dicatat</span>
 											}
 										</td>
-										<td>
-											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", vm.Schedule.ID)) } class="flex flex-wrap items-center gap-2">
+										<td data-label="Catat Kehadiran">
+											<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", vm.Schedule.ID)) } class="grid grid-cols-1 sm:grid-cols-[9rem_minmax(8rem,1fr)_auto] items-center gap-2">
 												<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 												<input type="hidden" name="page" value={ fmt.Sprintf("%d", vm.Page) }/>
 												<input type="hidden" name="enrollment_id" value={ fmt.Sprintf("%d", row.EnrollmentID) }/>
-												<select name="status" class="select select-bordered select-xs">
+												<select name="status" aria-label={ "Kehadiran " + row.FullName } class="select select-bordered w-full">
 													<option value="present" selected?={ row.Status == "present" || row.Status == "" }>Hadir</option>
 													<option value="absent" selected?={ row.Status == "absent" }>Tidak Hadir</option>
 													<option value="excused" selected?={ row.Status == "excused" }>Izin</option>
 												</select>
-												<input type="text" name="notes" value={ row.Notes } aria-label="Catatan kehadiran (opsional)" placeholder="Catatan opsional" class="input input-bordered input-xs w-44"/>
-												<button type="submit" class="btn btn-primary btn-xs">Simpan</button>
+												<input type="text" name="notes" value={ row.Notes } aria-label="Catatan kehadiran (opsional)" placeholder="Catatan opsional" class="input input-bordered w-full"/>
+												<button type="submit" class="btn btn-primary btn-sm">Simpan</button>
 											</form>
 										</td>
 									</tr>
@@ -407,20 +366,7 @@ templ AttendancePage(vm AttendanceVM) {
 					</table>
 				</div>
 			</div>
-
-			if vm.TotalPages() > 1 {
-				<div class="flex items-center justify-between text-xs text-inp-muted">
-					<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d peserta)", vm.Page, vm.TotalPages(), vm.Total) }</span>
-					<div class="join">
-						if vm.Page > 1 {
-							<a href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) } class="join-item btn btn-xs">Sebelumnya</a>
-						}
-						if vm.Page < vm.TotalPages() {
-							<a href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) } class="join-item btn btn-xs">Berikutnya</a>
-						}
-					</div>
-				</div>
-			}
+			@web.Pager(web.PagerVM{Page: vm.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "peserta", URL: vm.PageURL, Target: ""})
 		</div>
 	}
 }

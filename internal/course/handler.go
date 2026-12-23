@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -274,7 +275,7 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 }
 
 // serveThumbnail serves the course thumbnail (or a resized variant via
-// ?w=400|800|1200) after the same audience/manager authorization as
+// ?w=, one of thumbnailWidths) after the same audience/manager authorization as
 // before. Versioned URLs (?v=<key hash>, what templates emit) are
 // immutable for a year, so repeat card views never re-hit the server;
 // unversioned URLs revalidate against a strong ETag and answer 304.
@@ -288,7 +289,7 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 	width := 0
 	if raw := r.URL.Query().Get("w"); raw != "" {
 		width, err = strconv.Atoi(raw)
-		if err != nil || (width != 400 && width != 800 && width != 1200) {
+		if err != nil || !slices.Contains(thumbnailWidths, width) {
 			http.Error(w, "lebar thumbnail tidak valid", http.StatusBadRequest)
 			return
 		}

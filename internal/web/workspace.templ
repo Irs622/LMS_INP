@@ -1,0 +1,92 @@
+package web
+
+import "fmt"
+
+// CourseTabs is the shared navigation of every page that manages one
+// course. active is one of settings, curriculum, assessments,
+// participants, certificates, report.
+templ CourseTabs(courseID int64, active string) {
+	<nav aria-label="Kelola kursus" class="inp-tabs">
+		if p := PrincipalFromContext(ctx); p != nil && p.IsAdmin() {
+			@courseTab(fmt.Sprintf("/admin/courses/%d/edit", courseID), "Pengaturan", active == "settings")
+		}
+		@courseTab(fmt.Sprintf("/manage/courses/%d/curriculum", courseID), "Modul & Materi", active == "curriculum")
+		@courseTab(fmt.Sprintf("/manage/courses/%d/assessments", courseID), "Asesmen", active == "assessments")
+		@courseTab(fmt.Sprintf("/instructor/courses/%d/participants", courseID), "Peserta & Jadwal", active == "participants")
+		@courseTab(fmt.Sprintf("/manage/courses/%d/certificates", courseID), "Sertifikat", active == "certificates")
+		@courseTab(fmt.Sprintf("/instructor/courses/%d/report", courseID), "Laporan", active == "report")
+	</nav>
+}
+
+templ courseTab(href, label string, active bool) {
+	if active {
+		<a href={ templ.SafeURL(href) } aria-current="page" class="inp-tab inp-tab-active">{ label }</a>
+	} else {
+		<a href={ templ.SafeURL(href) } class="inp-tab">{ label }</a>
+	}
+}
+
+// PagerVM describes one page of a list. Target is the id of the element
+// HTMX swaps; empty means plain links.
+type PagerVM struct {
+	Page   int
+	Pages  int
+	Total  int
+	Unit   string
+	URL    func(page int) string
+	Target string
+}
+
+// Pager renders nothing while everything fits on one page.
+templ Pager(vm PagerVM) {
+	if vm.Pages > 1 {
+		<nav aria-label="Halaman daftar" class="flex flex-wrap items-center justify-between gap-3">
+			<span class="text-sm text-inp-muted inp-tabular">{ fmt.Sprintf("Halaman %d dari %d (%d %s)", vm.Page, vm.Pages, vm.Total, vm.Unit) }</span>
+			<div class="flex gap-2">
+				if vm.Page > 1 {
+					@pagerLink(vm.URL(vm.Page-1), vm.Target, "Sebelumnya")
+				}
+				if vm.Page < vm.Pages {
+					@pagerLink(vm.URL(vm.Page+1), vm.Target, "Berikutnya")
+				}
+			</div>
+		</nav>
+	}
+}
+
+templ pagerLink(href, target, label string) {
+	<a
+		href={ templ.SafeURL(href) }
+		if target != "" {
+			hx-get={ href }
+			hx-target={ "#" + target }
+			hx-swap="innerHTML"
+			hx-push-url="true"
+		}
+		class="btn btn-outline btn-sm"
+	>{ label }</a>
+}
+
+// Figure is one number in a Figures strip.
+type Figure struct {
+	Label string
+	Value string
+	Note  string
+}
+
+// Figures shows context numbers as one quiet strip instead of a card each.
+templ Figures(label string, items []Figure) {
+	<section aria-label={ label } class="inp-surface px-5 sm:px-6 py-5">
+		<dl class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+			for _, it := range items {
+				<div class="min-w-0">
+					<dt class="text-sm text-inp-muted">{ it.Label }</dt>
+					<dd class="mt-1">
+						<span class="block text-xl font-bold text-inp-ink inp-tabular">{ it.Value }</span>
+						<span class="block mt-0.5 text-xs text-inp-body inp-tabular">{ it.Note }</span>
+					</dd>
+				</div>
+			}
+		</dl>
+	</section>
+}

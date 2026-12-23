@@ -53,7 +53,7 @@ func lazyTestVM(page, total int) CatalogVM {
 		items = append(items, CatalogCard{
 			Course:   Course{Slug: slug, Title: "Kursus " + slug, Audience: "all"},
 			Topic:    "MEAL",
-			ImageURL: "/static/img/course-ai.jpg",
+			ImageURL: "/static/img/course-meal.jpg",
 		})
 	}
 	return CatalogVM{

@@ -8,7 +8,6 @@
 
   var detailPanel = document.querySelector("[data-course-detail]");
   var detailImg = document.querySelector("[data-detail-img]");
-  var detailCategory = document.querySelector("[data-detail-category]");
   var detailAccess = document.querySelector("[data-detail-access]");
   var detailDuration = document.querySelector("[data-detail-duration]");
   var detailSeats = document.querySelector("[data-detail-seats]");
@@ -56,7 +55,6 @@
           detailImg.alt = "Pratinjau kursus " + title;
           detailImg.classList.add("inp-loaded");
         }
-        if (detailCategory) detailCategory.textContent = item.getAttribute("data-category") || "";
         if (detailAccess) detailAccess.textContent = item.getAttribute("data-access-label") || "";
         if (detailDuration) {
           detailDuration.textContent =
@@ -172,7 +170,7 @@
   // 2. Case Study Interactive Practice (#latihan)
   var cases = [
     {
-      imageAlt: "Ilustrasi studi kasus AI",
+      imageAlt: "Seorang karyawan memaparkan hasil kerja di depan tim",
       title: "Tenggat dalam ringkasan rapat",
       desc: "Anda memakai AI untuk merangkum rapat tim. Ringkasan itu menyebut laporan harus dikirim hari Jumat, padahal catatan rapat tidak mencantumkan tenggat.",
       syllabusHref: "/courses?q=AI",
@@ -187,7 +185,7 @@
       explanationWrong: "Kurang tepat. Mengisi atau mengirim tanggal yang belum terverifikasi berisiko memicu kekeliruan jadwal kerja tim. Pilihan terbaik adalah menandai tenggat untuk dikonfirmasi."
     },
     {
-      imageAlt: "Ilustrasi studi kasus Evaluasi program",
+      imageAlt: "Ilustrasi seseorang mengamati perbukitan dengan teropong",
       title: "Jumlah peserta tidak mencerminkan hasil",
       desc: "Laporan bulanan mitra menunjukkan 120 orang menghadiri pelatihan lapangan, tetapi tidak menjelaskan apakah peserta benar-benar menerapkan prosedur baru di lokasi.",
       syllabusHref: "/courses?q=MEAL",
@@ -202,7 +200,7 @@
       explanationWrong: "Kurang tepat. Daftar hadir baru mengukur keterlibatan awal. Tambahkan indikator penerapan praktik dan verifikasi lapangan agar evaluasi bermakna."
     },
     {
-      imageAlt: "Ilustrasi studi kasus Keuangan",
+      imageAlt: "Ilustrasi tumpukan koin yang makin tinggi dengan panah naik",
       title: "Deviasi anggaran pos logistik",
       desc: "Pada pertengahan kuartal, realisasi biaya logistik proyek mencapai 22% di atas rencana bulanan tanpa catatan persetujuan perubahan ruang lingkup.",
       syllabusHref: "/courses?q=Keuangan",

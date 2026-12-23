@@ -53,7 +53,6 @@ templ HomePage(showcase LandingShowcase) {
 				<div class="hidden lg:block absolute inset-0 bg-gradient-to-r from-inp-sky-100/95 via-inp-sky-100/45 via-45% to-transparent" aria-hidden="true"></div>
 			</div>
 		</section>
-
 		<!-- Section 2: Pilihan kursus -->
 		<section id="kursus" class="bg-white">
 			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-20">
@@ -68,7 +67,6 @@ templ HomePage(showcase LandingShowcase) {
 						</svg>
 					</a>
 				</div>
-
 				if len(showcase.Courses) == 0 {
 					<div class="mt-6 rounded-xl border border-inp-border bg-inp-sky-50 px-6 py-10 text-center">
 						if showcase.LoadError {
@@ -82,7 +80,9 @@ templ HomePage(showcase LandingShowcase) {
 					</div>
 				} else {
 				<div class="mt-7 border-b border-inp-border flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-					<div role="group" aria-label="Filter kategori kursus" class="flex items-center gap-6">
+						// Without internal courses "Semua" and "Publik" list the same thing.
+						if showcase.HasInternal {
+							<div role="group" aria-label="Filter akses kursus" class="flex items-center gap-6">
 						<a
 							href="/courses"
 							aria-current="true"
@@ -98,7 +98,6 @@ templ HomePage(showcase LandingShowcase) {
 						>
 							Publik
 						</a>
-						if showcase.HasInternal {
 							<a
 								href="/courses?audience=internal"
 								data-course-filter="internal"
@@ -106,9 +105,9 @@ templ HomePage(showcase LandingShowcase) {
 							>
 								Internal
 							</a>
-						}
 					</div>
-					<div class="flex items-center gap-4 pb-2 sm:pb-0">
+						}
+						<div class="ml-auto flex items-center gap-4 pb-2 sm:pb-0">
 						if showcase.HasAnySeatCap {
 							<p data-course-seats-total class="text-sm font-medium text-inp-body inp-tabular">{ showcase.InitialSeatsSummary() }</p>
 						}
@@ -126,13 +125,11 @@ templ HomePage(showcase LandingShowcase) {
 						</div>
 					</div>
 				</div>
-
 				<div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
 					<div class="lg:col-span-5 min-w-0">
 						<div class="flex items-center justify-between gap-3 pb-2.5">
 							<span data-course-count aria-live="polite" class="text-xs font-medium text-inp-muted inp-tabular">{ fmt.Sprintf("Menampilkan %d kursus", len(showcase.Courses)) }</span>
 						</div>
-
 						<div data-course-list class="flex flex-col border-t border-inp-border">
 							for idx, item := range showcase.Courses {
 								@courseShowcaseRow(item, idx+1, idx == 0)
@@ -146,7 +143,6 @@ templ HomePage(showcase LandingShowcase) {
 							</nav>
 						</noscript>
 					</div>
-
 					if len(showcase.Courses) > 0 {
 						<div class="lg:col-span-7 min-w-0 lg:sticky lg:top-24 transition-opacity duration-200" data-course-detail>
 							<div class="overflow-hidden rounded-2xl border border-inp-border bg-inp-sky-50">
@@ -165,8 +161,6 @@ templ HomePage(showcase LandingShowcase) {
 							</div>
 							<div class="pt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 								<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-									<span data-detail-category class="font-bold text-inp-blue">{ showcase.Courses[0].Category }</span>
-									<span class="text-inp-border-alt" aria-hidden="true">&middot;</span>
 									<span data-detail-access class="font-medium text-inp-body">{ showcase.Courses[0].AccessLabel }</span>
 								</div>
 								<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-inp-body inp-tabular">
@@ -208,7 +202,6 @@ templ HomePage(showcase LandingShowcase) {
 				}
 			</div>
 		</section>
-
 		<!-- Section 3: Latihan studi kasus -->
 		<section id="latihan" class="inp-dark-band">
 			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20">
@@ -230,13 +223,12 @@ templ HomePage(showcase LandingShowcase) {
 						</div>
 					</div>
 				</div>
-
 				<div role="group" aria-label="Topik latihan studi kasus" class="mt-7 border-b border-white/25 flex flex-wrap gap-6 sm:gap-9">
 					<button
 						type="button"
 						aria-pressed="true"
 						data-case-tab="0"
-						class="min-h-[56px] border-b-[3px] border-inp-sky flex items-center gap-2 text-base font-semibold text-inp-sky transition-colors"
+						class="min-h-[56px] min-w-[44px] border-b-[3px] border-inp-sky flex items-center gap-2 text-base font-semibold text-inp-sky transition-colors"
 					>
 						<span class="inp-mono text-xs font-semibold">01</span>
 						<span>AI</span>
@@ -245,7 +237,7 @@ templ HomePage(showcase LandingShowcase) {
 						type="button"
 						aria-pressed="false"
 						data-case-tab="1"
-						class="min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-inp-sky-100 hover:text-white transition-colors"
+						class="min-h-[56px] min-w-[44px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-inp-sky-100 hover:text-white transition-colors"
 					>
 						<span class="inp-mono text-xs font-semibold">02</span>
 						<span>Evaluasi program</span>
@@ -254,23 +246,22 @@ templ HomePage(showcase LandingShowcase) {
 						type="button"
 						aria-pressed="false"
 						data-case-tab="2"
-						class="min-h-[56px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-inp-sky-100 hover:text-white transition-colors"
+						class="min-h-[56px] min-w-[44px] border-b-[3px] border-transparent flex items-center gap-2 text-base font-semibold text-inp-sky-100 hover:text-white transition-colors"
 					>
 						<span class="inp-mono text-xs font-semibold">03</span>
 						<span>Keuangan</span>
 					</button>
 				</div>
-
 				<div class="mt-6 bg-white text-inp-ink rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
 					<div class="lg:col-span-5 bg-inp-sky-100 flex flex-col">
 						<img
 							data-case-img
-							data-case-images={ AssetURL("/static/img/course-ai-800.jpg") + "|" + AssetURL("/static/img/course-meal-800.jpg") + "|" + AssetURL("/static/img/course-finance-800.jpg") }
-							data-case-srcsets={ AssetURL("/static/img/course-ai-400.jpg") + " 400w, " + AssetURL("/static/img/course-ai-800.jpg") + " 800w, " + AssetURL("/static/img/course-ai.jpg") + " 960w|" + AssetURL("/static/img/course-meal-400.jpg") + " 400w, " + AssetURL("/static/img/course-meal-800.jpg") + " 800w, " + AssetURL("/static/img/course-meal.jpg") + " 960w|" + AssetURL("/static/img/course-finance-400.jpg") + " 400w, " + AssetURL("/static/img/course-finance-800.jpg") + " 800w, " + AssetURL("/static/img/course-finance.jpg") + " 960w" }
-							src={ AssetURL("/static/img/course-ai-800.jpg") }
-							srcset={ AssetURL("/static/img/course-ai-400.jpg") + " 400w, " + AssetURL("/static/img/course-ai-800.jpg") + " 800w, " + AssetURL("/static/img/course-ai.jpg") + " 960w" }
+							data-case-images={ AssetURL("/static/img/course-presentation.jpg") + "|" + AssetURL("/static/img/course-meal-800.jpg") + "|" + AssetURL("/static/img/course-finance-800.jpg") }
+							data-case-srcsets={ AssetURL("/static/img/course-presentation-400.jpg") + " 400w, " + AssetURL("/static/img/course-presentation.jpg") + " 580w|" + AssetURL("/static/img/course-meal-400.jpg") + " 400w, " + AssetURL("/static/img/course-meal-800.jpg") + " 800w, " + AssetURL("/static/img/course-meal.jpg") + " 960w|" + AssetURL("/static/img/course-finance-400.jpg") + " 400w, " + AssetURL("/static/img/course-finance-800.jpg") + " 800w, " + AssetURL("/static/img/course-finance.jpg") + " 960w" }
+							src={ AssetURL("/static/img/course-presentation.jpg") }
+							srcset={ AssetURL("/static/img/course-presentation-400.jpg") + " 400w, " + AssetURL("/static/img/course-presentation.jpg") + " 580w" }
 							sizes="(max-width: 1023px) 100vw, 560px"
-							alt="Ilustrasi studi kasus AI"
+							alt="Seorang karyawan memaparkan hasil kerja di depan tim"
 							width="960"
 							height="414"
 							loading="lazy"
@@ -292,7 +283,6 @@ templ HomePage(showcase LandingShowcase) {
 							</a>
 						</div>
 					</div>
-
 					<div class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between">
 						<div>
 							<h3 data-case-question class="text-2xl font-bold text-inp-ink leading-8">
@@ -315,10 +305,8 @@ templ HomePage(showcase LandingShowcase) {
 									</label>
 								</div>
 							</fieldset>
-
 							<div data-case-feedback aria-live="polite" class="hidden mt-4 rounded-lg border px-4 py-3 text-sm leading-6"></div>
 						</div>
-
 						<div class="pt-6 flex flex-wrap items-center justify-end gap-3">
 							<button
 								type="button"
@@ -349,7 +337,6 @@ templ HomePage(showcase LandingShowcase) {
 				</div>
 			</noscript>
 		</section>
-
 		<!-- Section 4: Cara belajar -->
 		<section id="cara-belajar" class="bg-inp-sky-100">
 			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
@@ -374,7 +361,6 @@ templ HomePage(showcase LandingShowcase) {
 						/>
 					</div>
 				</div>
-
 				<div class="lg:col-span-6 flex flex-col" data-steps-accordion>
 					@learningStepItem(
 						"1",
@@ -415,7 +401,6 @@ templ HomePage(showcase LandingShowcase) {
 				</div>
 			</div>
 		</section>
-
 		<!-- Section 5: Verifikasi sertifikat + Pertanyaan umum -->
 		<section id="verifikasi" class="bg-white">
 			<div data-reveal class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-16 lg:py-24">
@@ -427,7 +412,6 @@ templ HomePage(showcase LandingShowcase) {
 						<p class="mt-5 max-w-lg text-base text-inp-body leading-7">
 							Periksa status sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.
 						</p>
-
 						<form method="get" action="/verify" class="mt-7 max-w-[612px]">
 							<label for="landing-verify-token" class="block text-sm font-semibold text-inp-ink leading-5">
 								Nomor sertifikat atau kode verifikasi
@@ -453,7 +437,6 @@ templ HomePage(showcase LandingShowcase) {
 								</button>
 							</div>
 						</form>
-
 						<details id="sample-verify-details" class="mt-3">
 							<summary data-toggle-sample-result class="inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-inp-ink hover:text-inp-blue transition-colors list-none cursor-pointer">
 								<span>Lihat contoh hasil</span>
@@ -461,10 +444,9 @@ templ HomePage(showcase LandingShowcase) {
 									<path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4 4 4-4"></path>
 								</svg>
 							</summary>
-
 						<div id="sample-verify-result" class="mt-4 max-w-[612px] rounded-xl border border-inp-border bg-inp-sky-50 p-5">
 							<div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-inp-border">
-								<span class="text-xs font-bold uppercase tracking-wider text-inp-blue-dark">Contoh Hasil Verifikasi (Data Simulasi)</span>
+									<span class="text-sm font-bold text-inp-blue-dark">Contoh hasil verifikasi (data simulasi)</span>
 								<span class="inline-flex items-center gap-1.5 rounded-full bg-inp-success-bg border border-inp-success-border px-2.5 py-0.5 text-xs font-bold text-inp-success">
 									Sah dan Berlaku
 								</span>
@@ -490,7 +472,6 @@ templ HomePage(showcase LandingShowcase) {
 						</div>
 						</details>
 					</div>
-
 					<div class="lg:col-span-5 bg-inp-sky-100 rounded-xl p-6 sm:p-9 flex flex-col items-center">
 						<div class="w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
 							<div class="p-1 border-2 border-inp-ink">
@@ -548,7 +529,6 @@ templ HomePage(showcase LandingShowcase) {
 						</p>
 					</div>
 				</div>
-
 				<div class="mt-14 pt-9 border-t border-inp-border">
 					<h3 class="text-2xl sm:text-3xl font-bold text-inp-ink leading-9">Pertanyaan umum</h3>
 					<div class="mt-4 divide-y divide-inp-border border-b border-inp-border" data-faq-accordion>
@@ -587,7 +567,6 @@ templ courseShowcaseRow(item LandingCourse, order int, active bool) {
 		data-seat-label={ item.SeatLabel }
 		data-has-seat-cap={ boolAttr(item.HasSeatCap) }
 		data-order={ fmt.Sprintf("%d", order) }
-		data-category={ item.Category }
 		data-title={ item.FullTitle }
 		data-summary={ item.Summary }
 		data-instructor={ item.Instructor }
@@ -681,4 +660,3 @@ func boolAttr(v bool) string {
 	}
 	return "false"
 }
-

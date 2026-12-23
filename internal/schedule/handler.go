@@ -225,7 +225,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	enrollmentID, err := strconv.ParseInt(r.FormValue("enrollment_id"), 10, 64)
 	if err != nil || enrollmentID <= 0 {
-		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Enrollment Tidak Valid", "Enrollment peserta tidak valid.", fmt.Sprintf("/manage/schedules/%d/attendance", scheduleID)))
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Pendaftaran Tidak Valid", "Pendaftaran peserta tidak valid.", fmt.Sprintf("/manage/schedules/%d/attendance", scheduleID)))
 		return
 	}
 

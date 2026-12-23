@@ -91,7 +91,7 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 
 	enrollRows, total, err := h.svc.ListEnrollmentReport(r.Context(), f, page, pageSize)
 	if err != nil {
-		failReport(w, r, err, "list enrollment report failed", "Gagal memuat laporan enrollment.", "/dashboard")
+		failReport(w, r, err, "list enrollment report failed", "Gagal memuat laporan pendaftaran.", "/dashboard")
 		return
 	}
 
@@ -316,7 +316,8 @@ func readReportFilter(r *http.Request) (ReportFilter, error) {
 	var courseID int64
 	if raw := strings.TrimSpace(r.URL.Query().Get("course_id")); raw != "" {
 		parsed, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || parsed <= 0 {
+		// 0 is the "Semua Kursus" option, also carried by pager and export links.
+		if err != nil || parsed < 0 {
 			return ReportFilter{}, errors.New("filter kursus tidak valid")
 		}
 		courseID = parsed

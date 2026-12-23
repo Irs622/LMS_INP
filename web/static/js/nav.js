@@ -455,4 +455,10 @@
       submitBtn.textContent = loadingLabel;
     }
   });
+
+  // On phones the course tabs scroll sideways: bring the current one into view.
+  var tab = document.querySelector(".inp-tabs [aria-current]");
+  if (tab && tab.parentElement) {
+    tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16;
+  }
 })();

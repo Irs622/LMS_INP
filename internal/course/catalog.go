@@ -13,7 +13,6 @@ import (
 
 var fallbackCourseImages = [...]string{
 	"/static/img/course-meal.jpg",
-	"/static/img/course-ai.jpg",
 	"/static/img/course-finance.jpg",
 	"/static/img/course-operations.jpg",
 	"/static/img/course-presentation.jpg",
@@ -174,13 +173,12 @@ func (s *Service) queryLandingCourses(ctx context.Context, includeInternal bool,
 			accessKey = "internal"
 			accessLabel = "Internal"
 		}
-		category, durationLabel, hasSeatCap, remainingSeats, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
+		_, durationLabel, hasSeatCap, remainingSeats, seatLabel, cleanSummary, cleanInstructor, imageURL, imageSrcSet := formatCourseShowcaseMeta(id, code, summary, thumbnailKey, lessonCount, instructors, openSchedules, cappedSchedules, remainingSeats)
 
 		items = append(items, web.LandingCourse{
 			ID:             slug,
 			ShortTitle:     title,
 			FullTitle:      title,
-			Category:       category,
 			AccessLabel:    accessLabel,
 			AccessKey:      accessKey,
 			DurationSort:   lessonCount,

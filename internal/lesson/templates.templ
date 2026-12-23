@@ -28,19 +28,13 @@ func contentTypeLabel(t string) string {
 templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash string) {
 	@web.BaseLayout("Kurikulum: " + c.Title) {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 class="inp-h1 text-inp-ink">Modul &amp; Materi: { c.Title }</h1>
-					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code }</p>
-				</div>
-				<div class="flex flex-wrap gap-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Asesmen</a>
-					if p := web.PrincipalFromContext(ctx); p != nil && p.IsAdmin() {
-						<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Pengaturan Kursus</a>
-					}
-					<a href="/dashboard" class="btn btn-ghost btn-sm min-h-[44px]">Dashboard</a>
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="inp-h1 text-inp-ink">Modul &amp; <span class="inp-serif font-medium text-inp-blue">Materi</span></h1>
+					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 			</section>
+			@web.CourseTabs(c.ID, "curriculum")
 
 			if flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
@@ -48,23 +42,21 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 
 			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
 				<h2 class="text-base font-bold text-inp-ink">Tambah Modul Baru</h2>
-					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/modules", c.ID)) } class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/modules", c.ID)) } class="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_7rem_auto_auto] gap-4 items-end">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-						<label class="form-control md:col-span-2">
-							<div class="label py-1"><span class="label-text text-xs font-medium">Judul Modul *</span></div>
-							<input type="text" name="title" required placeholder="Mis. Modul 1: Pengenalan" class="input input-bordered input-sm w-full"/>
+						<label class="form-control col-span-2 md:col-span-1">
+							<div class="label"><span class="label-text font-medium">Judul Modul *</span></div>
+							<input type="text" name="title" required placeholder="Mis. Modul 1: Pengenalan" class="input input-bordered w-full"/>
 						</label>
 						<label class="form-control">
-							<div class="label py-1"><span class="label-text text-xs font-medium">Urutan</span></div>
-							<input type="number" name="sort_order" min="1" value={ fmt.Sprintf("%d", len(curriculum)+1) } class="input input-bordered input-sm w-full"/>
+							<div class="label"><span class="label-text font-medium">Urutan</span></div>
+							<input type="number" name="sort_order" min="1" value={ fmt.Sprintf("%d", len(curriculum)+1) } class="input input-bordered w-full"/>
 						</label>
-						<div class="flex items-center gap-3">
-							<label class="label cursor-pointer gap-2">
+													<label class="label cursor-pointer gap-2">
 								<input type="checkbox" name="is_published" checked class="checkbox checkbox-primary checkbox-sm"/>
-								<span class="text-xs">Publik</span>
+								<span class="text-sm">Terbitkan</span>
 							</label>
-					<button type="submit" class="btn btn-primary btn-sm flex-1">+ Tambah</button>
-					</div>
+						<button type="submit" class="btn btn-primary col-span-2 md:col-span-1">Tambah Modul</button>
 				</form>
 			</div>
 
@@ -74,57 +66,57 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 				</div>
 			} else {
 				for _, cm := range curriculum {
-					<section class="inp-surface p-5 sm:p-6 flex flex-col gap-4">
-						<div class="flex flex-wrap items-center justify-between gap-3 border-b border-inp-border pb-3">
+					<section class="inp-surface overflow-hidden">
+						<div class="flex flex-wrap items-center justify-between gap-3 border-b border-inp-border px-5 sm:px-6 py-3 bg-inp-sky-50">
 								<div>
-									<div class="flex items-center gap-2">
-										<span class="badge badge-outline badge-sm">Urutan #{ fmt.Sprintf("%d", cm.Module.SortOrder) }</span>
+									<div class="flex flex-wrap items-center gap-2.5">
+										<h2 class="text-base font-bold text-inp-ink">{ cm.Module.Title }</h2>
 										if cm.Module.IsPublished {
-											<span class="badge badge-success badge-xs">Dipublikasikan</span>
+											<span class="badge badge-success">Dipublikasikan</span>
 										} else {
-											<span class="badge badge-ghost badge-xs">Draf</span>
+											<span class="badge badge-ghost">Draf</span>
 										}
 									</div>
-									<h3 class="text-lg font-bold mt-1">{ cm.Module.Title }</h3>
+
 								</div>
-								<div class="flex flex-wrap items-center gap-2">
-									<a href={ templ.SafeURL(fmt.Sprintf("/manage/modules/%d/lessons/new", cm.Module.ID)) } class="btn btn-primary btn-xs">+ Tambah Pelajaran</a>
+								<div class="inp-row-actions">
+									<a href={ templ.SafeURL(fmt.Sprintf("/manage/modules/%d/lessons/new", cm.Module.ID)) } class="btn btn-primary btn-sm">+ Tambah Pelajaran</a>
 									<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/modules/%d/delete", cm.Module.ID)) } hx-boost="true" hx-confirm="Hapus modul ini beserta seluruh pelajarannya?">
 										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-										<button type="submit" class="btn btn-error btn-outline btn-xs">Hapus Modul</button>
+										<button type="submit" class="btn btn-ghost btn-sm text-error">Hapus Modul</button>
 									</form>
 								</div>
 							</div>
 
 							if len(cm.Lessons) == 0 {
-								<p class="text-xs text-inp-muted">Belum ada pelajaran dalam modul ini.</p>
+								<p class="px-5 sm:px-6 py-5 text-sm text-inp-muted">Belum ada pelajaran dalam modul ini.</p>
 							} else {
-								<div class="flex flex-col gap-2">
+								<div class="divide-y divide-inp-border">
 									for _, l := range cm.Lessons {
-										<div class="flex flex-wrap items-center justify-between gap-3 border border-inp-border rounded-lg px-4 py-3">
+										<div class="flex flex-wrap items-center justify-between gap-x-3 px-5 sm:px-6 py-2">
 											<div>
 												<div class="flex flex-wrap items-center gap-2">
-													<span class="text-xs font-mono text-inp-muted">#{ fmt.Sprintf("%d", l.SortOrder) }</span>
+													<span class="w-5 text-sm text-inp-muted inp-tabular">{ fmt.Sprintf("%d", l.SortOrder) }</span>
 													<span class="font-medium text-sm">{ l.Title }</span>
-													<span class="badge badge-outline badge-xs">{ contentTypeLabel(l.ContentType) }</span>
+													<span class="badge badge-outline">{ contentTypeLabel(l.ContentType) }</span>
 													if l.IsMandatory {
-														<span class="badge badge-info badge-xs">Wajib</span>
+														<span class="badge badge-info">Wajib</span>
 													}
 													if !l.IsPublished {
-														<span class="badge badge-ghost badge-xs">Draf</span>
+														<span class="badge badge-ghost">Draf</span>
 													}
 												</div>
 												if len(l.Materials) > 0 {
-													<div class="text-xs text-inp-muted mt-1">
-														{ fmt.Sprintf("%d file lampiran terunggah", len(l.Materials)) }
+													<div class="text-xs text-inp-muted mt-0.5 pl-7">
+														{ fmt.Sprintf("%d file lampiran", len(l.Materials)) }
 													</div>
 												}
 											</div>
-											<div class="flex items-center gap-2">
-												<a href={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/edit", l.ID)) } class="btn btn-ghost btn-xs">Ubah &amp; Lampiran</a>
+											<div class="inp-row-actions">
+												<a href={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/edit", l.ID)) } class="btn btn-ghost btn-sm">Ubah &amp; Lampiran</a>
 												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/delete", l.ID)) } hx-boost="true" hx-confirm="Hapus pelajaran ini?">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-													<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
+													<button type="submit" class="btn btn-ghost btn-sm text-error">Hapus</button>
 												</form>
 											</div>
 										</div>
@@ -140,8 +132,8 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 
 templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in SaveLessonInput, errMsg, flash string) {
 	@web.BaseLayout("Kelola Pelajaran") {
-		<div class="max-w-3xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+		<div class="inp-form-page flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">
 						if existing == nil {
@@ -152,7 +144,7 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 					</h1>
 					<p class="text-sm text-inp-body mt-1">{ c.Title } &rarr; { m.Title }</p>
 				</div>
-				<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline min-h-[44px]">Kembali ke Kurikulum</a>
+				<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline">Kembali ke Kurikulum</a>
 			</section>
 
 			if flash != "" {
@@ -211,7 +203,7 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 							</label>
 						</div>
 
-						<div class="flex flex-wrap gap-6">
+						<div class="flex flex-wrap gap-x-6 gap-y-1">
 							<label class="label cursor-pointer gap-2">
 								<input type="checkbox" name="is_mandatory" checked?={ in.IsMandatory } class="checkbox checkbox-primary checkbox-sm"/>
 								<span class="text-sm">Pelajaran Wajib untuk Kelulusan</span>
@@ -223,14 +215,14 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 						</div>
 
 						<div class="flex justify-end gap-2 pt-2">
-							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Pelajaran</button>
+							<button type="submit" class="btn btn-primary">Simpan Pelajaran</button>
 						</div>
 					</form>
 			</div>
 
 			if existing != nil {
 				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-4">
-					<h2 class="text-base font-bold text-inp-ink">Lampiran File Materi (PDF, DOCX, PPTX, XLSX, PNG/JPG/WebP)</h2>
+					<h2 class="text-base font-bold text-inp-ink">Lampiran Materi</h2>
 					if len(existing.Materials) > 0 {
 						<ul class="flex flex-col gap-2">
 							for _, mat := range existing.Materials {
@@ -239,11 +231,11 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 										<div class="font-medium">{ mat.Title }</div>
 										<div class="text-xs text-inp-muted">{ mat.OriginalFilename } &bull; { fmt.Sprintf("%.1f KB", float64(mat.SizeBytes)/1024.0) }</div>
 									</div>
-									<div class="flex items-center gap-2">
-										<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="btn btn-outline btn-xs">Unduh</a>
+									<div class="inp-row-actions">
+										<a href={ templ.SafeURL(fmt.Sprintf("/materials/%d/download", mat.ID)) } class="btn btn-outline btn-sm">Unduh</a>
 										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/materials/%d/delete", mat.ID)) } hx-boost="true" hx-confirm="Hapus file materi ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-											<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
+											<button type="submit" class="btn btn-ghost btn-sm text-error">Hapus</button>
 										</form>
 									</div>
 								</li>
@@ -253,15 +245,15 @@ templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in Save
 						<p class="text-xs text-inp-muted">Belum ada file lampiran pada pelajaran ini.</p>
 					}
 
-					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/materials", existing.ID)) } enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end pt-3 border-t border-inp-border">
+					<form method="post" action={ templ.SafeURL(fmt.Sprintf("/manage/lessons/%d/materials", existing.ID)) } enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-4 items-end pt-4 border-t border-inp-border">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<label class="form-control">
-							<div class="label py-1"><span class="label-text text-xs font-medium">Judul Lampiran</span></div>
-							<input type="text" name="title" placeholder="Mis. Modul PDF Bab 1" class="input input-bordered input-sm w-full"/>
+							<div class="label"><span class="label-text font-medium">Judul Lampiran</span></div>
+							<input type="text" name="title" placeholder="Mis. Modul PDF Bab 1" class="input input-bordered w-full"/>
 						</label>
 						<label class="form-control">
-							<div class="label py-1"><span class="label-text text-xs font-medium">Pilih Berkas *</span></div>
-							<input type="file" name="file" required accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.webp" class="file-input file-input-bordered file-input-sm w-full"/>
+							<div class="label"><span class="label-text font-medium">Berkas * (PDF, DOCX, PPTX, XLSX, atau gambar)</span></div>
+							<input type="file" name="file" required accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.webp" class="file-input file-input-bordered w-full"/>
 						</label>
 						<button type="submit" class="btn btn-outline btn-sm">Unggah Materi</button>
 					</form>

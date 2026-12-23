@@ -192,15 +192,14 @@ templ CatalogPage(vm CatalogVM) {
 templ catalogPageBody(vm CatalogVM) {
 			<div class="flex flex-col">
 				<div>
-					<h1 class="text-4xl sm:text-5xl lg:text-[60px] tracking-tight leading-[1.08]">
+					<h1 class={ templ.KV("inp-h1", web.PrincipalFromContext(ctx) != nil), templ.KV("text-4xl sm:text-5xl lg:text-[60px] tracking-tight leading-[1.08]", web.PrincipalFromContext(ctx) == nil) }>
 						<span class="font-bold text-inp-ink">Katalog </span>
 						<span class="inp-serif font-medium text-inp-blue">kursus</span>
 					</h1>
-					<p class="mt-3 max-w-xl text-sm text-inp-body leading-6">
+					<p class="mt-2 max-w-xl text-sm text-inp-body leading-6">
 						Telusuri program pelatihan { web.BrandingFromContext(ctx).OrgName } berdasarkan topik, akses peserta, dan sisa kuota.
 					</p>
 				</div>
-
 				<form
 					id="catalog-filter-form"
 					method="get"
@@ -233,9 +232,8 @@ templ catalogPageBody(vm CatalogVM) {
 							class="w-full h-12 px-1 bg-transparent text-base text-inp-ink placeholder:text-inp-muted rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inp-blue"
 						/>
 					</div>
-
 					<div class="relative sm:w-56 border-t sm:border-t-0 sm:border-l border-inp-border-alt pt-2 sm:pt-0 sm:pl-2">
-						<label for="catalog-topic" class="sr-only">Pilih topik</label>
+				<label for="catalog-topic" class="sr-only">Pilih kode kursus</label>
 						<select
 							id="catalog-topic"
 							name="topic"
@@ -249,7 +247,7 @@ templ catalogPageBody(vm CatalogVM) {
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
 							class="w-full min-h-[44px] pl-3 pr-9 py-2 bg-white text-sm font-semibold text-inp-ink appearance-none rounded-lg"
 						>
-							<option value="" selected?={ vm.Filter.Topic == "" }>Semua topik</option>
+					<option value="" selected?={ vm.Filter.Topic == "" }>Semua kode kursus</option>
 							for _, t := range vm.Result.Topics {
 								<option value={ t } selected?={ vm.Filter.Topic == t }>{ t }</option>
 							}
@@ -258,13 +256,11 @@ templ catalogPageBody(vm CatalogVM) {
 							@catalogIconChevron()
 						</span>
 					</div>
-
-					<button type="submit" hx-push-url="true" class="btn btn-primary min-h-[44px] px-5 shrink-0 sm:sr-only">
+					<button type="submit" hx-push-url="true" class="btn btn-primary px-5 shrink-0 sm:sr-only">
 						Cari kursus
 					</button>
 				</form>
 			</div>
-
 			<div
 				id="catalog-error"
 				role="alert"
@@ -279,7 +275,6 @@ templ catalogPageBody(vm CatalogVM) {
 					Muat ulang
 				</button>
 			</div>
-
 			<p id="catalog-live-status" class="sr-only" aria-live="polite"></p>
 			<div id="catalog-results">
 				@CatalogResultsPartial(vm)
@@ -289,8 +284,9 @@ templ catalogPageBody(vm CatalogVM) {
 templ CatalogResultsPartial(vm CatalogVM) {
 	<div>
 		<input type="hidden" form="catalog-filter-form" name="audience" value={ vm.Filter.Audience }/>
-
 		<div class="pt-8 border-b border-inp-border flex flex-wrap items-center justify-between gap-4">
+			// Without internal courses "Semua" and "Publik" list the same thing.
+			if vm.Result.CanSeeInternal {
 			<nav aria-label="Filter akses kursus" class="flex items-center gap-6 sm:gap-8">
 				@catalogTabLink(
 					catalogURL(vm.Filter.Search, vm.Filter.Topic, "", vm.Filter.Sort, 1),
@@ -304,17 +300,15 @@ templ CatalogResultsPartial(vm CatalogVM) {
 					vm.Result.TotalPublic,
 					vm.Filter.Audience == "public",
 				)
-				if vm.Result.CanSeeInternal {
 					@catalogTabLink(
 						catalogURL(vm.Filter.Search, vm.Filter.Topic, "internal", vm.Filter.Sort, 1),
 						"Internal",
 						vm.Result.TotalInternal,
 						vm.Filter.Audience == "internal",
 					)
-				}
 			</nav>
-
-			<div class="flex items-center gap-1.5 py-1">
+			}
+			<div class="ml-auto flex items-center gap-1.5 py-1">
 				<label for="catalog-sort" class="text-xs text-inp-body">Urutkan:</label>
 				<div class="relative">
 					<select
@@ -341,7 +335,6 @@ templ CatalogResultsPartial(vm CatalogVM) {
 				</div>
 			</div>
 		</div>
-
 		<div class="min-h-[56px] py-3 flex flex-wrap items-center justify-between gap-3">
 			<div class="flex items-center gap-3">
 				<p data-catalog-summary class="text-xs text-inp-body leading-5">{ vm.SummaryLine() }</p>
@@ -362,7 +355,6 @@ templ CatalogResultsPartial(vm CatalogVM) {
 				</a>
 			}
 		</div>
-
 		if len(vm.Result.Items) == 0 {
 			<div class="mt-2 bg-white rounded-xl border border-inp-border-ui p-8 sm:p-12 flex flex-col items-center text-center gap-3">
 				if vm.HasActiveFilter() {
@@ -387,7 +379,6 @@ templ CatalogResultsPartial(vm CatalogVM) {
 				}
 				@catalogScrollSentinel(vm)
 			</div>
-
 			if vm.TotalPages() > 1 {
 				// Pagination stays as the no-JS fallback; with JS the
 				// infinite-scroll sentinel above takes over.
@@ -554,19 +545,16 @@ templ catalogCardItem(item CatalogCard) {
 					}
 				</span>
 			</div>
-
 			<div class="pt-4 flex items-center justify-between gap-3">
-				<span class="text-xs font-semibold text-inp-blue leading-5">{ item.Topic }</span>
+				<span class="inp-mono text-xs text-inp-muted leading-5 truncate">{ item.Topic }</span>
 				<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-inp-body leading-5 shrink-0">
 					@catalogIconClock()
 					<span>{ item.DurationLabel }</span>
 				</span>
 			</div>
-
 			<h2 class="pt-2 pb-3 text-xl font-bold text-inp-ink group-hover:text-inp-blue leading-7 transition-colors">
 				{ item.Course.Title }
 			</h2>
-
 			<p class="pb-5 text-sm text-inp-body leading-6 line-clamp-2">
 				if item.Course.Summary != "" {
 					{ item.Course.Summary }
@@ -574,7 +562,6 @@ templ catalogCardItem(item CatalogCard) {
 					Pelatihan terstruktur bersama praktisi INPARTNER Academy.
 				}
 			</p>
-
 			<div class="mt-auto pt-3 border-t border-inp-border flex items-center justify-between gap-3">
 				<span class="text-xs text-inp-muted leading-5 truncate">{ item.Instructor }</span>
 				<span class="inline-flex items-center gap-1.5 text-xs text-inp-muted leading-5 shrink-0">
@@ -624,7 +611,7 @@ templ catalogIconUsers() {
 
 templ CatalogDetailPage(vm DetailVM) {
 	@web.BaseLayout(vm.Course.Title) {
-		<div class="w-full max-w-6xl mx-auto flex flex-col gap-4">
+		<div class="flex flex-col gap-6">
 			<div>
 				<a href="/courses" class="inline-flex items-center gap-2 min-h-[44px] -ml-1 px-1 text-sm font-medium text-inp-muted hover:text-inp-blue transition-colors">
 					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
@@ -633,11 +620,9 @@ templ CatalogDetailPage(vm DetailVM) {
 					<span>Katalog Kursus</span>
 				</a>
 			</div>
-
 			if vm.ErrorMsg != "" {
 				<div class="alert alert-error text-sm" role="alert"><span>{ vm.ErrorMsg }</span></div>
 			}
-
 			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 				<div class="lg:col-span-8 flex flex-col gap-5 min-w-0">
 					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-5">
@@ -658,7 +643,6 @@ templ CatalogDetailPage(vm DetailVM) {
 							}
 						</div>
 					</section>
-
 					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-4">
 						<div class="flex items-baseline justify-between gap-2 pb-3 border-b border-inp-border">
 							<h2 class="text-lg font-bold text-inp-ink">Silabus</h2>
@@ -689,7 +673,6 @@ templ CatalogDetailPage(vm DetailVM) {
 						}
 					</section>
 				</div>
-
 				<aside class="lg:col-span-4 lg:sticky lg:top-20">
 					<div class="inp-surface overflow-hidden divide-y divide-inp-border">
 						<div class="bg-inp-sky-50 p-5 sm:p-6 flex flex-col gap-3">
@@ -705,11 +688,11 @@ templ CatalogDetailPage(vm DetailVM) {
 									if len(vm.Schedules) > 0 {
 										<label class="form-control w-full">
 											<div class="label py-1"><span class="label-text text-xs font-semibold text-inp-ink">Jadwal</span></div>
-											<select name="schedule_id" class="select select-bordered select-sm w-full min-h-[44px] bg-white">
+											<select name="schedule_id" class="select select-bordered w-full min-h-[44px] bg-white">
 												<option value="">Tanpa jadwal khusus</option>
 												for _, sc := range vm.Schedules {
 													<option value={ fmt.Sprintf("%d", sc.ID) }>
-														{ fmt.Sprintf("%s (%s)", sc.Title, sc.StartsAt.Format("02 Jan 2006")) }
+														{ fmt.Sprintf("%s (%s)", sc.Title, web.DateID(sc.StartsAt)) }
 													</option>
 												}
 											</select>
@@ -721,7 +704,6 @@ templ CatalogDetailPage(vm DetailVM) {
 								<p class="text-sm text-inp-body leading-6">Dikelola oleh administrator INPARTNER.</p>
 							}
 						</div>
-
 						if vm.Course.RequireMandatoryLessons || vm.Course.RequireAssessments || vm.Course.RequireAttendance {
 							<div class="p-5 sm:p-6 flex flex-col gap-2.5">
 								<h2 class="text-xs font-semibold text-inp-muted">Syarat Lulus</h2>
@@ -742,7 +724,6 @@ templ CatalogDetailPage(vm DetailVM) {
 								</ul>
 							</div>
 						}
-
 						if len(vm.Instructors) > 0 {
 							<div class="p-5 sm:p-6 flex flex-col gap-3">
 								<h2 class="text-xs font-semibold text-inp-muted">Instruktur</h2>
@@ -768,14 +749,13 @@ templ CatalogDetailPage(vm DetailVM) {
 templ AdminCoursesPage(vm AdminListVM) {
 	@web.BaseLayout("Manajemen Kursus") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
 					<p class="text-sm text-inp-body mt-1">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p>
 				</div>
-				<a href="/admin/courses/new" class="btn btn-primary min-h-[44px]">+ Buat Kursus</a>
+				<a href="/admin/courses/new" class="btn btn-primary">+ Buat Kursus</a>
 			</section>
-
 			<form
 				method="get"
 				action="/admin/courses"
@@ -784,15 +764,15 @@ templ AdminCoursesPage(vm AdminListVM) {
 				hx-swap="innerHTML"
 				hx-push-url="true"
 				hx-indicator="#admin-courses-loading"
-				class="inp-surface p-4 flex flex-wrap items-end gap-3"
+				class="inp-surface inp-filter"
 			>
 				<label class="form-control flex-1 min-w-52">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Kode / Judul</span></div>
-					<input type="search" name="q" value={ vm.Filter.Search } class="input input-bordered input-sm w-full" placeholder="Ketik kata kunci..."/>
+					<div class="label"><span class="label-text font-medium">Cari Kode / Judul</span></div>
+					<input type="search" name="q" value={ vm.Filter.Search } class="input input-bordered w-full" placeholder="Ketik kata kunci..."/>
 				</label>
 				<label class="form-control w-40">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-					<select name="status" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Status</span></div>
+					<select name="status" class="select select-bordered w-full">
 						<option value="all" selected?={ vm.Filter.Status == "all" }>Semua</option>
 						<option value="draft" selected?={ vm.Filter.Status == "draft" }>Draf</option>
 						<option value="published" selected?={ vm.Filter.Status == "published" }>Dipublikasikan</option>
@@ -800,8 +780,8 @@ templ AdminCoursesPage(vm AdminListVM) {
 					</select>
 				</label>
 				<label class="form-control w-44">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Visibilitas</span></div>
-					<select name="audience" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Visibilitas</span></div>
+					<select name="audience" class="select select-bordered w-full">
 						<option value="any" selected?={ vm.Filter.Audience == "any" }>Semua</option>
 						<option value="all" selected?={ vm.Filter.Audience == "all" }>Umum</option>
 						<option value="internal_only" selected?={ vm.Filter.Audience == "internal_only" }>Khusus Internal</option>
@@ -810,7 +790,6 @@ templ AdminCoursesPage(vm AdminListVM) {
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
 				<span id="admin-courses-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat kursus...</span>
 			</form>
-
 			<div id="admin-courses-table">
 				@AdminCoursesTablePartial(vm)
 			</div>
@@ -823,14 +802,13 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 		if vm.Flash != "" {
 			<div class="alert alert-success text-sm" role="status"><span>{ vm.Flash }</span></div>
 		}
-
 		<div class="inp-surface overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-sm">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar kursus">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
 							<th scope="col">Kursus</th>
-							<th scope="col">Akses &amp; Enrollment</th>
+							<th scope="col">Akses &amp; Pendaftaran</th>
 							<th scope="col">Status</th>
 							<th scope="col">Aksi</th>
 						</tr>
@@ -841,39 +819,33 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 						} else {
 							for _, c := range vm.Items {
 								<tr>
-									<td>
+									<td data-label="Kursus">
 										<div class="font-semibold">{ c.Title }</div>
-										<div class="text-xs text-inp-muted font-mono">{ c.Code } &bull; /{ c.Slug }</div>
+										<div class="text-xs text-inp-muted font-mono">{ c.Code }</div>
 									</td>
-									<td>
+									<td data-label="Akses &amp; Pendaftaran">
 										<div class="text-xs">{ audienceLabel(c.Audience) }</div>
 										<div class="text-xs text-inp-muted">{ enrollmentModeLabel(c.EnrollmentMode) }</div>
 									</td>
-									<td>
-										if c.Status == "published" {
-											<span class="badge badge-success badge-sm">Dipublikasikan</span>
-										} else if c.Status == "draft" {
-											<span class="badge badge-warning badge-sm">Draf</span>
-										} else {
-											<span class="badge badge-ghost badge-sm">Diarsipkan</span>
-										}
+									<td data-label="Status">
+										@courseStatusBadge(c.Status)
 									</td>
-									<td>
-										<div class="flex flex-wrap gap-2">
-											<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
-											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-xs">Modul &amp; Materi</a>
-											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-xs">Asesmen</a>
+									<td data-label="Aksi">
+										<div class="inp-row-actions">
+											<a href={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/edit", c.ID)) } class="btn btn-ghost btn-sm">Ubah</a>
+											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm">Modul &amp; Materi</a>
+											<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm">Asesmen</a>
 											if c.Status != "published" {
 												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) }>
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="hidden" name="status" value="published"/>
-													<button type="submit" class="btn btn-success btn-xs">Publikasikan</button>
+													<button type="submit" class="btn btn-sm">Publikasikan</button>
 												</form>
 											} else {
 												<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/status", c.ID)) } hx-boost="true" hx-confirm="Arsipkan kursus ini?">
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="hidden" name="status" value="archived"/>
-													<button type="submit" class="btn btn-ghost btn-xs">Arsipkan</button>
+													<button type="submit" class="btn btn-ghost btn-sm">Arsipkan</button>
 												</form>
 											}
 										</div>
@@ -888,12 +860,20 @@ templ AdminCoursesTablePartial(vm AdminListVM) {
 	</div>
 }
 
+templ courseStatusBadge(status string) {
+	<span class={ "badge", templ.KV("badge-success", status == "published"), templ.KV("badge-warning", status == "draft"), templ.KV("badge-ghost", status == "archived") }>{ courseStatusLabel(status) }</span>
+}
+
+// StatusLabel is the Indonesian name of a course status.
+func StatusLabel(status string) string {
+	return courseStatusLabel(status)
+}
+
 templ CreateCoursePage(in SaveInput, errMsg string) {
 	@web.BaseLayout("Buat Kursus Baru") {
-		<div class="max-w-2xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
+		<div class="inp-form-page flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<h1 class="inp-h1 text-inp-ink">Buat <span class="inp-serif font-medium text-inp-blue">Kursus Baru</span></h1>
-				<a href="/admin/courses" class="btn btn-outline min-h-[44px]">Kembali</a>
 			</section>
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
@@ -903,8 +883,8 @@ templ CreateCoursePage(in SaveInput, errMsg string) {
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 					@courseFormFields(in)
 					<div class="flex justify-end gap-2 pt-2">
-						<a href="/admin/courses" class="btn btn-ghost btn-sm">Batal</a>
-						<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Kursus</button>
+						<a href="/admin/courses" class="btn btn-ghost">Batal</a>
+						<button type="submit" class="btn btn-primary">Simpan Kursus</button>
 					</div>
 				</form>
 			</div>
@@ -915,18 +895,14 @@ templ CreateCoursePage(in SaveInput, errMsg string) {
 templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligible []InstructorInfo, warnings []string, errMsg, flash string) {
 	@web.BaseLayout("Kelola Kursus") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 class="inp-h1 text-inp-ink">{ c.Title }</h1>
-					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code } &bull; { courseStatusLabel(c.Status) }</p>
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
+					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
-				<div class="flex flex-wrap gap-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Modul &amp; Materi</a>
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Kelola Asesmen</a>
-					<a href="/admin/courses" class="btn btn-ghost btn-sm min-h-[44px]">Kembali</a>
-				</div>
+				@courseStatusBadge(c.Status)
 			</section>
-
+			@web.CourseTabs(c.ID, "settings")
 			if flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
@@ -943,7 +919,6 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 					</ul>
 				</div>
 			}
-
 			<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 				<div class="lg:col-span-2 inp-surface p-5 sm:p-6 flex flex-col gap-4">
 					<h2 class="text-base font-bold text-inp-ink">Informasi &amp; Kebijakan Kelulusan</h2>
@@ -952,17 +927,16 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 						@courseFormFields(in)
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Thumbnail Kursus (PNG/JPG maks. 2 MB; WebP maks. 512 KB, maks. 1600px)</span></div>
-							<input type="file" name="thumbnail" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="file-input file-input-bordered file-input-sm w-full"/>
+							<input type="file" name="thumbnail" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="file-input file-input-bordered w-full"/>
 						</label>
 						if c.ThumbnailStorageKey != "" {
 							<img src={ ThumbnailURL(c.ID, c.ThumbnailStorageKey, 400) } alt={ c.Title } width="224" height="128" loading="lazy" decoding="async" class="inp-lazy-img h-32 w-56 object-cover rounded-lg border border-inp-border"/>
 						}
 						<div class="flex justify-end pt-2">
-							<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Perubahan</button>
+							<button type="submit" class="btn btn-primary">Simpan Perubahan</button>
 						</div>
 					</form>
 				</div>
-
 				<div class="inp-surface p-5 sm:p-6 h-fit flex flex-col gap-4">
 					<h2 class="text-base font-bold text-inp-ink">Instruktur Kursus</h2>
 						if len(instructors) == 0 {
@@ -977,22 +951,21 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 										</div>
 										<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors/%d/remove", c.ID, inst.UserID)) } hx-boost="true" hx-confirm="Hapus penugasan instruktur ini?">
 											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-											<button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
+											<button type="submit" class="btn btn-ghost btn-sm text-error">Hapus</button>
 										</form>
 									</li>
 								}
 							</ul>
 						}
-
-						<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors", c.ID)) } class="flex flex-col gap-2 pt-2 border-t border-base-200">
+						<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/courses/%d/instructors", c.ID)) } class="flex flex-col gap-2 pt-4 border-t border-inp-border">
 							<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-							<select name="user_id" required class="select select-bordered select-sm w-full">
+						<select name="user_id" required aria-label="Instruktur yang ditugaskan" class="select select-bordered w-full">
 								<option value="">Pilih instruktur...</option>
 								for _, e := range eligible {
 									<option value={ fmt.Sprintf("%d", e.UserID) }>{ e.FullName } ({ e.Email })</option>
 								}
 							</select>
-							<input type="password" name="actor_password" required autocomplete="current-password" aria-label="Kata sandi Anda untuk konfirmasi penugasan instruktur" placeholder="Kata sandi Anda (konfirmasi)" class="input input-bordered input-sm w-full"/>
+							<input type="password" name="actor_password" required autocomplete="current-password" aria-label="Kata sandi Anda untuk konfirmasi penugasan instruktur" placeholder="Kata sandi Anda (konfirmasi)" class="input input-bordered w-full"/>
 							<button type="submit" class="btn btn-outline btn-sm w-full">+ Tugaskan Instruktur</button>
 						</form>
 				</div>
@@ -1036,20 +1009,20 @@ templ courseFormFields(in SaveInput) {
 		<label class="form-control w-full">
 			<div class="label"><span class="label-text font-medium">Visibilitas</span></div>
 			<select name="audience" class="select select-bordered w-full">
-				<option value="all" selected?={ in.Audience == "all" }>Umum (Internal &amp; Eksternal)</option>
+				<option value="all" selected?={ in.Audience == "all" }>Umum</option>
 				<option value="internal_only" selected?={ in.Audience == "internal_only" }>Khusus Internal</option>
 			</select>
 		</label>
 		<label class="form-control w-full">
-			<div class="label"><span class="label-text font-medium">Mode Enrollment</span></div>
+			<div class="label"><span class="label-text font-medium">Cara pendaftaran</span></div>
 			<select name="enrollment_mode" class="select select-bordered w-full">
 				<option value="admin_only" selected?={ in.EnrollmentMode == "admin_only" }>Didaftarkan Admin</option>
 				<option value="self_enroll" selected?={ in.EnrollmentMode == "self_enroll" }>Daftar Mandiri</option>
 			</select>
 		</label>
 	</div>
-	<div class="border border-base-300 rounded-xl p-4 flex flex-col gap-3">
-		<div class="font-medium text-sm">Kebijakan Kelulusan &amp; Penerbitan Sertifikat</div>
+	<div class="border-t border-inp-border pt-5 flex flex-col gap-3">
+		<div class="font-bold text-sm text-inp-ink">Kebijakan Kelulusan &amp; Penerbitan Sertifikat</div>
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
 			<label class="label cursor-pointer justify-start gap-2">
 				<input type="checkbox" name="require_mandatory_lessons" checked?={ in.RequireMandatoryLessons } class="checkbox checkbox-primary checkbox-sm"/>
@@ -1065,8 +1038,8 @@ templ courseFormFields(in SaveInput) {
 			</label>
 		</div>
 		<label class="form-control max-w-xs">
-			<div class="label py-1"><span class="label-text text-xs font-medium">Nilai Minimum Asesmen (0–100, opsional)</span></div>
-			<input type="number" step="0.01" min="0" max="100" name="min_assessment_score" value={ in.MinAssessmentScoreStr } class="input input-bordered input-sm"/>
+			<div class="label"><span class="label-text font-medium">Nilai minimum asesmen (0 sampai 100, opsional)</span></div>
+			<input type="number" step="0.01" min="0" max="100" name="min_assessment_score" value={ in.MinAssessmentScoreStr } class="input input-bordered"/>
 		</label>
 	</div>
 }

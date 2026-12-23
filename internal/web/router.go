@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -188,6 +189,17 @@ func NewRouter(deps Dependencies) http.Handler {
 		})
 	}
 
+	brandedNotFound := notFoundPage(deps)
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		// Programs calling the API and missing assets get a plain 404;
+		// only people browsing get the branded page.
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/static/") {
+			http.NotFound(w, r)
+			return
+		}
+		brandedNotFound.ServeHTTP(w, r)
+	})
+
 	r.Group(func(webRouter chi.Router) {
 		webRouter.Use(TrackCurrentPath)
 		webRouter.Use(func(next http.Handler) http.Handler {
@@ -241,6 +253,28 @@ func NewRouter(deps Dependencies) http.Handler {
 	})
 
 	return r
+}
+
+// notFoundPage renders the branded 404 with the visitor's own navigation.
+func notFoundPage(deps Dependencies) http.Handler {
+	render := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		backURL := "/"
+		if PrincipalFromContext(r.Context()) != nil {
+			backURL = "/dashboard"
+		}
+		Render(w, r, http.StatusNotFound, ErrorPage(
+			"Halaman tidak ditemukan",
+			"Alamat yang Anda buka tidak ada atau sudah dipindahkan. Periksa kembali tautannya, atau mulai lagi dari halaman utama.",
+			backURL,
+		))
+	})
+	return chi.Chain(
+		TrackCurrentPath,
+		LoadBranding(deps.Branding),
+		LoadSession(deps.SessionCookieName, deps.SessionResolver),
+		PublicRateLimitMiddleware(deps.PublicAnonLimiter, deps.PublicAuthedLimiter),
+		CSRFMiddleware(deps.IsProduction, deps.UploadAuthorizer),
+	).Handler(render)
 }
 
 func handleHealthz(db Pinger, healthCheck func(ctx context.Context) HealthReport, version string) http.HandlerFunc {

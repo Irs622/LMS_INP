@@ -4,9 +4,8 @@ import "fmt"
 
 templ DashboardPage(p *Principal, stats DashboardStats) {
 	@BaseLayout("Dashboard") {
-		<div class="inp-stagger flex flex-col gap-5">
+		<div class="flex flex-col gap-6">
 			@dashboardWelcomeBand(p, stats)
-
 			if stats.LoadError {
 				<section role="alert" class="rounded-xl border border-inp-danger-border bg-inp-danger-bg px-5 py-4 flex flex-wrap items-center justify-between gap-4">
 					<div>
@@ -18,23 +17,15 @@ templ DashboardPage(p *Principal, stats DashboardStats) {
 					</a>
 				</section>
 			}
-
-			if stats.HasAdmin && (stats.PendingRegs > 0 || stats.FailedCertPDFs > 0) {
-				@dashboardAdminPriorityStrip(stats)
-			}
-
 			if stats.HasAdmin {
 				@dashboardAdminSection(p, stats)
 			}
-
 			if stats.HasInstructor {
 				@dashboardInstructorSection(stats, !stats.HasAdmin)
 			}
-
 			if stats.HasLearner {
 				@dashboardLearnerSection(stats, !stats.HasAdmin && !stats.HasInstructor)
 			}
-
 			if !stats.HasAdmin && !stats.HasInstructor && !stats.HasLearner {
 				<section class="bg-white rounded-xl border border-inp-border p-6">
 					<h2 class="text-lg font-bold text-inp-ink">Katalog Program</h2>
@@ -92,11 +83,57 @@ func deliveryModeLabel(mode string) string {
 	}
 }
 
+// learnerFocusIndex picks the course a learner should continue: the first
+// active one (the query already orders by most recent activity). Returns
+// -1 when every listed course is finished.
+func learnerFocusIndex(items []DashboardLearnerCourse) int {
+	for i, item := range items {
+		if item.Status != "completed" {
+			return i
+		}
+	}
+	return -1
+}
+
+// LessonsDoneNotPassed reports a course whose mandatory lessons are all
+// finished while another requirement (assessment, attendance) is still
+// open. Without saying so, "100%" reads as "passed".
+func (c DashboardLearnerCourse) LessonsDoneNotPassed() bool {
+	return c.Status != "completed" && c.TotalLessons > 0 && c.ProgressPct >= 100
+}
+
+// dashboardFigure is one number in the summary strip.
+type dashboardFigure struct {
+	Label string
+	Value int
+	Note  string
+}
+
+// dashboardFigures is a quiet reference line, not a row of cards: the
+// numbers give context and the work itself sits in the sections around it.
+templ dashboardFigures(label string, items []dashboardFigure) {
+	<section aria-label={ label } class="bg-white rounded-xl border border-inp-border px-5 sm:px-6 py-4">
+		<dl class="flex flex-wrap gap-x-10 gap-y-4">
+			for _, it := range items {
+				<div class="min-w-[7.5rem]">
+					<dt class="text-xs font-semibold text-inp-muted">{ it.Label }</dt>
+					<dd class="mt-0.5 flex items-baseline gap-2">
+						<span class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%d", it.Value) }</span>
+						if it.Note != "" {
+							<span class="text-xs text-inp-muted inp-tabular">{ it.Note }</span>
+						}
+					</dd>
+				</div>
+			}
+		</dl>
+	</section>
+}
+
 templ dashboardWelcomeBand(p *Principal, stats DashboardStats) {
-	<section class="bg-white rounded-xl border border-inp-border px-5 py-4 sm:px-6 sm:py-5">
+	<section class="inp-page-header">
 		<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
 			<div class="min-w-0">
-				<h1 class="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-inp-ink leading-snug">
+				<h1 class="inp-h1 text-inp-ink">
 					Halo, { p.FirstName() }.
 					<span class="block sm:inline inp-serif font-medium text-inp-blue">{ dashboardHeroAccent(p, stats) }</span>
 				</h1>
@@ -109,710 +146,304 @@ templ dashboardWelcomeBand(p *Principal, stats DashboardStats) {
 					<span class="break-words">{ p.FullName } &middot; { p.Email } &middot; { CategoryLabel(p.Category) }</span>
 				</div>
 			</div>
-
-			<div class="flex flex-wrap items-center gap-2.5 shrink-0">
-				if p.IsAdmin() {
-					if stats.PendingRegs > 0 {
-						<a href="/admin/registrations?status=pending" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors inp-tabular">
-							{ fmt.Sprintf("Tinjau registrasi (%d)", stats.PendingRegs) }
-						</a>
-						<a href="/admin/courses/new" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
-							Buat kursus baru
-						</a>
-					} else {
-						<a href="/admin/courses/new" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
-							Buat kursus baru
-						</a>
-						<a href="/admin/reports" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
-							Buka laporan
+			if p.IsAdmin() {
+				<div class="flex flex-wrap items-center gap-2.5 shrink-0">
+					<a href="/admin/courses/new" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
+						Buat kursus baru
+					</a>
+					if p.HasRole(RoleSuperAdmin) {
+						<a href="/admin/users/new" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
+							Tambah pengguna internal
 						</a>
 					}
-				} else if stats.HasInstructor {
-					<a href="/instructor/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
-						Kelola kelas diampu
-					</a>
-					<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
-						Katalog kursus
-					</a>
-				} else {
-					if len(stats.LearnerEnrolls) > 0 {
-						<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", stats.LearnerEnrolls[0].CourseID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
-							if stats.LearnerEnrolls[0].Status == "completed" {
-								Tinjau materi
-							} else {
-								Lanjutkan belajar
-							}
-						</a>
-						<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
-							Katalog kursus
-						</a>
-					} else {
-						<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
-							Jelajahi katalog kursus
-						</a>
-					}
-				}
-			</div>
-		</div>
-	</section>
-}
-
-templ dashboardAdminPriorityStrip(stats DashboardStats) {
-	<section aria-label="Tindakan prioritas administrator" class="rounded-xl border border-inp-gold bg-inp-gold-bg px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-		<div class="min-w-0">
-			<h2 class="text-sm font-bold text-inp-gold-dark">Tindakan Prioritas</h2>
-			<p class="text-sm text-inp-gold-dark mt-0.5 leading-6 inp-tabular">
-				if stats.PendingRegs > 0 && stats.FailedCertPDFs > 0 {
-					{ fmt.Sprintf("%d permohonan registrasi eksternal menunggu persetujuan dan %d berkas PDF sertifikat gagal dibuat.", stats.PendingRegs, stats.FailedCertPDFs) }
-				} else if stats.PendingRegs > 0 {
-					{ fmt.Sprintf("%d permohonan akun peserta eksternal menunggu peninjauan administrator.", stats.PendingRegs) }
-				} else {
-					{ fmt.Sprintf("%d berkas PDF sertifikat gagal dibuat dan perlu dicoba ulang.", stats.FailedCertPDFs) }
-				}
-			</p>
-		</div>
-		<div class="flex flex-wrap items-center gap-2.5 shrink-0">
-			if stats.PendingRegs > 0 {
-				<a href="/admin/registrations?status=pending" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
-					Tinjau registrasi
-				</a>
-			}
-			if stats.FailedCertPDFs > 0 {
-				<a href="/admin/certificates?pdf_status=failed" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-gold-dark bg-white hover:bg-inp-gold-bg text-inp-gold-dark text-sm font-bold transition-colors">
-					Periksa sertifikat
-				</a>
+				</div>
 			}
 		</div>
 	</section>
 }
 
 templ dashboardAdminSection(p *Principal, stats DashboardStats) {
-	<div class="inp-stagger flex flex-col gap-5">
-		<div aria-label="Ringkasan pembelajaran platform" class="inp-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Enrollment aktif</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-ink text-white flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconPulse()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.ActiveEnrollments) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted inp-tabular">{ fmt.Sprintf("%d kursus selesai", stats.CompletedEnrolls) }</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/admin/reports" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Buka analitik &amp; CSV</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Kursus terbit</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconBook()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.PublishedCourses) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted inp-tabular">{ fmt.Sprintf("%d masih draf", stats.DraftCourses) }</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/admin/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Kelola kursus</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Pengguna &amp; Registrasi</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconUsers()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.TotalUsers) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted inp-tabular">{ fmt.Sprintf("%d aktif · %d menunggu", stats.ActiveUsers, stats.PendingRegs) }</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/admin/users" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Daftar pengguna</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Sertifikasi Terverifikasi</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-gold-bg border border-inp-gold-soft text-inp-gold-mid flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconAward()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.ActiveCertificates) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted inp-tabular">
-						if stats.FailedCertPDFs > 0 {
-							{ fmt.Sprintf("Sertifikat aktif · %d PDF gagal", stats.FailedCertPDFs) }
-						} else {
-							Sertifikat aktif terverifikasi publik
-						}
-					</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					if stats.FailedCertPDFs > 0 {
-						<a href="/admin/certificates?pdf_status=failed" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-							<span>Periksa PDF gagal</span>
-							@dashIconChevron()
-						</a>
-					} else {
-						<a href="/admin/certificates" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-							<span>Kelola sertifikat</span>
-							@dashIconChevron()
-						</a>
+	if stats.FailedCertPDFs > 0 {
+		<section aria-label="Tindakan prioritas administrator" class="rounded-xl border border-inp-gold bg-inp-gold-bg px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+			<div class="min-w-0">
+				<h2 class="text-sm font-bold text-inp-gold-dark">Tindakan Prioritas</h2>
+				<p class="text-sm text-inp-gold-dark mt-0.5 leading-6 inp-tabular">
+					{ fmt.Sprintf("%d berkas PDF sertifikat gagal dibuat dan perlu dicoba ulang.", stats.FailedCertPDFs) }
+				</p>
+			</div>
+			<a href="/admin/certificates?pdf_status=failed" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-gold-dark bg-white hover:bg-inp-gold-bg text-inp-gold-dark text-sm font-bold transition-colors shrink-0">
+				Periksa sertifikat
+			</a>
+		</section>
+	}
+	<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+		<section class={ "bg-white rounded-xl border border-inp-border overflow-hidden min-w-0", templ.KV("lg:col-span-7", p.HasRole(RoleSuperAdmin)), templ.KV("lg:col-span-12", !p.HasRole(RoleSuperAdmin)) }>
+			<div class="px-5 py-3 border-b border-inp-border flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<div class="min-w-0">
+					<h2 class="text-lg font-bold text-inp-ink">Antrean Registrasi Eksternal</h2>
+					if stats.PendingRegs > 0 {
+						<p class="text-sm text-inp-body inp-tabular">{ fmt.Sprintf("%d permohonan menunggu keputusan Anda.", stats.PendingRegs) }</p>
 					}
 				</div>
-			</section>
-		</div>
-
-		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-			<div class="lg:col-span-8 flex flex-col gap-5 min-w-0">
-				<section class={ "bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col", templ.KV("flex-1", !p.HasRole(RoleSuperAdmin)) }>
-					<div class="px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0">
-						<div class="flex items-center gap-2 min-w-0">
-							<h2 class="text-[15px] font-bold text-inp-ink truncate">Antrean Registrasi Eksternal</h2>
-							if stats.PendingRegs > 0 {
-								<span class="inline-flex items-center rounded-full bg-inp-gold-bg border border-inp-gold px-2 py-0.5 text-xs font-bold text-inp-gold-dark inp-tabular">
-									{ fmt.Sprintf("%d", stats.PendingRegs) }
-								</span>
-							}
-						</div>
-						<a href="/admin/registrations" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
-							Lihat semua
-						</a>
-					</div>
-					if len(stats.RecentPendingRegs) == 0 {
-						<div class="px-5 py-3.5 bg-inp-tint flex flex-wrap items-center justify-between gap-3 flex-1">
-							<div class="flex items-center gap-2.5 min-w-0">
-								<span class="w-5 h-5 rounded-full bg-inp-success-bg border border-inp-success-border text-inp-success inline-flex items-center justify-center shrink-0" aria-hidden="true">
-									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" class="w-3 h-3">
-										<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 8.5l3 3 6-6.5"></path>
-									</svg>
-								</span>
-								<p class="text-sm text-inp-body">Tidak ada permohonan registrasi eksternal yang menunggu saat ini.</p>
-							</div>
-							<a href="/admin/registrations" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4 shrink-0">
-								Lihat riwayat registrasi
-							</a>
-						</div>
-					} else {
-						<div class="divide-y divide-inp-border flex-1">
-							for _, reg := range stats.RecentPendingRegs {
-								<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-inp-tint transition-colors">
-									<div class="min-w-0 flex-1">
-										<p class="text-sm font-semibold text-inp-ink truncate">{ reg.ApplicantName }</p>
-										<p class="text-xs text-inp-body truncate">{ reg.ApplicantEmail }</p>
-										<p class="text-xs text-inp-muted mt-0.5 inp-tabular">
-											if reg.Organization != "" {
-												{ reg.Organization } &middot; 
-											}
-											Diajukan { reg.SubmittedAt }
-										</p>
-									</div>
-									<a href="/admin/registrations?status=pending" class="inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-xs font-bold text-inp-ink shrink-0 transition-colors">
-										Tinjau
-									</a>
-								</div>
-							}
-						</div>
-					}
-				</section>
-
-				if p.HasRole(RoleSuperAdmin) {
-					<section class="flex-1 bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
-						<div class="px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0">
-							<h2 class="text-[15px] font-bold text-inp-ink">Aktivitas Audit Terbaru</h2>
-							<a href="/admin/audit-logs" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
-								Buka log lengkap
-							</a>
-						</div>
-						if len(stats.RecentAuditLogs) == 0 {
-							<div class="px-5 py-4 bg-inp-tint flex-1">
-								<p class="text-sm text-inp-body">Belum ada aktivitas audit yang tercatat pada sistem.</p>
-							</div>
-						} else {
-							<div class="divide-y divide-inp-border flex-1">
-								for _, entry := range stats.RecentAuditLogs {
-									<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-inp-tint transition-colors">
-										<div class="min-w-0 flex-1">
-											<p class="text-sm font-semibold text-inp-ink flex flex-wrap items-center gap-1.5">
-												<span>{ entry.ActorName }</span>
-												<span class="font-normal text-inp-muted">melakukan</span>
-												<span class="inline-flex items-center rounded bg-inp-sky-50 border border-inp-border px-1.5 py-0.5 inp-mono text-[11px] font-semibold text-inp-blue-dark">{ entry.Action }</span>
-											</p>
-											<p class="text-xs text-inp-muted mt-0.5">Entitas: { entry.EntityType }</p>
-										</div>
-										<span class="inp-mono text-xs text-inp-muted shrink-0">{ entry.CreatedAt }</span>
-									</div>
+				if stats.PendingRegs > 0 {
+					<a href="/admin/registrations?status=pending" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors shrink-0">
+						Tinjau antrean
+					</a>
+				}
+			</div>
+			if len(stats.RecentPendingRegs) == 0 {
+				<p class="px-5 py-5 text-sm text-inp-body">Tidak ada permohonan registrasi eksternal yang menunggu saat ini.</p>
+			} else {
+				<ul class="divide-y divide-inp-border">
+					for _, reg := range stats.RecentPendingRegs {
+						<li class="px-5 py-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+							<div class="min-w-0">
+								<p class="text-sm font-semibold text-inp-ink break-words">{ reg.ApplicantName }</p>
+								<p class="text-xs text-inp-body break-all">{ reg.ApplicantEmail }</p>
+								if reg.Organization != "" {
+									<p class="text-xs text-inp-muted">{ reg.Organization }</p>
 								}
 							</div>
+							<span class="text-xs text-inp-muted inp-tabular shrink-0">Diajukan { reg.SubmittedAt }</span>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		if p.HasRole(RoleSuperAdmin) {
+			<section class="lg:col-span-5 bg-white rounded-xl border border-inp-border overflow-hidden min-w-0">
+				<div class="px-5 py-3 border-b border-inp-border flex items-center justify-between gap-3">
+					<h2 class="text-[15px] font-bold text-inp-ink">Aktivitas Audit Terbaru</h2>
+					<a href="/admin/audit-logs" class="inline-flex items-center min-h-[44px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
+						Buka log lengkap
+					</a>
+				</div>
+				if len(stats.RecentAuditLogs) == 0 {
+					<p class="px-5 py-5 text-sm text-inp-body">Belum ada aktivitas audit yang tercatat pada sistem.</p>
+				} else {
+					<ul class="divide-y divide-inp-border">
+						for _, entry := range stats.RecentAuditLogs {
+							<li class="px-5 py-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+								<div class="min-w-0">
+									<p class="text-sm font-semibold text-inp-ink break-words">{ AuditActionLabel(entry.Action) }</p>
+									<p class="text-xs text-inp-muted">Oleh { entry.ActorName }</p>
+								</div>
+								<span class="text-xs text-inp-muted inp-tabular shrink-0">{ entry.CreatedAt }</span>
+							</li>
 						}
-					</section>
+					</ul>
 				}
-			</div>
-
-			<div class="lg:col-span-4 flex flex-col gap-5 min-w-0">
-				<section class={ "bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col", templ.KV("flex-1", !p.HasRole(RoleSuperAdmin)) }>
-					<div class="px-5 h-12 border-b border-inp-border flex items-center shrink-0">
-						<h2 class="text-[15px] font-bold text-inp-ink">Akses Cepat Operasional</h2>
-					</div>
-					<div class="divide-y divide-inp-border">
-						@dashboardListLink("/admin/courses", "Manajemen Kursus", fmt.Sprintf("%d terbit, %d draf", stats.PublishedCourses, stats.DraftCourses))
-						@dashboardListLink("/admin/schedules", "Jadwal & Absensi Pelatihan", fmt.Sprintf("%d jadwal mendatang", stats.UpcomingSchedules))
-						@dashboardListLink("/admin/enrollments", "Manajemen Enrollment", fmt.Sprintf("%d peserta aktif", stats.ActiveEnrollments))
-						@dashboardListLink("/admin/certificates", "Manajemen Sertifikat", fmt.Sprintf("%d sertifikat aktif", stats.ActiveCertificates))
-						@dashboardListLink("/admin/reports", "Laporan & Ekspor CSV", "Analitik kelulusan dan unduh CSV")
-					</div>
-				</section>
-
-				if p.HasRole(RoleSuperAdmin) {
-					<section class="flex-1 bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
-						<div class="px-5 h-12 border-b border-inp-border flex items-center shrink-0">
-							<h2 class="text-[15px] font-bold text-inp-ink">Tata Kelola Super Admin</h2>
-						</div>
-						<div class="divide-y divide-inp-border">
-							@dashboardListLink("/admin/roles", "Role & RBAC", "Matriks kewenangan empat role sistem")
-							@dashboardListLink("/admin/settings", "Pengaturan Sistem", "Identitas aplikasi, sertifikat, dan batas unggahan")
-							@dashboardListLink("/admin/users/new", "Tambah Pengguna Internal", "Buat akun admin, instruktur, atau karyawan")
-						</div>
-					</section>
-				}
-			</div>
-		</div>
+			</section>
+		}
 	</div>
+	@dashboardFigures("Ringkasan pembelajaran platform", []dashboardFigure{
+		{Label: "Pendaftaran aktif", Value: stats.ActiveEnrollments, Note: fmt.Sprintf("%d selesai", stats.CompletedEnrolls)},
+		{Label: "Kursus terbit", Value: stats.PublishedCourses, Note: fmt.Sprintf("%d draf", stats.DraftCourses)},
+		{Label: "Jadwal mendatang", Value: stats.UpcomingSchedules},
+		{Label: "Pengguna aktif", Value: stats.ActiveUsers, Note: fmt.Sprintf("dari %d", stats.TotalUsers)},
+		{Label: "Sertifikat aktif", Value: stats.ActiveCertificates},
+	})
 }
 
 templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 	<div class={ "flex flex-col gap-5", templ.KV("border-t border-inp-border pt-5", !isPrimaryFocus) }>
 		if !isPrimaryFocus {
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h2 class="text-lg font-bold text-inp-ink">
-					Ringkasan <span class="inp-serif font-medium text-inp-blue">pengajaran</span>
-				</h2>
-				<a href="/instructor/courses" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue-dark hover:text-inp-ink">
-					Lihat semua kelas
-				</a>
-			</div>
+			<h2 class="text-lg font-bold text-inp-ink">
+				Ringkasan <span class="inp-serif font-medium text-inp-blue">pengajaran</span>
+			</h2>
 		}
-
-		<div aria-label="Ringkasan pengajaran" class="inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Kursus diampu</p>
-					if isPrimaryFocus {
-						<span class="w-8 h-8 rounded-lg bg-inp-ink text-white flex items-center justify-center shrink-0" aria-hidden="true">
-							@dashIconBook()
-						</span>
+		if stats.InstructorCourseCount == 0 && len(stats.InstructorCourses) == 0 && len(stats.InstructorSchedules) == 0 {
+			<section class="bg-white rounded-xl border border-inp-border px-5 sm:px-6 py-6">
+				<h2 class="text-base font-bold text-inp-ink">Belum ada kursus yang ditugaskan kepada akun Anda.</h2>
+				<p class="mt-1 text-sm text-inp-body leading-6">Hubungi administrator pembelajaran untuk penugasan. Kelas, peserta, dan jadwal sesi akan muncul di sini setelah Anda ditugaskan.</p>
+			</section>
+		} else {
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+				<section class="lg:col-span-5 bg-white rounded-xl border border-inp-border overflow-hidden min-w-0">
+					<h2 class="px-5 py-3.5 border-b border-inp-border text-lg font-bold text-inp-ink">Sesi Mendatang</h2>
+					if len(stats.InstructorSchedules) == 0 {
+						<p class="px-5 py-5 text-sm text-inp-body">Tidak ada jadwal pelatihan mendatang yang terkait dengan kursus Anda.</p>
 					} else {
-						<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-							@dashIconBook()
-						</span>
+						<ul class="divide-y divide-inp-border">
+							for i, s := range stats.InstructorSchedules {
+								<li class="px-5 py-4 flex flex-col gap-1">
+									<p class="text-sm font-semibold text-inp-blue-dark inp-tabular">{ s.StartsAt }</p>
+									<p class={ "font-bold text-inp-ink leading-snug", templ.KV("text-lg", i == 0), templ.KV("text-sm", i != 0) }>{ s.Title }</p>
+									<p class="text-xs text-inp-body">{ s.CourseTitle }</p>
+									<p class="text-xs text-inp-muted inp-tabular">
+										{ deliveryModeLabel(s.DeliveryMode) } &middot; { fmt.Sprintf("%d peserta", s.EnrolledCount) }
+									</p>
+									if i == 0 {
+										<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", s.ScheduleID)) } class="mt-2 self-start inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
+											Catat absensi
+										</a>
+									} else {
+										<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", s.ScheduleID)) } class="self-start inline-flex items-center min-h-[44px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">
+											Catat absensi
+										</a>
+									}
+								</li>
+							}
+						</ul>
 					}
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorCourseCount) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Kelas aktif yang ditugaskan</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Lihat semua kelas</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Peserta aktif</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconUsers()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorActiveLearners) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Sedang belajar</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Buka portal instruktur</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Peserta selesai</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconCheck()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorCompletedLearners) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Total kelulusan</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Pantau peserta</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Sesi mendatang</p>
-					if isPrimaryFocus {
-						<span class="w-8 h-8 rounded-lg bg-inp-sky-100 text-inp-blue-dark flex items-center justify-center shrink-0" aria-hidden="true">
-							@dashIconCalendar()
-						</span>
-					} else {
-						<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-							@dashIconCalendar()
-						</span>
-					}
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.InstructorUpcomingCount) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Jadwal aktif terdekat</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/instructor/courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Kelola sesi</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-		</div>
-
-		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-			<section class="lg:col-span-8 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0">
-				<div class="px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0">
-					<h2 class="text-[15px] font-bold text-inp-ink">Kursus yang Anda Ampu</h2>
-					<a href="/instructor/courses" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
-						Buka portal instruktur
-					</a>
-				</div>
-				if len(stats.InstructorCourses) == 0 {
-					<div class="px-5 py-5 bg-inp-tint flex flex-col gap-1 flex-1">
-						<p class="text-sm text-inp-body">Belum ada kursus yang ditugaskan kepada akun Anda.</p>
-						<p class="text-xs text-inp-muted">Hubungi administrator pembelajaran untuk penugasan pengajaran.</p>
+				</section>
+				<section class="lg:col-span-7 bg-white rounded-xl border border-inp-border overflow-hidden min-w-0">
+					<div class="px-5 py-3 border-b border-inp-border flex items-center justify-between gap-3">
+						<h2 class="text-[15px] font-bold text-inp-ink">Kursus yang Anda Ampu</h2>
+						<a href="/instructor/courses" class="inline-flex items-center min-h-[44px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
+							Lihat semua kelas
+						</a>
 					</div>
-				} else {
-					<div class="divide-y divide-inp-border flex-1">
+					<ul class="divide-y divide-inp-border">
 						for _, c := range stats.InstructorCourses {
-							<div class="px-5 py-4 flex flex-col gap-3 hover:bg-inp-tint transition-colors">
+							<li class="px-5 py-4 flex flex-col gap-2">
 								<div class="flex flex-wrap items-start justify-between gap-2">
-									<div class="min-w-0">
-										<p class="inp-mono text-xs font-semibold text-inp-blue">{ c.Code }</p>
-										<h3 class="text-base font-bold text-inp-ink leading-snug">{ c.Title }</h3>
-									</div>
+									<p class="min-w-0 text-base font-bold text-inp-ink leading-snug">{ c.Title }</p>
 									<span class="inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2.5 py-0.5 text-xs font-semibold text-inp-blue-dark shrink-0">
 										{ courseStatusBadgeLabel(c.Status) }
 									</span>
 								</div>
 								<p class="text-xs text-inp-muted inp-tabular">
-									{ fmt.Sprintf("%d peserta aktif · %d selesai", c.ActiveLearners, c.CompletedLearners) }
+									{ fmt.Sprintf("%s · %d peserta aktif · %d selesai", c.Code, c.ActiveLearners, c.CompletedLearners) }
 								</p>
-								<div class="flex flex-wrap items-center gap-2">
-									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.CourseID)) } class="inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border bg-inp-sky-50 hover:bg-inp-sky-100 text-xs font-bold text-inp-blue-dark transition-colors">
-										Kurikulum
-									</a>
-									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.CourseID)) } class="inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border bg-inp-sky-50 hover:bg-inp-sky-100 text-xs font-bold text-inp-blue-dark transition-colors">
-										Asesmen
-									</a>
-									<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.CourseID)) } class="inline-flex items-center justify-center min-h-[44px] lg:min-h-[36px] px-3.5 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-xs font-bold text-inp-ink transition-colors">
-										Peserta
-									</a>
+								<div class="flex flex-wrap items-center gap-x-5">
+									<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.CourseID)) } aria-label={ "Peserta " + c.Title } class="inline-flex items-center min-h-[44px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4">Peserta</a>
+									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/curriculum", c.CourseID)) } aria-label={ "Kurikulum " + c.Title } class="inline-flex items-center min-h-[44px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4">Kurikulum</a>
+									<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/assessments", c.CourseID)) } aria-label={ "Asesmen " + c.Title } class="inline-flex items-center min-h-[44px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4">Asesmen</a>
 								</div>
-							</div>
+							</li>
 						}
-					</div>
-				}
-			</section>
-
-			<section class="lg:col-span-4 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0">
-				<div class="px-5 h-12 border-b border-inp-border flex items-center shrink-0">
-					<h2 class="text-[15px] font-bold text-inp-ink">Jadwal Sesi Mendatang</h2>
-				</div>
-				if len(stats.InstructorSchedules) == 0 {
-					<div class="px-5 py-5 bg-inp-tint flex-1">
-						<p class="text-sm text-inp-body">Tidak ada jadwal pelatihan mendatang yang terkait dengan kursus Anda.</p>
-					</div>
-				} else {
-					<div class="divide-y divide-inp-border flex-1">
-						for _, s := range stats.InstructorSchedules {
-							<div class="px-5 py-4 flex flex-col gap-1.5 hover:bg-inp-tint transition-colors">
-								<p class="text-sm font-bold text-inp-ink">{ s.Title }</p>
-								<p class="text-xs text-inp-body">{ s.CourseTitle }</p>
-								<p class="text-xs text-inp-muted inp-tabular">
-									<span class="inp-mono">{ s.StartsAt }</span> &middot; { deliveryModeLabel(s.DeliveryMode) } &middot; { fmt.Sprintf("%d peserta", s.EnrolledCount) }
-								</p>
-								<div>
-									<a href={ templ.SafeURL(fmt.Sprintf("/manage/schedules/%d/attendance", s.ScheduleID)) } class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-bold text-inp-blue hover:text-inp-blue-dark underline underline-offset-4">
-										Catat absensi
-									</a>
-								</div>
-							</div>
-						}
-					</div>
-				}
-			</section>
-		</div>
+					</ul>
+				</section>
+			</div>
+			@dashboardFigures("Ringkasan pengajaran", []dashboardFigure{
+				{Label: "Kursus diampu", Value: stats.InstructorCourseCount},
+				{Label: "Peserta aktif", Value: stats.InstructorActiveLearners},
+				{Label: "Peserta selesai", Value: stats.InstructorCompletedLearners},
+				{Label: "Sesi mendatang", Value: stats.InstructorUpcomingCount},
+			})
+		}
 	</div>
 }
 
 templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
+	{{ focus := learnerFocusIndex(stats.LearnerEnrolls) }}
 	<div class={ "flex flex-col gap-5", templ.KV("border-t border-inp-border pt-5", !isPrimaryFocus) }>
 		if !isPrimaryFocus {
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h2 class="text-lg font-bold text-inp-ink">
-					Progres <span class="inp-serif font-medium text-inp-blue">belajar Anda</span>
-				</h2>
-				<a href="/my-progress" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue-dark hover:text-inp-ink">
-					Lihat rincian progres
-				</a>
-			</div>
+			<h2 class="text-lg font-bold text-inp-ink">
+				Progres <span class="inp-serif font-medium text-inp-blue">belajar Anda</span>
+			</h2>
 		}
-
-		<div aria-label="Progres belajar saya" class="inp-stagger grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Kursus diikuti</p>
-					if isPrimaryFocus {
-						<span class="w-8 h-8 rounded-lg bg-inp-ink text-white flex items-center justify-center shrink-0" aria-hidden="true">
-							@dashIconBook()
-						</span>
-					} else {
-						<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-							@dashIconBook()
-						</span>
-					}
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.LearnerCourses) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Total kursus terdaftar</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/my-progress" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Lihat rincian progres</span>
-						@dashIconChevron()
-					</a>
-				</div>
+		if len(stats.LearnerEnrolls) == 0 {
+			<section class="bg-white rounded-xl border border-inp-border px-5 sm:px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+				<p class="text-sm text-inp-body">Anda belum terdaftar pada kursus mana pun saat ini.</p>
+				<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold shrink-0 transition-colors">
+					Jelajahi katalog kursus
+				</a>
 			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Sedang berjalan</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconPulse()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.LearnerActive) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Aktif dipelajari</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/my-courses" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Kursus saya</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Kursus selesai</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-sky-50 text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconCheck()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.LearnerCompleted) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Memenuhi syarat selesai</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border">
-					<a href="/my-progress" class="inline-flex items-center justify-between w-full min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						<span>Riwayat progres</span>
-						@dashIconChevron()
-					</a>
-				</div>
-			</section>
-
-			<section aria-label="Sertifikat saya" class="bg-white rounded-xl border border-inp-border p-4 sm:p-5 flex flex-col justify-between gap-3">
-				<div class="flex items-center justify-between gap-3">
-					<p class="text-xs font-semibold text-inp-muted">Sertifikat Saya</p>
-					<span class="w-8 h-8 rounded-lg bg-inp-gold-bg border border-inp-gold-soft text-inp-gold-mid flex items-center justify-center shrink-0" aria-hidden="true">
-						@dashIconAward()
-					</span>
-				</div>
-				<div>
-					<p class="text-3xl font-bold text-inp-ink inp-tabular leading-none">{ fmt.Sprintf("%d", stats.LearnerCerts) }</p>
-					<p class="mt-1.5 text-xs text-inp-muted">Siap diunduh PDF</p>
-				</div>
-				<div class="pt-2.5 border-t border-inp-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-					<a href="/my-certificates" class="inline-flex items-center min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-semibold text-inp-blue hover:text-inp-blue-dark transition-colors">
-						Buka sertifikat saya
-					</a>
-					<a href="/verify" class="inline-flex items-center min-h-[44px] lg:min-h-[30px] -my-1.5 text-xs font-medium text-inp-muted hover:text-inp-blue transition-colors">
-						Verifikasi publik
-					</a>
-				</div>
-			</section>
-		</div>
-
-		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-			<section class="lg:col-span-8 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0">
-				<div class="px-5 h-12 border-b border-inp-border flex items-center justify-between gap-3 shrink-0">
-					<h2 class="text-[15px] font-bold text-inp-ink">Kursus Saya Terbaru</h2>
-					<a href="/my-courses" class="inline-flex items-center min-h-[44px] lg:min-h-[32px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
-						Lihat semua kursus
-					</a>
-				</div>
-				if len(stats.LearnerEnrolls) == 0 {
-					<div class="px-5 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-inp-tint flex-1">
-						<p class="text-sm text-inp-body">Anda belum terdaftar pada kursus mana pun saat ini.</p>
-						<a href="/courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold shrink-0 transition-colors">
-							Jelajahi katalog kursus
+		} else {
+			if focus >= 0 {
+				@dashboardLearnerFocus(stats.LearnerEnrolls[focus])
+			}
+			if len(stats.LearnerEnrolls) > 1 || focus < 0 {
+				<section class="bg-white rounded-xl border border-inp-border overflow-hidden min-w-0">
+					<div class="px-5 sm:px-6 py-3 border-b border-inp-border flex items-center justify-between gap-3">
+						<h2 class="text-[15px] font-bold text-inp-ink">
+							if focus >= 0 {
+								Kursus lainnya
+							} else {
+								Kursus yang sudah selesai
+							}
+						</h2>
+						<a href="/my-courses" class="inline-flex items-center min-h-[44px] text-xs font-semibold text-inp-blue hover:text-inp-blue-dark shrink-0">
+							Lihat semua kursus
 						</a>
 					</div>
-				} else {
-					<div class="divide-y divide-inp-border flex-1">
-						for _, item := range stats.LearnerEnrolls {
-							<div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-inp-tint transition-colors">
-								<div class="min-w-0 flex-1">
-									<div class="flex flex-wrap items-center gap-2">
-										<span class="inp-mono text-xs font-semibold text-inp-blue">{ item.CourseCode }</span>
-										if item.Status == "completed" {
-											<span class="inline-flex items-center rounded-md bg-inp-success-bg border border-inp-success-border px-2 py-0.5 text-xs font-semibold text-inp-success">
-												Selesai
-											</span>
-										} else {
-											<span class="inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2 py-0.5 text-xs font-semibold text-inp-blue-dark">
-												Sedang belajar
-											</span>
-										}
-									</div>
-									<h3 class="mt-1 text-base font-bold text-inp-ink leading-snug">{ item.CourseTitle }</h3>
-									if item.ScheduleTitle != "" {
-										<p class="text-xs text-inp-muted mt-0.5">Jadwal: { item.ScheduleTitle }</p>
-									}
-									<div class="mt-2.5 flex items-center gap-3">
-										if item.TotalLessons == 0 && item.Status != "completed" {
-											<span class="text-xs font-medium text-inp-muted">Belum ada materi wajib yang dipublikasikan.</span>
-										} else {
-											<progress
-												value={ fmt.Sprintf("%d", item.ProgressPct) }
-												max="100"
-												aria-label={ fmt.Sprintf("Progres %s: %d persen", item.CourseTitle, item.ProgressPct) }
-												class="progress progress-primary flex-1 h-2"
-											></progress>
-											<span class="text-xs font-semibold text-inp-body inp-tabular shrink-0">
-												{ fmt.Sprintf("%d/%d materi (%d%%)", item.CompletedLessons, item.TotalLessons, item.ProgressPct) }
-											</span>
-										}
-									</div>
-								</div>
-								<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold shrink-0 transition-colors">
-									if item.Status == "completed" {
-										Tinjau materi
-									} else {
-										Lanjutkan
-									}
-								</a>
-							</div>
+					<ul class="divide-y divide-inp-border">
+						for i, item := range stats.LearnerEnrolls {
+							if i != focus {
+								@dashboardLearnerRow(item)
+							}
 						}
-					</div>
-				}
-			</section>
-
-			<section class="lg:col-span-4 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col min-w-0">
-				<div class="px-5 h-12 border-b border-inp-border flex items-center shrink-0">
-					<h2 class="text-[15px] font-bold text-inp-ink">Pintasan Belajar</h2>
-				</div>
-				<div class="divide-y divide-inp-border">
-					@dashboardListLink("/my-courses", "Kursus Saya", "Akses modul, materi, dan video")
-					@dashboardListLink("/my-progress", "Progres Belajar", "Pantau syarat kelulusan dan kuis")
-					@dashboardListLink("/my-certificates", "Sertifikat Saya", "Unduh PDF resmi dan kode QR")
-					@dashboardListLink("/courses", "Katalog Kursus", "Cari program pelatihan baru")
-					@dashboardListLink("/profile", "Profil & Keamanan", "Kelola akun dan kata sandi")
-				</div>
-			</section>
-		</div>
+					</ul>
+				</section>
+			}
+			@dashboardFigures("Progres belajar saya", []dashboardFigure{
+				{Label: "Sedang berjalan", Value: stats.LearnerActive},
+				{Label: "Kursus selesai", Value: stats.LearnerCompleted},
+				{Label: "Sertifikat aktif", Value: stats.LearnerCerts},
+			})
+		}
 	</div>
 }
 
-templ dashboardListLink(href, title, subtitle string) {
-	<a href={ templ.SafeURL(href) } class="px-5 py-2.5 min-h-[44px] hover:bg-inp-tint flex items-center justify-between gap-3 group transition-colors">
-		<div class="min-w-0">
-			<p class="text-[13px] font-semibold text-inp-ink group-hover:text-inp-blue transition-colors">{ title }</p>
-			<p class="text-xs text-inp-muted mt-0.5">{ subtitle }</p>
+// dashboardLearnerFocus is the one thing a learner came for: the course
+// they were working on, with its next step.
+templ dashboardLearnerFocus(item DashboardLearnerCourse) {
+	<section aria-label="Kursus yang sedang dipelajari" class="bg-white rounded-xl border border-inp-border px-5 sm:px-6 py-5 sm:py-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+		<div class="min-w-0 flex-1 max-w-3xl">
+			<h2 class="text-xl sm:text-2xl font-bold text-inp-ink leading-snug">{ item.CourseTitle }</h2>
+			if item.ScheduleTitle != "" {
+				<p class="text-sm text-inp-muted mt-1">Jadwal: { item.ScheduleTitle }</p>
+			}
+			<div class="mt-4">
+				@dashboardLearnerProgress(item)
+			</div>
+			if item.LessonsDoneNotPassed() {
+				<p class="mt-3 text-sm text-inp-gold-dark leading-6">Materi selesai, tetapi Anda belum lulus. Masih ada syarat lain, seperti asesmen atau kehadiran.</p>
+			}
 		</div>
-		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 text-inp-muted group-hover:text-inp-blue group-hover:translate-x-0.5 transition-all shrink-0" aria-hidden="true">
-			<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
-		</svg>
-	</a>
+		if item.LessonsDoneNotPassed() {
+			<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } class="inline-flex items-center justify-center min-h-[48px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold shrink-0 transition-colors">
+				Lihat syarat yang tersisa
+			</a>
+		} else {
+			<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } class="inline-flex items-center justify-center min-h-[48px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold shrink-0 transition-colors">
+				if item.CompletedLessons > 0 {
+					Lanjutkan belajar
+				} else {
+					Mulai belajar
+				}
+			</a>
+		}
+	</section>
 }
 
-templ dashIconChevron() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" class="w-3.5 h-3.5 shrink-0" aria-hidden="true">
-		<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
-	</svg>
+templ dashboardLearnerRow(item DashboardLearnerCourse) {
+	<li class="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6">
+		<div class="min-w-0 flex-1">
+			<p class="text-base font-bold text-inp-ink leading-snug">{ item.CourseTitle }</p>
+			if item.Status == "completed" {
+				<p class="mt-1 text-xs font-semibold text-inp-success">Lulus</p>
+			} else {
+				<div class="mt-2 max-w-xl">
+					@dashboardLearnerProgress(item)
+				</div>
+				if item.LessonsDoneNotPassed() {
+					<p class="mt-1 text-xs text-inp-gold-dark">Materi selesai, syarat lain belum lengkap.</p>
+				}
+			}
+		</div>
+		<a href={ templ.SafeURL(fmt.Sprintf("/learn/courses/%d", item.CourseID)) } aria-label={ "Buka kursus " + item.CourseTitle } class="self-start sm:self-auto inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold shrink-0 transition-colors">
+			Buka kursus
+		</a>
+	</li>
 }
 
-templ dashIconPulse() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
-		<path stroke-linecap="round" stroke-linejoin="round" d="M2 8.5h2.5l1.75-4.5 2.5 8 1.75-3.5H14"></path>
-	</svg>
-}
-
-templ dashIconBook() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
-		<path stroke-linecap="round" stroke-linejoin="round" d="M2 3.5h4.5a2 2 0 011.5.75 2 2 0 011.5-.75H14v9H9.5a2 2 0 00-1.5.75 2 2 0 00-1.5-.75H2v-9z"></path>
-		<path stroke-linecap="round" stroke-linejoin="round" d="M8 4.25v8.75"></path>
-	</svg>
-}
-
-templ dashIconUsers() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
-		<circle cx="6.25" cy="5.5" r="2.25"></circle>
-		<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13a4 4 0 018 0"></path>
-		<circle cx="11.5" cy="6.25" r="1.5"></circle>
-		<path stroke-linecap="round" stroke-linejoin="round" d="M11 9.5a2.75 2.75 0 012.75 2.75"></path>
-	</svg>
-}
-
-templ dashIconAward() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
-		<circle cx="8" cy="6" r="3.5"></circle>
-		<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l-1 5 3-1.5L11 14l-1-5"></path>
-	</svg>
-}
-
-templ dashIconCalendar() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" class="w-4 h-4" aria-hidden="true">
-		<rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.5"></rect>
-		<path stroke-linecap="round" d="M5.25 2v2.5M10.75 2v2.5M2.25 6.5h11.5"></path>
-	</svg>
-}
-
-templ dashIconCheck() {
-	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4" aria-hidden="true">
-		<circle cx="8" cy="8" r="5.5"></circle>
-		<path stroke-linecap="round" stroke-linejoin="round" d="M5.5 8.25L7.25 10l3.25-3.5"></path>
-	</svg>
+templ dashboardLearnerProgress(item DashboardLearnerCourse) {
+	if item.TotalLessons == 0 {
+		<p class="text-xs font-medium text-inp-muted">Belum ada materi wajib yang dipublikasikan.</p>
+	} else {
+		<div class="flex items-center gap-3">
+			<progress
+				value={ fmt.Sprintf("%d", item.ProgressPct) }
+				max="100"
+				aria-label={ fmt.Sprintf("Progres %s: %d persen", item.CourseTitle, item.ProgressPct) }
+				class="progress progress-primary flex-1 h-2"
+			></progress>
+			<span class="text-xs font-semibold text-inp-body inp-tabular shrink-0">
+				{ fmt.Sprintf("%d/%d materi (%d%%)", item.CompletedLessons, item.TotalLessons, item.ProgressPct) }
+			</span>
+		</div>
+	}
 }

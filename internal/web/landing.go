@@ -10,7 +10,6 @@ type LandingCourse struct {
 	ID             string
 	ShortTitle     string
 	FullTitle      string
-	Category       string
 	AccessLabel    string
 	AccessKey      string
 	DurationSort   int

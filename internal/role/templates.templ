@@ -6,40 +6,38 @@ import (
 )
 
 templ RolesPage(roles []Role) {
-	@web.BaseLayout("Manajemen Role & RBAC") {
+	@web.BaseLayout("Peran & Hak Akses") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Manajemen Role dan <span class="inp-serif font-medium text-inp-blue">Matriks RBAC</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Peran dan <span class="inp-serif font-medium text-inp-blue">Hak Akses</span></h1>
 					<p class="text-sm text-inp-body mt-1">
-						Empat role tetap sistem dan rincian kewenangan yang ditegakkan oleh backend. Penugasan role dilakukan melalui menu Manajemen Pengguna.
+						Empat peran tetap dan kewenangan masing-masing. Peran pengguna diatur melalui menu Manajemen Pengguna.
 					</p>
 				</div>
-				<a href="/admin/users" class="btn btn-primary min-h-[44px]">Kelola Role Pengguna</a>
+				<a href="/admin/users" class="btn btn-primary">Kelola Peran Pengguna</a>
 			</section>
-
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				for _, r := range roles {
 					<div class="inp-surface p-5 flex flex-col gap-2">
 						<div class="flex items-center justify-between gap-2">
 							<h2 class="text-base font-bold text-inp-ink">{ r.Name }</h2>
-							<span class="badge bg-inp-sky-100 text-inp-blue-dark border border-inp-border font-semibold inp-tabular">{ fmt.Sprintf("%d pengguna", r.UserCount) }</span>
+							<span class="badge badge-info inp-tabular">{ fmt.Sprintf("%d pengguna", r.UserCount) }</span>
 						</div>
 						<p class="text-xs font-mono text-inp-muted">{ r.Code }</p>
 						<p class="text-sm text-inp-body leading-relaxed">{ r.Description }</p>
 					</div>
 				}
 			</div>
-
 			<div class="inp-surface overflow-hidden">
 				<div class="px-6 py-4 border-b border-inp-border">
 					<h2 class="font-bold text-base text-inp-ink">Matriks Kewenangan Sistem</h2>
 				</div>
-				<div class="overflow-x-auto">
-					<table class="table table-zebra text-sm">
+				<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Matriks hak akses per peran">
+					<table class="table inp-table-stack text-sm">
 						<thead>
 							<tr>
-								<th scope="col">Kemampuan / Resource</th>
+								<th scope="col">Kemampuan</th>
 								<th scope="col">Super Admin</th>
 								<th scope="col">Admin Pembelajaran</th>
 								<th scope="col">Instruktur</th>
@@ -48,32 +46,32 @@ templ RolesPage(roles []Role) {
 						</thead>
 						<tbody>
 							<tr>
-								<th scope="row" class="font-medium">Manajemen Role dan Pengaturan Sistem</th>
-								<td><span class="badge badge-success badge-sm">Penuh</span></td>
-								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
-								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
-								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
+								<th scope="row" class="font-medium">Pengelolaan Peran dan Pengaturan Sistem</th>
+								<td data-label="Super Admin"><span class="badge badge-success">Penuh</span></td>
+								<td data-label="Admin Pembelajaran"><span class="badge badge-ghost">Tidak</span></td>
+								<td data-label="Instruktur"><span class="badge badge-ghost">Tidak</span></td>
+								<td data-label="Peserta"><span class="badge badge-ghost">Tidak</span></td>
 							</tr>
 							<tr>
-								<th scope="row" class="font-medium">Manajemen User Non-Super Admin dan Approval Registrasi</th>
-								<td><span class="badge badge-success badge-sm">Penuh</span></td>
-								<td><span class="badge badge-info badge-sm">Kelola</span></td>
-								<td><span class="badge badge-ghost badge-sm">Tidak</span></td>
-								<td><span class="badge badge-ghost badge-sm">Profil Sendiri</span></td>
+								<th scope="row" class="font-medium">Pengelolaan Pengguna (selain Super Admin) dan Persetujuan Registrasi</th>
+								<td data-label="Super Admin"><span class="badge badge-success">Penuh</span></td>
+								<td data-label="Admin Pembelajaran"><span class="badge badge-info">Kelola</span></td>
+								<td data-label="Instruktur"><span class="badge badge-ghost">Tidak</span></td>
+								<td data-label="Peserta"><span class="badge badge-ghost">Profil Sendiri</span></td>
 							</tr>
 							<tr>
-								<th scope="row" class="font-medium">Kursus, Modul, Materi, Jadwal, dan Enrollment</th>
-								<td><span class="badge badge-success badge-sm">Penuh</span></td>
-								<td><span class="badge badge-info badge-sm">Kelola</span></td>
-								<td><span class="badge badge-warning badge-sm">Kursus Ditugaskan</span></td>
-								<td><span class="badge badge-ghost badge-sm">Kursus Diikuti</span></td>
+								<th scope="row" class="font-medium">Kursus, Modul, Materi, Jadwal, dan Pendaftaran</th>
+								<td data-label="Super Admin"><span class="badge badge-success">Penuh</span></td>
+								<td data-label="Admin Pembelajaran"><span class="badge badge-info">Kelola</span></td>
+								<td data-label="Instruktur"><span class="badge badge-warning">Kursus Ditugaskan</span></td>
+								<td data-label="Peserta"><span class="badge badge-ghost">Kursus Diikuti</span></td>
 							</tr>
 							<tr>
 								<th scope="row" class="font-medium">Asesmen, Progres, Sertifikat, dan Laporan</th>
-								<td><span class="badge badge-success badge-sm">Penuh</span></td>
-								<td><span class="badge badge-info badge-sm">Kelola</span></td>
-								<td><span class="badge badge-warning badge-sm">Kursus Ditugaskan</span></td>
-								<td><span class="badge badge-ghost badge-sm">Milik Sendiri</span></td>
+								<td data-label="Super Admin"><span class="badge badge-success">Penuh</span></td>
+								<td data-label="Admin Pembelajaran"><span class="badge badge-info">Kelola</span></td>
+								<td data-label="Instruktur"><span class="badge badge-warning">Kursus Ditugaskan</span></td>
+								<td data-label="Peserta"><span class="badge badge-ghost">Milik Sendiri</span></td>
 							</tr>
 						</tbody>
 					</table>
