@@ -44,7 +44,7 @@ func MyProgressPage(items []LearnerProgressItem) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Progres <span class=\"inp-serif font-medium text-inp-blue\">Pembelajaran Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Pantau penyelesaian materi wajib, kelulusan asesmen, kehadiran, dan status kelulusan kursus.</p></div><a href=\"/my-courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors\">Kursus Saya</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Progres <span class=\"text-inp-blue\">Pembelajaran Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Pantau penyelesaian materi wajib, kelulusan asesmen, kehadiran, dan status kelulusan kursus.</p></div><a href=\"/my-courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors\">Kursus Saya</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

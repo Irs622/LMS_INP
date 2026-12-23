@@ -102,49 +102,13 @@ func (c DashboardLearnerCourse) LessonsDoneNotPassed() bool {
 	return c.Status != "completed" && c.TotalLessons > 0 && c.ProgressPct >= 100
 }
 
-// dashboardFigure is one number in the summary strip.
-type dashboardFigure struct {
-	Label string
-	Value int
-	Note  string
-}
-
-// dashboardFigures is a quiet reference line, not a row of cards: the
-// numbers give context and the work itself sits in the sections around it.
-templ dashboardFigures(label string, items []dashboardFigure) {
-	<section aria-label={ label } class="bg-white rounded-xl border border-inp-border px-5 sm:px-6 py-4">
-		<dl class="flex flex-wrap gap-x-10 gap-y-4">
-			for _, it := range items {
-				<div class="min-w-[7.5rem]">
-					<dt class="text-xs font-semibold text-inp-muted">{ it.Label }</dt>
-					<dd class="mt-0.5 flex items-baseline gap-2">
-						<span class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%d", it.Value) }</span>
-						if it.Note != "" {
-							<span class="text-xs text-inp-muted inp-tabular">{ it.Note }</span>
-						}
-					</dd>
-				</div>
-			}
-		</dl>
-	</section>
-}
-
 templ dashboardWelcomeBand(p *Principal, stats DashboardStats) {
 	<section class="inp-page-header">
-		<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+		<div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
 			<div class="min-w-0">
-				<h1 class="inp-h1 text-inp-ink">
-					Halo, { p.FirstName() }.
-					<span class="block sm:inline inp-serif font-medium text-inp-blue">{ dashboardHeroAccent(p, stats) }</span>
-				</h1>
-				<div class="mt-2 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-inp-muted">
-					for _, code := range p.Roles {
-						<span class="inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2 py-0.5 text-xs font-semibold text-inp-blue-dark">
-							{ RoleLabel(code) }
-						</span>
-					}
-					<span class="break-words">{ p.FullName } &middot; { p.Email } &middot; { CategoryLabel(p.Category) }</span>
-				</div>
+				<h1 class="inp-h1 inp-h1-welcome">Halo, { p.FirstName() }</h1>
+				<p class="mt-2 text-base">{ dashboardHeroAccent(p, stats) }</p>
+				<p class="mt-3 text-sm break-words">{ p.PrimaryRoleLabel() }, { CategoryLabel(p.Category) }. { p.Email }</p>
 			</div>
 			if p.IsAdmin() {
 				<div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -236,12 +200,12 @@ templ dashboardAdminSection(p *Principal, stats DashboardStats) {
 			</section>
 		}
 	</div>
-	@dashboardFigures("Ringkasan pembelajaran platform", []dashboardFigure{
-		{Label: "Pendaftaran aktif", Value: stats.ActiveEnrollments, Note: fmt.Sprintf("%d selesai", stats.CompletedEnrolls)},
-		{Label: "Kursus terbit", Value: stats.PublishedCourses, Note: fmt.Sprintf("%d draf", stats.DraftCourses)},
-		{Label: "Jadwal mendatang", Value: stats.UpcomingSchedules},
-		{Label: "Pengguna aktif", Value: stats.ActiveUsers, Note: fmt.Sprintf("dari %d", stats.TotalUsers)},
-		{Label: "Sertifikat aktif", Value: stats.ActiveCertificates},
+	@Figures("Ringkasan pembelajaran platform", []Figure{
+		{Label: "Pendaftaran aktif", Value: fmt.Sprint(stats.ActiveEnrollments), Note: fmt.Sprintf("%d selesai", stats.CompletedEnrolls)},
+		{Label: "Kursus terbit", Value: fmt.Sprint(stats.PublishedCourses), Note: fmt.Sprintf("%d draf", stats.DraftCourses)},
+		{Label: "Jadwal mendatang", Value: fmt.Sprint(stats.UpcomingSchedules)},
+		{Label: "Pengguna aktif", Value: fmt.Sprint(stats.ActiveUsers), Note: fmt.Sprintf("dari %d", stats.TotalUsers)},
+		{Label: "Sertifikat aktif", Value: fmt.Sprint(stats.ActiveCertificates)},
 	})
 }
 
@@ -249,7 +213,7 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 	<div class={ "flex flex-col gap-5", templ.KV("border-t border-inp-border pt-5", !isPrimaryFocus) }>
 		if !isPrimaryFocus {
 			<h2 class="text-lg font-bold text-inp-ink">
-				Ringkasan <span class="inp-serif font-medium text-inp-blue">pengajaran</span>
+				Ringkasan <span class="text-inp-blue">pengajaran</span>
 			</h2>
 		}
 		if stats.InstructorCourseCount == 0 && len(stats.InstructorCourses) == 0 && len(stats.InstructorSchedules) == 0 {
@@ -316,11 +280,11 @@ templ dashboardInstructorSection(stats DashboardStats, isPrimaryFocus bool) {
 					</ul>
 				</section>
 			</div>
-			@dashboardFigures("Ringkasan pengajaran", []dashboardFigure{
-				{Label: "Kursus diampu", Value: stats.InstructorCourseCount},
-				{Label: "Peserta aktif", Value: stats.InstructorActiveLearners},
-				{Label: "Peserta selesai", Value: stats.InstructorCompletedLearners},
-				{Label: "Sesi mendatang", Value: stats.InstructorUpcomingCount},
+			@Figures("Ringkasan pengajaran", []Figure{
+				{Label: "Kursus diampu", Value: fmt.Sprint(stats.InstructorCourseCount)},
+				{Label: "Peserta aktif", Value: fmt.Sprint(stats.InstructorActiveLearners)},
+				{Label: "Peserta selesai", Value: fmt.Sprint(stats.InstructorCompletedLearners)},
+				{Label: "Sesi mendatang", Value: fmt.Sprint(stats.InstructorUpcomingCount)},
 			})
 		}
 	</div>
@@ -331,7 +295,7 @@ templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
 	<div class={ "flex flex-col gap-5", templ.KV("border-t border-inp-border pt-5", !isPrimaryFocus) }>
 		if !isPrimaryFocus {
 			<h2 class="text-lg font-bold text-inp-ink">
-				Progres <span class="inp-serif font-medium text-inp-blue">belajar Anda</span>
+				Progres <span class="text-inp-blue">belajar Anda</span>
 			</h2>
 		}
 		if len(stats.LearnerEnrolls) == 0 {
@@ -368,10 +332,10 @@ templ dashboardLearnerSection(stats DashboardStats, isPrimaryFocus bool) {
 					</ul>
 				</section>
 			}
-			@dashboardFigures("Progres belajar saya", []dashboardFigure{
-				{Label: "Sedang berjalan", Value: stats.LearnerActive},
-				{Label: "Kursus selesai", Value: stats.LearnerCompleted},
-				{Label: "Sertifikat aktif", Value: stats.LearnerCerts},
+			@Figures("Progres belajar saya", []Figure{
+				{Label: "Sedang berjalan", Value: fmt.Sprint(stats.LearnerActive)},
+				{Label: "Kursus selesai", Value: fmt.Sprint(stats.LearnerCompleted)},
+				{Label: "Sertifikat aktif", Value: fmt.Sprint(stats.LearnerCerts)},
 			})
 		}
 	</div>

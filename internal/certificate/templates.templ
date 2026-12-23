@@ -196,8 +196,8 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 			@verifyMainBand() {
 				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
 					<div class="lg:col-span-7 min-w-0">
-						<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight">
-							Verifikasi <span class="inp-serif font-medium text-inp-blue">sertifikat</span>
+						<h1 class="inp-display inp-display-lg text-inp-ink">
+							Verifikasi <span class="text-inp-blue">sertifikat</span>
 						</h1>
 						<p class="mt-4 max-w-lg text-base text-inp-body leading-7">
 							Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.
@@ -271,7 +271,7 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 							</div>
 						</div>
 					</div>
-					<div class="lg:col-span-5 bg-inp-sky-100 rounded-2xl p-6 sm:p-9 flex flex-col items-center">
+					<div class="lg:col-span-5 bg-inp-blue text-white p-6 sm:p-9 lg:py-16 flex flex-col items-center">
 						<div class="w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]">
 							<div class="p-1 border-2 border-inp-ink">
 								<div class="px-5 py-5 border border-inp-gold">
@@ -297,7 +297,7 @@ templ VerifyLookupPage(errMsg string, initialNumber string) {
 								</div>
 							</div>
 						</div>
-						<p class="mt-5 text-center text-xs sm:text-sm text-inp-body">
+						<p class="mt-5 text-center text-sm text-white">
 							Contoh tampilan sertifikat resmi. Pindai kode QR pada sertifikat digital untuk membuka hasil verifikasi.
 						</p>
 					</div>
@@ -338,7 +338,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 									Status Verifikasi: Tidak Ditemukan
 								</span>
 							</div>
-							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight">
+							<h1 class="inp-display inp-display-lg text-inp-ink">
 								Sertifikat Tidak Ditemukan
 							</h1>
 							<p class="text-sm sm:text-base text-inp-body leading-7 max-w-xl">
@@ -361,7 +361,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 								</span>
 								<span class="inp-mono text-xs font-semibold text-inp-body">{ cert.CertificateNumber }</span>
 							</div>
-							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight">
+							<h1 class="inp-display inp-display-lg text-inp-ink">
 								Sertifikat Ini Telah Dicabut
 							</h1>
 							<div class="rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3.5 text-sm text-inp-danger" role="alert">
@@ -401,8 +401,8 @@ templ VerifyResultPage(cert *Certificate, token string) {
 								</span>
 								<span class="inp-mono text-xs font-semibold text-inp-body">{ cert.CertificateNumber }</span>
 							</div>
-							<h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight">
-								Sertifikat Resmi <span class="inp-serif font-medium text-inp-blue">Terverifikasi</span>
+							<h1 class="inp-display inp-display-lg text-inp-ink">
+								Sertifikat Resmi <span class="text-inp-blue">Terverifikasi</span>
 							</h1>
 							<p class="text-sm sm:text-base text-inp-body leading-6">
 								Dokumen ini tercatat secara resmi dan masih berlaku pada sistem { web.BrandingFromContext(ctx).AppName }.
@@ -478,7 +478,7 @@ templ VerifyResultPage(cert *Certificate, token string) {
 									</div>
 								</div>
 							</div>
-							<p class="mt-5 text-center text-xs sm:text-sm text-inp-body">
+							<p class="mt-5 text-center text-sm text-white">
 								Pratinjau ringkasan dokumen sertifikat resmi yang terverifikasi.
 							</p>
 						</div>
@@ -494,7 +494,7 @@ templ MyCertificatesPage(items []Certificate, flash string) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="inp-serif font-medium text-inp-blue">Saya</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="text-inp-blue">Saya</span></h1>
 					<p class="text-sm text-inp-body mt-1">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p>
 				</div>
 				<a href="/my-courses" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors">Kursus Saya</a>
@@ -582,7 +582,7 @@ templ CourseCertificatesPage(c course.Course, items []Certificate) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
-					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="inp-serif font-medium text-inp-blue">Terbit</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Sertifikat <span class="text-inp-blue">Terbit</span></h1>
 					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 			</section>
@@ -641,7 +641,7 @@ templ AdminCertificatesPage(vm AdminCertificatesVM) {
 	@web.BaseLayout("Manajemen Sertifikat") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header">
-				<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Sertifikat</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Manajemen <span class="text-inp-blue">Sertifikat</span></h1>
 				<p class="text-sm text-inp-body mt-1">Kelola sertifikat otomatis, terbitkan manual untuk peserta yang sudah selesai, buat ulang PDF yang gagal, dan cabut sertifikat.</p>
 			</section>
 			if vm.Flash != "" {

@@ -182,7 +182,8 @@ templ CatalogPage(vm CatalogVM) {
 				@catalogPageBody(vm)
 			</div>
 		} else {
-			<div class="w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-10 lg:py-12">
+			@web.PublicBand("Katalog kursus", "Telusuri program pelatihan berdasarkan topik, akses peserta, dan sisa kuota.", "laptops")
+			<div class="w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-8 lg:py-12">
 				@catalogPageBody(vm)
 			</div>
 		}
@@ -191,15 +192,12 @@ templ CatalogPage(vm CatalogVM) {
 
 templ catalogPageBody(vm CatalogVM) {
 			<div class="flex flex-col">
-				<div>
-					<h1 class={ templ.KV("inp-h1", web.PrincipalFromContext(ctx) != nil), templ.KV("text-4xl sm:text-5xl lg:text-[60px] tracking-tight leading-[1.08]", web.PrincipalFromContext(ctx) == nil) }>
-						<span class="font-bold text-inp-ink">Katalog </span>
-						<span class="inp-serif font-medium text-inp-blue">kursus</span>
-					</h1>
-					<p class="mt-2 max-w-xl text-sm text-inp-body leading-6">
-						Telusuri program pelatihan { web.BrandingFromContext(ctx).OrgName } berdasarkan topik, akses peserta, dan sisa kuota.
-					</p>
-				</div>
+				if web.PrincipalFromContext(ctx) != nil {
+					<section class="inp-page-header mb-6">
+						<h1 class="inp-h1">Katalog <span class="text-inp-blue">kursus</span></h1>
+						<p class="mt-2 text-sm leading-6">Telusuri program pelatihan berdasarkan topik, akses peserta, dan sisa kuota.</p>
+					</section>
+				}
 				<form
 					id="catalog-filter-form"
 					method="get"
@@ -210,7 +208,7 @@ templ catalogPageBody(vm CatalogVM) {
 					hx-indicator="#catalog-loading"
 					hx-sync="#catalog-results:replace"
 					hx-include="#catalog-filter-form, #catalog-results input[name='audience'], #catalog-results select[name='sort']"
-					class="mt-6 p-2 bg-white rounded-xl border border-inp-border-ui focus-within:border-inp-blue flex flex-col sm:flex-row sm:items-center gap-2 transition-colors"
+					class="p-2 bg-white rounded-xl border border-inp-border-ui focus-within:border-inp-blue flex flex-col sm:flex-row sm:items-center gap-2 transition-colors"
 				>
 					<div class="flex-1 min-w-0 px-3 flex items-center gap-3">
 						@catalogIconSearch()
@@ -449,7 +447,7 @@ templ catalogScrollSentinel(vm CatalogVM) {
 				<div class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
 					for range 3 {
 						<div class="inp-skeleton-card">
-							<div class="inp-skeleton h-48 rounded-xl"></div>
+							<div class="inp-skeleton aspect-[4/3] rounded-xl"></div>
 							<div class="inp-skeleton mt-4 h-4 w-1/3 rounded"></div>
 							<div class="inp-skeleton mt-3 h-6 w-4/5 rounded"></div>
 							<div class="inp-skeleton mt-3 h-4 w-full rounded"></div>
@@ -523,14 +521,14 @@ templ catalogCardItem(item CatalogCard) {
 			href={ templ.SafeURL("/courses/" + item.Course.Slug) }
 			class="inp-course-card group flex flex-col flex-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-inp-blue"
 		>
-			<div class="inp-course-thumb relative w-full h-48 bg-inp-sky-100 rounded-xl overflow-hidden">
+			<div class="inp-course-thumb relative w-full aspect-[4/3] bg-inp-sky-100 rounded-xl overflow-hidden">
 				<img
 					src={ item.ImageURL }
 					srcset={ item.ImageSrcSet }
 					sizes="(max-width: 767px) calc(100vw - 2rem), (max-width: 1023px) 50vw, 400px"
 					alt={ item.Course.Title }
 					width="400"
-					height="192"
+					height="300"
 					loading="lazy"
 					decoding="async"
 					class="inp-lazy-img w-full h-full object-cover"
@@ -552,7 +550,7 @@ templ catalogCardItem(item CatalogCard) {
 					<span>{ item.DurationLabel }</span>
 				</span>
 			</div>
-			<h2 class="pt-2 pb-3 text-xl font-bold text-inp-ink group-hover:text-inp-blue leading-7 transition-colors">
+			<h2 class="pt-2 pb-3 text-2xl text-inp-ink group-hover:text-inp-blue transition-colors">
 				{ item.Course.Title }
 			</h2>
 			<p class="pb-5 text-sm text-inp-body leading-6 line-clamp-2">
@@ -612,37 +610,28 @@ templ catalogIconUsers() {
 templ CatalogDetailPage(vm DetailVM) {
 	@web.BaseLayout(vm.Course.Title) {
 		<div class="flex flex-col gap-6">
-			<div>
-				<a href="/courses" class="inline-flex items-center gap-2 min-h-[44px] -ml-1 px-1 text-sm font-medium text-inp-muted hover:text-inp-blue transition-colors">
-					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
-						<path stroke-linecap="round" stroke-linejoin="round" d="M12.667 8H3.333m0 0L7.333 4m-4 4l4 4"></path>
-					</svg>
-					<span>Katalog Kursus</span>
-				</a>
-			</div>
+			<section class="inp-course-head">
+				<div class="p-5 sm:p-8 lg:p-12 flex flex-col">
+					<a href="/courses" class="self-start inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold underline underline-offset-4">Katalog kursus</a>
+					<h1 class="mt-10 lg:mt-auto pt-6 inp-display inp-display-lg break-words">{ vm.Course.Title }</h1>
+					<p class="mt-4 text-sm font-semibold">{ audienceLabel(vm.Course.Audience) }</p>
+				</div>
+				if vm.Course.ThumbnailStorageKey != "" {
+					<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 800) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 1023px) 100vw, 50vw" alt="" width="800" height="500" loading="eager" decoding="async"/>
+				} else {
+					@web.Photo("discussion", "", "(max-width: 1023px) 100vw, 50vw", "")
+				}
+			</section>
 			if vm.ErrorMsg != "" {
 				<div class="alert alert-error text-sm" role="alert"><span>{ vm.ErrorMsg }</span></div>
 			}
 			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 				<div class="lg:col-span-8 flex flex-col gap-5 min-w-0">
-					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-5">
-						<div class="flex flex-col-reverse md:flex-row md:items-start gap-6">
-							<div class="flex-1 min-w-0 flex flex-col gap-3">
-								<p class="text-xs font-semibold text-inp-blue">{ audienceLabel(vm.Course.Audience) }</p>
-								<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-inp-ink leading-tight">{ vm.Course.Title }</h1>
-								if vm.Course.Description != "" {
-									<p class="max-w-[65ch] text-sm sm:text-[15px] text-inp-body whitespace-pre-wrap leading-7">{ vm.Course.Description }</p>
-								} else if vm.Course.Summary != "" {
-									<p class="max-w-[65ch] text-sm sm:text-[15px] text-inp-body leading-7">{ vm.Course.Summary }</p>
-								}
-							</div>
-							if vm.Course.ThumbnailStorageKey != "" {
-								<figure class="w-full md:w-56 lg:w-64 shrink-0 aspect-[16/10] rounded-xl bg-inp-sky-100 overflow-hidden border border-inp-border">
-									<img src={ ThumbnailURL(vm.Course.ID, vm.Course.ThumbnailStorageKey, 800) } srcset={ ThumbnailSrcSet(vm.Course.ID, vm.Course.ThumbnailStorageKey) } sizes="(max-width: 767px) 100vw, 256px" alt={ vm.Course.Title } width="640" height="400" loading="eager" fetchpriority="high" decoding="async" class="w-full h-full object-cover"/>
-								</figure>
-							}
-						</div>
-					</section>
+					if vm.Course.Description != "" {
+						<p class="max-w-[65ch] text-base sm:text-lg text-inp-ink whitespace-pre-wrap leading-8">{ vm.Course.Description }</p>
+					} else if vm.Course.Summary != "" {
+						<p class="max-w-[65ch] text-base sm:text-lg text-inp-ink leading-8">{ vm.Course.Summary }</p>
+					}
 					<section class="inp-surface p-5 sm:p-7 flex flex-col gap-4">
 						<div class="flex items-baseline justify-between gap-2 pb-3 border-b border-inp-border">
 							<h2 class="text-lg font-bold text-inp-ink">Silabus</h2>
@@ -751,7 +740,7 @@ templ AdminCoursesPage(vm AdminListVM) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="text-inp-blue">Kursus</span></h1>
 					<p class="text-sm text-inp-body mt-1">Kelola katalog kursus, kebijakan kelulusan, modul, materi, dan penugasan instruktur.</p>
 				</div>
 				<a href="/admin/courses/new" class="btn btn-primary">+ Buat Kursus</a>
@@ -873,7 +862,7 @@ templ CreateCoursePage(in SaveInput, errMsg string) {
 	@web.BaseLayout("Buat Kursus Baru") {
 		<div class="inp-form-page flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
-				<h1 class="inp-h1 text-inp-ink">Buat <span class="inp-serif font-medium text-inp-blue">Kursus Baru</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Buat <span class="text-inp-blue">Kursus Baru</span></h1>
 			</section>
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
@@ -897,7 +886,7 @@ templ EditCoursePage(c Course, in SaveInput, instructors []InstructorInfo, eligi
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
-					<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="text-inp-blue">Kursus</span></h1>
 					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 				@courseStatusBadge(c.Status)

@@ -38,7 +38,7 @@ templ ManageAssessmentsPage(c course.Course, items []Assessment, flash string) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
-					<h1 class="inp-h1 text-inp-ink">Asesmen <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Asesmen <span class="text-inp-blue">Kursus</span></h1>
 					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 				if len(items) > 0 {
@@ -549,7 +549,7 @@ templ TakeAttemptPage(v LearnerAttemptView, errMsg string) {
 				for _, q := range v.Questions {
 					<div data-reveal role="radiogroup" aria-labelledby={ fmt.Sprintf("q-%d", q.ID) } class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
 						<div class="flex items-start justify-between gap-2">
-							<h2 id={ fmt.Sprintf("q-%d", q.ID) } class="font-semibold text-inp-ink">{ fmt.Sprintf("%d. %s", q.SortOrder, q.Prompt) }</h2>
+							<h2 id={ fmt.Sprintf("q-%d", q.ID) } class="inp-question font-semibold text-inp-ink">{ fmt.Sprintf("%d. %s", q.SortOrder, q.Prompt) }</h2>
 							<span class="badge shrink-0 inp-tabular">{ fmt.Sprintf("%g poin", q.Points) }</span>
 						</div>
 						<div class="flex flex-col gap-2">

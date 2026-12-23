@@ -4,37 +4,14 @@ import "inpartner-lms/internal/web"
 
 templ LoginPage(email, nextPath, errMsg, notice string) {
 	@web.CatalogLayout("Masuk") {
-		<section class="bg-white border-b border-inp-border flex-1">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
-				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-					<div class="inp-stagger lg:col-span-6 min-w-0">
-						<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight">
-							Masuk ke <span class="inp-serif font-medium text-inp-blue">{ web.BrandingFromContext(ctx).AppName }</span>
-						</h1>
-						<p class="mt-4 max-w-lg text-base text-inp-body leading-7">
-							Akses kursus aktif, pantau progres belajar, dan unduh sertifikat resmi { web.BrandingFromContext(ctx).OrgName } dalam satu portal.
-						</p>
-						<dl class="mt-8 max-w-lg flex flex-col gap-5">
-										<div>
-								<dt class="text-sm font-bold text-inp-ink">Kursus dan materi</dt>
-								<dd class="mt-0.5 text-sm text-inp-body leading-6">Lanjutkan modul, kuis, dan tugas dari kursus yang Anda ikuti.</dd>
-										</div>
-										<div>
-								<dt class="text-sm font-bold text-inp-ink">Progres belajar</dt>
-								<dd class="mt-0.5 text-sm text-inp-body leading-6">Materi yang selesai tersimpan di akun Anda, jadi bisa dilanjutkan kapan saja.</dd>
-										</div>
-										<div>
-								<dt class="text-sm font-bold text-inp-ink">Sertifikat</dt>
-								<dd class="mt-0.5 text-sm text-inp-body leading-6">Unduh PDF bernomor resmi dengan kode QR setelah lulus kursus.</dd>
-										</div>
-						</dl>
-						<div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-							<a href="/courses" class="inline-flex items-center min-h-[44px] font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4">Lihat katalog kursus</a>
-							<a href="/verify" class="inline-flex items-center min-h-[44px] font-semibold text-inp-body hover:text-inp-blue hover:underline underline-offset-4">Verifikasi sertifikat</a>
-						</div>
+		<section class="inp-split">
+					<div class="inp-split-photo inp-band inp-dark-band">
+						<img src={ web.AssetURL("/static/img/photo/writing-1600.webp") } srcset={ web.AssetURL("/static/img/photo/writing-800.webp") + " 800w, " + web.AssetURL("/static/img/photo/writing-1600.webp") + " 1600w" } sizes="(max-width: 1023px) 100vw, 50vw" alt="" width="1600" height="1067" decoding="async" class="inp-band-photo"/>
+						<h1 class="inp-display inp-display-xl text-white">Lanjut belajar</h1>
+						<p class="mt-5 max-w-md text-base text-white leading-7">Buka kursus Anda, lihat progres, dan unduh sertifikat dari satu akun.</p>
 					</div>
-					<div class="lg:col-span-6 lg:max-w-lg lg:ml-auto w-full">
-						<section class="inp-scale-in bg-white rounded-2xl border border-inp-border p-6 sm:p-8 shadow-[0_9px_24px_rgba(12,41,73,0.06)]">
+					<div class="inp-split-form">
+						<section class="w-full max-w-md">
 							<div class="flex items-start gap-3">
 								<img src={ web.AssetURL("/static/img/logo-mark.svg") } alt="" decoding="async" width="28" height="24" class="w-7 h-6 object-contain shrink-0 mt-0.5"/>
 								<div>
@@ -113,8 +90,6 @@ templ LoginPage(email, nextPath, errMsg, notice string) {
 							</div>
 						</section>
 					</div>
-				</div>
-			</div>
 		</section>
 	}
 }
@@ -125,7 +100,7 @@ templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
 					<h1 class="inp-h1 text-inp-ink">
-						Ganti <span class="inp-serif font-medium text-inp-blue">Kata Sandi</span>
+						Ganti <span class="text-inp-blue">Kata Sandi</span>
 					</h1>
 					<p class="mt-1 text-sm text-inp-body">
 						Perbarui kata sandi akun Anda untuk menjaga keamanan akses di seluruh perangkat.

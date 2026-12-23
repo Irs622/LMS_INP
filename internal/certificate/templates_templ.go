@@ -455,7 +455,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 						}()
 					}
 					ctx = templ.InitializeContext(ctx)
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><h1 class=\"text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight\">Verifikasi <span class=\"inp-serif font-medium text-inp-blue\">sertifikat</span></h1><p class=\"mt-4 max-w-lg text-base text-inp-body leading-7\">Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start\"><div class=\"lg:col-span-7 min-w-0\"><h1 class=\"inp-display inp-display-lg text-inp-ink\">Verifikasi <span class=\"text-inp-blue\">sertifikat</span></h1><p class=\"mt-4 max-w-lg text-base text-inp-body leading-7\">Periksa keaslian sertifikat tanpa masuk ke akun. Cocokkan nama peserta, kursus, dan tanggal terbit dengan dokumen yang Anda terima.</p>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -528,7 +528,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<span>Cek sertifikat</span></button></div><p class=\"mt-2.5 text-xs text-inp-muted\">Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.</p></form><div class=\"mt-9 pt-6 border-t border-inp-border grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]\"><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">1</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Salin atau pindai QR</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p></div><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">2</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Periksa status resmi</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p></div><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">3</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Cocokkan identitas</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p></div></div></div><div class=\"lg:col-span-5 bg-inp-sky-100 rounded-2xl p-6 sm:p-9 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-inp-ink\"><div class=\"px-5 py-5 border border-inp-gold\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 33, "<span>Cek sertifikat</span></button></div><p class=\"mt-2.5 text-xs text-inp-muted\">Nomor sertifikat dan nama penerima tercetak pada dokumen PDF sertifikat resmi; kode QR membuka halaman ini dengan nomor terisi.</p></form><div class=\"mt-9 pt-6 border-t border-inp-border grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-[612px]\"><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">1</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Salin atau pindai QR</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Ambil nomor sertifikat dari PDF atau pindai langsung QR, lalu isi nama penerima.</p></div><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">2</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Periksa status resmi</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Sistem mengecek keabsahan dokumen secara langsung dari basis data.</p></div><div><p class=\"inp-mono text-xs font-bold text-inp-blue\">3</p><p class=\"mt-1 text-sm font-bold text-inp-ink\">Cocokkan identitas</p><p class=\"mt-1 text-xs text-inp-muted leading-5\">Pastikan nama penerima, kursus, dan tanggal terbit sesuai dokumen.</p></div></div></div><div class=\"lg:col-span-5 bg-inp-blue text-white p-6 sm:p-9 lg:py-16 flex flex-col items-center\"><div class=\"w-full max-w-sm bg-white p-2 shadow-[0_9px_24px_rgba(12,41,73,0.09)]\"><div class=\"p-1 border-2 border-inp-ink\"><div class=\"px-5 py-5 border border-inp-gold\"><div class=\"flex items-center justify-center gap-2\"><img src=\"")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -562,7 +562,7 @@ func VerifyLookupPage(errMsg string, initialNumber string) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</div></div></div></div></div><p class=\"mt-5 text-center text-xs sm:text-sm text-inp-body\">Contoh tampilan sertifikat resmi. Pindai kode QR pada sertifikat digital untuk membuka hasil verifikasi.</p></div></div>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "</div></div></div></div></div><p class=\"mt-5 text-center text-sm text-white\">Contoh tampilan sertifikat resmi. Pindai kode QR pada sertifikat digital untuk membuka hasil verifikasi.</p></div></div>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -689,7 +689,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 					}
 					ctx = templ.InitializeContext(ctx)
 					if cert == nil {
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-7 min-w-0 flex flex-col gap-5\"><div><span class=\"inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger\">Status Verifikasi: Tidak Ditemukan</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight\">Sertifikat Tidak Ditemukan</h1><p class=\"text-sm sm:text-base text-inp-body leading-7 max-w-xl\">Nomor sertifikat <span class=\"inp-mono text-xs bg-inp-sky-50 border border-inp-border px-2 py-0.5 rounded text-inp-ink\">")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start\"><div class=\"lg:col-span-7 min-w-0 flex flex-col gap-5\"><div><span class=\"inline-flex items-center rounded-full bg-inp-danger-bg border border-inp-danger-border px-3 py-1 text-xs font-bold text-inp-danger\">Status Verifikasi: Tidak Ditemukan</span></div><h1 class=\"inp-display inp-display-lg text-inp-ink\">Sertifikat Tidak Ditemukan</h1><p class=\"text-sm sm:text-base text-inp-body leading-7 max-w-xl\">Nomor sertifikat <span class=\"inp-mono text-xs bg-inp-sky-50 border border-inp-border px-2 py-0.5 rounded text-inp-ink\">")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -741,7 +741,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight\">Sertifikat Ini Telah Dicabut</h1><div class=\"rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3.5 text-sm text-inp-danger\" role=\"alert\">Alasan pencabutan: ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</span></div><h1 class=\"inp-display inp-display-lg text-inp-ink\">Sertifikat Ini Telah Dicabut</h1><div class=\"rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3.5 text-sm text-inp-danger\" role=\"alert\">Alasan pencabutan: ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -842,7 +842,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</span></div><h1 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-inp-ink leading-tight\">Sertifikat Resmi <span class=\"inp-serif font-medium text-inp-blue\">Terverifikasi</span></h1><p class=\"text-sm sm:text-base text-inp-body leading-6\">Dokumen ini tercatat secara resmi dan masih berlaku pada sistem ")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "</span></div><h1 class=\"inp-display inp-display-lg text-inp-ink\">Sertifikat Resmi <span class=\"text-inp-blue\">Terverifikasi</span></h1><p class=\"text-sm sm:text-base text-inp-body leading-6\">Dokumen ini tercatat secara resmi dan masih berlaku pada sistem ")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1060,7 +1060,7 @@ func VerifyResultPage(cert *Certificate, token string) templ.Component {
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
-						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "</p></div></div></div></div></div><p class=\"mt-5 text-center text-xs sm:text-sm text-inp-body\">Pratinjau ringkasan dokumen sertifikat resmi yang terverifikasi.</p></div></div>")
+						templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "</p></div></div></div></div></div><p class=\"mt-5 text-center text-sm text-white\">Pratinjau ringkasan dokumen sertifikat resmi yang terverifikasi.</p></div></div>")
 						if templ_7745c5c3_Err != nil {
 							return templ_7745c5c3_Err
 						}
@@ -1116,7 +1116,7 @@ func MyCertificatesPage(items []Certificate, flash string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Sertifikat <span class=\"inp-serif font-medium text-inp-blue\">Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p></div><a href=\"/my-courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors\">Kursus Saya</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Sertifikat <span class=\"text-inp-blue\">Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftar sertifikat resmi yang diterbitkan setelah Anda menyelesaikan kursus.</p></div><a href=\"/my-courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors\">Kursus Saya</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1621,7 +1621,7 @@ func CourseCertificatesPage(c course.Course, items []Certificate) templ.Componen
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Sertifikat <span class=\"inp-serif font-medium text-inp-blue\">Terbit</span></h1><p class=\"text-sm text-inp-body mt-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Sertifikat <span class=\"text-inp-blue\">Terbit</span></h1><p class=\"text-sm text-inp-body mt-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1818,7 +1818,7 @@ func AdminCertificatesPage(vm AdminCertificatesVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"inp-serif font-medium text-inp-blue\">Sertifikat</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola sertifikat otomatis, terbitkan manual untuk peserta yang sudah selesai, buat ulang PDF yang gagal, dan cabut sertifikat.</p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 136, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"text-inp-blue\">Sertifikat</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola sertifikat otomatis, terbitkan manual untuk peserta yang sudah selesai, buat ulang PDF yang gagal, dan cabut sertifikat.</p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

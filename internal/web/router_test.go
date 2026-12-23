@@ -454,7 +454,7 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			`id="workspace-sidebar"`,
 			`id="workspace-mobile-sidebar"`,
 			`id="workspace-user-menu"`,
-			"Halo, Irsal.",
+			"Halo, Irsal",
 			"Lanjutkan belajar hari ini.",
 			"Pembelajaran Saya",
 			"Verifikasi sertifikat",

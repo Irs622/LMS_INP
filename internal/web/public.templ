@@ -1,0 +1,254 @@
+package web
+
+// Photo renders one of the illustration photos in static/img/photo.
+templ Photo(name, alt, sizes, class string) {
+	<img
+		src={ AssetURL("/static/img/photo/" + name + "-800.webp") }
+		srcset={ AssetURL("/static/img/photo/"+name+"-800.webp") + " 800w, " + AssetURL("/static/img/photo/"+name+"-1600.webp") + " 1600w" }
+		sizes={ sizes }
+		alt={ alt }
+		width="1600"
+		height="1067"
+		loading="lazy"
+		decoding="async"
+		class={ class }
+	/>
+}
+
+// CTALink is the site's text call to action: condensed capitals over a dot.
+templ CTALink(href, label string) {
+	<a href={ templ.SafeURL(href) } class="inp-cta">
+		<span>{ label }</span>
+		@arrowIcon()
+	</a>
+}
+
+templ arrowIcon() {
+	<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" class="w-4 h-4 shrink-0" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
+	</svg>
+}
+
+// PublicBand opens every public page except the homepage: a photo under
+// navy, with the page title at display size.
+templ PublicBand(title, lead, photo string) {
+	<section class="inp-band inp-dark-band">
+		<img
+			src={ AssetURL("/static/img/photo/" + photo + "-1600.webp") }
+			srcset={ AssetURL("/static/img/photo/"+photo+"-800.webp") + " 800w, " + AssetURL("/static/img/photo/"+photo+"-1600.webp") + " 1600w" }
+			sizes="100vw"
+			alt=""
+			width="1600"
+			height="1067"
+			fetchpriority="high"
+			decoding="async"
+			class="inp-band-photo"
+		/>
+		<div class="relative w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-24 pb-10 lg:pt-40 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-5 items-end">
+			<h1 class="inp-display inp-display-xl lg:col-span-8 text-white">{ title }</h1>
+			<p class="lg:col-span-4 max-w-md text-base text-white leading-7">{ lead }</p>
+		</div>
+	</section>
+}
+
+templ scheduleRow(s PublicSchedule) {
+	<li>
+		<a href={ templ.SafeURL(s.Href) } class="inp-schedule-row group">
+			<span class="flex items-baseline gap-2 sm:block shrink-0 sm:w-28">
+				<span class="inp-display text-5xl sm:text-7xl inp-tabular">{ s.Day() }</span>
+				<span class="text-sm font-semibold sm:block sm:mt-1">{ s.Month() }</span>
+			</span>
+			<span class="flex-1 min-w-0">
+				<span class="block inp-display text-3xl sm:text-5xl">{ s.CourseTitle }</span>
+				<span class="block mt-2 text-sm sm:text-base">{ s.Title }</span>
+			</span>
+			<span class="shrink-0 lg:w-56 flex flex-wrap lg:block gap-x-4 text-sm leading-6">
+				<span class="block font-semibold inp-tabular">{ s.TimeLabel() }</span>
+				<span class="block">
+					{ deliveryModeLabel(s.DeliveryMode) }
+					if s.Internal {
+						, khusus internal
+					}
+				</span>
+				if s.SeatLabel != "" {
+					<span class="block inp-tabular">{ s.SeatLabel }</span>
+				}
+			</span>
+		</a>
+	</li>
+}
+
+templ SchedulesPage(items []PublicSchedule, failed bool) {
+	@LandingLayout("Jadwal Kelas") {
+		@PublicBand("Jadwal kelas", "Kelas yang akan datang, diurutkan dari yang paling dekat. Pilih satu untuk melihat silabus dan cara mendaftar.", "seminar")
+		<section class="bg-white">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
+				if failed {
+					<div role="alert" class="max-w-xl">
+						<h2 class="inp-display text-4xl">Jadwal belum dapat dimuat</h2>
+						<p class="mt-3 text-base text-inp-body leading-7">Muat ulang halaman ini beberapa saat lagi, atau lihat kursusnya di katalog.</p>
+						<div class="mt-5">
+							@CTALink("/courses", "Buka katalog")
+						</div>
+					</div>
+				} else if len(items) == 0 {
+					<div class="max-w-xl">
+						<h2 class="inp-display text-4xl">Belum ada kelas terjadwal</h2>
+						<p class="mt-3 text-base text-inp-body leading-7">Kelas baru tampil di sini setelah dijadwalkan. Kursus tanpa jadwal tetap bisa dilihat di katalog.</p>
+						<div class="mt-5">
+							@CTALink("/courses", "Buka katalog")
+						</div>
+					</div>
+				} else {
+					<h2 class="sr-only">Kelas mendatang</h2>
+					<ul class="inp-schedule-list">
+						for _, s := range items {
+							@scheduleRow(s)
+						}
+					</ul>
+					<p class="mt-8 max-w-xl text-sm text-inp-muted leading-6">Lokasi dan tautan rapat hanya ditampilkan kepada peserta yang sudah terdaftar.</p>
+				}
+			</div>
+		</section>
+	}
+}
+
+templ galleryTile(photo, alt, class string) {
+	<div class={ "overflow-hidden", class }>
+		@Photo(photo, alt, "(max-width: 767px) 100vw, 50vw", "inp-lazy-img w-full h-full object-cover")
+	</div>
+}
+
+templ GalleryPage() {
+	@LandingLayout("Galeri") {
+		@PublicBand("Suasana belajar", "Diskusi, lokakarya, dan kerja kelompok: gambaran cara belajar di kelas kami.", "workshop")
+		<section aria-label="Foto" class="bg-white">
+			<div class="grid grid-cols-2 lg:grid-cols-4 auto-rows-[11rem] sm:auto-rows-[16rem] lg:auto-rows-[19rem]">
+				@galleryTile("whiteboard", "Seorang fasilitator menunjuk catatan tempel di dinding di depan peserta", "col-span-2 row-span-2")
+				@galleryTile("laptops", "Empat orang bekerja dengan laptop di satu meja", "")
+				<div class="bg-inp-blue text-white p-5 sm:p-7 flex items-end">
+					<p class="inp-display text-3xl sm:text-5xl">Belajar dari kasus nyata</p>
+				</div>
+				@galleryTile("discussion", "Dua orang berdiskusi di depan laptop", "")
+				@galleryTile("stickynotes", "Catatan tempel berisi masalah dan ide pada papan", "")
+				<div class="bg-inp-sky text-inp-ink p-5 sm:p-7 flex items-end">
+					<p class="inp-display text-3xl sm:text-5xl">Bertanya, lalu mencoba</p>
+				</div>
+				@galleryTile("audience", "Peserta duduk menyimak seorang pembicara", "")
+				@galleryTile("seminar", "Peserta seminar duduk menghadap panggung di aula", "col-span-2 row-span-2")
+				@galleryTile("writing", "Tangan menulis catatan di samping secangkir kopi", "")
+				@galleryTile("teamwork", "Satu tim membahas rencana di depan papan tulis", "")
+				@galleryTile("library", "Tiga orang belajar bersama di depan rak buku", "col-span-2")
+				@galleryTile("office", "Satu tim bekerja di meja panjang di kantor terbuka", "col-span-2")
+			</div>
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-10 flex flex-wrap items-center justify-between gap-6">
+				<p class="max-w-xl text-sm text-inp-body leading-6">Foto di halaman ini adalah ilustrasi dari Unsplash, bukan dokumentasi kegiatan { BrandingFromContext(ctx).OrgName }.</p>
+				@CTALink("/schedules", "Lihat jadwal kelas")
+			</div>
+		</section>
+	}
+}
+
+templ AboutPage() {
+	@LandingLayout("Tentang INPARTNER") {
+		@PublicBand("Tentang INPARTNER", "Firma konsultan manajemen yang juga membangun kemampuan orang di dalam organisasi.", "towers")
+		<section class="bg-white">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+				<h2 class="inp-display inp-display-lg lg:col-span-7">Berawal dari UMKM Jawa Timur, sejak 2009</h2>
+				<div class="lg:col-span-5 flex flex-col gap-5 text-base text-inp-body leading-7">
+					<p>PT Inpartner Optima Integra memulai langkahnya dengan membantu UMKM di Jawa Timur mendapat akses ke pasar, pembiayaan, teknologi, dan peningkatan kapasitas.</p>
+					<p>Kini INPARTNER melayani perusahaan menengah dan besar lewat konsultasi bisnis dan manajemen, investasi, serta pengembangan kapasitas.</p>
+				</div>
+			</div>
+		</section>
+		<section class="grid grid-cols-1 lg:grid-cols-2">
+			<div class="min-h-[20rem] lg:min-h-[36rem]">
+				@Photo("teamwork", "Satu tim membahas rencana di depan papan tulis", "(max-width: 1023px) 100vw, 50vw", "inp-lazy-img w-full h-full object-cover")
+			</div>
+			<div class="grid grid-rows-2">
+				<div class="bg-inp-ink text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-end">
+					<h2 class="inp-display text-4xl sm:text-5xl">Visi</h2>
+					<p class="mt-3 max-w-lg text-base leading-7">Menjadi mitra konsultasi paling tepercaya yang membantu menciptakan perubahan positif dan bertahan lama, di tingkat lokal maupun global.</p>
+				</div>
+				<div class="bg-inp-blue text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-end">
+					<h2 class="inp-display text-4xl sm:text-5xl">Misi</h2>
+					<p class="mt-3 max-w-lg text-base leading-7">Memadukan pengetahuan, teknologi, informasi, dan jaringan untuk menemukan solusi dan mencapai tujuan klien.</p>
+				</div>
+			</div>
+		</section>
+		<section class="bg-inp-sky-100">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24">
+				<h2 class="inp-display inp-display-lg max-w-4xl">Portal ini tempat belajarnya</h2>
+				<div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
+					<div class="border-t-2 border-inp-blue pt-5">
+						<h3 class="text-lg font-bold">Untuk karyawan</h3>
+						<p class="mt-2 text-base text-inp-body leading-7">Kursus internal, jadwal kelas, dan catatan progres dalam satu akun.</p>
+					</div>
+					<div class="border-t-2 border-inp-blue pt-5">
+						<h3 class="text-lg font-bold">Untuk mitra dan umum</h3>
+						<p class="mt-2 text-base text-inp-body leading-7">Kursus publik terbuka bagi peserta eksternal yang akunnya sudah disetujui.</p>
+					</div>
+					<div class="border-t-2 border-inp-blue pt-5">
+						<h3 class="text-lg font-bold">Untuk pemberi kerja</h3>
+						<p class="mt-2 text-base text-inp-body leading-7">Setiap sertifikat bisa diperiksa keasliannya tanpa perlu akun.</p>
+					</div>
+				</div>
+				<div class="mt-10 flex flex-wrap gap-x-10 gap-y-3">
+					@CTALink("/courses", "Jelajahi kursus")
+					<a href="https://inpartner.id/about" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-[44px] text-sm font-bold text-inp-blue-dark underline underline-offset-4">Profil lengkap di inpartner.id</a>
+				</div>
+			</div>
+		</section>
+	}
+}
+
+templ officeBlock(city, address, mapURL string) {
+	<div class="border-t-2 border-inp-blue pt-5">
+		<h3 class="inp-display text-5xl">{ city }</h3>
+		<p class="mt-4 max-w-sm text-base text-inp-body leading-7">{ address }</p>
+		<a href={ templ.SafeURL(mapURL) } target="_blank" rel="noopener noreferrer" aria-label={ "Buka peta kantor " + city } class="mt-3 inline-flex items-center min-h-[44px] text-sm font-bold text-inp-blue underline underline-offset-4">Buka peta</a>
+	</div>
+}
+
+templ ContactPage() {
+	@LandingLayout("Kontak") {
+		@PublicBand("Mari bicara", "Tanyakan program pelatihan, akun peserta, atau kerja sama dengan tim kami.", "jakarta")
+		<section class="grid grid-cols-1 md:grid-cols-3">
+			<a href="https://wa.me/6285934548202" target="_blank" rel="noopener noreferrer" class="inp-contact-block bg-inp-blue text-white hover:bg-inp-blue-dark">
+				<span class="text-sm font-semibold">WhatsApp</span>
+				<span class="inp-display text-4xl lg:text-5xl inp-tabular">0859 3454 8202</span>
+			</a>
+			<a href="mailto:corporatesecretary@inpartner.id" class="inp-contact-block bg-inp-ink text-white hover:bg-inp-blue-dark">
+				<span class="text-sm font-semibold">Email</span>
+				<span class="text-lg lg:text-xl font-bold break-all">corporatesecretary@inpartner.id</span>
+			</a>
+			<a href="https://inpartner.id" target="_blank" rel="noopener noreferrer" class="inp-contact-block bg-inp-sky text-inp-ink hover:bg-inp-sky-100">
+				<span class="text-sm font-semibold">Situs perusahaan</span>
+				<span class="inp-display text-4xl lg:text-5xl">inpartner.id</span>
+			</a>
+		</section>
+		<section class="bg-white">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-14 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+				<h2 class="inp-display inp-display-lg lg:col-span-4">Kantor kami</h2>
+				<div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-10">
+					@officeBlock("Jakarta", "Pakuwon Tower lantai 10, Jl. Raya Casablanca Kav. 88, Menteng Dalam, Tebet, Jakarta Selatan.", "https://www.google.com/maps/search/?api=1&query=Pakuwon+Tower+Jl.+Raya+Casablanca+Kav.+88+Jakarta+Selatan")
+					@officeBlock("Surabaya", "Jl. Jemur Sari V No. 10, Surabaya.", "https://www.google.com/maps/search/?api=1&query=Jemur+Sari+V+No.+10+Surabaya")
+				</div>
+			</div>
+		</section>
+		<section class="bg-inp-sky-100">
+			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-16 grid grid-cols-1 md:grid-cols-2 gap-10">
+				<div>
+					<h2 class="text-xl font-bold">Belum punya akun?</h2>
+					<p class="mt-2 mb-3 max-w-md text-base text-inp-body leading-7">Peserta dari luar INPARTNER bisa mengajukan akun sendiri. Admin akan meninjaunya.</p>
+					@CTALink("/register", "Daftar akun")
+				</div>
+				<div>
+					<h2 class="text-xl font-bold">Memeriksa sertifikat?</h2>
+					<p class="mt-2 mb-3 max-w-md text-base text-inp-body leading-7">Tidak perlu menghubungi kami. Masukkan nomor sertifikat dan nama penerimanya.</p>
+					@CTALink("/verify", "Verifikasi sertifikat")
+				</div>
+			</div>
+		</section>
+	}
+}

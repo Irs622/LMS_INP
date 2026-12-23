@@ -93,12 +93,12 @@ templ AdminReportsPage(vm AdminReportVM) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Laporan <span class="inp-serif font-medium text-inp-blue">Pembelajaran</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Laporan <span class="text-inp-blue">Pembelajaran</span></h1>
 					<p class="text-sm text-inp-body mt-1">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p>
 				</div>
 			</section>
 			@web.Figures("Ringkasan seluruh platform, tidak terpengaruh filter", []web.Figure{
-				{Label: "Pengguna aktif", Value: fmt.Sprintf("%d dari %d", vm.Overview.ActiveUsers, vm.Overview.TotalUsers), Note: fmt.Sprintf("%d registrasi menunggu", vm.Overview.PendingRegistrations)},
+				{Label: "Pengguna aktif", Value: fmt.Sprint(vm.Overview.ActiveUsers), Note: fmt.Sprintf("dari %d, %d registrasi menunggu", vm.Overview.TotalUsers, vm.Overview.PendingRegistrations)},
 				{Label: "Penyelesaian kursus", Value: fmt.Sprintf("%.1f%%", vm.Overview.CompletionRatePct), Note: fmt.Sprintf("%d dari %d pendaftaran selesai", vm.Overview.CompletedEnrollments, vm.Overview.TotalEnrollments)},
 				{Label: "Kelulusan asesmen", Value: fmt.Sprintf("%.1f%%", vm.Overview.AssessmentPassPct), Note: fmt.Sprintf("%d dari %d percobaan lulus", vm.Overview.PassedAttempts, vm.Overview.SubmittedAttempts)},
 				{Label: "Sertifikat aktif", Value: fmt.Sprint(vm.Overview.ActiveCertificates), Note: fmt.Sprintf("%d dicabut, %d PDF gagal", vm.Overview.RevokedCertificates, vm.Overview.FailedCertificatePDF)},
@@ -253,7 +253,7 @@ templ InstructorReportPage(c course.Course, rep InstructorCourseReport) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
-					<h1 class="inp-h1 text-inp-ink">Laporan <span class="inp-serif font-medium text-inp-blue">Kursus</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Laporan <span class="text-inp-blue">Kursus</span></h1>
 					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 			</section>
@@ -285,7 +285,7 @@ templ AuditLogsPage(vm AuditLogsVM) {
 	@web.BaseLayout("Log Audit") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header">
-				<h1 class="inp-h1 text-inp-ink">Log <span class="inp-serif font-medium text-inp-blue">Audit</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Log <span class="text-inp-blue">Audit</span></h1>
 				<p class="text-sm text-inp-body mt-1">Catatan aktivitas sensitif dan administratif. Catatan tidak dapat diubah atau dihapus.</p>
 			</section>
 			<form
@@ -385,7 +385,7 @@ templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 	@web.BaseLayout("Pengaturan Sistem") {
 		<div class="inp-form-page flex flex-col gap-6">
 			<section class="inp-page-header">
-				<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="inp-serif font-medium text-inp-blue">Sistem</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="text-inp-blue">Sistem</span></h1>
 				<p class="text-sm text-inp-body mt-1">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p>
 			</section>
 			if flash != "" {

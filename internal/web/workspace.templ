@@ -74,16 +74,18 @@ type Figure struct {
 	Note  string
 }
 
-// Figures shows context numbers as one quiet strip instead of a card each.
+// Figures shows the numbers of a page as one row of colour blocks.
 templ Figures(label string, items []Figure) {
-	<section aria-label={ label } class="inp-surface px-5 sm:px-6 py-5">
-		<dl class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+	<section aria-label={ label }>
+		<dl class="inp-figures">
 			for _, it := range items {
-				<div class="min-w-0">
-					<dt class="text-sm text-inp-muted">{ it.Label }</dt>
-					<dd class="mt-1">
-						<span class="block text-xl font-bold text-inp-ink inp-tabular">{ it.Value }</span>
-						<span class="block mt-0.5 text-xs text-inp-body inp-tabular">{ it.Note }</span>
+				<div>
+					<dt>{ it.Label }</dt>
+					<dd>
+						<span class="inp-display inp-tabular">{ it.Value }</span>
+						if it.Note != "" {
+							<span class="block text-sm inp-tabular">{ it.Note }</span>
+						}
 					</dd>
 				</div>
 			}

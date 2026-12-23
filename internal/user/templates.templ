@@ -38,7 +38,7 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
 					<h1 class="inp-h1 text-inp-ink">
-						Profil &amp; <span class="inp-serif font-medium text-inp-blue">Keamanan Akun</span>
+						Profil &amp; <span class="text-inp-blue">Keamanan Akun</span>
 					</h1>
 					<p class="mt-1 text-sm text-inp-body">
 						Kelola informasi identitas akun, instansi, dan kontak Anda di portal pembelajaran.
@@ -261,7 +261,7 @@ templ AdminUsersPage(vm AdminListVM) {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Pengguna</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="text-inp-blue">Pengguna</span></h1>
 					<p class="text-sm text-inp-body mt-1">
 						Kelola pengguna internal dan eksternal, tetapkan peran, serta kontrol status aktivasi dan penangguhan.
 					</p>
@@ -424,7 +424,7 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 	@web.BaseLayout("Tambah Pengguna Internal") {
 		<div class="inp-form-page flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
-				<h1 class="inp-h1 text-inp-ink">Tambah <span class="inp-serif font-medium text-inp-blue">Pengguna Internal</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Tambah <span class="text-inp-blue">Pengguna Internal</span></h1>
 			</section>
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
@@ -488,7 +488,7 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 		<div class="inp-form-page flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Ubah <span class="inp-serif font-medium text-inp-blue">Data Pengguna</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Ubah <span class="text-inp-blue">Data Pengguna</span></h1>
 					<p class="text-sm text-inp-body mt-1">{ u.Email } ({ web.CategoryLabel(u.Category) })</p>
 				</div>
 			</section>

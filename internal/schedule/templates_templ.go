@@ -102,7 +102,7 @@ func AdminSchedulesPage(vm AdminSchedulesVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"inp-serif font-medium text-inp-blue\">Jadwal Pelatihan</span></h1><p class=\"text-sm text-inp-body mt-1\">Atur jadwal pelaksanaan, instruktur, kuota peserta, dan pencatatan kehadiran.</p></div><a href=\"/admin/schedules/new\" class=\"btn btn-primary\">+ Buat Jadwal</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Manajemen <span class=\"text-inp-blue\">Jadwal Pelatihan</span></h1><p class=\"text-sm text-inp-body mt-1\">Atur jadwal pelaksanaan, instruktur, kuota peserta, dan pencatatan kehadiran.</p></div><a href=\"/admin/schedules/new\" class=\"btn btn-primary\">+ Buat Jadwal</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

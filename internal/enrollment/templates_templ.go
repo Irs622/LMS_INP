@@ -134,7 +134,7 @@ func AdminEnrollmentsPage(vm AdminEnrollmentsVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Pendaftaran <span class=\"inp-serif font-medium text-inp-blue\">Kursus</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftarkan pengguna aktif ke kursus yang sudah dipublikasikan dan kelola status kepesertaan.</p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Pendaftaran <span class=\"text-inp-blue\">Kursus</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftarkan pengguna aktif ke kursus yang sudah dipublikasikan dan kelola status kepesertaan.</p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -766,7 +766,7 @@ func InstructorCoursesPage(courses []course.Course) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Kursus yang <span class=\"inp-serif font-medium text-inp-blue\">Diampu</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola modul, materi, jadwal, absensi, dan pantau peserta pada kursus tanggung jawab Anda.</p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 67, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Kursus yang <span class=\"text-inp-blue\">Diampu</span></h1><p class=\"text-sm text-inp-body mt-1\">Kelola modul, materi, jadwal, absensi, dan pantau peserta pada kursus tanggung jawab Anda.</p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1001,7 +1001,7 @@ func InstructorParticipantsPage(c course.Course, participants []EnrollmentRow, s
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Peserta &amp; <span class=\"inp-serif font-medium text-inp-blue\">Jadwal</span></h1><p class=\"text-sm text-inp-body mt-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 87, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Peserta &amp; <span class=\"text-inp-blue\">Jadwal</span></h1><p class=\"text-sm text-inp-body mt-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1330,7 +1330,7 @@ func MyCoursesPage(cards []LearnerCourseCard, progressMap map[int64]CourseProgre
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Kursus <span class=\"inp-serif font-medium text-inp-blue\">Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftar program pelatihan yang sedang atau telah Anda ikuti.</p></div><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors\">Jelajahi Katalog</a></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 118, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Kursus <span class=\"text-inp-blue\">Saya</span></h1><p class=\"text-sm text-inp-body mt-1\">Daftar program pelatihan yang sedang atau telah Anda ikuti.</p></div><a href=\"/courses\" class=\"inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:border-inp-blue text-sm font-semibold text-inp-ink transition-colors\">Jelajahi Katalog</a></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2066,7 +2066,7 @@ func LearningPlayerPage(vm PlayerVM) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 177, "</div><h1 class=\"text-lg sm:text-xl font-bold tracking-tight text-inp-ink leading-snug truncate\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 177, "</div><h1 class=\"inp-h2 text-inp-ink\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

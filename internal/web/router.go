@@ -147,6 +147,7 @@ type Dependencies struct {
 	DashboardStats  DashboardStatsProvider
 	Branding        BrandingProvider
 	LandingCourses  LandingCourseProvider
+	PublicSchedules PublicScheduleProvider
 	RegisterRoutes  func(r chi.Router)
 	// RegisterAPIRoutes mounts the JSON API in its own group with only
 	// session loading: no CSRF, no web password-change redirect, no
@@ -226,12 +227,15 @@ func NewRouter(deps Dependencies) http.Handler {
 				}
 			}
 			showcase := BuildLandingShowcase(liveCourses, loadErr)
-			Render(w, r, http.StatusOK, HomePage(showcase))
+			schedules, _ := loadPublicSchedules(r, deps.PublicSchedules, 4)
+			Render(w, r, http.StatusOK, HomePage(showcase, schedules))
 		})
 		webRouter.Head("/", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusOK)
 		})
+
+		registerPublicPages(webRouter, deps.PublicSchedules)
 
 		webRouter.With(RequireAuth).Get("/dashboard", func(w http.ResponseWriter, r *http.Request) {
 			p := PrincipalFromContext(r.Context())

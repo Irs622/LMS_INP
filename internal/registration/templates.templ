@@ -34,48 +34,19 @@ func (v AdminListVM) TotalPages() int {
 
 templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 	@web.CatalogLayout("Pendaftaran Peserta Eksternal") {
-		<section class="bg-white border-b border-inp-border flex-1">
-			<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20">
-				<div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-					<div class="lg:col-span-5 min-w-0">
-						<h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight">
-							Daftar akun <span class="inp-serif font-medium text-inp-blue">peserta</span>
-						</h1>
-						<p class="mt-4 text-base text-inp-body leading-7">
-							Ajukan akun peserta eksternal untuk mengikuti program pelatihan terbuka di { web.BrandingFromContext(ctx).AppName }.
-						</p>
-						<div class="mt-8">
-							<h2 class="text-base font-bold text-inp-ink">Alur aktivasi akun</h2>
-							<ol class="mt-1">
-									<li class="py-3.5 flex items-start gap-3.5">
-									<span class="inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0">1</span>
-										<div>
-											<p class="text-sm font-bold text-inp-ink">Lengkapi formulir</p>
-											<p class="mt-0.5 text-xs text-inp-muted leading-5">Isi nama lengkap, email aktif, dan asal instansi atau perusahaan.</p>
-										</div>
-									</li>
-									<li class="py-3.5 flex items-start gap-3.5">
-									<span class="inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0">2</span>
-										<div>
-											<p class="text-sm font-bold text-inp-ink">Peninjauan administrator</p>
-											<p class="mt-0.5 text-xs text-inp-muted leading-5">Tim admin pembelajaran memeriksa dan menyetujui permohonan akun Anda.</p>
-										</div>
-									</li>
-									<li class="pt-3.5 flex items-start gap-3.5">
-									<span class="inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0">3</span>
-										<div>
-											<p class="text-sm font-bold text-inp-ink">Akun aktif &amp; siap belajar</p>
-											<p class="mt-0.5 text-xs text-inp-muted leading-5">Masuk dengan email terdaftar untuk mulai mengikuti kursus yang tersedia.</p>
-										</div>
-									</li>
-								</ol>
-							<p class="mt-4 text-xs sm:text-sm text-inp-body leading-6">
-								Pegawai internal { web.BrandingFromContext(ctx).OrgName } dapat langsung masuk menggunakan akun yang disediakan administrator.
-							</p>
-						</div>
+		<section class="inp-split">
+					<div class="inp-split-photo inp-band inp-dark-band">
+						<img src={ web.AssetURL("/static/img/photo/library-1600.webp") } srcset={ web.AssetURL("/static/img/photo/library-800.webp") + " 800w, " + web.AssetURL("/static/img/photo/library-1600.webp") + " 1600w" } sizes="(max-width: 1023px) 100vw, 50vw" alt="" width="1600" height="1067" decoding="async" class="inp-band-photo"/>
+						<h1 class="inp-display inp-display-xl text-white">Daftar akun peserta</h1>
+						<ol class="mt-6 max-w-md text-base text-white leading-7 list-decimal pl-5 flex flex-col gap-1">
+							<li>Isi formulir dengan email yang aktif.</li>
+							<li>Admin meninjau permohonan Anda.</li>
+							<li>Setelah disetujui, masuk dan mulai belajar.</li>
+						</ol>
+						<p class="mt-5 max-w-md text-sm text-white leading-6">Pegawai { web.BrandingFromContext(ctx).OrgName } tidak perlu mendaftar. Masuk dengan akun dari administrator.</p>
 					</div>
-					<div class="lg:col-span-7 min-w-0">
-						<section class="inp-scale-in bg-white rounded-2xl border border-inp-border p-6 sm:p-8 shadow-[0_9px_24px_rgba(12,41,73,0.06)]">
+					<div class="inp-split-form">
+						<section class="w-full max-w-2xl">
 							if submitted {
 								<div class="flex flex-col items-start gap-4" role="status">
 									<span class="inline-flex items-center rounded-full bg-inp-success-bg border border-inp-success-border px-3 py-1 text-xs font-bold text-inp-success">
@@ -238,8 +209,6 @@ templ RegisterPage(in RegisterInput, errMsg string, submitted bool) {
 							}
 						</section>
 					</div>
-				</div>
-			</div>
 		</section>
 	}
 }
@@ -248,7 +217,7 @@ templ AdminRegistrationsPage(vm AdminListVM) {
 	@web.BaseLayout("Persetujuan Registrasi Eksternal") {
 		<div class="flex flex-col gap-6">
 			<section class="inp-page-header">
-				<h1 class="inp-h1 text-inp-ink">Persetujuan Registrasi <span class="inp-serif font-medium text-inp-blue">Eksternal</span></h1>
+				<h1 class="inp-h1 text-inp-ink">Persetujuan Registrasi <span class="text-inp-blue">Eksternal</span></h1>
 				<p class="text-sm text-inp-body mt-1">
 					Tinjau permohonan akun eksternal. Persetujuan akan mengaktifkan akun dan memberikan peran Peserta tanpa mendaftarkan ke kursus secara otomatis.
 				</p>
@@ -379,7 +348,7 @@ templ RegistrationsTablePartial(vm AdminListVM) {
 													<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 													<input type="hidden" name="current_status" value={ vm.StatusFilter }/>
 													<input type="hidden" name="q" value={ vm.Search }/>
-													<input type="text" name="review_notes" aria-label="Catatan persetujuan (opsional)" placeholder="Catatan opsional" class="input input-bordered w-full"/>
+													<input type="text" name="review_notes" aria-label="Catatan persetujuan (opsional)" placeholder="Catatan" class="input input-bordered w-full"/>
 													<button type="submit" class="btn btn-success btn-sm">Setujui</button>
 												</form>
 												<form

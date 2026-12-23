@@ -126,12 +126,12 @@ func AdminReportsPage(vm AdminReportVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Laporan <span class=\"inp-serif font-medium text-inp-blue\">Pembelajaran</span></h1><p class=\"text-sm text-inp-body mt-1\">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><h1 class=\"inp-h1 text-inp-ink\">Laporan <span class=\"text-inp-blue\">Pembelajaran</span></h1><p class=\"text-sm text-inp-body mt-1\">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			templ_7745c5c3_Err = web.Figures("Ringkasan seluruh platform, tidak terpengaruh filter", []web.Figure{
-				{Label: "Pengguna aktif", Value: fmt.Sprintf("%d dari %d", vm.Overview.ActiveUsers, vm.Overview.TotalUsers), Note: fmt.Sprintf("%d registrasi menunggu", vm.Overview.PendingRegistrations)},
+				{Label: "Pengguna aktif", Value: fmt.Sprint(vm.Overview.ActiveUsers), Note: fmt.Sprintf("dari %d, %d registrasi menunggu", vm.Overview.TotalUsers, vm.Overview.PendingRegistrations)},
 				{Label: "Penyelesaian kursus", Value: fmt.Sprintf("%.1f%%", vm.Overview.CompletionRatePct), Note: fmt.Sprintf("%d dari %d pendaftaran selesai", vm.Overview.CompletedEnrollments, vm.Overview.TotalEnrollments)},
 				{Label: "Kelulusan asesmen", Value: fmt.Sprintf("%.1f%%", vm.Overview.AssessmentPassPct), Note: fmt.Sprintf("%d dari %d percobaan lulus", vm.Overview.PassedAttempts, vm.Overview.SubmittedAttempts)},
 				{Label: "Sertifikat aktif", Value: fmt.Sprint(vm.Overview.ActiveCertificates), Note: fmt.Sprintf("%d dicabut, %d PDF gagal", vm.Overview.RevokedCertificates, vm.Overview.FailedCertificatePDF)},
@@ -661,7 +661,7 @@ func InstructorReportPage(c course.Course, rep InstructorCourseReport) templ.Com
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Laporan <span class=\"inp-serif font-medium text-inp-blue\">Kursus</span></h1><p class=\"text-sm text-inp-body mt-1\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 54, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Laporan <span class=\"text-inp-blue\">Kursus</span></h1><p class=\"text-sm text-inp-body mt-1\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -760,7 +760,7 @@ func AuditLogsPage(vm AuditLogsVM) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Log <span class=\"inp-serif font-medium text-inp-blue\">Audit</span></h1><p class=\"text-sm text-inp-body mt-1\">Catatan aktivitas sensitif dan administratif. Catatan tidak dapat diubah atau dihapus.</p></section><form method=\"get\" action=\"/admin/audit-logs\" hx-get=\"/admin/audit-logs\" hx-target=\"#audit-logs-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#audit-loading\" class=\"inp-surface inp-filter\"><label class=\"form-control flex-1 min-w-48\"><div class=\"label\"><span class=\"label-text font-medium\">Cari Aksi / Email / IP</span></div><input type=\"search\" name=\"q\" value=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 58, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Log <span class=\"text-inp-blue\">Audit</span></h1><p class=\"text-sm text-inp-body mt-1\">Catatan aktivitas sensitif dan administratif. Catatan tidak dapat diubah atau dihapus.</p></section><form method=\"get\" action=\"/admin/audit-logs\" hx-get=\"/admin/audit-logs\" hx-target=\"#audit-logs-table\" hx-swap=\"innerHTML\" hx-push-url=\"true\" hx-indicator=\"#audit-loading\" class=\"inp-surface inp-filter\"><label class=\"form-control flex-1 min-w-48\"><div class=\"label\"><span class=\"label-text font-medium\">Cari Aksi / Email / IP</span></div><input type=\"search\" name=\"q\" value=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1057,7 +1057,7 @@ func SettingsPage(items []SystemSetting, flash, errMsg string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<div class=\"inp-form-page flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Pengaturan <span class=\"inp-serif font-medium text-inp-blue\">Sistem</span></h1><p class=\"text-sm text-inp-body mt-1\">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 85, "<div class=\"inp-form-page flex flex-col gap-6\"><section class=\"inp-page-header\"><h1 class=\"inp-h1 text-inp-ink\">Pengaturan <span class=\"text-inp-blue\">Sistem</span></h1><p class=\"text-sm text-inp-body mt-1\">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
