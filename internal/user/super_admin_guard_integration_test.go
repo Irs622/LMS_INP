@@ -60,18 +60,30 @@ func setupTwoSuperAdmins(t *testing.T) (*pgxpool.Pool, context.Context, int64, i
 	t.Helper()
 	pool, ctx := superAdminGuardTestPool(t)
 
-	var existing int
-	if err := pool.QueryRow(ctx, `
-		SELECT COUNT(*)::int FROM user_roles ur
-		JOIN users u ON u.id = ur.user_id
-		JOIN roles r ON r.id = ur.role_id
-		WHERE r.code = $1 AND u.status = 'active'
-	`, web.RoleSuperAdmin).Scan(&existing); err != nil {
-		t.Fatalf("count existing super admins: %v", err)
+	// The race needs exactly two active super admins, but a seeded test
+	// database (CI) already has one. Park those for the duration of the test
+	// instead of skipping: a skip here once hid a failing guard test.
+	// testdb.URL guarantees this is never a real database.
+	rows, err := pool.Query(ctx, `
+		UPDATE users SET status = 'inactive'
+		WHERE status = 'active' AND id IN (
+			SELECT ur.user_id FROM user_roles ur
+			JOIN roles r ON r.id = ur.role_id
+			WHERE r.code = $1)
+		RETURNING id
+	`, web.RoleSuperAdmin)
+	if err != nil {
+		t.Fatalf("park existing super admins: %v", err)
 	}
-	if existing > 0 {
-		t.Skipf("test database already has %d active super admins; race scenario needs isolation", existing)
+	parked, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		t.Fatalf("park existing super admins: %v", err)
 	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.Background(), `UPDATE users SET status = 'active' WHERE id = ANY($1)`, parked); err != nil {
+			t.Errorf("restore parked super admins %v: %v", parked, err)
+		}
+	})
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	a := createActiveSuperAdmin(t, ctx, pool, "sa_guard_a_"+suffix+"@example.test")
@@ -91,7 +103,10 @@ func assertExactlyOneSurvives(t *testing.T, ctx context.Context, pool *pgxpool.P
 	for _, err := range errs {
 		if err == nil {
 			succeeded++
-		} else if !errors.Is(err, ErrLastSuperAdmin) && !errors.Is(err, role.ErrLastSuperAdmin) {
+		} else if !errors.Is(err, ErrLastSuperAdmin) && !errors.Is(err, role.ErrLastSuperAdmin) &&
+			// The loser runs after its actor already lost super admin, so the
+			// in-transaction actor recheck normally refuses it first.
+			!errors.Is(err, ErrForbiddenEscalation) && !errors.Is(err, role.ErrSuperAdminRequired) {
 			t.Fatalf("unexpected error from concurrent removal: %v", err)
 		}
 	}
@@ -161,4 +176,20 @@ func TestSuperAdminGuard_RoleRevocationVsDeactivationKeepsOne(t *testing.T) {
 	wg.Wait()
 
 	assertExactlyOneSurvives(t, ctx, pool, a, b, errs)
+}
+
+// TestSuperAdminGuard_LastOneCannotRevokeOwnRole reaches the last-super-admin
+// check itself, which the race tests above usually never get to.
+func TestSuperAdminGuard_LastOneCannotRevokeOwnRole(t *testing.T) {
+	pool, ctx, a, b := setupTwoSuperAdmins(t)
+	roleSvc := role.NewService(pool)
+	if err := NewService(pool, roleSvc).UpdateStatus(ctx, a, true, b, "inactive", "127.0.0.1"); err != nil {
+		t.Fatalf("deactivate second super admin: %v", err)
+	}
+	err := database.WithTx(ctx, pool, func(tx pgx.Tx) error {
+		return roleSvc.AssignRolesTx(ctx, tx, a, true, a, []string{web.RoleLearner}, "127.0.0.1")
+	})
+	if !errors.Is(err, role.ErrLastSuperAdmin) {
+		t.Fatalf("revoking the last super admin = %v, want ErrLastSuperAdmin", err)
+	}
 }

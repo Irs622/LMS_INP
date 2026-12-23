@@ -19,17 +19,30 @@ type Handler struct {
 	rateLimiter *web.LoginRateLimiter
 	// changeLimiter caps password-change attempts per user+IP.
 	changeLimiter *web.RateLimiter
-	cookieName    string
-	sessionTTL    time.Duration
-	isProd        bool
+	// ipLimiter caps failed logins per IP across all accounts.
+	ipLimiter  *web.RateLimiter
+	cookieName string
+	sessionTTL time.Duration
+	isProd     bool
 }
 
-// NewHandler constructs an auth Handler.
+// loginIPAttempts bounds failed (and in-flight) logins per IP in
+// loginIPWindow. It is deliberately much looser than the per-account limit:
+// one office or class shares a public IP, and a few typos there must not lock
+// everybody out. Guessing one account stays capped by the IP+email limiter.
+const (
+	loginIPAttempts = 120
+	loginIPWindow   = 5 * time.Minute
+)
+
+// NewHandler constructs an auth Handler. rateLimiter bounds failed logins per
+// IP+email.
 func NewHandler(svc *Service, rateLimiter *web.LoginRateLimiter, cookieName string, sessionTTL time.Duration, isProd bool) *Handler {
 	return &Handler{
 		svc:           svc,
 		rateLimiter:   rateLimiter,
 		changeLimiter: web.NewRateLimiter(5, 15*time.Minute),
+		ipLimiter:     web.NewRateLimiter(loginIPAttempts, loginIPWindow),
 		cookieName:    cookieName,
 		sessionTTL:    sessionTTL,
 		isProd:        isProd,
@@ -39,6 +52,11 @@ func NewHandler(svc *Service, rateLimiter *web.LoginRateLimiter, cookieName stri
 // ChangeLimiter returns the password-change rate limiter so the server can run periodic cleanup.
 func (h *Handler) ChangeLimiter() *web.RateLimiter {
 	return h.changeLimiter
+}
+
+// IPLimiter returns the per-IP login limiter so the server can run periodic cleanup.
+func (h *Handler) IPLimiter() *web.RateLimiter {
+	return h.ipLimiter
 }
 
 // RegisterRoutes mounts auth routes onto r.
@@ -84,17 +102,18 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	nextPath := sanitizeNextPath(r.FormValue("next"))
 	ip := web.ClientIP(r)
-	ipKey := "ip:" + ip
+	limitIP := web.RateLimitIP(ip)
+	ipKey := "ip:" + limitIP
 	emailForKey := email
 	if len(emailForKey) > 254 {
 		emailForKey = emailForKey[:254]
 	}
 	// IP+email, never email alone: an attacker must not lock the victim
 	// out from everywhere by failing logins with the victim's email.
-	emailKey := "ipemail:" + ip + ":" + emailForKey
+	emailKey := "ipemail:" + limitIP + ":" + emailForKey
 
-	if !h.rateLimiter.TryAcquire(ipKey) {
-		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(ipKey).Seconds())+1))
+	if !h.ipLimiter.TryAcquire(ipKey) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.ipLimiter.RetryAfter(ipKey).Seconds())+1))
 		web.Render(w, r, http.StatusTooManyRequests, LoginPage(
 			email,
 			nextPath,
@@ -104,6 +123,9 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if emailForKey != "" && !h.rateLimiter.TryAcquire(emailKey) {
+		// Nothing was guessed, so this must not use up the shared IP quota:
+		// one person retrying a locked account would lock out the whole office.
+		h.ipLimiter.Release(ipKey)
 		w.Header().Set("Retry-After", strconv.Itoa(int(h.rateLimiter.RetryAfter(emailKey).Seconds())+1))
 		web.Render(w, r, http.StatusTooManyRequests, LoginPage(
 			email,
@@ -140,7 +162,9 @@ func (h *Handler) submitLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.rateLimiter.Reset(ipKey)
+	// Give back only this attempt: a full reset would let anyone with one
+	// valid account keep clearing the IP counter while guessing others.
+	h.ipLimiter.Release(ipKey)
 	h.rateLimiter.Reset(emailKey)
 
 	http.SetCookie(w, &http.Cookie{
@@ -239,7 +263,7 @@ func (h *Handler) submitChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ip := web.ClientIP(r)
-	limitKey := "changepw:" + ip + ":" + strconv.FormatInt(p.UserID, 10)
+	limitKey := "changepw:" + web.RateLimitIP(ip) + ":" + strconv.FormatInt(p.UserID, 10)
 	if !h.changeLimiter.TryAcquire(limitKey) {
 		w.Header().Set("Retry-After", strconv.Itoa(int(h.changeLimiter.RetryAfter(limitKey).Seconds())+1))
 		web.Render(w, r, http.StatusTooManyRequests, ChangePasswordPage(p.MustChangePassword, "Terlalu banyak percobaan mengganti kata sandi. Silakan tunggu beberapa menit.", ""))

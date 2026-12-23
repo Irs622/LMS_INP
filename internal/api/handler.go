@@ -269,7 +269,7 @@ func (h *Handler) docsGuard(next http.Handler) http.Handler {
 func (h *Handler) rateLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := web.PrincipalFromContext(r.Context())
-		key := web.ClientIP(r)
+		key := web.RateLimitIP(web.ClientIP(r))
 		if p != nil {
 			key = strconv.FormatInt(p.UserID, 10) + "|" + key
 		}

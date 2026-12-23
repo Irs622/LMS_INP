@@ -63,7 +63,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 }
 
 func (h *Handler) verifyForm(w http.ResponseWriter, r *http.Request) {
-	if !h.verifyLimiter.TryAcquire("verify:" + web.ClientIP(r)) {
+	if !h.verifyLimiter.TryAcquire("verify:" + web.RateLimitIP(web.ClientIP(r))) {
 		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
 		return
 	}
@@ -75,7 +75,7 @@ func (h *Handler) verifyForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) verifySubmit(w http.ResponseWriter, r *http.Request) {
-	if !h.verifyLimiter.TryAcquire("verify:" + web.ClientIP(r)) {
+	if !h.verifyLimiter.TryAcquire("verify:" + web.RateLimitIP(web.ClientIP(r))) {
 		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
 		return
 	}
@@ -99,7 +99,7 @@ func (h *Handler) verifySubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) verifyToken(w http.ResponseWriter, r *http.Request) {
-	if !h.verifyLimiter.TryAcquire("verify:" + web.ClientIP(r)) {
+	if !h.verifyLimiter.TryAcquire("verify:" + web.RateLimitIP(web.ClientIP(r))) {
 		web.Render(w, r, http.StatusTooManyRequests, VerifyLookupPage("Terlalu banyak percobaan verifikasi. Silakan tunggu sebentar.", ""))
 		return
 	}

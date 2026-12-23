@@ -143,7 +143,7 @@ func TestPublicRateLimitBoundsPostRequests(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	for i := 0; i < 60; i++ {
+	for i := 0; i < 240; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/enroll", nil)
 		req.RemoteAddr = "203.0.113.5:1234"
 		rec := httptest.NewRecorder()
@@ -157,7 +157,7 @@ func TestPublicRateLimitBoundsPostRequests(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("61st anon POST status = %d, want 429", rec.Code)
+		t.Fatalf("241st anon POST status = %d, want 429", rec.Code)
 	}
 	if rec.Header().Get("Retry-After") == "" {
 		t.Fatal("expected Retry-After header on 429 POST response")

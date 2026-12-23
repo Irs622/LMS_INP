@@ -410,7 +410,7 @@ func (s *Service) Revoke(ctx context.Context, actorID, certID int64, reason, ip,
 	// Re-authentication is mandatory at the service boundary: a hijacked
 	// admin session alone must not revoke certificates, whoever calls.
 	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
-		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; sertifikat tidak dicabut", ErrValidation)
+		return fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; sertifikat tidak dicabut"))
 	}
 
 	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {

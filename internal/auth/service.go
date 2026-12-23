@@ -517,13 +517,23 @@ var reauthLimiter = web.NewRateLimiter(5, 15*time.Minute)
 // actor are exhausted; callers surface it as a validation-style error.
 var ErrReauthRateLimited = errors.New("terlalu banyak percobaan konfirmasi kata sandi; silakan tunggu beberapa menit")
 
+// ReauthFailureMessage picks the text shown when VerifyActorPassword fails.
+// An exhausted quota must say so: reporting it as a wrong password sends the
+// admin into retrying a password that is in fact correct.
+func ReauthFailureMessage(err error, wrongPassword string) string {
+	if errors.Is(err, ErrReauthRateLimited) {
+		return ErrReauthRateLimited.Error()
+	}
+	return wrongPassword
+}
+
 // VerifyActorPassword re-authenticates an actor for sensitive actions
 // (settings change, admin password reset, certificate revoke, creating or
 // promoting admins) so a hijacked session alone is not enough. Attempts
 // are rate-limited per actor+IP; a successful verification resets the
 // counter. ip may be empty for internal callers (actor-only key).
 func VerifyActorPassword(ctx context.Context, pool *pgxpool.Pool, actorID int64, password, ip string) error {
-	key := fmt.Sprintf("reauth:%d:%s", actorID, ip)
+	key := fmt.Sprintf("reauth:%d:%s", actorID, web.RateLimitIP(ip))
 	if !reauthLimiter.TryAcquire(key) {
 		return ErrReauthRateLimited
 	}

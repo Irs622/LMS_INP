@@ -81,7 +81,7 @@ func (s *Service) UpdateSettings(ctx context.Context, actorID int64, values map[
 		return fmt.Errorf("%w: tidak ada pengaturan yang diubah", ErrValidation)
 	}
 	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
-		return fmt.Errorf("%w: kata sandi Anda tidak sesuai; pengaturan tidak diubah", ErrValidation)
+		return fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; pengaturan tidak diubah"))
 	}
 
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
