@@ -1203,12 +1203,6 @@
     padding-block: 1rem;
   }
 
-  /* Forms and reading pages keep the same left edge as every list page and
-     only limit their own width. */
-  .inp-form-page > :not(.inp-page-header) {
-    max-width: 48rem;
-  }
-
   /* Filter bar: two columns on phones, one line on wide screens. */
   .inp-filter {
     display: grid;

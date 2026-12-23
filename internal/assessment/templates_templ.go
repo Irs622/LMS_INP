@@ -1316,7 +1316,7 @@ func LearnerOverviewPage(ov LearnerAssessmentOverview, errMsg string) templ.Comp
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "<div class=\"inp-form-page flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs font-semibold text-inp-muted\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 124, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs font-semibold text-inp-muted\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1763,7 +1763,7 @@ func TakeAttemptPage(v LearnerAttemptView, errMsg string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "\" defer></script> <div class=\"inp-form-page flex flex-col gap-6\"><section class=\"inp-hero-band sm:sticky sm:top-[4.75rem] z-20 p-5 flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs font-semibold text-inp-sky inp-tabular\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 171, "\" defer></script> <div class=\"flex flex-col gap-6\"><section class=\"inp-hero-band sm:sticky sm:top-[4.75rem] z-20 p-5 flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs font-semibold text-inp-sky inp-tabular\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2067,7 +2067,7 @@ func AttemptResultPage(r AttemptResultView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 197, "<div class=\"inp-form-page flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs font-semibold text-inp-muted inp-tabular\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 197, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div><p class=\"text-xs font-semibold text-inp-muted inp-tabular\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

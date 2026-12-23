@@ -183,7 +183,7 @@ templ SchedulesTablePartial(vm AdminSchedulesVM) {
 
 templ ScheduleFormPage(existing *Schedule, in SaveInput, courses []course.Course, instructors []course.InstructorInfo, errMsg string) {
 	@web.BaseLayout("Form Jadwal Pelatihan") {
-		<div class="inp-form-page flex flex-col gap-6">
+		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<h1 class="inp-h1 text-inp-ink">
 					if existing == nil {
