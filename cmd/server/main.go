@@ -154,6 +154,7 @@ func main() {
 		DashboardStats:      reportSvc,
 		Branding:            reportSvc,
 		LandingCourses:      courseSvc,
+		PublicSchedules:     scheduleSvc,
 		PublicAnonLimiter:   publicAnonLimiter,
 		PublicAuthedLimiter: publicAuthedLimiter,
 		RegisterRoutes: func(r chi.Router) {

@@ -207,11 +207,11 @@ func TestThumbnailURLAndSrcSetVersioned(t *testing.T) {
 }
 
 func TestFallbackImageSrcSet(t *testing.T) {
-	src, srcSet := fallbackImageSrcSet("/static/img/course-ai.jpg")
-	if !strings.Contains(src, "course-ai-800.jpg?v=") {
+	src, srcSet := fallbackImageSrcSet("/static/img/course-meal.jpg")
+	if !strings.Contains(src, "course-meal-800.jpg?v=") {
 		t.Fatalf("fallback src = %q, want 800w variant", src)
 	}
-	for _, want := range []string{"course-ai-400.jpg", "400w", "800w", "960w"} {
+	for _, want := range []string{"course-meal-400.jpg", "400w", "800w", "960w"} {
 		if !strings.Contains(srcSet, want) {
 			t.Fatalf("fallback srcset %q missing %s", srcSet, want)
 		}

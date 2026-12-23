@@ -128,7 +128,6 @@ func ThumbnailDisplayURL(courseID int64, storageKey string) string {
 // (web/static/img/course-*-400.jpg etc.), so cards can srcset them too.
 var fallbackImageWidths = map[string][]int{
 	"/static/img/course-meal.jpg":         {400, 800, 960},
-	"/static/img/course-ai.jpg":           {400, 800, 960},
 	"/static/img/course-finance.jpg":      {400, 800, 960},
 	"/static/img/course-operations.jpg":   {400, 566},
 	"/static/img/course-presentation.jpg": {400, 580},

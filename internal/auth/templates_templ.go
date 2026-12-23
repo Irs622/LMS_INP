@@ -40,46 +40,41 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"bg-white border-b border-inp-border flex-1\"><div class=\"max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-12 lg:py-20\"><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start\"><div class=\"inp-stagger lg:col-span-6 min-w-0\"><p class=\"text-xs font-semibold uppercase tracking-wider text-inp-blue-dark\">Portal Pembelajaran</p><h1 class=\"mt-2 text-3xl sm:text-5xl font-bold tracking-tight text-inp-ink leading-tight\">Masuk ke <span class=\"inp-serif font-medium text-inp-blue\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"inp-split\"><div class=\"inp-split-photo is-plain inp-band inp-dark-band\"><img src=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
-			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(web.BrandingFromContext(ctx).AppName)
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.AssetURL("/static/img/photo/writing-1600.webp")).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 15, Col: 104}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 9, Col: 68}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</span></h1><p class=\"mt-4 max-w-lg text-base text-inp-body leading-7\">Akses kursus aktif, pantau progres belajar, dan unduh sertifikat resmi ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" srcset=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var4 string
-			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(web.BrandingFromContext(ctx).OrgName)
+			templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.AssetURL("/static/img/photo/writing-800.webp") + " 800w, " + web.AssetURL("/static/img/photo/writing-1600.webp") + " 1600w").ResolveSrcset(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 18, Col: 116}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 9, Col: 207}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, " dalam satu portal.</p><div class=\"mt-8 bg-inp-sky-100 rounded-2xl p-6 sm:p-8\"><div class=\"bg-white rounded-xl border border-inp-border p-5 sm:p-6 shadow-[0_9px_24px_rgba(12,41,73,0.06)]\"><ul class=\"divide-y divide-inp-border\"><li class=\"pb-4 flex items-start gap-4\"><span class=\"inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0\">01</span><div><p class=\"text-sm font-bold text-inp-ink\">Kursus &amp; Materi Terstruktur</p><p class=\"mt-0.5 text-xs text-inp-muted leading-5\">Lanjutkan modul belajar, kuis, dan tugas sesuai kurikulum yang diikuti.</p></div></li><li class=\"py-4 flex items-start gap-4\"><span class=\"inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0\">02</span><div><p class=\"text-sm font-bold text-inp-ink\">Progres Tersimpan Otomatis</p><p class=\"mt-0.5 text-xs text-inp-muted leading-5\">Rekam jejak penyelesaian tiap modul tercatat rapi di dashboard akun Anda.</p></div></li><li class=\"pt-4 flex items-start gap-4\"><span class=\"inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0\">03</span><div><p class=\"text-sm font-bold text-inp-ink\">Sertifikat Resmi Terverifikasi</p><p class=\"mt-0.5 text-xs text-inp-muted leading-5\">Unduh sertifikat PDF dengan nomor resmi dan kode QR setelah lulus kursus.</p></div></li></ul></div></div><div class=\"mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm\"><a href=\"/courses\" class=\"inline-flex items-center min-h-[44px] font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4\">Lihat katalog kursus</a> <a href=\"/verify\" class=\"inline-flex items-center min-h-[44px] font-semibold text-inp-body hover:text-inp-blue hover:underline underline-offset-4\">Verifikasi sertifikat</a></div></div><div class=\"lg:col-span-6 lg:max-w-lg lg:ml-auto w-full\"><section class=\"inp-scale-in bg-white rounded-2xl border border-inp-border p-6 sm:p-8 shadow-[0_9px_24px_rgba(12,41,73,0.06)]\"><div class=\"flex items-start gap-3\"><img src=\"")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var5 string
-			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.AssetURL("/static/img/logo-mark.svg")).ResolveURL(ctx)
-			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 58, Col: 60}
-			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\" sizes=\"(max-width: 1023px) 100vw, 50vw\" alt=\"\" width=\"1600\" height=\"1067\" decoding=\"async\" class=\"inp-band-photo\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" alt=\"\" decoding=\"async\" width=\"28\" height=\"24\" class=\"w-7 h-6 object-contain shrink-0 mt-0.5\"><div><h2 class=\"text-xl font-bold text-inp-ink\">Masuk ke Akun</h2><p class=\"mt-0.5 text-sm text-inp-muted\">Gunakan email dan kata sandi yang terdaftar.</p></div></div>")
+			templ_7745c5c3_Err = web.AuthHomeLink().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><div class=\"inp-split-form\"><section class=\"w-full max-w-md\"><h1 class=\"text-[1.625rem] leading-tight font-bold text-inp-ink\">Masuk ke Akun</h1><p class=\"mt-0.5 text-sm text-inp-muted\">Gunakan email dan kata sandi yang terdaftar.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -88,12 +83,12 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var6 string
-				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(notice)
+				var templ_7745c5c3_Var5 string
+				templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(notice)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 67, Col: 17}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 18, Col: 17}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -107,12 +102,12 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var7 string
-				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(errMsg)
+				var templ_7745c5c3_Var6 string
+				templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(errMsg)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 73, Col: 17}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 23, Col: 17}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -125,12 +120,12 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var8 string
-			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.CSRFTokenFromContext(ctx)).Resolve(ctx)
+			var templ_7745c5c3_Var7 string
+			templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.CSRFTokenFromContext(ctx)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 78, Col: 84}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 27, Col: 84}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -143,12 +138,12 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var9 string
-				templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(nextPath).Resolve(ctx)
+				var templ_7745c5c3_Var8 string
+				templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(nextPath).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 80, Col: 58}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 29, Col: 58}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -161,12 +156,12 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var10 string
-			templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(email).Resolve(ctx)
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression(email).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 90, Col: 23}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 39, Col: 23}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -180,7 +175,7 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, " autocomplete=\"email\" placeholder=\"nama@perusahaan.co.id\" class=\"mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"></div><div><label for=\"login-password\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Kata Sandi</label><div class=\"mt-1.5 relative flex items-center\"><input id=\"login-password\" type=\"password\" name=\"password\" required")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, " autocomplete=\"email\" placeholder=\"nama@perusahaan.co.id\" class=\"mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue\"></div><div><label for=\"login-password\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Kata Sandi</label><div class=\"mt-1.5 relative flex items-center\"><input id=\"login-password\" type=\"password\" name=\"password\" required")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -190,13 +185,13 @@ func LoginPage(email, nextPath, errMsg, notice string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " autocomplete=\"current-password\" placeholder=\"Masukkan kata sandi\" class=\"w-full min-h-[48px] pl-3.5 pr-16 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"> <button type=\"button\" data-toggle-password=\"login-password\" aria-pressed=\"false\" aria-label=\"Tampilkan kata sandi\" class=\"absolute right-1 min-w-[44px] min-h-[44px] px-2 rounded-md text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:bg-inp-sky-50 transition-colors\">Lihat</button></div></div><button type=\"submit\" data-loading-label=\"Memproses...\" class=\"w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark disabled:opacity-60 text-white text-sm font-bold rounded-lg transition-colors mt-1\">Masuk ke Portal</button></form><p class=\"mt-4 text-xs text-center text-inp-muted\">Lupa kata sandi? Hubungi administrator pembelajaran untuk melakukan reset akses.</p><div class=\"mt-6 pt-5 border-t border-inp-border text-sm text-center text-inp-body\">Peserta eksternal belum memiliki akun? <a href=\"/register\" class=\"inline-flex items-center min-h-[44px] font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4 ml-1\">Daftar di sini</a></div></section></div></div></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, " autocomplete=\"current-password\" placeholder=\"Masukkan kata sandi\" class=\"w-full min-h-[48px] pl-3.5 pr-16 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue\"> <button type=\"button\" data-toggle-password=\"login-password\" aria-pressed=\"false\" aria-label=\"Tampilkan kata sandi\" class=\"absolute right-1 min-w-[44px] min-h-[44px] px-2 rounded-md text-xs font-semibold text-inp-blue hover:text-inp-blue-dark hover:bg-inp-sky-50 transition-colors\">Lihat</button></div></div><button type=\"submit\" data-loading-label=\"Memproses...\" class=\"w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark disabled:opacity-60 text-white text-sm font-bold rounded-lg transition-colors mt-1\">Masuk ke Portal</button></form><p class=\"mt-4 text-xs text-center text-inp-muted\">Lupa kata sandi? Hubungi administrator pembelajaran untuk melakukan reset akses.</p><div class=\"mt-6 pt-5 border-t border-inp-border text-sm text-center text-inp-body\">Peserta eksternal belum memiliki akun? <a href=\"/register\" class=\"inline-flex items-center min-h-[44px] font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4 ml-1\">Daftar di sini</a></div></section></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = web.CatalogLayout("Masuk").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = web.AuthLayout("Masuk").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -221,7 +216,7 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Var12 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+		templ_7745c5c3_Var11 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
 			if !templ_7745c5c3_IsBuffer {
@@ -233,7 +228,7 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"flex flex-col gap-5\"><section class=\"bg-white rounded-xl border border-inp-border px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-inp-ink leading-snug\">Ganti <span class=\"inp-serif font-medium text-inp-blue\">Kata Sandi</span></h1><p class=\"mt-1.5 text-xs sm:text-sm text-inp-muted\">Perbarui kata sandi akun Anda untuk menjaga keamanan akses di seluruh perangkat.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"flex flex-col gap-6\"><section class=\"inp-page-header flex flex-wrap items-center justify-between gap-4\"><div class=\"min-w-0\"><h1 class=\"inp-h1 text-inp-ink\">Ganti <span class=\"text-inp-blue\">Kata Sandi</span></h1><p class=\"mt-1 text-sm text-inp-body\">Perbarui kata sandi akun Anda untuk menjaga keamanan akses di seluruh perangkat.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -253,7 +248,7 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch\"><section class=\"lg:col-span-7 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col\"><div class=\"px-5 py-3.5 border-b border-inp-border\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Perbarui Kata Sandi</h2></div><div class=\"p-5 sm:p-6 flex-1 flex flex-col gap-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<div class=\"grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch\"><section class=\"lg:col-span-7 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col\"><div class=\"px-5 py-3.5 border-b border-inp-border\"><h2 class=\"text-[15px] font-bold text-inp-ink\">Perbarui Kata Sandi</h2></div><div class=\"p-5 sm:p-6 flex-1 flex flex-col gap-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -262,12 +257,12 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var13 string
-				templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(errMsg)
+				var templ_7745c5c3_Var12 string
+				templ_7745c5c3_Var12, templ_7745c5c3_Err = templ.JoinStringErrs(errMsg)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 185, Col: 16}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 125, Col: 16}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var12))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -281,12 +276,12 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var14 string
-				templ_7745c5c3_Var14, templ_7745c5c3_Err = templ.JoinStringErrs(successMsg)
+				var templ_7745c5c3_Var13 string
+				templ_7745c5c3_Var13, templ_7745c5c3_Err = templ.JoinStringErrs(successMsg)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 191, Col: 20}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 130, Col: 20}
 				}
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var14))
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var13))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -299,16 +294,16 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var15 string
-			templ_7745c5c3_Var15, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.CSRFTokenFromContext(ctx)).Resolve(ctx)
+			var templ_7745c5c3_Var14 string
+			templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(web.CSRFTokenFromContext(ctx)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 196, Col: 83}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/auth/templates.templ`, Line: 134, Col: 83}
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var15)
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"><div><label for=\"cp-current\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Kata Sandi Saat Ini</label> <input id=\"cp-current\" type=\"password\" name=\"current_password\" required autocomplete=\"current-password\" placeholder=\"Masukkan kata sandi saat ini\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"></div><div><label for=\"cp-new\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Kata Sandi Baru (minimal 8 karakter)</label> <input id=\"cp-new\" type=\"password\" name=\"new_password\" required minlength=\"8\" autocomplete=\"new-password\" placeholder=\"Minimal 8 karakter\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"></div><div><label for=\"cp-confirm\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Konfirmasi Kata Sandi Baru</label> <input id=\"cp-confirm\" type=\"password\" name=\"confirm_password\" required minlength=\"8\" autocomplete=\"new-password\" placeholder=\"Ulangi kata sandi baru\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue\"></div><div class=\"mt-auto pt-4 border-t border-inp-border flex items-center justify-end gap-3\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 29, "\"><div><label for=\"cp-current\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Kata Sandi Saat Ini</label> <input id=\"cp-current\" type=\"password\" name=\"current_password\" required autocomplete=\"current-password\" placeholder=\"Masukkan kata sandi saat ini\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue\"></div><div><label for=\"cp-new\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Kata Sandi Baru (minimal 8 karakter)</label> <input id=\"cp-new\" type=\"password\" name=\"new_password\" required minlength=\"8\" autocomplete=\"new-password\" placeholder=\"Minimal 8 karakter\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue\"></div><div><label for=\"cp-confirm\" class=\"block text-sm font-semibold text-inp-ink leading-5\">Konfirmasi Kata Sandi Baru</label> <input id=\"cp-confirm\" type=\"password\" name=\"confirm_password\" required minlength=\"8\" autocomplete=\"new-password\" placeholder=\"Ulangi kata sandi baru\" class=\"mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue\"></div><div class=\"mt-auto pt-4 border-t border-inp-border flex items-center justify-end gap-3\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -324,7 +319,7 @@ func ChangePasswordPage(forced bool, errMsg, successMsg string) templ.Component 
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = web.BaseLayout("Ganti Kata Sandi").Render(templ.WithChildren(ctx, templ_7745c5c3_Var12), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = web.BaseLayout("Ganti Kata Sandi").Render(templ.WithChildren(ctx, templ_7745c5c3_Var11), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

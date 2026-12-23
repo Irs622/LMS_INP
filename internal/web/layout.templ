@@ -1,6 +1,10 @@
 package web
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 templ BaseLayout(title string) {
 	<!DOCTYPE html>
@@ -19,7 +23,7 @@ templ BaseLayout(title string) {
 				@siteHeader()
 				@mobileNavDrawer()
 				@noScriptMobileNav()
-				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 min-w-0">
+				<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 py-6 sm:py-10 min-w-0">
 					@globalHTMXErrorBanner()
 					{ children... }
 				</main>
@@ -50,6 +54,29 @@ templ LandingLayout(title string) {
 			@siteFooter()
 		</body>
 	</html>
+}
+
+// AuthLayout is a full screen with no header or footer, so signing in or
+// registering is the only task on it. AuthHomeLink is the way back.
+templ AuthLayout(title string) {
+	<!DOCTYPE html>
+	<html lang="id" data-theme="inpartner">
+		@siteHead(title, false)
+		<body class="min-h-screen bg-white text-inp-ink overflow-x-hidden" hx-headers={ CSRFHeaderJSON(ctx) }>
+			<a href="#main-content" class="skip-link">Langsung ke konten utama</a>
+			<main id="main-content" tabindex="-1" class="inp-page-enter w-full min-w-0">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+templ AuthHomeLink() {
+	<a href="/" class="self-start mb-auto box-content pb-8 inline-flex items-center gap-3 min-h-[44px] text-base font-extrabold tracking-tight text-white hover:text-inp-sky transition-colors">
+		@brandLogoMark(true)
+		<span>{ BrandingFromContext(ctx).AppName }</span>
+		<span class="sr-only">, kembali ke beranda</span>
+	</a>
 }
 
 templ CatalogLayout(title string) {
@@ -99,6 +126,9 @@ templ siteHead(title string, loadLandingJS bool) {
 		<meta name="twitter:card" content="summary_large_image"/>
 		<title>{ title } | { BrandingFromContext(ctx).AppName }</title>
 		<link rel="icon" type="image/svg+xml" href={ AssetURL("/static/img/logo-mark.svg") }/>
+		// Same URL as the @font-face rule, or the browser fetches it twice.
+		<link rel="preload" href="/static/fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
+		<link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
 		<link rel="stylesheet" href={ AssetURL("/static/css/app.css") }/>
 		<script src={ AssetURL("/static/js/htmx.min.js") } defer></script>
 		<script src={ AssetURL("/static/js/nav.js") } defer></script>
@@ -110,112 +140,61 @@ templ siteHead(title string, loadLandingJS bool) {
 }
 
 templ siteHeader() {
+	if PrincipalFromContext(ctx) == nil {
+		<aside aria-label="Pengumuman" class="bg-inp-ink text-white">
+			<p class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 flex flex-wrap items-center justify-center gap-x-5 text-sm text-center">
+				<span class="hidden sm:inline">Peserta dari luar { BrandingFromContext(ctx).OrgName } bisa mengajukan akun sendiri.</span>
+				<a href="/register" class="inp-dark-link inline-flex items-center min-h-[44px] font-bold text-inp-sky hover:text-white underline underline-offset-4">Daftar akun peserta</a>
+			</p>
+		</aside>
+	}
 	<header class="inp-header sticky top-0 z-40">
-		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 h-20 flex items-center justify-between gap-4">
-			<a href="/" class="flex items-center gap-3 shrink-0 min-h-[44px]">
+		<div class="pl-4 sm:pl-8 lg:pl-16 h-20 flex items-stretch justify-between gap-4">
+			<a href="/" class="flex items-center gap-3 shrink-0">
 				@brandLogoMark(false)
-				<span class="text-base font-extrabold tracking-tight leading-6">
-					if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
-						<span class="text-inp-ink">{ lead } </span>
-						<span class="text-inp-blue">{ accent }</span>
-					} else {
-						<span class="text-inp-ink">{ lead }</span>
-					}
-				</span>
+				@brandWordmark()
 			</a>
-
-			if p := PrincipalFromContext(ctx); p != nil {
-				<nav aria-label="Navigasi utama" class="hidden lg:flex items-center gap-5 h-20">
-					@desktopNavLink("/dashboard", "Dashboard")
-					@desktopNavLink("/courses", "Katalog")
-					if p.HasRole(RoleLearner) {
-						@desktopNavLink("/my-courses", "Kursus Saya")
-						@desktopNavLink("/my-progress", "Progres")
-						@desktopNavLink("/my-certificates", "Sertifikat")
-					}
-					if p.HasRole(RoleInstructor) {
-						@desktopNavLink("/instructor/courses", "Mengajar")
-					}
-					if p.IsAdmin() {
-						<div class="relative flex items-center h-20" data-dropdown-root>
-							<button
-								type="button"
-								data-dropdown-toggle
-								aria-expanded="false"
-								aria-controls="admin-nav-menu"
-								class={ "inp-nav-link gap-1.5", templ.KV("inp-nav-link-active", IsAdminRouteActive(CurrentPathFromContext(ctx))) }
-							>
-								<span>Kelola</span>
-								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 opacity-80" aria-hidden="true">
-									<path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"></path>
-								</svg>
-							</button>
-							<div
-								id="admin-nav-menu"
-								data-dropdown-menu
-								class="hidden absolute right-0 top-[4.5rem] w-64 rounded-lg bg-white text-inp-ink border border-inp-border shadow-lg p-2 z-50"
-							>
-								<div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-inp-muted">Pembelajaran</div>
-								@dropdownNavLink("/admin/courses", "Kursus")
-								@dropdownNavLink("/admin/schedules", "Jadwal Pelatihan")
-								@dropdownNavLink("/admin/enrollments", "Enrollment")
-								<div class="border-t border-inp-border my-1.5"></div>
-								<div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-inp-muted">Pengguna &amp; Sertifikat</div>
-								@dropdownNavLink("/admin/users", "Pengguna")
-								@dropdownNavLink("/admin/registrations", "Persetujuan Registrasi")
-								@dropdownNavLink("/admin/certificates", "Sertifikat")
-								<div class="border-t border-inp-border my-1.5"></div>
-								<div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-inp-muted">Pengawasan</div>
-								@dropdownNavLink("/admin/reports", "Laporan & Ekspor CSV")
-								@dropdownNavLink("/admin/audit-logs", "Audit Log")
-								if p.HasRole(RoleSuperAdmin) {
-									@dropdownNavLink("/admin/roles", "Role & RBAC")
-									@dropdownNavLink("/admin/settings", "Pengaturan Sistem")
-								}
-							</div>
-						</div>
-					}
-					<div class="h-5 w-px bg-inp-border-alt mx-1" aria-hidden="true"></div>
-					@desktopNavLink("/profile", "Profil")
-					<form method="post" action="/logout" class="inline">
-						<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
-						<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-alt bg-white hover:bg-inp-sky-100 text-inp-ink text-sm font-semibold transition-colors">
-							Keluar
-						</button>
-					</form>
+			<div class="flex items-stretch">
+				<nav aria-label="Navigasi utama" class="hidden lg:flex items-stretch gap-5 xl:gap-8 pr-6 xl:pr-8">
+					@desktopNavLink("/courses", "Kursus")
+					@desktopNavLink("/schedules", "Jadwal")
+					@desktopNavLink("/gallery", "Galeri")
+					@desktopNavLink("/about", "Tentang")
+					@desktopNavLink("/contact", "Kontak")
+					@desktopNavLink("/verify", "Verifikasi")
 				</nav>
-			} else {
-				<nav aria-label="Navigasi utama" class="hidden lg:flex items-center gap-7 h-20">
-					@desktopNavLink("/", "Beranda")
-					@desktopNavLink("/courses", "Katalog kursus")
-					<a href="/#latihan" class="inp-nav-link">Latihan</a>
-					<a href="/#cara-belajar" class="inp-nav-link">Cara belajar</a>
-					@desktopNavLink("/verify", "Verifikasi sertifikat")
-				</nav>
-				<div class="hidden lg:flex items-center gap-3 shrink-0">
-					<a href="/register" class="inline-flex items-center justify-center min-h-[44px] px-3 text-sm font-bold text-inp-ink hover:text-inp-blue transition-colors">
-						Daftar
-					</a>
-					<a href="/login" class="inline-flex items-center justify-center min-h-[44px] px-6 py-2 bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold rounded-lg transition-colors">
-						Masuk
-					</a>
-				</div>
-			}
-
-			<button
-				type="button"
-				data-mobile-menu-open
-				aria-expanded="false"
-				aria-controls="mobile-nav-drawer"
-				class="lg:hidden inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-lg bg-white hover:bg-inp-sky-100 border border-inp-border-alt text-inp-ink text-sm font-semibold transition-colors"
-			>
-				<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5" aria-hidden="true">
-					<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"></path>
-				</svg>
-				<span>Menu</span>
-			</button>
+				if PrincipalFromContext(ctx) != nil {
+					<a href="/dashboard" class="hidden lg:flex inp-nav-block bg-inp-blue hover:bg-inp-blue-dark text-white">Dashboard</a>
+				} else {
+					<a href="/register" class="hidden lg:flex inp-nav-block bg-inp-sky-100 hover:bg-inp-sky text-inp-ink">Daftar</a>
+					<a href="/login" class="hidden sm:flex inp-nav-block bg-inp-blue hover:bg-inp-blue-dark text-white">Masuk</a>
+				}
+				<button
+					type="button"
+					data-mobile-menu-open
+					aria-expanded="false"
+					aria-controls="mobile-nav-drawer"
+					class="lg:hidden flex inp-nav-block bg-inp-ink hover:bg-inp-blue-dark text-white gap-2"
+				>
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5" aria-hidden="true">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 8.25h16.5m-16.5 7.5h16.5"></path>
+					</svg>
+					<span>Menu</span>
+				</button>
+			</div>
 		</div>
 	</header>
+}
+
+templ brandWordmark() {
+	<span class="text-base font-extrabold tracking-tight leading-6 truncate">
+		if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
+			<span class="inp-brand-lead">{ lead } </span>
+			<span class="inp-brand-accent">{ accent }</span>
+		} else {
+			<span class="inp-brand-lead">{ lead }</span>
+		}
+	</span>
 }
 
 templ mobileNavDrawer() {
@@ -240,6 +219,7 @@ templ mobileNavDrawer() {
 					<div class="px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider text-inp-muted">Utama</div>
 					@drawerNavLink("/dashboard", "Dashboard")
 					@drawerNavLink("/courses", "Katalog Kursus")
+					@drawerNavLink("/schedules", "Jadwal Kelas")
 					if p.HasRole(RoleLearner) {
 						<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-inp-muted">Pembelajaran Saya</div>
 						@drawerNavLink("/my-courses", "Kursus Saya")
@@ -254,14 +234,14 @@ templ mobileNavDrawer() {
 						<div class="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-inp-muted">Pengelolaan</div>
 						@drawerNavLink("/admin/courses", "Kursus")
 						@drawerNavLink("/admin/schedules", "Jadwal Pelatihan")
-						@drawerNavLink("/admin/enrollments", "Enrollment")
+						@drawerNavLink("/admin/enrollments", "Pendaftaran Kursus")
 						@drawerNavLink("/admin/users", "Pengguna")
 						@drawerNavLink("/admin/registrations", "Persetujuan Registrasi")
 						@drawerNavLink("/admin/certificates", "Sertifikat")
 						@drawerNavLink("/admin/reports", "Laporan & Ekspor CSV")
-						@drawerNavLink("/admin/audit-logs", "Audit Log")
+						@drawerNavLink("/admin/audit-logs", "Log Audit")
 						if p.HasRole(RoleSuperAdmin) {
-							@drawerNavLink("/admin/roles", "Role & RBAC")
+							@drawerNavLink("/admin/roles", "Peran & Hak Akses")
 							@drawerNavLink("/admin/settings", "Pengaturan Sistem")
 						}
 					}
@@ -275,9 +255,11 @@ templ mobileNavDrawer() {
 					</form>
 				} else {
 					@drawerNavLink("/", "Beranda")
-					@drawerNavLink("/courses", "Katalog kursus")
-					<a href="/#latihan" data-mobile-menu-link class="inp-drawer-link">Latihan</a>
-					<a href="/#cara-belajar" data-mobile-menu-link class="inp-drawer-link">Cara belajar</a>
+					@drawerNavLink("/courses", "Kursus")
+					@drawerNavLink("/schedules", "Jadwal kelas")
+					@drawerNavLink("/gallery", "Galeri")
+					@drawerNavLink("/about", "Tentang INPARTNER")
+					@drawerNavLink("/contact", "Kontak")
 					@drawerNavLink("/verify", "Verifikasi sertifikat")
 					<div class="pt-4 mt-2 border-t border-inp-border flex flex-col gap-2.5">
 						<a href="/register" class="btn btn-outline w-full min-h-[44px] border-inp-border-alt text-inp-ink hover:bg-inp-sky-50">
@@ -303,6 +285,7 @@ templ noScriptMobileNav() {
 				if p := PrincipalFromContext(ctx); p != nil {
 					<a href="/dashboard" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Dashboard</a>
 					<a href="/courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Katalog Kursus</a>
+					<a href="/schedules" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Jadwal Kelas</a>
 					if p.HasRole(RoleLearner) {
 						<a href="/my-courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Kursus Saya</a>
 						<a href="/my-certificates" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Sertifikat Saya</a>
@@ -312,12 +295,14 @@ templ noScriptMobileNav() {
 						<a href="/admin/users" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Pengguna</a>
 						<a href="/admin/reports" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Laporan</a>
 					}
-					<a href="/profile" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Profil</a>
+					<a href="/profile" class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-sm font-semibold text-inp-ink">Profil</a>
 				} else {
 					<a href="/" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Beranda</a>
 					<a href="/courses" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Katalog kursus</a>
-					<a href="/#latihan" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Latihan</a>
-					<a href="/#cara-belajar" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Cara belajar</a>
+					<a href="/schedules" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Jadwal kelas</a>
+					<a href="/gallery" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Galeri</a>
+					<a href="/about" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Tentang</a>
+					<a href="/contact" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Kontak</a>
 					<a href="/verify" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Verifikasi sertifikat</a>
 					<a href="/login" class="inline-flex items-center min-h-[44px] text-sm font-bold text-inp-blue">Masuk</a>
 					<a href="/register" class="inline-flex items-center min-h-[44px] text-sm font-semibold text-inp-ink">Daftar</a>
@@ -328,150 +313,58 @@ templ noScriptMobileNav() {
 }
 
 templ siteFooter() {
-	<footer class="bg-inp-sky-100 border-t border-inp-footer-border text-inp-ink">
-		<div class="max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16">
-			<div class="py-12 lg:py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
-				<div class="md:col-span-4 flex flex-col items-start">
-					<a href="/" class="inline-flex items-center gap-3 min-h-[44px]">
-						@brandLogoMark(false)
-						<span class="text-base font-extrabold tracking-tight leading-6">
-							if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
-								<span class="text-inp-ink">{ lead } </span>
-								<span class="text-inp-blue">{ accent }</span>
-							} else {
-								<span class="text-inp-ink">{ lead }</span>
-							}
-						</span>
-					</a>
-					<p class="mt-4 max-w-sm text-sm text-inp-body leading-6">
-						Ruang belajar bagi karyawan dan mitra { BrandingFromContext(ctx).OrgName }.
-					</p>
-					<div class="mt-6">
-						<h2 class="text-xs font-bold uppercase tracking-wider text-inp-blue-dark">Ikuti Kami</h2>
-						<div class="mt-3 flex flex-wrap items-center gap-2.5">
-							<a
-								href="https://www.instagram.com/inpartnerconsulting"
-								target="_blank"
-								rel="noopener noreferrer"
-								aria-label="Instagram INPARTNER"
-								class="w-11 h-11 rounded-full bg-white/80 hover:bg-white border border-inp-border-alt hover:border-inp-blue text-inp-ink hover:text-inp-blue inline-flex items-center justify-center transition-colors"
-							>
-								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
-									<rect x="3" y="3" width="18" height="18" rx="5"></rect>
-									<circle cx="12" cy="12" r="4"></circle>
-									<circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
-								</svg>
-							</a>
-							<a
-								href="https://www.tiktok.com/@inpartnerconsulting"
-								target="_blank"
-								rel="noopener noreferrer"
-								aria-label="TikTok INPARTNER"
-								class="w-11 h-11 rounded-full bg-white/80 hover:bg-white border border-inp-border-alt hover:border-inp-blue text-inp-ink hover:text-inp-blue inline-flex items-center justify-center transition-colors"
-							>
-								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
-									<path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path>
-								</svg>
-							</a>
-							<a
-								href="https://www.linkedin.com/company/inpartner/"
-								target="_blank"
-								rel="noopener noreferrer"
-								aria-label="LinkedIn INPARTNER"
-								class="w-11 h-11 rounded-full bg-white/80 hover:bg-white border border-inp-border-alt hover:border-inp-blue text-inp-ink hover:text-inp-blue inline-flex items-center justify-center transition-colors"
-							>
-								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
-									<rect x="3" y="3" width="18" height="18" rx="3"></rect>
-									<path d="M8 11v5M8 8v.01M12 16v-5M12 13a2.5 2.5 0 0 1 5 0v3"></path>
-								</svg>
-							</a>
-							<a
-								href="https://www.facebook.com/profile.php?id=100092037564577"
-								target="_blank"
-								rel="noopener noreferrer"
-								aria-label="Facebook INPARTNER"
-								class="w-11 h-11 rounded-full bg-white/80 hover:bg-white border border-inp-border-alt hover:border-inp-blue text-inp-ink hover:text-inp-blue inline-flex items-center justify-center transition-colors"
-							>
-								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
-									<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
-								</svg>
-							</a>
-						</div>
+	<footer class="inp-footer inp-dark-band">
+		<img src={ AssetURL("/static/img/photo/notebook-1600.webp") } srcset={ AssetURL("/static/img/photo/notebook-800.webp") + " 800w, " + AssetURL("/static/img/photo/notebook-1600.webp") + " 1600w" } sizes="100vw" alt="" width="1600" height="1067" loading="lazy" decoding="async" class="inp-band-photo"/>
+		<div class="relative max-w-[1392px] mx-auto px-4 sm:px-8 lg:px-16 pt-16 lg:pt-28">
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+				<p class="inp-display inp-display-xl lg:col-span-6">Belajar hari ini, dipakai besok</p>
+				<div class="lg:col-span-6 grid grid-cols-2 sm:grid-cols-[1fr_1fr_1.7fr] gap-8">
+					<nav aria-label="Pembelajaran" class="flex flex-col items-start">
+						<h2 class="text-sm font-bold text-inp-sky min-h-[44px] flex items-center">Belajar</h2>
+						<a href="/courses" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Katalog kursus</a>
+						<a href="/schedules" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Jadwal kelas</a>
+						<a href="/#latihan" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Latihan studi kasus</a>
+						<a href="/#cara-belajar" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Cara belajar</a>
+					</nav>
+					<nav aria-label="Perusahaan dan akun" class="flex flex-col items-start">
+						<h2 class="text-sm font-bold text-inp-sky min-h-[44px] flex items-center">INPARTNER</h2>
+						<a href="/about" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Tentang</a>
+						<a href="/gallery" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Galeri</a>
+						<a href="/contact" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Kontak</a>
+						<a href="/verify" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Verifikasi sertifikat</a>
+						if PrincipalFromContext(ctx) != nil {
+							<a href="/dashboard" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Dashboard</a>
+						} else {
+							<a href="/login" class="min-h-[44px] min-w-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors">Masuk</a>
+						}
+					</nav>
+					<div class="col-span-2 sm:col-span-1 flex flex-col items-start">
+						<h2 class="text-sm font-bold text-inp-sky min-h-[44px] flex items-center">Hubungi</h2>
+						<a href="tel:+6285934548202" class="min-h-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors inp-tabular">+62 859-3454-8202</a>
+						<a href="mailto:corporatesecretary@inpartner.id" class="min-h-[44px] inline-flex items-center text-sm hover:text-inp-sky transition-colors break-all">corporatesecretary@inpartner.id</a>
+						<p class="mt-2 text-sm leading-6">Pakuwon Tower lantai 10, Jl. Raya Casablanca Kav. 88, Jakarta Selatan</p>
+						<p class="mt-2 text-sm leading-6">Jl. Jemur Sari V No. 10, Surabaya</p>
 					</div>
 				</div>
-
-				<div class="md:col-span-4 flex flex-col items-start">
-					<h2 class="text-base font-bold text-inp-blue-dark min-h-[44px] flex items-center">Kontak</h2>
-					<ul class="mt-1 flex flex-col gap-3 text-sm text-inp-ink">
-						<li class="flex items-start gap-3">
-							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-inp-blue shrink-0" aria-hidden="true">
-								<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 4.5A1.5 1.5 0 015 3h2.15a1 1 0 01.95.68l.85 2.55a1 1 0 01-.29 1.06L7.3 8.65a10.5 10.5 0 004.05 4.05l1.36-1.36a1 1 0 011.06-.29l2.55.85a1 1 0 01.68.95V15a1.5 1.5 0 01-1.5 1.5h-1C8.32 16.5 3.5 11.68 3.5 5.5v-1z"></path>
-							</svg>
-							<a href="tel:+6285934548202" class="inline-flex items-center min-h-[44px] text-inp-ink hover:text-inp-blue transition-colors inp-tabular">+62 859-3454-8202</a>
-						</li>
-						<li class="flex items-start gap-3">
-							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-inp-blue shrink-0" aria-hidden="true">
-								<rect x="2.5" y="4.5" width="15" height="11" rx="1.5"></rect>
-								<path stroke-linecap="round" stroke-linejoin="round" d="M3.5 6l6.5 5 6.5-5"></path>
-							</svg>
-							<a href="mailto:corporatesecretary@inpartner.id" class="inline-flex items-center min-h-[44px] text-inp-ink hover:text-inp-blue transition-colors break-all">corporatesecretary@inpartner.id</a>
-						</li>
-						<li class="flex items-start gap-3">
-							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-inp-blue shrink-0" aria-hidden="true">
-								<circle cx="10" cy="10" r="7.25"></circle>
-								<path stroke-linecap="round" stroke-linejoin="round" d="M2.75 10h14.5M10 2.75a11.5 11.5 0 010 14.5M10 2.75a11.5 11.5 0 000 14.5"></path>
-							</svg>
-							<a href="https://inpartner.id" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-[44px] text-inp-ink hover:text-inp-blue transition-colors">inpartner.id</a>
-						</li>
-						<li class="flex items-start gap-3">
-							<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="w-4 h-4 mt-1 text-inp-blue shrink-0" aria-hidden="true">
-								<path stroke-linecap="round" stroke-linejoin="round" d="M10 17.5s5.5-4.35 5.5-9a5.5 5.5 0 10-11 0c0 4.65 5.5 9 5.5 9z"></path>
-								<circle cx="10" cy="8.5" r="2"></circle>
-							</svg>
-							<div class="flex flex-col gap-1.5 text-sm text-inp-body leading-6">
-								<p>Pakuwon Tower 10th Floor, Jl. Raya Casablanca Kav.88, Menteng Dalam, Tebet, Jakarta Selatan.</p>
-								<p>Jemur Sari Street V No.10, Surabaya</p>
-							</div>
-						</li>
-					</ul>
-				</div>
-
-				<nav aria-label="Pembelajaran" class="md:col-span-2 flex flex-col items-start">
-					<h2 class="text-base font-bold text-inp-blue-dark min-h-[44px] flex items-center">Pembelajaran</h2>
-					<a href="/courses" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Katalog kursus</a>
-					<a href="/#latihan" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Latihan</a>
-					<a href="/#cara-belajar" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Cara belajar</a>
-				</nav>
-
-				<nav aria-label="Akses" class="md:col-span-2 flex flex-col items-start">
-					<h2 class="text-base font-bold text-inp-blue-dark min-h-[44px] flex items-center">Akses</h2>
-					if PrincipalFromContext(ctx) != nil {
-						<a href="/dashboard" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Dashboard</a>
-						<a href="/profile" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Profil</a>
-						<a href="/verify" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Verifikasi sertifikat</a>
-					} else {
-						<a href="/login" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Masuk</a>
-						<a href="/register" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Daftar akun</a>
-						<a href="/verify" class="min-h-[44px] inline-flex items-center text-sm text-inp-ink hover:text-inp-blue transition-colors">Verifikasi sertifikat</a>
-					}
-				</nav>
 			</div>
-
-			<div class="py-5 border-t border-inp-footer-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-				<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-inp-body">
-					<span>Copyright &copy; 2026 INPARTNER. All rights reserved.</span>
+			<div class="mt-14 py-6 border-t border-white/25 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+				<p class="text-xs">&copy; { fmt.Sprint(time.Now().Year()) } { BrandingFromContext(ctx).OrgName }. Hak cipta dilindungi.</p>
+				<div class="flex items-center -ml-3">
+					<a href="https://www.instagram.com/inpartnerconsulting" target="_blank" rel="noopener noreferrer" aria-label="Instagram INPARTNER" class="w-11 h-11 inline-flex items-center justify-center text-white hover:text-inp-sky transition-colors">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"> <rect x="3" y="3" width="18" height="18" rx="5"></rect> <circle cx="12" cy="12" r="4"></circle> <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle> </svg>
+					</a>
+					<a href="https://www.tiktok.com/@inpartnerconsulting" target="_blank" rel="noopener noreferrer" aria-label="TikTok INPARTNER" class="w-11 h-11 inline-flex items-center justify-center text-white hover:text-inp-sky transition-colors">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"> <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"></path> </svg>
+					</a>
+					<a href="https://www.linkedin.com/company/inpartner/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn INPARTNER" class="w-11 h-11 inline-flex items-center justify-center text-white hover:text-inp-sky transition-colors">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"> <rect x="3" y="3" width="18" height="18" rx="3"></rect> <path d="M8 11v5M8 8v.01M12 16v-5M12 13a2.5 2.5 0 0 1 5 0v3"></path> </svg>
+					</a>
+					<a href="https://www.facebook.com/profile.php?id=100092037564577" target="_blank" rel="noopener noreferrer" aria-label="Facebook INPARTNER" class="w-11 h-11 inline-flex items-center justify-center text-white hover:text-inp-sky transition-colors">
+						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"> <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path> </svg>
+					</a>
 				</div>
-				<button
-					type="button"
-					data-scroll-top
-					class="inline-flex items-center gap-3 min-h-[44px] text-xs font-semibold text-inp-ink hover:text-inp-blue transition-colors"
-				>
-					<span>Kembali ke atas</span>
-					<span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/80 border border-inp-border-ui" aria-hidden="true">
-						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" class="w-4 h-4">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M10 15.833V4.167m0 0L4.167 10M10 4.167L15.833 10"></path>
-						</svg>
-					</span>
+				<button type="button" data-scroll-top class="inline-flex items-center gap-2 min-h-[44px] text-xs font-semibold hover:text-inp-sky transition-colors">
+					Kembali ke atas
 				</button>
 			</div>
 		</div>
@@ -519,11 +412,10 @@ templ workspaceShell(title string, p *Principal) {
 		<aside
 			id="workspace-sidebar"
 			aria-label="Navigasi ruang kerja"
-			class={ "hidden w-64 shrink-0 bg-white border-r border-inp-border flex-col sticky top-0 h-screen", templ.KV("lg:flex", !SidebarCollapsedFromContext(ctx)), templ.KV("lg:hidden", SidebarCollapsedFromContext(ctx)) }
+			class={ "inp-dark-band hidden w-64 shrink-0 flex-col sticky top-0 h-screen", templ.KV("lg:flex", !SidebarCollapsedFromContext(ctx)), templ.KV("lg:hidden", SidebarCollapsedFromContext(ctx)) }
 		>
 			@workspaceSidebarContent(p, false)
 		</aside>
-
 		<div
 			id="workspace-mobile-sidebar"
 			class="hidden fixed inset-0 z-50 lg:hidden"
@@ -532,14 +424,13 @@ templ workspaceShell(title string, p *Principal) {
 			aria-label="Navigasi ruang kerja"
 		>
 			<div class="fixed inset-0 bg-inp-ink/60" data-sidebar-mobile-close></div>
-			<div class="relative flex h-full w-72 max-w-[85vw] flex-col bg-white text-inp-ink shadow-xl border-r border-inp-border">
+			<div class="inp-dark-band relative flex h-full w-72 max-w-[85vw] flex-col shadow-xl">
 				@workspaceSidebarContent(p, true)
 			</div>
 		</div>
-
 		<div class="flex-1 min-w-0 flex flex-col">
 			<header class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-inp-border h-16 min-h-16">
-				<div class="w-full max-w-[1600px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
+				<div class="w-full max-w-[1360px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
 					<div class="flex items-center gap-2 min-w-0">
 						<button
 							type="button"
@@ -559,7 +450,6 @@ templ workspaceShell(title string, p *Principal) {
 							<span class="text-inp-ink font-bold leading-5 truncate">{ title }</span>
 						</nav>
 					</div>
-
 					<div class="flex items-center gap-3 shrink-0">
 						<div class="relative" data-dropdown-root>
 							<button
@@ -567,6 +457,7 @@ templ workspaceShell(title string, p *Principal) {
 								data-dropdown-toggle
 								aria-expanded="false"
 								aria-controls="workspace-user-menu"
+								aria-label={ "Menu akun, " + p.FullName }
 								class="min-h-[44px] px-2 rounded-lg inline-flex items-center gap-2.5 hover:bg-inp-sky-50 transition-colors"
 							>
 								@UserAvatar(p.UserID, p.FullName, p.AvatarStorageKey, "w-8 h-8 text-xs")
@@ -602,24 +493,22 @@ templ workspaceShell(title string, p *Principal) {
 					</div>
 				</div>
 			</header>
-
 			<noscript>
 				<details class={ "bg-white border-b border-inp-border", templ.KV("lg:hidden", !SidebarCollapsedFromContext(ctx)) }>
 					<summary class="min-h-[44px] px-4 flex items-center text-sm font-bold text-inp-ink cursor-pointer">Menu ruang kerja</summary>
-					<div class="max-h-[70vh] overflow-y-auto border-t border-inp-border flex flex-col">
+					<div class="inp-dark-band max-h-[70vh] overflow-y-auto flex flex-col">
 						@workspaceSidebarContent(p, false)
 						<div class="px-3 py-3 border-t border-inp-border flex flex-col gap-1">
-							<a href="/profile" class="min-h-[44px] px-3 rounded-lg flex items-center text-sm font-semibold text-inp-body hover:bg-inp-sky-50">Profil &amp; Keamanan</a>
+							<a href="/profile" class="min-h-[44px] px-3 rounded-lg flex items-center text-sm font-semibold text-white hover:bg-white/10">Profil &amp; Keamanan</a>
 							<form method="post" action="/logout">
 								<input type="hidden" name="csrf_token" value={ CSRFTokenFromContext(ctx) }/>
-								<button type="submit" class="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-semibold text-inp-danger hover:bg-inp-danger-bg">Keluar</button>
+								<button type="submit" class="w-full min-h-[44px] px-3 rounded-lg text-left text-sm font-semibold text-white hover:bg-white/10">Keluar</button>
 							</form>
 						</div>
 					</div>
 				</details>
 			</noscript>
-
-			<main id="main-content" tabindex="-1" class="inp-page-enter flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 min-w-0">
+			<main id="main-content" tabindex="-1" data-area={ workspaceArea(CurrentPathFromContext(ctx)) } class="inp-page-enter flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-5 min-w-0">
 				@globalHTMXErrorBanner()
 				{ children... }
 			</main>
@@ -645,89 +534,76 @@ templ globalHTMXErrorBanner() {
 }
 
 templ workspaceSidebarContent(p *Principal, isMobile bool) {
-	<div class="h-16 min-h-16 px-4 border-b border-inp-border flex items-center justify-between gap-2 shrink-0">
+	<div class="h-16 min-h-16 px-4 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
 		<a href="/dashboard" class="flex items-center gap-3 min-h-[44px] min-w-0">
-			@brandLogoMark(false)
-			<span class="text-base font-extrabold tracking-tight leading-6 truncate">
-				if lead, accent := BrandNameParts(BrandingFromContext(ctx).AppName); accent != "" {
-					<span class="text-inp-ink">{ lead } </span>
-					<span class="text-inp-blue">{ accent }</span>
-				} else {
-					<span class="text-inp-ink">{ lead }</span>
-				}
-			</span>
+			@brandLogoMark(true)
+			@brandWordmark()
 		</a>
 		if isMobile {
 			<button
 				type="button"
 				data-sidebar-mobile-close
-				class="inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg bg-white hover:bg-inp-sky-100 border border-inp-border-ui text-inp-ink text-xs font-bold shrink-0"
+				class="inline-flex items-center justify-center min-h-[44px] px-3 border border-white/60 text-white hover:bg-white/10 text-xs font-bold shrink-0"
 			>
 				Tutup
 			</button>
 		}
 	</div>
-
 	<nav aria-label="Menu ruang kerja" class="flex-1 overflow-y-auto px-3 pt-4 pb-3 flex flex-col gap-4">
 		<div class="flex flex-col gap-0.5">
-			<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-muted leading-4">Utama</div>
+			<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Utama</div>
 			@sidebarNavLink("/dashboard", "Dashboard", isSidebarLinkActive(CurrentPathFromContext(ctx), "/dashboard"), "dashboard")
 			@sidebarNavLink("/courses", "Katalog Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/courses"), "catalog")
+			@sidebarNavLink("/schedules", "Jadwal Kelas", isSidebarLinkActive(CurrentPathFromContext(ctx), "/schedules"), "schedule")
 		</div>
-
 		if p.HasRole(RoleLearner) {
 			<div class="flex flex-col gap-0.5">
-				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-muted leading-4">Pembelajaran Saya</div>
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Pembelajaran Saya</div>
 				@sidebarNavLink("/my-courses", "Kursus Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-courses"), "my-courses")
 				@sidebarNavLink("/my-progress", "Progres Belajar", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-progress"), "progress")
 				@sidebarNavLink("/my-certificates", "Sertifikat Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/my-certificates"), "certificate")
 				@sidebarNavLink("/profile", "Profil Saya", isSidebarLinkActive(CurrentPathFromContext(ctx), "/profile"), "profile")
 			</div>
 		}
-
 		if p.HasRole(RoleInstructor) {
 			<div class="flex flex-col gap-0.5">
-				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-muted leading-4">Pengajaran</div>
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Pengajaran</div>
 				@sidebarNavLink("/instructor/courses", "Kursus Diampu", isSidebarLinkActive(CurrentPathFromContext(ctx), "/instructor"), "teaching")
 			</div>
 		}
-
 		if p.IsAdmin() {
 			<div class="flex flex-col gap-0.5">
-				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-muted leading-4">Operasional Pelatihan</div>
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Operasional Pelatihan</div>
 				@sidebarNavLink("/admin/courses", "Manajemen Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/courses"), "courses-manage")
 				@sidebarNavLink("/admin/schedules", "Jadwal & Absensi", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/schedules"), "schedule")
-				@sidebarNavLink("/admin/enrollments", "Enrollment", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/enrollments"), "enrollment")
+				@sidebarNavLink("/admin/enrollments", "Pendaftaran Kursus", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/enrollments"), "enrollment")
 				@sidebarNavLink("/admin/certificates", "Sertifikat", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/certificates"), "certificate")
 			</div>
-
 			<div class="flex flex-col gap-0.5">
-				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-muted leading-4">Pengguna &amp; Pengawasan</div>
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Pengguna &amp; Pengawasan</div>
 				@sidebarNavLink("/admin/users", "Pengguna", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/users"), "users")
 				@sidebarNavLink("/admin/registrations", "Persetujuan Registrasi", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/registrations"), "registration")
 				@sidebarNavLink("/admin/reports", "Laporan & CSV", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/reports"), "report")
-				@sidebarNavLink("/admin/audit-logs", "Audit Log", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/audit-logs"), "audit")
+				@sidebarNavLink("/admin/audit-logs", "Log Audit", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/audit-logs"), "audit")
 			</div>
 		}
-
 		if p.HasRole(RoleSuperAdmin) {
 			<div class="flex flex-col gap-0.5">
-				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-muted leading-4">Administrasi Sistem</div>
-				@sidebarNavLink("/admin/roles", "Role & RBAC", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/roles"), "roles")
+				<div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-inp-sky leading-4">Administrasi Sistem</div>
+				@sidebarNavLink("/admin/roles", "Peran & Hak Akses", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/roles"), "roles")
 				@sidebarNavLink("/admin/settings", "Pengaturan Sistem", isSidebarLinkActive(CurrentPathFromContext(ctx), "/admin/settings"), "settings")
 			</div>
 		}
 	</nav>
-
-	<div class="mt-auto px-3 pt-3 pb-4 border-t border-inp-border shrink-0">
+	<div class="mt-auto px-3 pt-3 pb-4 border-t border-white/15 shrink-0">
 		<a
 			href="/verify"
-			class="px-3 min-h-[44px] rounded-lg hover:bg-inp-sky-50 flex items-center gap-2.5 text-sm font-semibold text-inp-body hover:text-inp-blue leading-5 transition-colors"
+			class="px-3 min-h-[44px] rounded-lg hover:bg-white/10 flex items-center gap-2.5 text-sm font-semibold text-white leading-5 transition-colors"
 		>
 			@wsIconVerify()
 			<span>Verifikasi sertifikat</span>
 		</a>
-		<p class="px-3 pt-2 text-xs text-inp-muted leading-4">
+		<p class="px-3 pt-2 text-xs text-inp-sky leading-4">
 			{ BrandingFromContext(ctx).AppName } &middot; { p.PrimaryRoleLabel() }
 		</p>
 	</div>
@@ -739,6 +615,18 @@ func isSidebarLinkActive(currentPath, target string) bool {
 	}
 	if target == "/my-courses" && strings.HasPrefix(currentPath, "/learn/") {
 		return true
+	}
+	// Course and attendance tools live under /manage and /instructor for both
+	// roles, so keep the menu they were opened from highlighted.
+	schedules := strings.HasPrefix(currentPath, "/manage/schedules/")
+	manage := strings.HasPrefix(currentPath, "/manage/")
+	switch target {
+	case "/instructor":
+		return manage
+	case "/admin/courses":
+		return (manage && !schedules) || strings.HasPrefix(currentPath, "/instructor/")
+	case "/admin/schedules":
+		return schedules
 	}
 	if target == "/profile" && strings.HasPrefix(currentPath, "/profile/") {
 		return true
@@ -759,8 +647,8 @@ templ sidebarNavLink(href, label string, active bool, icon string) {
 		{ sidebarLinkAttrs(active)... }
 		class={
 			"min-h-[44px] px-3 rounded-lg flex items-center gap-2.5 text-sm leading-5 transition-colors",
-			templ.KV("bg-inp-sky-100 text-inp-blue-dark font-bold", active),
-			templ.KV("text-inp-body font-medium hover:bg-inp-sky-50 hover:text-inp-ink", !active),
+			templ.KV("bg-inp-blue text-white font-bold", active),
+			templ.KV("text-inp-sky-100 font-medium hover:bg-white/10 hover:text-white", !active),
 		}
 	>
 		switch icon {

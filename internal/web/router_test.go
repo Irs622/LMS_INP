@@ -232,21 +232,16 @@ func TestHomeLandingCourses_LiveEmptyAndError(t *testing.T) {
 	prov := &stubLandingCourseProvider{
 		courses: []LandingCourse{
 			{
-				ID:             "live-course-1",
-				ShortTitle:     "Manajemen Proyek Live",
-				FullTitle:      "Manajemen Proyek Live",
-				Category:       "LIVE-01",
-				AccessLabel:    "Publik",
-				AccessKey:      "public",
-				DurationSort:   4,
-				DurationLabel:  "4 pelajaran",
-				RemainingSeats: 9,
-				HasSeatCap:     true,
-				SeatLabel:      "9 kursi tersisa",
-				Summary:        "Ringkasan live dari database.",
-				Instructor:     "Dewi Lestari",
-				ImageURL:       AssetURL("/static/img/course-meal.jpg"),
-				Href:           "/courses/live-course-1",
+				ID:            "live-course-1",
+				FullTitle:     "Manajemen Proyek Live",
+				AccessLabel:   "Publik",
+				AccessKey:     "public",
+				DurationLabel: "4 pelajaran",
+				SeatLabel:     "9 kursi tersisa",
+				Summary:       "Ringkasan live dari database.",
+				Instructor:    "Dewi Lestari",
+				ImageURL:      AssetURL("/static/img/course-meal.jpg"),
+				Href:          "/courses/live-course-1",
 			},
 		},
 	}
@@ -455,7 +450,7 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			`id="workspace-sidebar"`,
 			`id="workspace-mobile-sidebar"`,
 			`id="workspace-user-menu"`,
-			"Halo, Irsal.",
+			"Halo, Irsal",
 			"Lanjutkan belajar hari ini.",
 			"Pembelajaran Saya",
 			"Verifikasi sertifikat",
@@ -597,7 +592,8 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			"Operasional pelatihan hari ini.",
 			"Operasional Pelatihan",
 			"Pengguna &amp; Pengawasan",
-			"Tindakan Prioritas",
+			"Antrean Registrasi Eksternal",
+			"2 permohonan menunggu keputusan Anda.",
 			"Siti Rahma",
 			"/admin/registrations?status=pending",
 			"/admin/courses",
@@ -608,7 +604,7 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 				t.Fatalf("learning_admin dashboard missing %q", want)
 			}
 		}
-		for _, forbid := range []string{"Administrasi Sistem", "Tata Kelola Super Admin", "Aktivitas Audit Terbaru", "/admin/settings", "/admin/roles"} {
+		for _, forbid := range []string{"Administrasi Sistem", "Tambah pengguna internal", "Aktivitas Audit Terbaru", "/admin/settings", "/admin/roles"} {
 			if strings.Contains(body, forbid) {
 				t.Fatalf("learning_admin dashboard must not contain %q", forbid)
 			}
@@ -631,7 +627,7 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 				RecentAuditLogs: []DashboardAuditItem{
 					{
 						ActorName:  "Raka Pratama",
-						Action:     "settings.update",
+						Action:     "settings.updated",
 						EntityType: "system_settings",
 						CreatedAt:  "19 Des 10:15",
 					},
@@ -642,11 +638,12 @@ func TestWorkspaceShellAndDashboard_AllRoles(t *testing.T) {
 			`id="workspace-sidebar"`,
 			"Kendali sistem dan tata kelola.",
 			"Administrasi Sistem",
-			"Role &amp; RBAC",
+			"Peran &amp; Hak Akses",
 			"Pengaturan Sistem",
 			"Aktivitas Audit Terbaru",
-			"settings.update",
-			"Tata Kelola Super Admin",
+			"Mengubah pengaturan sistem",
+			"Tambah pengguna internal",
+			"Tindakan Prioritas",
 			"1 berkas PDF sertifikat gagal dibuat",
 		} {
 			if !strings.Contains(body, want) {

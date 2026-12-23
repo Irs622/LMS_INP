@@ -57,7 +57,7 @@ var docsTemplate = template.Must(template.New("docs").Funcs(template.FuncMap{
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dokumentasi API Internal — INPARTNER LMS</title>
+<title>Dokumentasi API Internal | INPARTNER LMS</title>
 <link rel="stylesheet" href="/api/docs/assets/docs.css">
 </head>
 <body>

@@ -3,22 +3,10 @@ package user
 import (
 	"fmt"
 	"slices"
-	"time"
 
 	"inpartner-lms/internal/role"
 	"inpartner-lms/internal/web"
 )
-
-func formatDateID(t time.Time) string {
-	months := [...]string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
-	local := t.Local()
-	m := int(local.Month())
-	mon := ""
-	if m >= 1 && m <= 12 {
-		mon = months[m]
-	}
-	return fmt.Sprintf("%02d %s %d", local.Day(), mon, local.Year())
-}
 
 type AdminListVM struct {
 	Items    []UserItem
@@ -46,13 +34,13 @@ func (v AdminListVM) TotalPages() int {
 
 templ ProfilePage(u UserItem, errMsg, flash string) {
 	@web.BaseLayout("Profil Saya") {
-		<div class="flex flex-col gap-5">
-			<section class="bg-white rounded-xl border border-inp-border px-5 py-5 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div class="min-w-0">
-					<h1 class="text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight text-inp-ink leading-snug">
-						Profil &amp; <span class="inp-serif font-medium text-inp-blue">Keamanan Akun</span>
+					<h1 class="inp-h1 text-inp-ink">
+						Profil &amp; <span class="text-inp-blue">Keamanan Akun</span>
 					</h1>
-					<p class="mt-1.5 text-xs sm:text-sm text-inp-muted">
+					<p class="mt-1 text-sm text-inp-body">
 						Kelola informasi identitas akun, instansi, dan kontak Anda di portal pembelajaran.
 					</p>
 				</div>
@@ -63,7 +51,6 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 					Kembali ke Dashboard
 				</a>
 			</section>
-
 			if flash != "" {
 				<div class="rounded-xl border border-inp-success-border bg-inp-success-bg px-5 py-3.5 text-sm font-medium text-inp-success" role="status">
 					{ flash }
@@ -74,9 +61,8 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 					{ errMsg }
 				</div>
 			}
-
-			<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-				<section class="lg:col-span-4 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+				<section class="lg:col-span-4 min-w-0 bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
 					<div class="p-5 flex flex-col gap-4 border-b border-inp-border">
 						<div class="flex items-center gap-4">
 							@web.UserAvatar(u.ID, u.FullName, u.AvatarStorageKey, "w-16 h-16 text-lg")
@@ -92,7 +78,6 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 								</div>
 							</div>
 						</div>
-
 						<div class="pt-3 border-t border-inp-border flex flex-col gap-2.5">
 							<form method="post" action="/profile/avatar" enctype="multipart/form-data" class="flex flex-col gap-2">
 								<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
@@ -103,11 +88,11 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 									name="avatar"
 									accept="image/jpeg,image/png"
 									required
-									class="file-input file-input-bordered file-input-sm w-full min-h-[44px] bg-white text-xs"
+									class="file-input file-input-bordered w-full min-h-[44px] bg-white text-xs"
 								/>
 								<p class="text-[11px] text-inp-muted">JPG atau PNG, maks. 2 MB. Dipotong persegi otomatis.</p>
 								<div class="flex flex-wrap items-center gap-2 pt-1">
-									<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-xs font-bold transition-colors">
+									<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-sm font-semibold text-inp-ink transition-colors">
 										if u.AvatarStorageKey != "" {
 											Ganti Foto
 										} else {
@@ -158,18 +143,16 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 						if !u.CreatedAt.IsZero() {
 							<div class="px-5 py-3.5 flex items-center justify-between gap-3">
 								<dt class="text-inp-muted">Terdaftar sejak</dt>
-								<dd class="font-medium text-inp-body inp-tabular">{ formatDateID(u.CreatedAt) }</dd>
+								<dd class="font-medium text-inp-body inp-tabular">{ web.DateID(u.CreatedAt) }</dd>
 							</div>
 						}
 					</dl>
 				</section>
-
-				<section class="lg:col-span-8 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
+				<section class="lg:col-span-8 min-w-0 bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
 					<div class="px-5 py-3.5 border-b border-inp-border flex flex-wrap items-center justify-between gap-3">
 						<h2 class="text-[15px] font-bold text-inp-ink">Informasi Pribadi</h2>
 						<span class="text-xs text-inp-muted">Kolom bertanda * wajib diisi</span>
 					</div>
-
 					<form method="post" action="/profile" class="p-5 sm:p-6 flex-1 flex flex-col gap-5">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -184,11 +167,10 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 									value={ u.FullName }
 									required
 									autocomplete="name"
-									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 								/>
 								<p class="mt-1 text-xs text-inp-muted">Nama ini tampil pada ruang kerja dan sertifikat.</p>
 							</div>
-
 							<div>
 								<label for="prof-email" class="block text-sm font-semibold text-inp-ink leading-5">
 									Alamat Email
@@ -203,7 +185,6 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 								<p class="mt-1 text-xs text-inp-muted">Email akun dikelola oleh administrator.</p>
 							</div>
 						</div>
-
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							<div>
 								<label for="prof-org" class="block text-sm font-semibold text-inp-ink leading-5">
@@ -216,10 +197,9 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 									value={ u.OrganizationName }
 									autocomplete="organization"
 									placeholder="Nama instansi atau perusahaan"
-									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 								/>
 							</div>
-
 							<div>
 								<label for="prof-phone" class="block text-sm font-semibold text-inp-ink leading-5">
 									Nomor Telepon / WhatsApp
@@ -231,12 +211,11 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 									value={ u.Phone }
 									autocomplete="tel"
 									placeholder="08xxxxxxxxxx"
-									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:outline-none focus:border-inp-blue"
+									class="mt-1.5 w-full min-h-[46px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
 								/>
 							</div>
 						</div>
-
-						<div class="mt-auto pt-4 border-t border-inp-border flex flex-wrap items-center justify-between gap-3">
+						<div class="pt-5 border-t border-inp-border flex flex-wrap items-center justify-between gap-3">
 							<p class="text-xs text-inp-muted">Perubahan nama lengkap akan langsung tampil pada ruang kerja dan profil Anda.</p>
 							<button
 								type="submit"
@@ -248,7 +227,6 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 					</form>
 				</section>
 			</div>
-
 			<section class="bg-white rounded-xl border border-inp-border px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div class="flex items-start sm:items-center gap-3.5 min-w-0">
 					<span class="w-10 h-10 rounded-lg bg-inp-sky-50 border border-inp-border text-inp-blue flex items-center justify-center shrink-0" aria-hidden="true">
@@ -260,7 +238,7 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 					<div class="min-w-0">
 						<h2 class="text-sm font-bold text-inp-ink">Keamanan Akun &amp; Kata Sandi</h2>
 						<p class="text-xs text-inp-muted mt-0.5 leading-5">
-							Perbarui kata sandi secara berkala. Setiap perubahan kata sandi otomatis mencabut sesi login pada perangkat lain.
+							Perbarui kata sandi secara berkala. Setiap perubahan kata sandi otomatis mengakhiri sesi masuk di perangkat lain.
 						</p>
 					</div>
 				</div>
@@ -281,16 +259,15 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 templ AdminUsersPage(vm AdminListVM) {
 	@web.BaseLayout("Manajemen Pengguna") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="inp-serif font-medium text-inp-blue">Pengguna</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Manajemen <span class="text-inp-blue">Pengguna</span></h1>
 					<p class="text-sm text-inp-body mt-1">
-						Kelola pengguna internal dan eksternal, tetapkan role, serta kontrol status aktivasi dan penangguhan.
+						Kelola pengguna internal dan eksternal, tetapkan peran, serta kontrol status aktivasi dan penangguhan.
 					</p>
 				</div>
-				<a href="/admin/users/new" class="btn btn-primary min-h-[44px]">+ Tambah Pengguna Internal</a>
+				<a href="/admin/users/new" class="btn btn-primary">+ Tambah Pengguna Internal</a>
 			</section>
-
 			<form
 				method="get"
 				action="/admin/users"
@@ -301,33 +278,32 @@ templ AdminUsersPage(vm AdminListVM) {
 				hx-indicator="#users-loading"
 				class="inp-surface"
 			>
-				<div class="card-body p-4 flex-row flex-wrap items-end gap-3">
+				<div class="inp-filter">
 					<label class="form-control flex-1 min-w-52">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Cari Nama / Email / Instansi</span></div>
-						<input type="search" name="q" value={ vm.Filter.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full"/>
+						<div class="label"><span class="label-text font-medium">Cari Nama / Email / Instansi</span></div>
+						<input type="search" name="q" value={ vm.Filter.Search } placeholder="Ketik kata kunci..." class="input input-bordered w-full"/>
 					</label>
 					<label class="form-control w-40">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Kategori</span></div>
-						<select name="category" class="select select-bordered select-sm w-full">
+						<div class="label"><span class="label-text font-medium">Kategori</span></div>
+						<select name="category" class="select select-bordered w-full">
 							<option value="all" selected?={ vm.Filter.Category == "all" }>Semua</option>
 							<option value="internal" selected?={ vm.Filter.Category == "internal" }>Internal</option>
 							<option value="external" selected?={ vm.Filter.Category == "external" }>Eksternal</option>
 						</select>
 					</label>
 					<label class="form-control w-40">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-						<select name="status" class="select select-bordered select-sm w-full">
+						<div class="label"><span class="label-text font-medium">Status</span></div>
+						<select name="status" class="select select-bordered w-full">
 							<option value="all" selected?={ vm.Filter.Status == "all" }>Semua</option>
 							<option value="active" selected?={ vm.Filter.Status == "active" }>Aktif</option>
 							<option value="inactive" selected?={ vm.Filter.Status == "inactive" }>Tidak Aktif</option>
 							<option value="suspended" selected?={ vm.Filter.Status == "suspended" }>Ditangguhkan</option>
 						</select>
 					</label>
-					<button type="submit" class="btn btn-primary btn-sm min-h-[44px]">Terapkan</button>
+					<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
 					<span id="users-loading" class="htmx-indicator text-xs text-inp-muted">Memuat pengguna...</span>
 				</div>
 			</form>
-
 			<div id="users-table">
 				@UsersTablePartial(vm)
 			</div>
@@ -343,15 +319,14 @@ templ UsersTablePartial(vm AdminListVM) {
 		if vm.ErrorMsg != "" {
 			<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ vm.ErrorMsg }</span></div>
 		}
-
 		<div class="inp-surface overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-sm">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar pengguna">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
 							<th scope="col">Pengguna</th>
 							<th scope="col">Kategori</th>
-							<th scope="col">Role</th>
+							<th scope="col">Peran</th>
 							<th scope="col">Status</th>
 							<th scope="col">Aksi</th>
 						</tr>
@@ -366,39 +341,39 @@ templ UsersTablePartial(vm AdminListVM) {
 						} else {
 							for _, item := range vm.Items {
 								<tr>
-									<td>
+									<td data-label="Pengguna">
 										<div class="font-semibold">{ item.FullName }</div>
 										<div class="text-xs text-inp-muted">{ item.Email }</div>
 										if item.OrganizationName != "" {
 											<div class="text-xs text-inp-muted">{ item.OrganizationName }</div>
 										}
 									</td>
-									<td>
-										<span class="badge badge-outline badge-sm">{ web.CategoryLabel(item.Category) }</span>
+									<td data-label="Kategori">
+										<span class="badge badge-outline">{ web.CategoryLabel(item.Category) }</span>
 									</td>
-									<td>
+									<td data-label="Peran">
 										<div class="flex flex-wrap gap-1">
 											if len(item.Roles) == 0 {
 												<span class="text-xs text-inp-muted">Belum ada</span>
 											} else {
 												for _, code := range item.Roles {
-													<span class="badge badge-primary badge-outline badge-xs">{ web.RoleLabel(code) }</span>
+													<span class="badge badge-primary badge-outline">{ web.RoleLabel(code) }</span>
 												}
 											}
 										</div>
 									</td>
-									<td>
+									<td data-label="Status">
 										if item.Status == "active" {
-											<span class="badge badge-success badge-sm">Aktif</span>
+											<span class="badge badge-success">Aktif</span>
 										} else if item.Status == "suspended" {
-											<span class="badge badge-error badge-sm">Ditangguhkan</span>
+											<span class="badge badge-error">Ditangguhkan</span>
 										} else {
-											<span class="badge badge-ghost badge-sm">Tidak Aktif</span>
+											<span class="badge badge-ghost">Tidak Aktif</span>
 										}
 									</td>
-									<td>
-										<div class="flex flex-wrap items-center gap-2">
-											<a href={ templ.SafeURL(fmt.Sprintf("/admin/users/%d/edit", item.ID)) } class="btn btn-ghost btn-xs">Ubah</a>
+									<td data-label="Aksi">
+										<div class="inp-row-actions">
+											<a href={ templ.SafeURL(fmt.Sprintf("/admin/users/%d/edit", item.ID)) } class="btn btn-ghost btn-sm">Ubah</a>
 											if item.Status == "active" {
 												<form
 													method="post"
@@ -413,7 +388,7 @@ templ UsersTablePartial(vm AdminListVM) {
 													<input type="hidden" name="q" value={ vm.Filter.Search }/>
 													<input type="hidden" name="current_category" value={ vm.Filter.Category }/>
 													<input type="hidden" name="current_status" value={ vm.Filter.Status }/>
-													<button type="submit" class="btn btn-error btn-outline btn-xs">Tangguhkan</button>
+													<button type="submit" class="btn btn-ghost btn-sm text-error">Tangguhkan</button>
 												</form>
 											} else {
 												<form
@@ -429,7 +404,7 @@ templ UsersTablePartial(vm AdminListVM) {
 													<input type="hidden" name="q" value={ vm.Filter.Search }/>
 													<input type="hidden" name="current_category" value={ vm.Filter.Category }/>
 													<input type="hidden" name="current_status" value={ vm.Filter.Status }/>
-													<button type="submit" class="btn btn-success btn-xs">Aktifkan</button>
+													<button type="submit" class="btn btn-sm">Aktifkan</button>
 												</form>
 											}
 										</div>
@@ -441,47 +416,19 @@ templ UsersTablePartial(vm AdminListVM) {
 				</table>
 			</div>
 		</div>
-
-		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-inp-muted">
-				<span>Menampilkan halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Filter.Page, vm.TotalPages(), vm.Total) }</span>
-				<div class="join">
-					if vm.Filter.Page > 1 {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Filter.Page - 1)) }
-							hx-get={ vm.PageURL(vm.Filter.Page - 1) }
-							hx-target="#users-table"
-							hx-swap="innerHTML"
-							class="join-item btn btn-xs"
-						>Sebelumnya</a>
-					}
-					if vm.Filter.Page < vm.TotalPages() {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Filter.Page + 1)) }
-							hx-get={ vm.PageURL(vm.Filter.Page + 1) }
-							hx-target="#users-table"
-							hx-swap="innerHTML"
-							class="join-item btn btn-xs"
-						>Berikutnya</a>
-					}
-				</div>
-			</div>
-		}
+		@web.Pager(web.PagerVM{Page: vm.Filter.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "pengguna", URL: vm.PageURL, Target: "users-table"})
 	</div>
 }
 
 templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg string) {
 	@web.BaseLayout("Tambah Pengguna Internal") {
-		<div class="max-w-xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
-				<h1 class="inp-h1 text-inp-ink">Tambah <span class="inp-serif font-medium text-inp-blue">Pengguna Internal</span></h1>
-				<a href="/admin/users" class="btn btn-outline min-h-[44px]">Kembali</a>
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<h1 class="inp-h1 text-inp-ink">Tambah <span class="text-inp-blue">Pengguna Internal</span></h1>
 			</section>
-
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
-
 			<div class="inp-surface p-5 sm:p-6">
 				<form method="post" action="/admin/users" class="flex flex-col gap-4">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
@@ -489,12 +436,10 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 							<div class="label"><span class="label-text font-medium">Nama Lengkap *</span></div>
 							<input type="text" name="full_name" value={ in.FullName } required class="input input-bordered w-full"/>
 						</label>
-
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Email Perusahaan *</span></div>
 							<input type="email" name="email" value={ in.Email } required class="input input-bordered w-full"/>
 						</label>
-
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<label class="form-control w-full">
 								<div class="label"><span class="label-text font-medium">Unit / Organisasi</span></div>
@@ -505,15 +450,13 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 								<input type="text" name="phone" value={ in.Phone } class="input input-bordered w-full"/>
 							</label>
 						</div>
-
 						<label class="form-control w-full">
 							<div class="label"><span class="label-text font-medium">Kata Sandi Sementara (min. 8 karakter) *</span></div>
 							<input type="password" name="temp_password" required minlength="8" class="input input-bordered w-full"/>
-							<div class="label"><span class="label-text-alt text-inp-muted">Pengguna akan diminta mengganti kata sandi ini saat login pertama.</span></div>
+							<div class="label"><span class="label-text-alt text-inp-muted">Pengguna akan diminta mengganti kata sandi ini saat pertama masuk.</span></div>
 						</label>
-
 						<div class="form-control">
-							<div class="label"><span class="label-text font-medium">Tetapkan Role *</span></div>
+							<div class="label"><span class="label-text font-medium">Tetapkan Peran *</span></div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								for _, r := range roles {
 									<label class="label cursor-pointer justify-start gap-3 border border-inp-border rounded-lg px-3 py-2">
@@ -526,14 +469,12 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 								}
 							</div>
 						</div>
-
 					<label class="form-control w-full">
-						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila memberi role admin/instruktur)</span></div>
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila memberi peran admin/instruktur)</span></div>
 						<input type="password" name="actor_password" autocomplete="current-password" class="input input-bordered w-full"/>
 					</label>
-
 					<div class="flex justify-end gap-2 pt-2">
-						<a href="/admin/users" class="btn btn-ghost btn-sm">Batal</a>
+						<a href="/admin/users" class="btn btn-ghost">Batal</a>
 						<button type="submit" class="btn btn-primary">Buat Akun Internal</button>
 					</div>
 				</form>
@@ -544,22 +485,19 @@ templ CreateInternalUserPage(in CreateInternalInput, roles []role.Role, errMsg s
 
 templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 	@web.BaseLayout("Ubah Pengguna") {
-		<div class="max-w-xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex items-center justify-between gap-4">
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Ubah <span class="inp-serif font-medium text-inp-blue">Data Pengguna</span></h1>
+					<h1 class="inp-h1 text-inp-ink">Ubah <span class="text-inp-blue">Data Pengguna</span></h1>
 					<p class="text-sm text-inp-body mt-1">{ u.Email } ({ web.CategoryLabel(u.Category) })</p>
 				</div>
-				<a href="/admin/users" class="btn btn-outline min-h-[44px]">Kembali</a>
 			</section>
-
 			if flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
-
 			<div class="inp-surface p-5 sm:p-6">
 				<form method="post" action={ templ.SafeURL(fmt.Sprintf("/admin/users/%d", u.ID)) } class="flex flex-col gap-4">
 						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
@@ -567,7 +505,6 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 							<div class="label"><span class="label-text font-medium">Nama Lengkap *</span></div>
 							<input type="text" name="full_name" value={ u.FullName } required class="input input-bordered w-full"/>
 						</label>
-
 						<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<label class="form-control w-full">
 								<div class="label"><span class="label-text font-medium">Instansi / Unit</span></div>
@@ -578,9 +515,8 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 								<input type="text" name="phone" value={ u.Phone } class="input input-bordered w-full"/>
 							</label>
 						</div>
-
 						<div class="form-control">
-							<div class="label"><span class="label-text font-medium">Role Pengguna *</span></div>
+							<div class="label"><span class="label-text font-medium">Peran Pengguna *</span></div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								for _, r := range roles {
 									<label class="label cursor-pointer justify-start gap-3 border border-inp-border rounded-lg px-3 py-2">
@@ -593,20 +529,17 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 								}
 							</div>
 						</div>
-
 					<label class="form-control w-full">
-						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila mengubah role admin/instruktur)</span></div>
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (wajib bila mengubah peran admin/instruktur)</span></div>
 						<input type="password" name="actor_password" autocomplete="current-password" class="input input-bordered w-full"/>
 					</label>
-
 					<div class="flex justify-end gap-2 pt-2">
-						<a href="/admin/users" class="btn btn-ghost btn-sm">Batal</a>
+						<a href="/admin/users" class="btn btn-ghost">Batal</a>
 						<button type="submit" class="btn btn-primary">Simpan Perubahan</button>
 					</div>
 				</form>
 			</div>
-
-			<div class="inp-surface border-inp-gold p-5 sm:p-6 flex flex-col gap-3">
+			<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
 				<h2 class="text-base font-bold text-inp-ink">Atur Ulang Kata Sandi Sementara</h2>
 				<p class="text-xs text-inp-muted">
 					Mengatur ulang kata sandi akan mencabut seluruh sesi login aktif pengguna ini dan mewajibkan penggantian kata sandi saat login berikutnya.
@@ -616,16 +549,20 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 					action={ templ.SafeURL(fmt.Sprintf("/admin/users/%d/reset-password", u.ID)) }
 					hx-boost="true"
 					hx-confirm={ fmt.Sprintf("Atur ulang kata sandi untuk %s?", u.FullName) }
-					class="flex flex-wrap gap-3 items-end"
+					class="grid grid-cols-1 md:grid-cols-2 gap-4"
 				>
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-					<label class="form-control flex-1 min-w-56">
-						<div class="label py-1"><span class="label-text text-xs font-medium">Kata Sandi Sementara Baru (min. 8 karakter)</span></div>
-						<input type="password" name="temp_password" required minlength="8" class="input input-bordered input-sm w-full"/>
-						<label class="label"><span class="label-text font-semibold">Kata sandi Anda (konfirmasi)</span></label>
-						<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered input-sm w-full"/>
+					<label class="form-control">
+						<div class="label"><span class="label-text font-medium">Kata Sandi Baru (min. 8 karakter)</span></div>
+						<input type="password" name="temp_password" required minlength="8" class="input input-bordered w-full"/>
 					</label>
-					<button type="submit" class="btn btn-warning btn-sm">Reset Kata Sandi</button>
+					<label class="form-control">
+						<div class="label"><span class="label-text font-medium">Kata Sandi Anda (konfirmasi)</span></div>
+						<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
+					</label>
+					<div class="md:col-span-2 flex justify-end">
+						<button type="submit" class="btn btn-outline">Atur Ulang Kata Sandi</button>
+					</div>
 				</form>
 			</div>
 		</div>

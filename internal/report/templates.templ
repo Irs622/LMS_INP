@@ -35,6 +35,10 @@ func (vm AdminReportVM) QuerySuffix(page int) string {
 		"from", vm.Filter.FromDate, "to", vm.Filter.ToDate)
 }
 
+func (vm AdminReportVM) PageURL(page int) string {
+	return "/admin/reports?" + vm.QuerySuffix(page)
+}
+
 func (vm AdminReportVM) ExportURL() string {
 	return "/admin/reports/export.csv?" + vm.QuerySuffix(1)
 }
@@ -78,7 +82,7 @@ func settingLabel(key string) string {
 	case "certificate_signatory_title":
 		return "Jabatan Penandatangan Sertifikat"
 	case "max_upload_size_mb":
-		return "Batas Ukuran Unggahan Materi (MB, 1–50)"
+		return "Batas Ukuran Unggahan Materi (MB, 1 sampai 50)"
 	default:
 		return key
 	}
@@ -87,44 +91,18 @@ func settingLabel(key string) string {
 templ AdminReportsPage(vm AdminReportVM) {
 	@web.BaseLayout("Laporan Pembelajaran") {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<h1 class="inp-h1 text-inp-ink">Laporan &amp; Analitik Pembelajaran</h1>
+					<h1 class="inp-h1 text-inp-ink">Laporan <span class="text-inp-blue">Pembelajaran</span></h1>
 					<p class="text-sm text-inp-body mt-1">Ringkasan partisipasi, penyelesaian kursus, kelulusan asesmen, dan ekspor CSV.</p>
 				</div>
-				<form method="post" action={ templ.SafeURL(vm.ExportURL()) } class="inline">
-					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-					<button type="submit" class="btn btn-success min-h-[44px]">Ekspor CSV</button>
-				</form>
 			</section>
-
-			<div>
-				<h2 class="font-bold text-base text-inp-ink">Ringkasan Seluruh Platform</h2>
-				<p class="text-xs text-inp-muted mt-0.5">Angka berikut mencakup seluruh platform dan tidak terpengaruh filter di bawah.</p>
-			</div>
-			<div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-				<div class="inp-surface p-4 flex flex-col gap-1">
-					<div class="text-xs font-semibold text-inp-muted">Pengguna Aktif / Total</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%d / %d", vm.Overview.ActiveUsers, vm.Overview.TotalUsers) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d registrasi pending", vm.Overview.PendingRegistrations) }</div>
-				</div>
-				<div class="inp-surface p-4 flex flex-col gap-1">
-					<div class="text-xs font-semibold text-inp-muted">Penyelesaian Enrollment</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%.1f%%", vm.Overview.CompletionRatePct) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d dari %d selesai", vm.Overview.CompletedEnrollments, vm.Overview.TotalEnrollments) }</div>
-				</div>
-				<div class="inp-surface p-4 flex flex-col gap-1">
-					<div class="text-xs font-semibold text-inp-muted">Kelulusan Asesmen</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%.1f%%", vm.Overview.AssessmentPassPct) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d / %d attempt lulus", vm.Overview.PassedAttempts, vm.Overview.SubmittedAttempts) }</div>
-				</div>
-				<div class="inp-surface p-4 flex flex-col gap-1 border-t-2 border-t-inp-gold">
-					<div class="text-xs font-semibold text-inp-muted">Sertifikat Aktif</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%d", vm.Overview.ActiveCertificates) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d dicabut • %d PDF gagal", vm.Overview.RevokedCertificates, vm.Overview.FailedCertificatePDF) }</div>
-				</div>
-			</div>
-
+			@web.Figures("Ringkasan seluruh platform, tidak terpengaruh filter", []web.Figure{
+				{Label: "Pengguna aktif", Value: fmt.Sprint(vm.Overview.ActiveUsers), Note: fmt.Sprintf("dari %d, %d registrasi menunggu", vm.Overview.TotalUsers, vm.Overview.PendingRegistrations)},
+				{Label: "Penyelesaian kursus", Value: fmt.Sprintf("%.1f%%", vm.Overview.CompletionRatePct), Note: fmt.Sprintf("%d dari %d pendaftaran selesai", vm.Overview.CompletedEnrollments, vm.Overview.TotalEnrollments)},
+				{Label: "Kelulusan asesmen", Value: fmt.Sprintf("%.1f%%", vm.Overview.AssessmentPassPct), Note: fmt.Sprintf("%d dari %d percobaan lulus", vm.Overview.PassedAttempts, vm.Overview.SubmittedAttempts)},
+				{Label: "Sertifikat aktif", Value: fmt.Sprint(vm.Overview.ActiveCertificates), Note: fmt.Sprintf("%d dicabut, %d PDF gagal", vm.Overview.RevokedCertificates, vm.Overview.FailedCertificatePDF)},
+			})
 			<form
 				method="get"
 				action="/admin/reports"
@@ -133,11 +111,11 @@ templ AdminReportsPage(vm AdminReportVM) {
 				hx-swap="innerHTML"
 				hx-push-url="true"
 				hx-indicator="#report-loading"
-				class="inp-surface p-4 flex flex-wrap items-end gap-3"
+				class="inp-surface inp-filter"
 			>
 				<label class="form-control flex-1 min-w-48">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Kursus</span></div>
-					<select name="course_id" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Kursus</span></div>
+					<select name="course_id" class="select select-bordered w-full">
 						<option value="0">Semua Kursus</option>
 						for _, c := range vm.Courses {
 							<option value={ fmt.Sprintf("%d", c.ID) } selected?={ vm.Filter.CourseID == c.ID }>{ c.Title }</option>
@@ -145,8 +123,8 @@ templ AdminReportsPage(vm AdminReportVM) {
 					</select>
 				</label>
 				<label class="form-control w-36">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Status</span></div>
-					<select name="status" class="select select-bordered select-sm w-full">
+					<div class="label"><span class="label-text font-medium">Status</span></div>
+					<select name="status" class="select select-bordered w-full">
 						<option value="all" selected?={ vm.Filter.Status == "all" }>Semua</option>
 						<option value="active" selected?={ vm.Filter.Status == "active" }>Aktif</option>
 						<option value="completed" selected?={ vm.Filter.Status == "completed" }>Selesai</option>
@@ -154,17 +132,16 @@ templ AdminReportsPage(vm AdminReportVM) {
 					</select>
 				</label>
 				<label class="form-control w-40">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Dari Tanggal</span></div>
-					<input type="date" name="from" value={ vm.Filter.FromDate } class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Dari Tanggal</span></div>
+					<input type="date" name="from" value={ vm.Filter.FromDate } class="input input-bordered w-full"/>
 				</label>
 				<label class="form-control w-40">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Sampai Tanggal</span></div>
-					<input type="date" name="to" value={ vm.Filter.ToDate } class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Sampai Tanggal</span></div>
+					<input type="date" name="to" value={ vm.Filter.ToDate } class="input input-bordered w-full"/>
 				</label>
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
 				<span id="report-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat laporan...</span>
 			</form>
-
 			<div id="report-body">
 				@AdminReportBodyPartial(vm)
 			</div>
@@ -174,23 +151,16 @@ templ AdminReportsPage(vm AdminReportVM) {
 
 templ AdminReportBodyPartial(vm AdminReportVM) {
 	<div class="flex flex-col gap-6">
-		<div class="flex justify-end">
-			<form method="post" action={ templ.SafeURL(vm.ExportURL()) } class="inline">
-				<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-				<button type="submit" class="btn btn-outline btn-success btn-xs">Unduh CSV Sesuai Filter</button>
-			</form>
-		</div>
-
 		<div class="inp-surface overflow-hidden">
-			<div class="px-5 py-4 border-b border-inp-border">
+			<div class="px-5 sm:px-6 py-4 border-b border-inp-border">
 				<h2 class="font-bold text-base text-inp-ink">Ringkasan per Kursus</h2>
 			</div>
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-sm">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Ringkasan per kursus">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
 							<th scope="col">Kursus</th>
-							<th scope="col">Enrollment</th>
+							<th scope="col">Pendaftaran</th>
 							<th scope="col">Selesai</th>
 							<th scope="col">Asesmen (Lulus/Total)</th>
 							<th scope="col">Sertifikat Aktif</th>
@@ -202,14 +172,14 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 						} else {
 							for _, cr := range vm.CourseRows {
 								<tr>
-									<td>
+									<td data-label="Kursus">
 										<div class="font-medium">{ cr.CourseTitle }</div>
 										<div class="text-xs font-mono text-inp-muted">{ cr.CourseCode }</div>
 									</td>
-									<td>{ fmt.Sprintf("%d", cr.TotalEnrollments) }</td>
-									<td>{ fmt.Sprintf("%d (%.1f%%)", cr.CompletedCount, cr.CompletionRatePct) }</td>
-									<td>{ fmt.Sprintf("%d / %d", cr.PassedAttempts, cr.SubmittedAttempts) }</td>
-									<td>{ fmt.Sprintf("%d", cr.ActiveCertificates) }</td>
+									<td data-label="Pendaftaran">{ fmt.Sprintf("%d", cr.TotalEnrollments) }</td>
+									<td data-label="Selesai">{ fmt.Sprintf("%d (%.1f%%)", cr.CompletedCount, cr.CompletionRatePct) }</td>
+									<td data-label="Asesmen (Lulus/Total)">{ fmt.Sprintf("%d / %d", cr.PassedAttempts, cr.SubmittedAttempts) }</td>
+									<td data-label="Sertifikat Aktif">{ fmt.Sprintf("%d", cr.ActiveCertificates) }</td>
 								</tr>
 							}
 						}
@@ -217,13 +187,16 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 				</table>
 			</div>
 		</div>
-
 		<div class="inp-surface overflow-hidden">
-			<div class="px-5 py-4 border-b border-inp-border">
-				<h2 class="font-bold text-base text-inp-ink">Detail Enrollment &amp; Sertifikat ({ fmt.Sprintf("%d data", vm.Total) })</h2>
+			<div class="px-5 sm:px-6 py-3 border-b border-inp-border flex flex-wrap items-center justify-between gap-3">
+				<h2 class="font-bold text-base text-inp-ink">Detail Pendaftaran &amp; Sertifikat ({ fmt.Sprintf("%d data", vm.Total) })</h2>
+				<form method="post" action={ templ.SafeURL(vm.ExportURL()) }>
+					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+					<button type="submit" class="btn btn-outline btn-sm">Unduh CSV sesuai filter</button>
+				</form>
 			</div>
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-sm">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Detail pendaftaran dan sertifikat">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
 							<th scope="col">Peserta</th>
@@ -235,29 +208,31 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 					</thead>
 					<tbody>
 						if len(vm.EnrollmentRows) == 0 {
-							<tr><td colspan="5" class="text-center py-8 text-inp-muted">Tidak ada data enrollment sesuai filter.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-inp-muted">Tidak ada data pendaftaran sesuai filter.</td></tr>
 						} else {
 							for _, er := range vm.EnrollmentRows {
 								<tr>
-									<td>
+									<td data-label="Peserta">
 										<div class="font-medium">{ er.UserName }</div>
 										<div class="text-xs text-inp-muted">{ er.UserEmail }</div>
 									</td>
-									<td>
+									<td data-label="Kursus">
 										<div class="font-medium">{ er.CourseTitle }</div>
 										<div class="text-xs font-mono text-inp-muted">{ er.CourseCode }</div>
 									</td>
-									<td><span class="badge badge-outline badge-xs">{ er.Status }</span></td>
-									<td class="text-xs">
-										<div>Daftar: { er.EnrolledAt.Local().Format("02 Jan 2006") }</div>
+									<td data-label="Status"><span class={ "badge", templ.KV("badge-success", er.Status == "completed"), templ.KV("badge-info", er.Status == "active"), templ.KV("badge-ghost", er.Status == "dropped") }>{ enrollmentStatusText(er.Status) }</span></td>
+									<td data-label="Tgl Daftar / Selesai" class="text-xs">
+										<div>Daftar: { web.DateID(er.EnrolledAt) }</div>
 										if er.CompletedAt != nil {
-											<div>Selesai: { er.CompletedAt.Local().Format("02 Jan 2006") }</div>
+											<div>Selesai: { web.DateID(*er.CompletedAt) }</div>
 										}
 									</td>
-									<td class="text-xs">
+									<td data-label="Sertifikat" class="text-xs">
 										if er.CertificateNumber != "" {
 											<div class="font-mono">{ er.CertificateNumber }</div>
-											<span class="badge badge-ghost badge-xs">{ er.CertificateStatus }</span>
+											if er.CertificateStatus == "revoked" {
+												<span class="badge badge-error mt-1">Dicabut</span>
+											}
 										} else {
 											<span class="text-inp-muted">-</span>
 										}
@@ -269,85 +244,50 @@ templ AdminReportBodyPartial(vm AdminReportVM) {
 				</table>
 			</div>
 		</div>
-
-		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-inp-muted">
-				<span>Halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
-				<div class="join">
-					if vm.Page > 1 {
-						<a
-							href={ templ.SafeURL("/admin/reports?" + vm.QuerySuffix(vm.Page-1)) }
-							hx-get={ "/admin/reports?" + vm.QuerySuffix(vm.Page-1) }
-							hx-target="#report-body"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Sebelumnya</a>
-					}
-					if vm.Page < vm.TotalPages() {
-						<a
-							href={ templ.SafeURL("/admin/reports?" + vm.QuerySuffix(vm.Page+1)) }
-							hx-get={ "/admin/reports?" + vm.QuerySuffix(vm.Page+1) }
-							hx-target="#report-body"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Berikutnya</a>
-					}
-				</div>
-			</div>
-		}
+		@web.Pager(web.PagerVM{Page: vm.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "pendaftaran", URL: vm.PageURL, Target: "report-body"})
 	</div>
 }
 
 templ InstructorReportPage(c course.Course, rep InstructorCourseReport) {
 	@web.BaseLayout("Laporan Kursus: " + c.Title) {
 		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 class="inp-h1 text-inp-ink">Laporan Kursus: { c.Title }</h1>
-					<p class="text-sm text-inp-muted mt-1 font-mono">{ c.Code }</p>
-				</div>
-				<div class="flex flex-wrap gap-2">
-					<a href={ templ.SafeURL(fmt.Sprintf("/manage/courses/%d/certificates", c.ID)) } class="btn btn-outline btn-sm min-h-[44px]">Sertifikat Kursus</a>
-					<a href={ templ.SafeURL(fmt.Sprintf("/instructor/courses/%d/participants", c.ID)) } class="btn btn-ghost btn-sm min-h-[44px]">Kembali ke Peserta</a>
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="inp-h1 text-inp-ink">Laporan <span class="text-inp-blue">Kursus</span></h1>
+					<p class="text-sm text-inp-body mt-1">{ c.Title }<span class="ml-2 font-mono text-xs text-inp-muted">{ c.Code }</span></p>
 				</div>
 			</section>
-
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-				<div class="inp-surface p-4 flex flex-col gap-1">
-					<div class="text-xs font-semibold text-inp-muted">Total Peserta</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%d", rep.TotalEnrollments) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d aktif • %d selesai", rep.ActiveEnrollments, rep.CompletedCount) }</div>
-				</div>
-				<div class="inp-surface p-4 flex flex-col gap-1">
-					<div class="text-xs font-semibold text-inp-muted">Tingkat Penyelesaian</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%.1f%%", rep.CompletionRatePct) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d peserta lulus kursus", rep.CompletedCount) }</div>
-				</div>
-				<div class="inp-surface p-4 flex flex-col gap-1">
-					<div class="text-xs font-semibold text-inp-muted">Kelulusan Asesmen</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%.1f%%", rep.AssessmentPassPct) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d dari %d attempt lulus", rep.PassedAttempts, rep.SubmittedAttempts) }</div>
-				</div>
-				<div class="inp-surface p-4 flex flex-col gap-1 border-t-2 border-t-inp-gold">
-					<div class="text-xs font-semibold text-inp-muted">Sertifikat &amp; Kehadiran</div>
-					<div class="text-xl font-bold text-inp-ink inp-tabular">{ fmt.Sprintf("%d", rep.ActiveCertificates) }</div>
-					<div class="text-xs text-inp-body inp-tabular">{ fmt.Sprintf("%d catatan hadir", rep.PresentAttendances) }</div>
-				</div>
-			</div>
+			@web.CourseTabs(c.ID, "report")
+			@web.Figures("Ringkasan kursus", []web.Figure{
+				{Label: "Total peserta", Value: fmt.Sprint(rep.TotalEnrollments), Note: fmt.Sprintf("%d aktif, %d selesai", rep.ActiveEnrollments, rep.CompletedCount)},
+				{Label: "Tingkat penyelesaian", Value: fmt.Sprintf("%.1f%%", rep.CompletionRatePct), Note: fmt.Sprintf("%d peserta lulus kursus", rep.CompletedCount)},
+				{Label: "Kelulusan asesmen", Value: fmt.Sprintf("%.1f%%", rep.AssessmentPassPct), Note: fmt.Sprintf("%d dari %d percobaan lulus", rep.PassedAttempts, rep.SubmittedAttempts)},
+				{Label: "Sertifikat aktif", Value: fmt.Sprint(rep.ActiveCertificates), Note: fmt.Sprintf("%d catatan hadir", rep.PresentAttendances)},
+			})
 		</div>
 	}
 }
 
-templ AuditLogsPage(vm AuditLogsVM) {
-	@web.BaseLayout("Audit Log") {
-		<div class="flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6">
-				<h1 class="inp-h1 text-inp-ink">Audit Log Sistem</h1>
-				<p class="text-sm text-inp-body mt-1">Catatan aktivitas sensitif dan administratif (append-only, hanya-baca).</p>
-			</section>
+func enrollmentStatusText(status string) string {
+	switch status {
+	case "active":
+		return "Aktif"
+	case "completed":
+		return "Selesai"
+	case "dropped":
+		return "Dibatalkan"
+	default:
+		return status
+	}
+}
 
+templ AuditLogsPage(vm AuditLogsVM) {
+	@web.BaseLayout("Log Audit") {
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header">
+				<h1 class="inp-h1 text-inp-ink">Log <span class="text-inp-blue">Audit</span></h1>
+				<p class="text-sm text-inp-body mt-1">Catatan aktivitas sensitif dan administratif. Catatan tidak dapat diubah atau dihapus.</p>
+			</section>
 			<form
 				method="get"
 				action="/admin/audit-logs"
@@ -356,24 +296,23 @@ templ AuditLogsPage(vm AuditLogsVM) {
 				hx-swap="innerHTML"
 				hx-push-url="true"
 				hx-indicator="#audit-loading"
-				class="inp-surface p-4 flex flex-wrap items-end gap-3"
+				class="inp-surface inp-filter"
 			>
 				<label class="form-control flex-1 min-w-48">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Cari Aksi / Email / IP</span></div>
-					<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Cari Aksi / Email / IP</span></div>
+					<input type="search" name="q" value={ vm.Search } placeholder="Ketik kata kunci..." class="input input-bordered w-full"/>
 				</label>
 				<label class="form-control w-48">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Aksi Persis</span></div>
-					<input type="text" name="action" value={ vm.ActionFilter } placeholder="mis. certificate.issued" class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Aksi Persis</span></div>
+					<input type="text" name="action" value={ vm.ActionFilter } placeholder="mis. certificate.issued" class="input input-bordered w-full"/>
 				</label>
 				<label class="form-control w-44">
-					<div class="label py-1"><span class="label-text text-xs font-medium">Entitas</span></div>
-					<input type="text" name="entity" value={ vm.EntityFilter } placeholder="mis. certificate" class="input input-bordered input-sm w-full"/>
+					<div class="label"><span class="label-text font-medium">Entitas</span></div>
+					<input type="text" name="entity" value={ vm.EntityFilter } placeholder="mis. certificate" class="input input-bordered w-full"/>
 				</label>
 				<button type="submit" class="btn btn-primary btn-sm">Terapkan</button>
-				<span id="audit-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat audit log...</span>
+				<span id="audit-loading" class="htmx-indicator text-xs font-semibold text-inp-muted">Memuat log audit...</span>
 			</form>
-
 			<div id="audit-logs-table">
 				@AuditLogsTablePartial(vm)
 			</div>
@@ -384,40 +323,53 @@ templ AuditLogsPage(vm AuditLogsVM) {
 templ AuditLogsTablePartial(vm AuditLogsVM) {
 	<div class="flex flex-col gap-4">
 		<div class="inp-surface overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="table table-zebra text-xs">
+			<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Catatan audit">
+				<table class="table inp-table-stack text-sm">
 					<thead>
 						<tr>
-							<th scope="col">Waktu</th>
+							<th scope="col">Waktu &amp; IP</th>
 							<th scope="col">Aktor</th>
-							<th scope="col">Aksi</th>
+							<th scope="col">Aktivitas</th>
 							<th scope="col">Entitas</th>
-							<th scope="col">Metadata</th>
-							<th scope="col">IP</th>
+							<th scope="col">Rincian</th>
 						</tr>
 					</thead>
 					<tbody>
 						if len(vm.Items) == 0 {
-							<tr><td colspan="6" class="text-center py-8 text-inp-muted">Belum ada catatan audit.</td></tr>
+							<tr><td colspan="5" class="text-center py-8 text-inp-muted">Belum ada catatan audit.</td></tr>
 						} else {
 							for _, item := range vm.Items {
 								<tr>
-									<td class="whitespace-nowrap">{ item.CreatedAt.Local().Format("02 Jan 2006 15:04:05") }</td>
-									<td>
+									<td data-label="Waktu &amp; IP" class="whitespace-nowrap inp-tabular">
+										<div>{ web.DateTimeID(item.CreatedAt) + item.CreatedAt.Local().Format(":05") }</div>
+										<div class="font-mono text-xs text-inp-muted">{ item.IPAddress }</div>
+									</td>
+									<td data-label="Aktor">
 										<div class="font-medium">{ item.ActorName }</div>
 										if item.ActorEmail != "" {
-											<div class="text-inp-muted">{ item.ActorEmail }</div>
+											<div class="text-xs text-inp-muted">{ item.ActorEmail }</div>
 										}
 									</td>
-									<td class="font-mono">{ item.Action }</td>
-									<td class="font-mono">
+									<td data-label="Aktivitas">
+										<div class="font-medium">{ web.AuditActionLabel(item.Action) }</div>
+										if web.AuditActionLabel(item.Action) != item.Action {
+											<div class="font-mono text-xs text-inp-muted">{ item.Action }</div>
+										}
+									</td>
+									<td data-label="Entitas" class="font-mono text-xs">
 										{ item.EntityType }
 										if item.EntityID != nil {
-											<span> #{ fmt.Sprintf("%d", *item.EntityID) }</span>
+											<span>#{ fmt.Sprintf("%d", *item.EntityID) }</span>
 										}
 									</td>
-									<td class="font-mono max-w-xs truncate" title={ item.Metadata }>{ item.Metadata }</td>
-									<td class="font-mono">{ item.IPAddress }</td>
+									<td data-label="Rincian">
+										if item.Metadata != "" && item.Metadata != "{}" {
+											<details>
+												<summary class="inp-summary btn btn-sm list-none">Lihat</summary>
+												<code class="block max-w-64 pb-2 font-mono text-xs break-all text-inp-body">{ item.Metadata }</code>
+											</details>
+										}
+									</td>
 								</tr>
 							}
 						}
@@ -425,75 +377,47 @@ templ AuditLogsTablePartial(vm AuditLogsVM) {
 				</table>
 			</div>
 		</div>
-
-		if vm.TotalPages() > 1 {
-			<div class="flex items-center justify-between text-xs text-inp-muted">
-				<span>Halaman { fmt.Sprintf("%d dari %d (%d total)", vm.Page, vm.TotalPages(), vm.Total) }</span>
-				<div class="join">
-					if vm.Page > 1 {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Page - 1)) }
-							hx-get={ vm.PageURL(vm.Page - 1) }
-							hx-target="#audit-logs-table"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Sebelumnya</a>
-					}
-					if vm.Page < vm.TotalPages() {
-						<a
-							href={ templ.SafeURL(vm.PageURL(vm.Page + 1)) }
-							hx-get={ vm.PageURL(vm.Page + 1) }
-							hx-target="#audit-logs-table"
-							hx-swap="innerHTML"
-							hx-push-url="true"
-							class="join-item btn btn-xs"
-						>Berikutnya</a>
-					}
-				</div>
-			</div>
-		}
+		@web.Pager(web.PagerVM{Page: vm.Page, Pages: vm.TotalPages(), Total: vm.Total, Unit: "catatan", URL: vm.PageURL, Target: "audit-logs-table"})
 	</div>
 }
 
 templ SettingsPage(items []SystemSetting, flash, errMsg string) {
 	@web.BaseLayout("Pengaturan Sistem") {
-		<div class="max-w-3xl mx-auto flex flex-col gap-6">
-			<section class="inp-page-header p-5 sm:p-6">
-				<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="inp-serif font-medium text-inp-blue">Sistem</span></h1>
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header">
+				<h1 class="inp-h1 text-inp-ink">Pengaturan <span class="text-inp-blue">Sistem</span></h1>
 				<p class="text-sm text-inp-body mt-1">Konfigurasi identitas organisasi, format sertifikat, dan batas unggahan materi (khusus Super Admin).</p>
 			</section>
-
 			if flash != "" {
 				<div class="alert alert-success text-sm" role="status"><span>{ flash }</span></div>
 			}
 			if errMsg != "" {
 				<div class="alert alert-error text-sm" role="alert" tabindex="-1" data-focus-after-swap><span>{ errMsg }</span></div>
 			}
-
 			<div class="inp-surface p-5 sm:p-6">
 				<form method="post" action="/admin/settings" class="flex flex-col gap-4">
 					<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
-					for _, st := range items {
+					<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+						for _, st := range items {
+							<label class="form-control w-full">
+								<div class="label">
+									<span class="label-text font-medium">{ settingLabel(st.Key) }</span>
+								</div>
+								<input type="text" name={ st.Key } value={ st.Value } required class="input input-bordered w-full"/>
+								if st.Description != "" {
+									<div class="label"><span class="label-text-alt text-xs text-inp-muted">{ st.Description }</span></div>
+								}
+							</label>
+						}
+					</div>
+					<div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4 items-end pt-5 border-t border-inp-border">
 						<label class="form-control w-full">
-							<div class="label pb-1">
-								<span class="label-text font-semibold text-sm text-inp-ink">{ settingLabel(st.Key) }</span>
-								<span class="label-text-alt font-mono text-xs text-inp-muted">{ st.Key }</span>
+							<div class="label">
+								<span class="label-text font-medium">Kata sandi Anda (konfirmasi)</span>
 							</div>
-							<input type="text" name={ st.Key } value={ st.Value } required class="input input-bordered w-full"/>
-							if st.Description != "" {
-								<div class="label pt-1"><span class="label-text-alt text-xs text-inp-muted">{ st.Description }</span></div>
-							}
+							<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
 						</label>
-					}
-					<label class="form-control w-full">
-						<div class="label pb-1">
-							<span class="label-text font-semibold text-sm text-inp-ink">Kata sandi Anda (konfirmasi)</span>
-						</div>
-						<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
-					</label>
-					<div class="flex justify-end pt-2">
-						<button type="submit" class="btn btn-primary min-h-[44px]">Simpan Pengaturan</button>
+						<button type="submit" class="btn btn-primary justify-self-end">Simpan Pengaturan</button>
 					</div>
 				</form>
 			</div>

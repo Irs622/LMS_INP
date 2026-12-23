@@ -17,9 +17,9 @@ import (
 )
 
 var (
-	ErrNotFound           = errors.New("data enrollment atau kursus tidak ditemukan")
+	ErrNotFound           = errors.New("data pendaftaran atau kursus tidak ditemukan")
 	ErrAlreadyEnrolled    = errors.New("pengguna sudah terdaftar pada kursus ini")
-	ErrCourseNotPublished = errors.New("enrollment hanya dapat dilakukan pada kursus yang sudah dipublikasikan")
+	ErrCourseNotPublished = errors.New("pendaftaran hanya dapat dilakukan pada kursus yang sudah dipublikasikan")
 	ErrAudienceForbidden  = errors.New("kursus ini hanya tersedia untuk pengguna internal")
 	ErrSelfEnrollDisabled = errors.New("kursus ini hanya menerima pendaftaran melalui administrator")
 	ErrScheduleInvalid    = errors.New("jadwal pelatihan tidak valid atau tidak tersedia untuk kursus ini")
@@ -27,9 +27,9 @@ var (
 	ErrUserNotActive      = errors.New("akun pengguna harus aktif untuk didaftarkan ke kursus")
 	ErrAccessDenied       = errors.New("Anda belum terdaftar aktif pada kursus ini")
 	ErrInstructorConflict = errors.New("instruktur yang ditugaskan pada kursus ini tidak dapat mendaftar sebagai peserta tanpa role Peserta")
-	ErrAlreadyCompleted   = errors.New("status enrollment yang sudah selesai tidak dapat diubah")
-	ErrValidation         = errors.New("data enrollment tidak valid")
-	ErrForbidden          = errors.New("Anda tidak memiliki izin untuk mengubah status enrollment ini")
+	ErrAlreadyCompleted   = errors.New("status pendaftaran yang sudah selesai tidak dapat diubah")
+	ErrValidation         = errors.New("data pendaftaran tidak valid")
+	ErrForbidden          = errors.New("Anda tidak memiliki izin untuk mengubah status pendaftaran ini")
 )
 
 // EnrollmentRow represents an enrollment joined with user, course, and optional schedule details.

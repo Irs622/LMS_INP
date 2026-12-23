@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -146,6 +147,7 @@ type Dependencies struct {
 	DashboardStats  DashboardStatsProvider
 	Branding        BrandingProvider
 	LandingCourses  LandingCourseProvider
+	PublicSchedules PublicScheduleProvider
 	RegisterRoutes  func(r chi.Router)
 	// RegisterAPIRoutes mounts the JSON API in its own group with only
 	// session loading: no CSRF, no web password-change redirect, no
@@ -188,6 +190,17 @@ func NewRouter(deps Dependencies) http.Handler {
 		})
 	}
 
+	brandedNotFound := notFoundPage(deps)
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		// Programs calling the API and missing assets get a plain 404;
+		// only people browsing get the branded page.
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/static/") {
+			http.NotFound(w, r)
+			return
+		}
+		brandedNotFound.ServeHTTP(w, r)
+	})
+
 	r.Group(func(webRouter chi.Router) {
 		webRouter.Use(TrackCurrentPath)
 		webRouter.Use(func(next http.Handler) http.Handler {
@@ -205,7 +218,7 @@ func NewRouter(deps Dependencies) http.Handler {
 			var liveCourses []LandingCourse
 			loadErr := false
 			if deps.LandingCourses != nil {
-				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), PrincipalFromContext(r.Context()), 8)
+				loaded, err := deps.LandingCourses.ListLandingCourses(r.Context(), PrincipalFromContext(r.Context()), 4)
 				if err != nil {
 					slog.Warn("load landing courses failed", "error", err)
 					loadErr = true
@@ -214,12 +227,15 @@ func NewRouter(deps Dependencies) http.Handler {
 				}
 			}
 			showcase := BuildLandingShowcase(liveCourses, loadErr)
-			Render(w, r, http.StatusOK, HomePage(showcase))
+			schedules, _ := loadPublicSchedules(r, deps.PublicSchedules, 4)
+			Render(w, r, http.StatusOK, HomePage(showcase, schedules))
 		})
 		webRouter.Head("/", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusOK)
 		})
+
+		registerPublicPages(webRouter, deps.PublicSchedules)
 
 		webRouter.With(RequireAuth).Get("/dashboard", func(w http.ResponseWriter, r *http.Request) {
 			p := PrincipalFromContext(r.Context())
@@ -241,6 +257,28 @@ func NewRouter(deps Dependencies) http.Handler {
 	})
 
 	return r
+}
+
+// notFoundPage renders the branded 404 with the visitor's own navigation.
+func notFoundPage(deps Dependencies) http.Handler {
+	render := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		backURL := "/"
+		if PrincipalFromContext(r.Context()) != nil {
+			backURL = "/dashboard"
+		}
+		Render(w, r, http.StatusNotFound, ErrorPage(
+			"Halaman tidak ditemukan",
+			"Alamat yang Anda buka tidak ada atau sudah dipindahkan. Periksa kembali tautannya, atau mulai lagi dari halaman utama.",
+			backURL,
+		))
+	})
+	return chi.Chain(
+		TrackCurrentPath,
+		LoadBranding(deps.Branding),
+		LoadSession(deps.SessionCookieName, deps.SessionResolver),
+		PublicRateLimitMiddleware(deps.PublicAnonLimiter, deps.PublicAuthedLimiter),
+		CSRFMiddleware(deps.IsProduction, deps.UploadAuthorizer),
+	).Handler(render)
 }
 
 func handleHealthz(db Pinger, healthCheck func(ctx context.Context) HealthReport, version string) http.HandlerFunc {

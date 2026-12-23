@@ -82,7 +82,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.svc.ListAdmin(r.Context(), courseID, statusFilter, search, page, 20)
 	if err != nil {
 		slog.Error("list admin enrollments failed", "error", err)
-		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat data enrollment.", "/dashboard"))
+		web.Render(w, r, http.StatusInternalServerError, web.ErrorPage("500: Kesalahan Sistem", "Gagal memuat data pendaftaran.", "/dashboard"))
 		return
 	}
 
@@ -98,7 +98,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 	case "enrolled":
 		flash = "Peserta berhasil didaftarkan ke kursus."
 	case "status":
-		flash = "Status enrollment berhasil diperbarui."
+		flash = "Status pendaftaran berhasil diperbarui."
 	}
 
 	vm := AdminEnrollmentsVM{
@@ -322,7 +322,7 @@ func (h *Handler) renderPlayer(w http.ResponseWriter, r *http.Request, selectedL
 
 	enrollRow, err := h.svc.GetActiveEnrollment(r.Context(), p.UserID, courseID)
 	if err != nil {
-		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("403: Akses Kursus Ditolak", "Anda tidak memiliki enrollment aktif pada kursus ini.", "/courses"))
+		web.Render(w, r, mapErrorStatus(err), web.ErrorPage("403: Akses Kursus Ditolak", "Anda tidak memiliki pendaftaran aktif pada kursus ini.", "/courses"))
 		return
 	}
 
