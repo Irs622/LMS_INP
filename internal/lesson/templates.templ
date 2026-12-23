@@ -132,7 +132,7 @@ templ CurriculumPage(c course.Course, curriculum []CurriculumModule, flash strin
 
 templ LessonFormPage(c course.Course, m module.Module, existing *Lesson, in SaveLessonInput, errMsg, flash string) {
 	@web.BaseLayout("Kelola Pelajaran") {
-		<div class="inp-form-page flex flex-col gap-6">
+		<div class="flex flex-col gap-6">
 			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<h1 class="inp-h1 text-inp-ink">
