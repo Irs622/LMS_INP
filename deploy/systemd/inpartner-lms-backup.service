@@ -5,8 +5,8 @@ OnFailure=inpartner-lms-backup-alert.service
 
 [Service]
 Type=oneshot
-User=inpartner
-Group=inpartner
+User=inpartner-lms
+Group=inpartner-lms
 EnvironmentFile=/etc/inpartner-lms/backup.env
 ExecStart=/opt/inpartner-lms/scripts/backup.sh
 UMask=0077

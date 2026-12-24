@@ -23,8 +23,8 @@
 --        sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
 --   4. Point:
 --        /etc/inpartner-lms/migrate.env  -> inpartner_migrate (0600 root:root)
---        /etc/inpartner-lms/env          -> inpartner_app     (0640 root:inpartner)
---        /etc/inpartner-lms/backup.env   -> inpartner_backup  (0640 root:inpartner)
+--        /etc/inpartner-lms/env          -> inpartner_app     (0640 root:inpartner-lms)
+--        /etc/inpartner-lms/backup.env   -> inpartner_backup  (0640 root:inpartner-lms)
 --
 -- Existing single-role installs: objects are owned by `inpartner`. Either
 -- rename that role to inpartner_migrate (ALTER ROLE inpartner RENAME TO
