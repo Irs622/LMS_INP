@@ -48,16 +48,29 @@ sudo -u postgres psql <<'SQL'
 CREATE DATABASE inpartner_lms ENCODING 'UTF8';
 REVOKE ALL ON DATABASE inpartner_lms FROM PUBLIC;
 SQL
-# 1. Edit tiga password placeholder di salinan lokal deploy/sql/roles.sql
-#    (script menolak keras password kosong atau yang masih diawali CHANGE_ME).
-#    Jalankan sebelum migration pertama untuk membuat 3 role + default privileges:
-sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+# 1. Buat tiga role dan password-nya langsung di server. \password meminta input,
+#    jadi password tidak masuk berkas, history, log, maupun argv. Pakai password acak
+#    dari `openssl rand -hex 24` (tanpa karakter khusus, karena dipakai di DATABASE_URL).
+sudo -u postgres psql
+#   CREATE ROLE inpartner_migrate LOGIN;
+#   CREATE ROLE inpartner_app LOGIN;
+#   CREATE ROLE inpartner_backup LOGIN;
+#   \password inpartner_migrate
+#   \password inpartner_app
+#   \password inpartner_backup
+#   \q
+#    Lalu terapkan hak aksesnya sebelum migration pertama. Salin dulu folder deploy/
+#    dari komputer kerja: scp -r deploy user@vps:
+#    Semua perintah yang memakai deploy/... di panduan ini dijalankan dari home di VPS.
+sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 # 2. Pastikan database dimiliki inpartner_migrate (atau buat dengan OWNER inpartner_migrate):
 sudo -u postgres psql -c "ALTER DATABASE inpartner_lms OWNER TO inpartner_migrate;"
 # 3. Setelah migration pertama dijalankan lewat /etc/inpartner-lms/migrate.env,
 #    jalankan ulang roles.sql agar grant tabel & verifikasi append-only audit_logs diterapkan:
-sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 ```
+
+`deploy/sql/roles.sql` hanya berisi aturan hak akses dan aman di repo publik. **Password asli, dump, dan data tidak pernah masuk repo**: password hanya ada di `/etc/inpartner-lms/*.env` di server.
 
 **Tiga role, bukan satu owner untuk semua** (`deploy/sql/roles.sql`, jalankan ulang setelah deploy yang menambah tabel): `inpartner_migrate` pemilik skema (hanya deploy/migrate/restore), `inpartner_app` DML aplikasi dengan `audit_logs` hanya `SELECT+INSERT` (tidak bisa UPDATE/DELETE/TRUNCATE audit, tidak bisa menonaktifkan trigger append-only), `inpartner_backup` SELECT-only + `CREATEDB` untuk scratch drill. Tanpa pemisahan ini, kredensial aplikasi sendiri bisa merusak rantai audit dan hash chain hanya membuktikan integritas terhadap pihak lain. `DATABASE_URL` di `env` menunjuk `inpartner_app`, di `backup.env` menunjuk `inpartner_backup`; `backup.sh` memperingatkan bila role backup ternyata superuser/owner/bisa menulis audit. Tanpa `CREATEDB` pada role backup, `restore-drill.sh` gagal di preflight dengan pesan yang menyebut perintah grant-nya.
 
@@ -90,11 +103,12 @@ make build-linux VERSION=v1.0.0
 Menghasilkan **empat** binary statis Linux amd64 di `bin/linux-amd64/`: `server`, `migrate`, `seed`, **`ops`** (helper arsip AEAD untuk script backup/restore; `openssl enc` tidak mendukung cipher AEAD). `VERSION` di-stamp ke binary dan **itulah identitas rilis yang otoritatif** (`server version` / `ops version`); file `VERSION` di direktori rilis hanya fallback untuk binary lama tanpa stamp dan tidak pernah menimpa stamp. `deploy-release.sh` menolak artifact yang stamp-nya tidak cocok dengan versi yang di-deploy, dan metadata backup mengambil identitas dari binary terpasang, bukan file.
 
 ```bash
-scp bin/linux-amd64/{server,migrate,seed,ops} user@vps:/tmp/inpartner-release/
-scp deploy/scripts/*.sh user@vps:/tmp/inpartner-scripts/
-# di VPS:
-sudo install -m 0750 -o inpartner-lms -g inpartner-lms /tmp/inpartner-scripts/*.sh /opt/inpartner-lms/scripts/
-rm -rf /tmp/inpartner-scripts
+# Simpan di home, bukan /tmp: /tmp bisa ditulis semua user, padahal berkas ini
+# dijalankan root, dan di sebagian server /tmp dipasang noexec.
+ssh user@vps 'mkdir -p -m 0700 inpartner-release'
+scp bin/linux-amd64/{server,migrate,seed,ops} user@vps:inpartner-release/
+# di VPS, dari home (folder deploy/ sudah disalin di §2):
+sudo install -m 0750 -o inpartner-lms -g inpartner-lms deploy/scripts/*.sh /opt/inpartner-lms/scripts/
 ```
 
 ### Tiga file env — jangan tertukar
@@ -121,15 +135,15 @@ Variabel aplikasi terkini (template `production.env.example` adalah sumber keben
 
 ```bash
 sudo mkdir -p /opt/inpartner-lms/releases/v1.0.0
-sudo install -m 0750 -o inpartner-lms -g inpartner-lms /tmp/inpartner-release/{server,migrate,seed,ops} /opt/inpartner-lms/releases/v1.0.0/
+sudo install -m 0750 -o inpartner-lms -g inpartner-lms ~/inpartner-release/{server,migrate,seed,ops} /opt/inpartner-lms/releases/v1.0.0/
 echo v1.0.0 | sudo tee /opt/inpartner-lms/releases/v1.0.0/VERSION
 sudo ln -sfn /opt/inpartner-lms/releases/v1.0.0 /opt/inpartner-lms/current
-rm -rf /tmp/inpartner-release
+rm -rf ~/inpartner-release
 
 # JANGAN `source` file env: pakai parser aman env-lib.sh.
 # Migrasi memakai migrate.env (inpartner_migrate); seed memakai env (inpartner_app):
 sudo bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/migrate.env; /opt/inpartner-lms/current/migrate up'
-sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 sudo -u inpartner-lms bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/env; /opt/inpartner-lms/current/seed'
 ```
 
@@ -150,7 +164,7 @@ sudo systemctl enable --now inpartner-lms.service inpartner-lms-backup.timer inp
 curl -fsS http://127.0.0.1:8080/healthz   # {"database":"up","status":"ok","version":"v1.0.0"}
 ```
 
-Unit aplikasi: sandbox (`ProtectSystem=strict`, hanya storage yang writable), `StartLimitBurst=5/300s` sebagai guard crash-loop, `OnFailure=inpartner-lms-alert.service`.
+Unit aplikasi: sandbox (`ProtectSystem=strict`, hanya storage yang writable), `StartLimitBurst=10/300s` sebagai guard crash-loop, `OnFailure=inpartner-lms-alert.service`.
 
 Nginx + TLS — **urutan bootstrap wajib**: site penuh mereferensikan file sertifikat yang belum ada, jadi memasangnya sebelum certbot membuat `nginx -t` gagal (chicken-and-egg). Pakai site HTTP-only dulu:
 
@@ -231,7 +245,7 @@ Simpan salinan `backup.key` di password manager organisasi **di luar VPS**.
 
 **Kebijakan fail-fast:** `OFFSITE_TOOL` wajib eksplisit (`rclone`/`aws`/`none`); `none` ditolak bila `BACKUP_REQUIRE_OFFSITE=1` atau `APP_ENV=production`; `rclone`/`aws` tanpa `OFFSITE_REMOTE`/kredensial ditolak sebelum dump.
 
-Timer harian 02:15 waktu host (samakan timezone VPS dengan `APP_TIMEZONE`). Verifikasi manual pertama:
+Timer harian 02:15 WIB, apa pun timezone VPS-nya. Verifikasi manual pertama:
 
 ```bash
 sudo systemctl start inpartner-lms-backup.service
@@ -270,14 +284,18 @@ sudo /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
   --env-file /etc/inpartner-lms/env \
+  --migrate-env-file /etc/inpartner-lms/migrate.env \
   --confirm-target 127.0.0.1:5432/inpartner_lms \
   --confirm-storage /var/lib/inpartner-lms/storage \
   --dry-run
+# --migrate-env-file wajib di production: restore membuat ulang tabel, dan
+# inpartner_app di env aplikasi memang tidak punya hak itu.
 # Restore sungguhan (script menghentikan aplikasi dan memverifikasi inactive):
 sudo /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
   --env-file /etc/inpartner-lms/env \
+  --migrate-env-file /etc/inpartner-lms/migrate.env \
   --migrate-bin /opt/inpartner-lms/current/migrate \
   --confirm-target 127.0.0.1:5432/inpartner_lms \
   --confirm-storage /var/lib/inpartner-lms/storage
@@ -296,7 +314,7 @@ Pengaman `restore.sh`: parameter query DSN yang bisa mengalihkan target ditolak 
 ### Deploy
 
 ```bash
-sudo /opt/inpartner-lms/scripts/deploy-release.sh v1.0.1 /tmp/inpartner-release
+sudo /opt/inpartner-lms/scripts/deploy-release.sh v1.0.1 ~/inpartner-release
 ```
 
 Urutan (terserialisasi flock operasi): snapshot pra-deploy **penuh** → verifikasi metadata snapshot (`mode=full`, `has_storage=true`, sidecar) → verifikasi stamp artifact = versi tujuan → instal rilis via direktori temp + rename (rilis immutable) → **stop aplikasi dan verifikasi inactive** → `migrate up` (timeout 30 menit, `MIGRATE_TIMEOUT_SECONDS`) → skema sesudah wajib persis `EXPECTED_SCHEMA` artifact → switch symlink → start → health check dalam yang **wajib melaporkan `version=v1.0.1`** (binary lama yang masih menjawab = gagal). Migration tidak pernah berjalan saat binary lama melayani traffic. Bila `migrate up` gagal, rilis lama di-start ulang utuh. Bila health check gagal, tidak ada auto-rollback (terutama skema tidak pernah di-rollback otomatis); pesan error menyebut versi sebelumnya, versi skema sebelum/sesudah, dan perintah rollback manual yang persis.
