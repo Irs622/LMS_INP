@@ -246,6 +246,7 @@ else
   echo "[drill] 1/6 Creating encrypted backup into ${DRILL_DIR}/backups..."
   backup_out="$(
     APP_ENV="drill" \
+    INPARTNER_DRILL_BACKUP="1" \
     OFFSITE_TOOL="none" \
     OFFSITE_REMOTE="" \
     BACKUP_REQUIRE_OFFSITE="0" \

@@ -8,6 +8,10 @@ Type=oneshot
 User=inpartner-lms
 Group=inpartner-lms
 EnvironmentFile=/etc/inpartner-lms/backup.env
+# The sandbox below can only make an existing lock file writable, and on a new
+# server nothing has created it before the first backup. "+" runs this one step
+# outside the sandbox, as root.
+ExecStartPre=+/bin/sh -c 'test -e /opt/inpartner-lms/.ops.lock || install -m 0660 -o root -g inpartner-lms /dev/null /opt/inpartner-lms/.ops.lock'
 ExecStart=/opt/inpartner-lms/scripts/backup.sh
 UMask=0077
 Nice=10
