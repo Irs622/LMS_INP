@@ -17,6 +17,7 @@ Sistem Manajemen Pembelajaran (*Learning Management System*) untuk **PT Inpartne
 - [docs/erd.md](docs/erd.md) — Entity Relationship Diagram & spesifikasi skema database (24 tabel)
 - [docs/transactions.md](docs/transactions.md) — Alur transaksi kritis & strategi *row locking*
 - [docs/deployment.md](docs/deployment.md) — Panduan deployment production, backup terenkripsi, uji restore, & rollback
+- [docs/deployment-cpanel.md](docs/deployment-cpanel.md) — Penyesuaian untuk server yang sudah memakai Apache/cPanel bersama project lain
 
 ## Menjalankan Secara Lokal
 
