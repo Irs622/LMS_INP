@@ -93,6 +93,8 @@ error_log ${TMP}/logs/error.log;
 events { worker_connections 64; }
 http {
     access_log ${TMP}/logs/access.log;
+    # Same as Ubuntu's stock nginx.conf: a site repeating it at http level fails.
+    gzip on;
     client_body_temp_path ${TMP}/tmp/body;
     proxy_temp_path ${TMP}/tmp/proxy;
     fastcgi_temp_path ${TMP}/tmp/fastcgi;
