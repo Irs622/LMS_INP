@@ -223,7 +223,7 @@ else
   chmod 0640 "${tmp_release}/VERSION"
   if ! ops_chown_app -r "${tmp_release}"; then
     rm -rf "${tmp_release}"
-    echo "ERROR: could not chown release to ${INPARTNER_APP_USER:-inpartner}; aborting before activation." >&2
+    echo "ERROR: could not chown release to ${INPARTNER_APP_USER:-inpartner-lms}; aborting before activation." >&2
     exit 1
   fi
   mv "${tmp_release}" "${RELEASE_DIR}"

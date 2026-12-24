@@ -489,6 +489,18 @@ check_rc_nonzero "backup refuses env drift vs app env"
 check_contains "drift named" "${OUT}" 'drifted from app env'
 log_not_contains "pg_dump not called on env drift" 'pg_dump'
 
+# The drill's own backup may differ in APP_ENV, but never in what it reads.
+run_case "${BASE_ENV[@]}" APP_ENV=drill OFFSITE_TOOL=none BACKUP_REQUIRE_OFFSITE=0 \
+  "INPARTNER_ENV_FILE=${TMP}/drift_app.env" -- \
+  bash "${SCRIPT_DIR}/backup.sh" --output-dir "${TMP}/out_drift"
+check_contains "APP_ENV drift named" "${OUT}" 'APP_ENV(backup=drill app=test)'
+run_case "${BASE_ENV[@]}" APP_ENV=drill OFFSITE_TOOL=none BACKUP_REQUIRE_OFFSITE=0 \
+  INPARTNER_DRILL_BACKUP=1 "INPARTNER_ENV_FILE=${TMP}/drift_app.env" -- \
+  bash "${SCRIPT_DIR}/backup.sh" --output-dir "${TMP}/out_drift"
+check_rc_nonzero "drill backup still refuses storage drift"
+check_contains "storage drift named" "${OUT}" 'drifted from app env'
+check_not_contains "drill backup may use APP_ENV=drill" "${OUT}" 'APP_ENV(backup=drill'
+
 echo "== backup offsite credentials + verification + retention =="
 mkdir -p "${TMP}/rclone-config"
 printf '[r2]\ntype = s3\n' > "${TMP}/rclone-config/rclone.conf"
