@@ -21,6 +21,8 @@ type Handler struct {
 	changeLimiter *web.RateLimiter
 	// mfaLimiter caps second-factor OTP/recovery guesses per user+IP.
 	mfaLimiter *web.RateLimiter
+	// mfaAccountLimiter caps wrong second-factor codes per user across all IPs.
+	mfaAccountLimiter *web.RateLimiter
 	// ipLimiter caps failed logins per IP across all accounts.
 	ipLimiter  *web.RateLimiter
 	cookieName string
@@ -37,18 +39,28 @@ const (
 	loginIPWindow   = 5 * time.Minute
 )
 
+// mfaAccountAttempts bounds wrong second-factor codes per account in
+// mfaAccountWindow, whatever IP they come from: rotating addresses must not
+// buy extra guesses. Only someone who already knows the password reaches this
+// step, so an outsider cannot use it to lock an account out.
+const (
+	mfaAccountAttempts = 10
+	mfaAccountWindow   = time.Hour
+)
+
 // NewHandler constructs an auth Handler. rateLimiter bounds failed logins per
 // IP+email.
 func NewHandler(svc *Service, rateLimiter *web.LoginRateLimiter, cookieName string, sessionTTL time.Duration, isProd bool) *Handler {
 	return &Handler{
-		svc:           svc,
-		rateLimiter:   rateLimiter,
-		changeLimiter: web.NewRateLimiter(5, 15*time.Minute),
-		mfaLimiter:    web.NewRateLimiter(5, 5*time.Minute),
-		ipLimiter:     web.NewRateLimiter(loginIPAttempts, loginIPWindow),
-		cookieName:    cookieName,
-		sessionTTL:    sessionTTL,
-		isProd:        isProd,
+		svc:               svc,
+		rateLimiter:       rateLimiter,
+		changeLimiter:     web.NewRateLimiter(5, 15*time.Minute),
+		mfaLimiter:        web.NewRateLimiter(5, 5*time.Minute),
+		mfaAccountLimiter: web.NewRateLimiter(mfaAccountAttempts, mfaAccountWindow),
+		ipLimiter:         web.NewRateLimiter(loginIPAttempts, loginIPWindow),
+		cookieName:        cookieName,
+		sessionTTL:        sessionTTL,
+		isProd:            isProd,
 	}
 }
 
@@ -60,6 +72,11 @@ func (h *Handler) ChangeLimiter() *web.RateLimiter {
 // MFALimiter returns the MFA login challenge rate limiter for periodic cleanup.
 func (h *Handler) MFALimiter() *web.RateLimiter {
 	return h.mfaLimiter
+}
+
+// MFAAccountLimiter returns the per-account MFA limiter for periodic cleanup.
+func (h *Handler) MFAAccountLimiter() *web.RateLimiter {
+	return h.mfaAccountLimiter
 }
 
 // IPLimiter returns the per-IP login limiter so the server can run periodic cleanup.
@@ -245,7 +262,21 @@ func (h *Handler) submitLoginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	accountKey := "mfa_account:" + strconv.FormatInt(userID, 10)
+	if !h.mfaAccountLimiter.TryAcquire(accountKey) {
+		// Nothing was guessed, so this must not use up the IP quota.
+		h.mfaLimiter.Release(limitKey)
+		w.Header().Set("Retry-After", strconv.Itoa(int(h.mfaAccountLimiter.RetryAfter(accountKey).Seconds())+1))
+		web.Render(w, r, http.StatusTooManyRequests, LoginMFAPage("Terlalu banyak kode MFA yang salah untuk akun ini. Silakan coba lagi paling lama satu jam lagi."))
+		return
+	}
+
 	rawToken, principal, nextPath, err := h.svc.VerifyMFAChallenge(r.Context(), cookie.Value, r.FormValue("code"), ip, r.UserAgent())
+	if !errors.Is(err, ErrInvalidMFACode) {
+		// Only wrong codes count against the account. Release, not Reset: the
+		// owner logging in must not hand a guesser a fresh quota.
+		h.mfaAccountLimiter.Release(accountKey)
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrMFAChallengeFailed):

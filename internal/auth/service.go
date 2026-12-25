@@ -507,6 +507,10 @@ func (s *Service) changePassword(ctx context.Context, userID, currentSessionID i
 		if _, err := tx.Exec(ctx, revokeQ, revokeArgs...); err != nil {
 			return fmt.Errorf("revoke other sessions: %w", err)
 		}
+		// A login still waiting for its MFA code was started with the old password.
+		if _, err := tx.Exec(ctx, `DELETE FROM mfa_challenges WHERE user_id = $1`, userID); err != nil {
+			return fmt.Errorf("delete mfa challenges: %w", err)
+		}
 
 		if rotate {
 			var tokenHash string

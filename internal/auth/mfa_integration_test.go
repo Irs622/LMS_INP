@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -65,6 +66,7 @@ func setupMFATestEnv(t *testing.T, withMFAKey bool) *mfaTestEnv {
 		SessionCookieName: "inpartner_session",
 		DB:                pool,
 		SessionResolver:   svc,
+		TrustedProxies:    []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 		RegisterRoutes: func(r chi.Router) {
 			handler.RegisterRoutes(r)
 		},
@@ -441,5 +443,106 @@ func TestMFASettingsHTTPEnrollmentFlowIntegration(t *testing.T) {
 	})
 	if confirmResp.StatusCode != http.StatusOK || !strings.Contains(confirmHTML, "MFA Aktif") || !strings.Contains(confirmHTML, "Kode Pemulihan Sekali Pakai") {
 		t.Fatalf("POST /profile/mfa/confirm unexpected status=%d", confirmResp.StatusCode)
+	}
+}
+
+// fromIP makes every request of a test client arrive from one visitor address.
+type fromIP string
+
+func (ip fromIP) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("X-Real-IP", string(ip))
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// Changing IP must not buy extra guesses: wrong codes are also counted per
+// account, and the right code is refused once that quota is used up.
+func TestMFAWrongCodesCappedPerAccountAcrossIPsIntegration(t *testing.T) {
+	env := setupMFATestEnv(t, true)
+	ctx := context.Background()
+	password := "AccountCap#2026"
+
+	enroll := func(suffix string) (string, string) {
+		userID, email := env.createUser(t, suffix, password)
+		setup, err := env.svc.BeginMFASetup(ctx, userID, email)
+		if err != nil {
+			t.Fatalf("BeginMFASetup: %v", err)
+		}
+		// Enroll with the previous step so the current code is still unused.
+		code, err := totp.GenerateCode(setup.Secret, time.Now().Add(-30*time.Second))
+		if err != nil {
+			t.Fatalf("totp code: %v", err)
+		}
+		if _, err := env.svc.ConfirmMFASetup(ctx, userID, 0, password, code, "127.0.0.1"); err != nil {
+			t.Fatalf("ConfirmMFASetup: %v", err)
+		}
+		return email, setup.Secret
+	}
+	try := func(ip, email, code string) int {
+		client := newMFAClient(t)
+		client.Transport = fromIP(ip)
+		_, loginHTML := doGET(t, client, env.server.URL+"/login")
+		doPOST(t, client, env.server.URL+"/login", url.Values{
+			"csrf_token": {extractCSRF(t, loginHTML)}, "email": {email}, "password": {password},
+		})
+		_, mfaHTML := doGET(t, client, env.server.URL+"/login/mfa")
+		resp, _ := doPOST(t, client, env.server.URL+"/login/mfa", url.Values{
+			"csrf_token": {extractCSRF(t, mfaHTML)}, "code": {code},
+		})
+		return resp.StatusCode
+	}
+	current := func(secret string) string {
+		code, err := totp.GenerateCode(secret, time.Now())
+		if err != nil {
+			t.Fatalf("totp code: %v", err)
+		}
+		return code
+	}
+
+	email, secret := enroll("cap")
+	otherEmail, otherSecret := enroll("cap_other")
+	for i := range mfaAccountAttempts {
+		if got := try(fmt.Sprintf("203.0.113.%d", i+1), email, "bukan-kode"); got != http.StatusUnauthorized {
+			t.Fatalf("wrong code %d = %d, want 401", i+1, got)
+		}
+	}
+	if got := try("198.51.100.7", email, current(secret)); got != http.StatusTooManyRequests {
+		t.Fatalf("right code after the account quota = %d, want 429", got)
+	}
+	if got := try("198.51.100.7", otherEmail, current(otherSecret)); got != http.StatusSeeOther {
+		t.Fatalf("another account from the same IP = %d, want 303", got)
+	}
+}
+
+// A login waiting for its MFA code must not outlive the password it used.
+func TestMFAChallengeEndsWithPasswordChangeIntegration(t *testing.T) {
+	env := setupMFATestEnv(t, true)
+	ctx := context.Background()
+	oldPassword, newPassword := "SandiLama#2026", "SandiBaru#2026"
+	userID, email := env.createUser(t, "pwchange", oldPassword)
+	setup, err := env.svc.BeginMFASetup(ctx, userID, email)
+	if err != nil {
+		t.Fatalf("BeginMFASetup: %v", err)
+	}
+	code, err := totp.GenerateCode(setup.Secret, time.Now().Add(-30*time.Second))
+	if err != nil {
+		t.Fatalf("totp code: %v", err)
+	}
+	if _, err := env.svc.ConfirmMFASetup(ctx, userID, 0, oldPassword, code, "127.0.0.1"); err != nil {
+		t.Fatalf("ConfirmMFASetup: %v", err)
+	}
+	pending, err := env.svc.AuthenticateStep(ctx, email, oldPassword, "127.0.0.1", "ua", "")
+	if err != nil || pending.MFAChallengeToken == "" {
+		t.Fatalf("AuthenticateStep: %+v err=%v", pending, err)
+	}
+	if _, err := env.svc.changePassword(ctx, userID, 0, oldPassword, newPassword, "127.0.0.1", "ua", true); err != nil {
+		t.Fatalf("change password: %v", err)
+	}
+	code, err = totp.GenerateCode(setup.Secret, time.Now())
+	if err != nil {
+		t.Fatalf("totp code: %v", err)
+	}
+	if _, _, _, err := env.svc.VerifyMFAChallenge(ctx, pending.MFAChallengeToken, code, "127.0.0.1", "ua"); err != ErrMFAChallengeFailed {
+		t.Fatalf("old login after password change: err = %v, want ErrMFAChallengeFailed", err)
 	}
 }
