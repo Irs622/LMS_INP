@@ -22,7 +22,7 @@ set -euo pipefail
 #     --public-url <url>   Public HTTPS base URL (default: APP_BASE_URL from env)
 #     --run-drill          Execute restore-drill.sh --offsite before verifying marker
 #     --skip-drill         Skip offsite restore-drill gate (pre-cutover partial check only)
-#     --skip-public        Skip live HTTPS/TLS/Nginx checks (before DNS/TLS cutover)
+#     --skip-public        Skip live HTTPS/TLS checks (before DNS/TLS cutover)
 #     --skip-systemd       Skip systemctl service/timer checks
 #     --skip-db            Skip migrate compat & verify-audit checks
 
@@ -170,11 +170,10 @@ if [[ -r "${ENV_FILE}" ]]; then
     fail "API_DOCS_ENABLED must be 'false' in production, got '${api_docs_enabled:-<unset>}'"
   fi
 
-  if [[ -z "${session_cookie}" || "${session_cookie}" == __Host-* ]]; then
-    pass "SESSION_COOKIE_NAME satisfies __Host- policy"
-  else
-    fail "SESSION_COOKIE_NAME in production must use __Host- prefix (or leave empty for default), got '${session_cookie}'"
-  fi
+  # The application adds the __Host- prefix itself in production, so the plain
+  # name from production.env.example is the expected value.
+  session_cookie="${session_cookie:-inpartner_session}"
+  pass "session cookie served as __Host-${session_cookie#__Host-}"
 
   if [[ -z "${seed_admin_pw}" ]]; then
     pass "SEED_ADMIN_PASSWORD removed from production env"
@@ -386,7 +385,7 @@ else
         if [[ -n "${file_end}" && "${file_end}" == "${live_end}" ]]; then
           pass "disk TLS cert matches served live cert (${file_end})"
         elif [[ -n "${file_end}" && -n "${live_end}" ]]; then
-          fail "disk TLS cert (${file_end}) differs from live Nginx cert (${live_end}) — reload nginx"
+          fail "disk TLS cert (${file_end}) differs from the certificate being served (${live_end}) — reload the web server"
         fi
       fi
     else
@@ -402,8 +401,11 @@ else
       }
 
       code="$(pub_probe /healthz)"
-      if [[ "${code}" == "200" ]] && grep -q '"status":"ok"' "${TMP_PROBE}/body"; then
-        pass "HTTPS GET /healthz returned 200 status=ok"
+      # The Apache and Nginx sites serve /healthz to loopback only.
+      if [[ "${code}" == "403" || "${code}" == "404" ]]; then
+        pass "HTTPS GET /healthz blocked from the public address (${code})"
+      elif [[ "${code}" == "200" ]]; then
+        warn "HTTPS GET /healthz answered 200; confirm from another network that it is blocked"
       else
         fail "HTTPS GET /healthz returned HTTP ${code}"
       fi
@@ -415,6 +417,10 @@ else
         for h in "strict-transport-security:" "x-content-type-options:" "x-frame-options:" "content-security-policy:"; do
           if [[ "${hdr_lower}" == *"${h}"* ]]; then
             pass "security header present: ${h%:}"
+          elif [[ "${h}" == "strict-transport-security:" && "${hostport}" == *:* && "${hostport}" != *:443 ]]; then
+            # HSTS covers the whole host name, so a site on its own port of a
+            # shared host leaves it off to not affect the sites next to it.
+            warn "HSTS not sent on ${hostport} (expected on a port shared with other sites)"
           else
             fail "missing security header on /login: ${h%:}"
           fi

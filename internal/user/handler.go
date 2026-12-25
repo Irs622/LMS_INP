@@ -46,6 +46,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		admin.Post("/admin/users/{id}", h.updateUser)
 		admin.Post("/admin/users/{id}/status", h.updateStatus)
 		admin.Post("/admin/users/{id}/reset-password", h.resetPassword)
+		admin.Post("/admin/users/{id}/reset-mfa", h.resetMFA)
 	})
 }
 
@@ -208,6 +209,8 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 		flash = "Status akun pengguna berhasil diperbarui."
 	case "reset":
 		flash = "Kata sandi sementara berhasil diatur dan seluruh sesi aktif pengguna telah dicabut."
+	case "mfa_reset":
+		flash = "MFA pengguna berhasil direset dan seluruh sesi aktifnya telah dicabut."
 	}
 
 	vm := AdminListVM{
@@ -390,6 +393,32 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	web.Redirect(w, r, "/admin/users?flash=reset")
+}
+
+func (h *Handler) resetMFA(w http.ResponseWriter, r *http.Request) {
+	p := web.PrincipalFromContext(r.Context())
+	targetID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || targetID <= 0 {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: ID Tidak Valid", "ID pengguna tidak valid.", "/admin/users"))
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		web.Render(w, r, http.StatusBadRequest, web.ErrorPage("400: Permintaan Tidak Valid", "Format formulir tidak valid.", "/admin/users"))
+		return
+	}
+
+	if err := h.svc.ResetMFAByAdmin(r.Context(), p.UserID, p.HasRole(web.RoleSuperAdmin), targetID, web.ClientIP(r), r.FormValue("actor_password")); err != nil {
+		u, getErr := h.svc.GetByID(r.Context(), targetID)
+		if getErr != nil {
+			web.Render(w, r, mapUserErrorStatus(getErr), web.ErrorPage("Pengguna Tidak Ditemukan", getErr.Error(), "/admin/users"))
+			return
+		}
+		roles, _ := h.availableRoles(r, p.HasRole(web.RoleSuperAdmin))
+		web.Render(w, r, mapUserErrorStatus(err), EditUserPage(u, roles, web.SafeErrorMessage(mapUserErrorStatus(err), err), ""))
+		return
+	}
+
+	web.Redirect(w, r, "/admin/users?flash=mfa_reset")
 }
 
 func (h *Handler) availableRoles(r *http.Request, includeSuperAdmin bool) ([]role.Role, error) {

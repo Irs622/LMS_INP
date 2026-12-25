@@ -578,6 +578,30 @@ templ EditUserPage(u UserItem, roles []role.Role, errMsg, flash string) {
 					</div>
 				</form>
 			</div>
+			if u.MFAEnabled {
+				<div class="inp-surface p-5 sm:p-6 flex flex-col gap-3">
+					<h2 class="text-base font-bold text-inp-ink">Reset Autentikasi Dua Faktor (MFA)</h2>
+					<p class="text-xs text-inp-muted">
+						Gunakan hanya bila pengguna kehilangan aplikasi autentikator dan seluruh kode pemulihannya. Pastikan identitas pengguna terlebih dahulu. Seluruh sesi login aktifnya akan dicabut dan ia dapat masuk dengan kata sandi saja sampai mengaktifkan MFA kembali.
+					</p>
+					<form
+						method="post"
+						action={ templ.SafeURL(fmt.Sprintf("/admin/users/%d/reset-mfa", u.ID)) }
+						hx-boost="true"
+						hx-confirm={ fmt.Sprintf("Reset MFA untuk %s?", u.FullName) }
+						class="grid grid-cols-1 md:grid-cols-2 gap-4"
+					>
+						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+						<label class="form-control">
+							<div class="label"><span class="label-text font-medium">Kata Sandi Anda (konfirmasi)</span></div>
+							<input type="password" name="actor_password" required autocomplete="current-password" class="input input-bordered w-full"/>
+						</label>
+						<div class="md:col-span-2 flex justify-end">
+							<button type="submit" class="btn btn-outline">Reset MFA</button>
+						</div>
+					</form>
+				</div>
+			}
 		</div>
 	}
 }

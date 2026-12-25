@@ -235,7 +235,7 @@ sudo chown root:inpartner-lms /etc/inpartner-lms/backup.env
 sudo chmod 0640 /etc/inpartner-lms/backup.env
 ```
 
-Simpan salinan `backup.key` di password manager organisasi **di luar VPS**.
+Simpan salinan `backup.key` di password manager organisasi **di luar VPS**. Simpan juga `MFA_ENCRYPTION_KEY` dari `/etc/inpartner-lms/env` di sana bila diisi: kunci itu tidak ikut di arsip backup, dan tanpa kunci yang sama pengguna yang MFA-nya aktif tidak bisa login setelah server dipulihkan. Jangan menggantinya selama masih ada pengguna dengan MFA aktif.
 
 ### Kredensial offsite (pilih satu, di `backup.env`)
 
@@ -384,11 +384,11 @@ API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan
 - [ ] HTTPS + `certbot renew --dry-run` sukses, `nginx -t` bersih, stapling terverifikasi.
 - [ ] Timer backup + monitor aktif; upload offsite terverifikasi dari remote; `OFFSITE_TOOL` eksplisit, `BACKUP_REQUIRE_OFFSITE=1`.
 - [ ] `ALERT_WEBHOOK_URL` terisi di `backup.env` (atau keputusan journal-only disadari).
-- [ ] `backup.key` tersimpan di luar VPS.
+- [ ] `backup.key` dan `MFA_ENCRYPTION_KEY` (bila diisi) tersimpan di luar VPS.
 - [ ] Migration `00003`–`00014` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
 - [ ] `restore-drill.sh --offsite` lulus di VPS target termasuk boot (dan login bila `DRILL_LOGIN_*` diisi) — gate ADR-002 (stempel otomatis `.last-offsite-drill-success`).
 - [ ] Jalankan verifikasi gerbang Go-Live otomatis di VPS target sebelum mengizinkan trafik penuh:
-  `sudo /opt/inpartner-lms/scripts/verify-golive.sh` (atau tambahkan `--run-drill` bila `restore-drill.sh --offsite` belum dijalankan; menguji env/permission, penghapusan `SEED_ADMIN_PASSWORD`, `systemd`, `migrate compat` + `verify-audit`, `/healthz`, TLS sertifikat live + header keamanan HTTPS, `/api/v1/health` 200, `/api/docs` & file sensitif 404, serta stempel restore-drill offsite).
+  `sudo /opt/inpartner-lms/scripts/verify-golive.sh` (atau tambahkan `--run-drill` bila `restore-drill.sh --offsite` belum dijalankan; menguji env/permission, penghapusan `SEED_ADMIN_PASSWORD`, `systemd`, `migrate compat` + `verify-audit`, `/healthz` lewat loopback dan terblokir dari alamat publik, TLS sertifikat live + header keamanan HTTPS, `/api/v1/health` 200, `/api/docs` & file sensitif 404, serta stempel restore-drill offsite). HSTS yang tidak dikirim hanya menjadi peringatan bila `APP_BASE_URL` memakai port sendiri di host bersama.
 - [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy (termasuk `/healthz`, login, MFA `/profile/mfa` bila `MFA_ENCRYPTION_KEY` diisi, katalog, `/api/v1/health`, dan `/api/docs` 404 di production).
 - [ ] Pengguna diberi tahu kemungkinan logout sekali bila ini deploy pertama dengan cookie `__Host-`.
 

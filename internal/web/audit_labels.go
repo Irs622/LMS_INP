@@ -63,6 +63,7 @@ var auditActionLabels = map[string]string{
 	"settings.updated":                           "Mengubah pengaturan sistem",
 	"system_settings.updated":                    "Mengubah pengaturan sistem",
 	"user.internal_created":                      "Membuat akun pengguna",
+	"user.mfa_reset_by_admin":                    "Mereset MFA pengguna",
 	"user.password_reset_by_admin":               "Mengatur ulang kata sandi pengguna",
 	"user.profile_updated":                       "Memperbarui profil",
 	"user.status_changed":                        "Mengubah status pengguna",
