@@ -311,6 +311,8 @@ Pengaman `restore.sh`: parameter query DSN yang bisa mengalihkan target ditolak 
 
 ## 8. Deploy Rilis Baru & Rollback
 
+Perubahan di branch `Production` bisa terpasang sendiri; lihat [deployment-otomatis.md](deployment-otomatis.md). Bagian ini menjelaskan cara manual.
+
 ### Deploy
 
 ```bash
