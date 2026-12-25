@@ -41,6 +41,7 @@ type options struct {
 	startWindow  time.Duration
 	submitWindow time.Duration
 	maxP95       time.Duration
+	browse       bool
 }
 
 func main() {
@@ -56,6 +57,7 @@ func main() {
 	flag.DurationVar(&o.startWindow, "start-window", 5*time.Second, "rentang waktu peserta menekan Mulai")
 	flag.DurationVar(&o.submitWindow, "submit-window", 2*time.Second, "rentang waktu peserta menekan Kirim")
 	flag.DurationVar(&o.maxP95, "max-p95", 2*time.Second, "batas p95 setiap langkah kuis agar dinyatakan lulus")
+	flag.BoolVar(&o.browse, "browse", true, "simulasikan buka katalog dan materi belajar sebelum mulai kuis")
 	check := flag.Bool("check", false, "hanya periksa bahwa TEST_DATABASE_URL aman dipakai, lalu keluar")
 	flag.Parse()
 	if *check {
@@ -155,6 +157,9 @@ func run(ctx context.Context, o options) (bool, error) {
 		}
 		return l.login(ctx)
 	})
+	if o.browse {
+		phase("katalog & belajar", o.startWindow, (*learner).browseAndLearn)
+	}
 	quizBegan := time.Now()
 	stopLocks := watchLocks(ctx, pool, rec)
 	phase("mulai kuis", o.startWindow, (*learner).start)

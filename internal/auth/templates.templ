@@ -1,6 +1,10 @@
 package auth
 
-import "inpartner-lms/internal/web"
+import (
+	"strconv"
+
+	"inpartner-lms/internal/web"
+)
 
 templ LoginPage(email, nextPath, errMsg, notice string) {
 	@web.AuthLayout("Masuk") {
@@ -218,6 +222,335 @@ templ ChangePasswordPage(forced bool, errMsg, successMsg string) {
 					</ol>
 					<div class="mt-auto px-5 py-3.5 bg-inp-tint border-t border-inp-border text-xs text-inp-muted">
 						Jika mengalami kendala akses akun, hubungi administrator pembelajaran.
+					</div>
+				</section>
+			</div>
+		</div>
+	}
+}
+
+templ LoginMFAPage(errMsg string) {
+	@web.AuthLayout("Verifikasi Dua Faktor") {
+		<section class="inp-split">
+			<div class="inp-split-photo is-plain inp-band inp-dark-band">
+				<img src={ web.AssetURL("/static/img/photo/writing-1600.webp") } srcset={ web.AssetURL("/static/img/photo/writing-800.webp") + " 800w, " + web.AssetURL("/static/img/photo/writing-1600.webp") + " 1600w" } sizes="(max-width: 1023px) 100vw, 50vw" alt="" width="1600" height="1067" decoding="async" class="inp-band-photo"/>
+				@web.AuthHomeLink()
+			</div>
+			<div class="inp-split-form">
+				<section class="w-full max-w-md">
+					<h1 class="text-[1.625rem] leading-tight font-bold text-inp-ink">Verifikasi Dua Faktor</h1>
+					<p class="mt-0.5 text-sm text-inp-muted">Masukkan kode 6 digit dari aplikasi autentikator Anda atau salah satu kode pemulihan 8 karakter.</p>
+					if errMsg != "" {
+						<div class="mt-5 rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm text-inp-danger" role="alert">
+							{ errMsg }
+						</div>
+					}
+					<form method="post" action="/login/mfa" data-submit-once class="mt-6 flex flex-col gap-4">
+						<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+						<div>
+							<label for="mfa-code" class="block text-sm font-semibold text-inp-ink leading-5">
+								Kode Autentikator atau Pemulihan
+							</label>
+							<input
+								id="mfa-code"
+								type="text"
+								name="code"
+								required
+								autofocus
+								maxlength="32"
+								autocomplete="one-time-code"
+								inputmode="text"
+								placeholder="Contoh: 123456 atau ABCD-EFGH"
+								class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm inp-mono tracking-wider text-inp-ink placeholder:font-sans placeholder:tracking-normal placeholder:text-inp-muted focus:border-inp-blue"
+							/>
+						</div>
+						<button type="submit" data-loading-label="Memverifikasi..." class="w-full min-h-[48px] px-5 py-2.5 bg-inp-blue hover:bg-inp-blue-dark disabled:opacity-60 text-white text-sm font-bold rounded-lg transition-colors mt-1">
+							Verifikasi dan Masuk
+						</button>
+					</form>
+					<div class="mt-6 pt-5 border-t border-inp-border text-sm text-center text-inp-body">
+						<a href="/login" class="inline-flex items-center min-h-[44px] font-semibold text-inp-blue hover:text-inp-blue-dark hover:underline underline-offset-4">
+							Kembali ke halaman masuk
+						</a>
+					</div>
+				</section>
+			</div>
+		</section>
+	}
+}
+
+templ MFASettingsPage(st MFAStatus, setup *MFASetupData, recoveryCodes []string, errMsg, successMsg string) {
+	@web.BaseLayout("Keamanan MFA") {
+		<div class="flex flex-col gap-6">
+			<section class="inp-page-header flex flex-wrap items-center justify-between gap-4">
+				<div class="min-w-0">
+					<h1 class="inp-h1 text-inp-ink">
+						Autentikasi <span class="text-inp-blue">Dua Faktor (MFA)</span>
+					</h1>
+					<p class="mt-1 text-sm text-inp-body">
+						Tambahkan verifikasi kode TOTP 6 digit dari aplikasi autentikator saat masuk ke akun Anda.
+					</p>
+				</div>
+				<a
+					href="/profile"
+					class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors shrink-0"
+				>
+					Kembali ke Profil
+				</a>
+			</section>
+			if !st.Configured {
+				<div class="rounded-xl border border-inp-gold bg-inp-gold-bg px-5 py-4 text-sm text-inp-gold-dark" role="status">
+					Autentikasi dua faktor (MFA) belum diaktifkan pada konfigurasi server. Hubungi administrator sistem untuk menyiapkan kunci enkripsi MFA.
+				</div>
+			}
+			if errMsg != "" {
+				<div class="rounded-xl border border-inp-danger-border bg-inp-danger-bg px-4 py-3 text-sm font-medium text-inp-danger" role="alert">
+					{ errMsg }
+				</div>
+			}
+			if successMsg != "" {
+				<div class="rounded-xl border border-inp-success-border bg-inp-success-bg px-4 py-3 text-sm font-medium text-inp-success" role="status">
+					{ successMsg }
+				</div>
+			}
+			if len(recoveryCodes) > 0 {
+				<section class="rounded-xl border border-inp-gold bg-inp-gold-bg p-5 sm:p-6">
+					<h2 class="text-base font-bold text-inp-ink">Kode Pemulihan Sekali Pakai</h2>
+					<p class="mt-1 text-sm text-inp-gold-dark">
+						Simpan 8 kode pemulihan di bawah ini di tempat yang aman sekarang. Setiap kode hanya dapat dipakai satu kali jika perangkat autentikator Anda tidak tersedia, dan daftar ini tidak akan ditampilkan ulang.
+					</p>
+					<div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+						for _, rc := range recoveryCodes {
+							<div class="rounded-lg border border-inp-border bg-white px-3 py-2 text-center inp-mono text-sm font-bold text-inp-ink select-all">
+								{ rc }
+							</div>
+						}
+					</div>
+				</section>
+			}
+			<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+				<section class="lg:col-span-7 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
+					<div class="px-5 py-3.5 border-b border-inp-border flex flex-wrap items-center justify-between gap-2">
+						<h2 class="text-[15px] font-bold text-inp-ink">Pengaturan TOTP MFA</h2>
+						if st.Enabled {
+							<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-inp-success-bg text-inp-success">
+								MFA Aktif
+							</span>
+						} else if st.PendingSetup {
+							<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-inp-gold-bg text-inp-gold-dark">
+								Menunggu Konfirmasi
+							</span>
+						} else {
+							<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-inp-tint text-inp-muted">
+								Belum Aktif
+							</span>
+						}
+					</div>
+					<div class="p-5 sm:p-6 flex-1 flex flex-col gap-6">
+						if !st.Enabled {
+							<div class="flex flex-col gap-4">
+								<p class="text-sm text-inp-body leading-6">
+									Gunakan aplikasi autentikator standar TOTP seperti Google Authenticator, Microsoft Authenticator, 1Password, atau Bitwarden untuk memindai kode QR akun Anda.
+								</p>
+								if setup != nil {
+									<div class="rounded-xl border border-inp-border bg-inp-tint p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-5">
+										<img
+											src={ safeQRDataURL(setup.QRDataURI) }
+											alt="Kode QR TOTP untuk aplikasi autentikator"
+											width="200"
+											height="200"
+											class="rounded-lg border border-inp-border bg-white p-2 shrink-0"
+										/>
+										<div class="min-w-0 flex-1">
+											<p class="text-xs font-semibold uppercase tracking-wide text-inp-muted">Atau masukkan kunci manual</p>
+											<p class="mt-1.5 rounded-lg border border-inp-border bg-white px-3 py-2 inp-mono text-xs font-bold text-inp-ink break-all select-all">
+												{ setup.Secret }
+											</p>
+											<p class="mt-2 text-xs text-inp-muted leading-5">
+												Akun: INPARTNER LMS (TOTP SHA-1, 6 digit, interval 30 detik).
+											</p>
+										</div>
+									</div>
+								}
+								if st.Configured {
+									if setup != nil || st.PendingSetup {
+										<form method="post" action="/profile/mfa/confirm" class="flex flex-col gap-4 pt-2 border-t border-inp-border">
+											<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+											<div>
+												<label for="mfa-confirm-password" class="block text-sm font-semibold text-inp-ink leading-5">
+													Kata Sandi Saat Ini
+												</label>
+												<input
+													id="mfa-confirm-password"
+													type="password"
+													name="current_password"
+													required
+													autocomplete="current-password"
+													placeholder="Konfirmasi kata sandi Anda"
+													class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink placeholder:text-inp-muted focus:border-inp-blue"
+												/>
+											</div>
+											<div>
+												<label for="mfa-confirm-code" class="block text-sm font-semibold text-inp-ink leading-5">
+													Kode Verifikasi 6 Digit dari Aplikasi Autentikator
+												</label>
+												<input
+													id="mfa-confirm-code"
+													type="text"
+													name="code"
+													required
+													maxlength="12"
+													inputmode="numeric"
+													autocomplete="one-time-code"
+													placeholder="123456"
+													class="mt-1.5 w-full min-h-[48px] px-3.5 py-2 bg-white border border-inp-border-ui rounded-lg text-sm inp-mono tracking-wider text-inp-ink placeholder:font-sans placeholder:tracking-normal placeholder:text-inp-muted focus:border-inp-blue"
+												/>
+											</div>
+											<div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+												<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
+													Aktifkan MFA
+												</button>
+											</div>
+										</form>
+									}
+									<form method="post" action="/profile/mfa/setup" class="pt-1">
+										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+										if setup != nil || st.PendingSetup {
+											<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
+												Buat Kode QR Baru
+											</button>
+										} else {
+											<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-5 rounded-lg bg-inp-blue hover:bg-inp-blue-dark text-white text-sm font-bold transition-colors">
+												Mulai Pengaturan MFA
+											</button>
+										}
+									</form>
+								}
+							</div>
+						} else {
+							<div class="flex flex-col gap-6">
+								<div class="rounded-xl border border-inp-border bg-inp-tint px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+									<div>
+										<span class="font-semibold text-inp-ink">Sisa kode pemulihan:</span>
+										<span class="ml-1.5 inp-mono font-bold text-inp-blue">{ strconv.Itoa(st.RemainingRecoveryCodes) }</span>
+										<span class="text-inp-muted"> dari 8 kode</span>
+									</div>
+									if st.ConfirmedAt != nil {
+										<span class="text-xs text-inp-muted">Diaktifkan { st.ConfirmedAt.Format("02 Jan 2006 15:04") }</span>
+									}
+								</div>
+								if st.Configured {
+									<form method="post" action="/profile/mfa/recovery-codes" class="flex flex-col gap-3.5 pt-2 border-t border-inp-border">
+										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+										<div>
+											<h3 class="text-sm font-bold text-inp-ink">Buat Ulang Kode Pemulihan</h3>
+											<p class="mt-0.5 text-xs text-inp-muted">Membuat 8 kode pemulihan baru akan membatalkan seluruh kode pemulihan yang belum terpakai sebelumnya.</p>
+										</div>
+										<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+											<div>
+												<label for="mfa-regen-password" class="block text-xs font-semibold text-inp-ink">Kata Sandi Saat Ini</label>
+												<input
+													id="mfa-regen-password"
+													type="password"
+													name="current_password"
+													required
+													autocomplete="current-password"
+													class="mt-1 w-full min-h-[44px] px-3 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink focus:border-inp-blue"
+												/>
+											</div>
+											<div>
+												<label for="mfa-regen-code" class="block text-xs font-semibold text-inp-ink">Kode Autentikator 6 Digit</label>
+												<input
+													id="mfa-regen-code"
+													type="text"
+													name="code"
+													required
+													maxlength="12"
+													inputmode="numeric"
+													autocomplete="one-time-code"
+													placeholder="123456"
+													class="mt-1 w-full min-h-[44px] px-3 py-2 bg-white border border-inp-border-ui rounded-lg text-sm inp-mono text-inp-ink focus:border-inp-blue"
+												/>
+											</div>
+										</div>
+										<div class="flex justify-end">
+											<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-inp-ink text-sm font-semibold transition-colors">
+												Buat Ulang Kode Pemulihan
+											</button>
+										</div>
+									</form>
+									<form method="post" action="/profile/mfa/disable" class="flex flex-col gap-3.5 pt-4 border-t border-inp-border">
+										<input type="hidden" name="csrf_token" value={ web.CSRFTokenFromContext(ctx) }/>
+										<div>
+											<h3 class="text-sm font-bold text-inp-danger">Nonaktifkan MFA</h3>
+											<p class="mt-0.5 text-xs text-inp-muted">Untuk menonaktifkan MFA, verifikasi kata sandi saat ini serta kode TOTP atau kode pemulihan yang masih berlaku.</p>
+										</div>
+										<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+											<div>
+												<label for="mfa-disable-password" class="block text-xs font-semibold text-inp-ink">Kata Sandi Saat Ini</label>
+												<input
+													id="mfa-disable-password"
+													type="password"
+													name="current_password"
+													required
+													autocomplete="current-password"
+													class="mt-1 w-full min-h-[44px] px-3 py-2 bg-white border border-inp-border-ui rounded-lg text-sm text-inp-ink focus:border-inp-blue"
+												/>
+											</div>
+											<div>
+												<label for="mfa-disable-code" class="block text-xs font-semibold text-inp-ink">Kode TOTP atau Pemulihan</label>
+												<input
+													id="mfa-disable-code"
+													type="text"
+													name="code"
+													required
+													maxlength="32"
+													autocomplete="one-time-code"
+													placeholder="123456 atau ABCD-EFGH"
+													class="mt-1 w-full min-h-[44px] px-3 py-2 bg-white border border-inp-border-ui rounded-lg text-sm inp-mono text-inp-ink focus:border-inp-blue"
+												/>
+											</div>
+										</div>
+										<div class="flex justify-end">
+											<button type="submit" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-inp-danger hover:opacity-90 text-white text-sm font-bold transition-colors">
+												Nonaktifkan MFA
+											</button>
+										</div>
+									</form>
+								}
+							</div>
+						}
+					</div>
+				</section>
+				<section class="lg:col-span-5 min-w-0 h-full bg-white rounded-xl border border-inp-border overflow-hidden flex flex-col">
+					<div class="px-5 py-3.5 border-b border-inp-border">
+						<h2 class="text-[15px] font-bold text-inp-ink">Panduan Keamanan MFA</h2>
+					</div>
+					<ol class="divide-y divide-inp-border flex-1">
+						<li class="px-5 py-4 flex items-start gap-3.5">
+							<span class="inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0">01</span>
+							<div>
+								<p class="text-sm font-semibold text-inp-ink">TOTP Offline Berbasis Standar</p>
+								<p class="mt-0.5 text-xs text-inp-muted leading-5">Kode 6 digit diperbarui setiap 30 detik di aplikasi autentikator tanpa ketergantungan SMS atau layanan pihak ketiga.</p>
+							</div>
+						</li>
+						<li class="px-5 py-4 flex items-start gap-3.5">
+							<span class="inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0">02</span>
+							<div>
+								<p class="text-sm font-semibold text-inp-ink">Simpan Kode Pemulihan</p>
+								<p class="mt-0.5 text-xs text-inp-muted leading-5">8 kode pemulihan sekali pakai disiapkan saat aktivasi agar Anda tetap dapat masuk bila ponsel berganti.</p>
+							</div>
+						</li>
+						<li class="px-5 py-4 flex items-start gap-3.5">
+							<span class="inp-mono text-xs font-bold text-inp-blue pt-0.5 shrink-0">03</span>
+							<div>
+								<p class="text-sm font-semibold text-inp-ink">Sesi Perangkat Lain Dicabut</p>
+								<p class="mt-0.5 text-xs text-inp-muted leading-5">Mengaktifkan atau menonaktifkan MFA otomatis mengakhiri sesi di perangkat lain untuk menjaga integritas akses.</p>
+							</div>
+						</li>
+					</ol>
+					<div class="mt-auto px-5 py-3.5 bg-inp-tint border-t border-inp-border text-xs text-inp-muted">
+						Jika seluruh kode autentikator dan kode pemulihan hilang, hubungi administrator untuk membantu peninjauan akun.
 					</div>
 				</section>
 			</div>

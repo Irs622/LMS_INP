@@ -82,23 +82,39 @@ func ConnectWithPoolConfig(ctx context.Context, databaseURL string, maxConns, mi
 //
 // The audit chain advisory lock is acquired FIRST, before fn takes any row
 // lock. This establishes one global lock order (chain lock -> row locks)
-// for every transaction: previously a learner transaction could hold an
-// enrollment row lock and then wait for the chain lock inside audit.Write,
-// while an admin recompute transaction held the chain lock (from its first
-// audit write) and waited for that enrollment row — a deadlock surfaced as
-// intermittent 500s during routine admin operations. Serializing write
-// transactions on the chain lock is acceptable at this scale (transactions
-// are short; hashing/PDF/file work happens outside them) and audit.Write
-// re-acquiring the lock inside the transaction is re-entrant. Never nest
-// WithTx: the inner transaction would wait on the outer one's chain lock.
+// for every transaction that writes audit entries.
 func WithTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {
+	return runTx(ctx, pool, true, fn)
+}
+
+// WithNonAuditTx runs fn inside a database transaction WITHOUT acquiring the
+// global audit chain advisory lock (issue #24). Use this ONLY for high-frequency
+// write paths that never write to audit_logs (such as quiz autosave drafts),
+// while still following canonical row lock ordering. Any attempt to call
+// audit.Write or audit.AcquireChainLock inside fn fails immediately with
+// audit.ErrWriteForbiddenInNonAuditTx so lock-order inversions cannot slip in.
+func WithNonAuditTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {
+	return runTx(ctx, pool, false, fn)
+}
+
+type nonAuditTx struct {
+	pgx.Tx
+}
+
+func (nonAuditTx) NonAuditTx() bool { return true }
+
+func runTx(ctx context.Context, pool *pgxpool.Pool, withAuditLock bool, fn func(pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	if err := audit.AcquireChainLock(ctx, tx); err != nil {
-		_ = tx.Rollback(context.Background())
-		return err
+	if withAuditLock {
+		if err := audit.AcquireChainLock(ctx, tx); err != nil {
+			_ = tx.Rollback(context.Background())
+			return err
+		}
+	} else {
+		tx = nonAuditTx{Tx: tx}
 	}
 
 	defer func() {

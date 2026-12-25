@@ -48,8 +48,11 @@ func report(o options, rec *recorder, learners []*learner, quizTook time.Duratio
 	var reasons []string
 	quizRequests := 0
 	fmt.Printf("\n%-20s %8s %6s %9s %9s %9s %9s\n", "Langkah", "Jumlah", "Gagal", "p50", "p95", "p99", "Terlama")
-	for _, op := range []string{opLogin, opPage, opStatic, opStart, opQuiz, opAutosave, opSubmit, opResult, opPDF} {
+	for _, op := range []string{opLogin, opPage, opCatalog, opLearn, opStatic, opStart, opQuiz, opAutosave, opSubmit, opResult, opPDF} {
 		took := rec.took[op]
+		if len(took) == 0 && len(rec.errors[op]) == 0 {
+			continue
+		}
 		slices.Sort(took)
 		failed := 0
 		for _, n := range rec.errors[op] {
@@ -62,7 +65,7 @@ func report(o options, rec *recorder, learners []*learner, quizTook time.Duratio
 		if failed > 0 {
 			reasons = append(reasons, fmt.Sprintf("%s: %d permintaan gagal (%s)", op, failed, describe(rec.errors[op])))
 		}
-		if op == opLogin || op == opPage || op == opStatic || op == opPDF {
+		if op == opLogin || op == opPage || op == opCatalog || op == opLearn || op == opStatic || op == opPDF {
 			continue
 		}
 		quizRequests += len(took)

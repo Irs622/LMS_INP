@@ -242,15 +242,28 @@ templ ProfilePage(u UserItem, errMsg, flash string) {
 						</p>
 					</div>
 				</div>
-				<a
-					href="/profile/change-password"
-					class="min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-sm font-semibold text-inp-ink inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
-				>
-					<span>Ganti Kata Sandi</span>
-					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
-						<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
-					</svg>
-				</a>
+				<div class="flex flex-wrap items-center gap-2 shrink-0">
+					<a
+						href="/profile/mfa"
+						class="min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-sm font-semibold text-inp-ink inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
+					>
+						<span>Autentikasi Dua Faktor (MFA)</span>
+						if u.MFAEnabled {
+							<span class="inline-flex items-center rounded-md bg-inp-success-bg border border-inp-success-border px-2 py-0.5 text-[11px] font-semibold text-inp-success">Aktif</span>
+						} else {
+							<span class="inline-flex items-center rounded-md bg-inp-sky-50 border border-inp-border px-2 py-0.5 text-[11px] font-semibold text-inp-muted">Nonaktif</span>
+						}
+					</a>
+					<a
+						href="/profile/change-password"
+						class="min-h-[44px] px-4 rounded-lg border border-inp-border-ui bg-white hover:bg-inp-sky-50 text-sm font-semibold text-inp-ink inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
+					>
+						<span>Ganti Kata Sandi</span>
+						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" class="w-4 h-4 shrink-0" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M6 3.5l4.5 4.5L6 12.5"></path>
+						</svg>
+					</a>
+				</div>
 			</section>
 		</div>
 	}

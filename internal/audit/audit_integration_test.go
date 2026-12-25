@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -159,5 +160,55 @@ func TestVerifyChainAndLockOrderingIntegration(t *testing.T) {
 	}
 	if _, err := pool.Exec(ctx, `TRUNCATE audit_logs`); err == nil {
 		t.Error("TRUNCATE audit_logs succeeded, want append-only refusal")
+	}
+}
+
+// Integration: concurrent pool-level Write calls (like simultaneous
+// certificate downloads or failed logins) must serialize on ChainLock before
+// reading prev_hash so the hash chain never forks under READ COMMITTED.
+func TestConcurrentPoolWriteChainIntegrityIntegration(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("connect test database: %v", err)
+	}
+	defer pool.Close()
+
+	const workers = 24
+	action := fmt.Sprintf("audit.concurrent.%d", time.Now().UnixNano())
+	errs := make(chan error, workers)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			id := int64(idx + 1)
+			errs <- Write(ctx, pool, Entry{
+				Action:     action,
+				EntityType: "audit_test",
+				EntityID:   &id,
+				IPAddress:  "127.0.0.1",
+			})
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent Write: %v", err)
+		}
+	}
+
+	rep, err := VerifyChain(ctx, pool)
+	if err != nil {
+		t.Fatalf("VerifyChain: %v", err)
+	}
+	if rep.BrokenID != 0 {
+		t.Fatalf("chain broken at %d after concurrent pool writes: %s (report %+v)", rep.BrokenID, rep.Reason, rep)
 	}
 }

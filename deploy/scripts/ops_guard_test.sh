@@ -1114,6 +1114,137 @@ run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v3.0.0 FAKE_ARTIFACT_VERSION=v3.
 check_rc_zero "deploy --retry of current release succeeds"
 check_contains "identical release reused" "${OUT}" 'already installed with identical binaries'
 
+echo "== verify-golive (#44) =="
+GOLIVE_DIR="${TMP}/golive"
+GOLIVE_STUB="${GOLIVE_DIR}/bin"
+mkdir -p "${GOLIVE_DIR}/backups" "${GOLIVE_DIR}/app/current" "${GOLIVE_STUB}"
+cat > "${GOLIVE_DIR}/migrate" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${FAKE_MIGRATE_FAIL:-}" == "1" ]]; then exit 1; fi
+exit 0
+EOF
+chmod +x "${GOLIVE_DIR}/migrate"
+ln -sfn "${GOLIVE_DIR}/migrate" "${GOLIVE_DIR}/app/current/migrate"
+printf 'top-secret-passphrase-12345\n' > "${GOLIVE_DIR}/backup.key"
+chmod 600 "${GOLIVE_DIR}/backup.key"
+touch "${GOLIVE_DIR}/tls.pem"
+
+cat > "${GOLIVE_STUB}/openssl" <<'STUB'
+#!/usr/bin/env bash
+args="$*"
+if [[ "${args}" == *"s_client"* ]]; then
+  echo "OCSP Response Status: successful"
+  echo "-----BEGIN CERTIFICATE-----"
+  echo "-----END CERTIFICATE-----"
+elif [[ "${args}" == *"x509"* ]]; then
+  echo "notAfter=Dec 31 23:59:59 2030 GMT"
+fi
+exit 0
+STUB
+cat > "${GOLIVE_STUB}/curl" <<'STUB'
+#!/usr/bin/env bash
+out_file="" hdr_file="" write_fmt="" url="" prev=""
+for a in "$@"; do
+  case "${prev}" in
+    -o) out_file="${a}"; prev=""; continue ;;
+    -D) hdr_file="${a}"; prev=""; continue ;;
+    -w) write_fmt="${a}"; prev=""; continue ;;
+    --max-time) prev=""; continue ;;
+  esac
+  case "${a}" in
+    -o|-D|-w|--max-time) prev="${a}" ;;
+    http://*|https://*) url="${a}" ;;
+  esac
+done
+if [[ -n "${hdr_file}" ]]; then
+  cat > "${hdr_file}" <<'HDR'
+HTTP/2 200
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Content-Security-Policy: default-src 'self'
+HDR
+fi
+body='{"status":"ok","database":"up"}'
+code="200"
+case "${url}" in
+  */api/docs|*/api/openapi.yaml|*/.env|*/.git/HEAD)
+    code="404"; body="not found"
+    ;;
+esac
+if [[ "${FAKE_GOLIVE_DOCS_EXPOSED:-}" == "1" && "${url}" == */api/docs ]]; then
+  code="200"; body="<html>docs</html>"
+fi
+if [[ -n "${out_file}" ]]; then printf '%s' "${body}" > "${out_file}"; fi
+if [[ -n "${write_fmt}" ]]; then
+  printf '%s' "${code}"
+else
+  printf '%s\n' "${body}"
+fi
+exit 0
+STUB
+cat > "${GOLIVE_STUB}/systemctl" <<'STUB'
+#!/usr/bin/env bash
+if [[ "${FAKE_UNIT_DOWN:-}" == "1" ]]; then exit 3; fi
+exit 0
+STUB
+chmod +x "${GOLIVE_STUB}"/*
+
+cat > "${GOLIVE_DIR}/env" <<'EOF'
+APP_ENV=production
+APP_BASE_URL=https://lms.example.com
+API_DOCS_ENABLED=false
+SESSION_COOKIE_NAME=__Host-inpartner_session
+MFA_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+EOF
+cat > "${GOLIVE_DIR}/backup.env" <<EOF
+DATABASE_URL=postgres://inpartner:secret@127.0.0.1:5432/inpartner_lms?sslmode=disable
+STORAGE_DIR=${GOLIVE_DIR}/storage
+BACKUP_LOCAL_DIR=${GOLIVE_DIR}/backups
+BACKUP_ENCRYPTION_PASSPHRASE_FILE=${GOLIVE_DIR}/backup.key
+BACKUP_REQUIRE_OFFSITE=1
+OFFSITE_TOOL=rclone
+OFFSITE_REMOTE=r2:inpartner-lms-backups
+ALERT_WEBHOOK_URL=https://alerts.example.com/hook
+MONITOR_TLS_CERT_FILE=${GOLIVE_DIR}/tls.pem
+EOF
+cat > "${GOLIVE_DIR}/migrate.env" <<'EOF'
+DATABASE_URL=postgres://inpartner_migrate:secret@127.0.0.1:5432/inpartner_lms?sslmode=disable
+EOF
+chmod 600 "${GOLIVE_DIR}/env" "${GOLIVE_DIR}/backup.env" "${GOLIVE_DIR}/migrate.env"
+now_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf 'timestamp_utc=%s\n' "${now_utc}" > "${GOLIVE_DIR}/backups/.last-backup-success"
+printf 'timestamp_utc=%s\nmode=offsite\n' "${now_utc}" > "${GOLIVE_DIR}/backups/.last-offsite-drill-success"
+
+GOLIVE_ARGS=(
+  --app-root "${GOLIVE_DIR}/app"
+  --env-file "${GOLIVE_DIR}/env"
+  --backup-env "${GOLIVE_DIR}/backup.env"
+  --migrate-env "${GOLIVE_DIR}/migrate.env"
+)
+
+run_case "PATH=${GOLIVE_STUB}:${PATH}" -- bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}"
+check_rc_zero "verify-golive succeeds when all Go-Live gates pass"
+check_contains "verify-golive summary reports zero fail" "${OUT}" '0 failed'
+
+# Exposing /api/docs or leaving SEED_ADMIN_PASSWORD fails loudly.
+cp "${GOLIVE_DIR}/env" "${GOLIVE_DIR}/env.bad"
+printf 'SEED_ADMIN_PASSWORD=TempInit123!\n' >> "${GOLIVE_DIR}/env.bad"
+run_case "PATH=${GOLIVE_STUB}:${PATH}" FAKE_GOLIVE_DOCS_EXPOSED=1 -- \
+  bash "${SCRIPT_DIR}/verify-golive.sh" --app-root "${GOLIVE_DIR}/app" --env-file "${GOLIVE_DIR}/env.bad" \
+  --backup-env "${GOLIVE_DIR}/backup.env" --migrate-env "${GOLIVE_DIR}/migrate.env"
+check_rc_nonzero "verify-golive fails when SEED_ADMIN_PASSWORD set or /api/docs exposed"
+check_contains "SEED_ADMIN_PASSWORD flagged" "${OUT}" 'SEED_ADMIN_PASSWORD is still set'
+check_contains "/api/docs 200 flagged" "${OUT}" '/api/docs returned HTTP 200'
+check_not_contains "secret never echoed in failure output" "${OUT}" 'TempInit123!'
+
+# Missing offsite drill marker fails ADR-002 gate.
+mv "${GOLIVE_DIR}/backups/.last-offsite-drill-success" "${GOLIVE_DIR}/backups/.drill.bak"
+run_case "PATH=${GOLIVE_STUB}:${PATH}" -- bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}"
+check_rc_nonzero "verify-golive refuses Go-Live without offsite restore-drill proof"
+check_contains "ADR-002 drill missing message" "${OUT}" 'offsite restore-drill proof missing'
+mv "${GOLIVE_DIR}/backups/.drill.bak" "${GOLIVE_DIR}/backups/.last-offsite-drill-success"
+
 echo
 echo "ops_guard_test: ${PASS} passed, ${FAIL} failed"
 if [[ "${FAIL}" -gt 0 ]]; then

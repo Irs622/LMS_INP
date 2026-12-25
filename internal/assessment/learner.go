@@ -601,7 +601,7 @@ func (s *Service) SubmitAttempt(ctx context.Context, userID, attemptID int64, se
 // client always sends its complete current state.
 func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64, selected map[int64]int64) error {
 	var expired bool
-	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	err := database.WithNonAuditTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var enrollmentID int64
 		if err := tx.QueryRow(ctx, `SELECT enrollment_id FROM assessment_attempts WHERE id = $1`, attemptID).Scan(&enrollmentID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -650,10 +650,9 @@ func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64,
 			return fmt.Errorf("lock attempt for autosave: %w", err)
 		}
 		if status == "expired" || (status == "in_progress" && isExpired) {
-			// Grade the previously autosaved draft; the late payload is ignored.
-			if _, err := s.finalizeExpiredTx(ctx, tx, attemptID, assessmentID, enrollmentID, userID, ""); err != nil {
-				return err
-			}
+			// Expiry auto-submit writes audit_logs, so it must run inside a
+			// canonical WithTx (acquiring ChainLock before any row locks)
+			// rather than inside this non-audit transaction.
 			expired = true
 			return nil
 		}
@@ -715,6 +714,11 @@ func (s *Service) SaveDraftAnswers(ctx context.Context, userID, attemptID int64,
 		return err
 	}
 	if expired {
+		// Grade the previously autosaved draft under ChainLock -> row lock order;
+		// the late payload is ignored.
+		if _, ferr := s.finalizeExpiredAttempt(ctx, attemptID, ""); ferr != nil {
+			return ferr
+		}
 		return ErrAttemptExpired
 	}
 	return nil

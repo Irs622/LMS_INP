@@ -11,6 +11,7 @@ import (
 	"inpartner-lms/internal/certificate"
 	"inpartner-lms/internal/database"
 	"inpartner-lms/internal/testdb"
+	"inpartner-lms/internal/web"
 )
 
 func TestPoolCountersSince(t *testing.T) {
@@ -44,7 +45,10 @@ func TestLogMetrics_ReportsWaitingRequests(t *testing.T) {
 
 	var buf bytes.Buffer
 	certSvc := certificate.NewService(pool, nil, "http://127.0.0.1", time.UTC)
-	logMetrics(ctx, pool, certSvc, slog.New(slog.NewJSONHandler(&buf, nil)), prev)
+	httpMetrics := web.NewHTTPMetrics()
+	httpMetrics.Observe(200, 12*time.Millisecond)
+	httpMetrics.Observe(429, 25*time.Millisecond)
+	logMetrics(ctx, pool, certSvc, httpMetrics, slog.New(slog.NewJSONHandler(&buf, nil)), prev)
 
 	lines := map[string]map[string]any{}
 	for dec := json.NewDecoder(&buf); dec.More(); {
@@ -57,6 +61,16 @@ func TestLogMetrics_ReportsWaitingRequests(t *testing.T) {
 	p := lines["database pool metrics"]
 	if p["max"] != 1.0 || p["acquires"] != 2.0 || p["waits"].(float64) < 1 || p["wait_ms"].(float64) < 1 {
 		t.Errorf("pool line = %v", p)
+	}
+	hm := lines["http request metrics"]
+	if hm["requests"] != 2.0 || hm["status_4xx"] != 1.0 || hm["status_429"] != 1.0 || hm["p95_ms"] != 25.0 {
+		t.Errorf("http metrics line = %v", hm)
+	}
+	dl := lines["database lock metrics"]
+	for _, k := range []string{"active_queries", "waiting_locks", "waiting_advisory", "longest_tx_seconds"} {
+		if _, ok := dl[k].(float64); !ok {
+			t.Errorf("lock line has no %s: %v", k, dl)
+		}
 	}
 	q := lines["certificate pdf queue metrics"]
 	for _, k := range []string{"due", "waiting", "exhausted", "oldest_due_seconds"} {

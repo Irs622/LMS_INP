@@ -107,11 +107,11 @@ Pastikan di `/etc/inpartner-lms/env`: `APP_ENV=production`, `APP_BASE_URL=https:
 
 **Penyesuaian pool koneksi PostgreSQL (`DB_MAX_CONNS` / `DB_MIN_CONNS`):** default aplikasi adalah `DB_MAX_CONNS=10` (rentang valid `1..200`) dan `DB_MIN_CONNS=2` (rentang valid `0..DB_MAX_CONNS`). Untuk VPS standar (`2 vCPU`, `4 GB RAM`), nilai default sudah memadai; naikkan `DB_MAX_CONNS` secara bertahap hanya jika metrik atau latency antrean koneksi meningkat, sambil memastikan totalnya tetap di bawah `max_connections` PostgreSQL (sisakan margin untuk `migrate`, `backup`, dan koneksi admin).
 
-Variabel aplikasi terkini (template `production.env.example` adalah sumber kebenarannya): `APP_ENV`, `APP_ADDR`, `APP_BASE_URL`, `APP_TIMEZONE`, `LOG_LEVEL`, `DATABASE_URL`, `DB_MAX_CONNS`, `DB_MIN_CONNS`, `STORAGE_DIR`, `SESSION_COOKIE_NAME`, `SESSION_TTL_HOURS`, `SESSION_IDLE_TIMEOUT_MINUTES`, `TRUSTED_PROXIES`, `API_DOCS_ENABLED`, dan seed awal `SEED_ADMIN_*` (hapus passwordnya setelah login pertama). Variabel operasi di `backup.env`: `BACKUP_*`, `OFFSITE_*`, kredensial `AWS_*`/`RCLONE_*`, `ALERT_WEBHOOK_URL`, `MONITOR_*`, `DRILL_LOGIN_*` (lihat template `backup.env.example`).
+Variabel aplikasi terkini (template `production.env.example` adalah sumber kebenarannya): `APP_ENV`, `APP_ADDR`, `APP_BASE_URL`, `APP_TIMEZONE`, `LOG_LEVEL`, `DATABASE_URL`, `DB_MAX_CONNS`, `DB_MIN_CONNS`, `STORAGE_DIR`, `SESSION_COOKIE_NAME`, `SESSION_TTL_HOURS`, `SESSION_IDLE_TIMEOUT_MINUTES`, `TRUSTED_PROXIES`, `API_DOCS_ENABLED`, `MFA_ENCRYPTION_KEY` (opsional, 32-byte hex 64 char / base64 untuk TOTP MFA #19), dan seed awal `SEED_ADMIN_*` (hapus passwordnya setelah login pertama). Variabel operasi di `backup.env`: `BACKUP_*`, `OFFSITE_*`, kredensial `AWS_*`/`RCLONE_*`, `ALERT_WEBHOOK_URL`, `MONITOR_*`, `DRILL_LOGIN_*` (lihat template `backup.env.example`).
 
 **Cookie `__Host-`:** di production aplikasi otomatis memberi prefix `__Host-` pada `SESSION_COOKIE_NAME` (mis. `inpartner_session` menjadi `__Host-inpartner_session`); jangan menulis prefix itu manual di env. Deploy pertama yang memperkenalkan prefix ini membuat semua user **logout sekali** (cookie lama tidak lagi dibaca) — umumkan ke pengguna, ini bukan insiden.
 
-**Urutan migration:** jalankan SEMUA migration `00003`–`00013` sampai versi terakhir **sebelum** binary baru melayani traffic (`deploy-release.sh` menghentikan aplikasi selama `migrate up`). Catat `migrate version` sebelum dan sesudah.
+**Urutan migration:** jalankan SEMUA migration `00003`–`00014` sampai versi terakhir **sebelum** binary baru melayani traffic (`deploy-release.sh` menghentikan aplikasi selama `migrate up`). Catat `migrate version` sebelum dan sesudah.
 
 ### Inisialisasi rilis pertama
 
@@ -326,6 +326,8 @@ Syarat semuanya: `--schema-from` cocok dengan versi skema **hidup** (`migrate ve
 
 | Down | Akibat |
 |---|---|
+| `00014` | Menghapus tabel `user_mfa`, `user_mfa_recovery_codes`, dan `mfa_challenges` (konfigurasi MFA TOTP & kode pemulihan seluruh user terhapus). |
+| `00013` | Index performa tambahan; reversibel penuh. |
 | `00012` | Menghapus kolom `avatar_storage_key` pada tabel `users` (metadata referensi foto profil hilang; file avatar di storage perlu dibersihkan manual bila ingin dihapus). |
 | `00011` | Membuang constraint hash v2 + trigger no-truncate audit (rantai kembali format lama; verifikasi `migrate verify-audit` sesudahnya). |
 | `00010` | Reversibel: composite FK progres/jawaban/draft diganti FK lama dan trigger DELETE audit dibuang (baris audit kembali dapat dihapus; integritas lintas-course/asesmen kembali dijaga aplikasi saja). |
@@ -361,9 +363,11 @@ API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan
 - [ ] Timer backup + monitor aktif; upload offsite terverifikasi dari remote; `OFFSITE_TOOL` eksplisit, `BACKUP_REQUIRE_OFFSITE=1`.
 - [ ] `ALERT_WEBHOOK_URL` terisi di `backup.env` (atau keputusan journal-only disadari).
 - [ ] `backup.key` tersimpan di luar VPS.
-- [ ] Migration `00003`–`00013` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
-- [ ] `restore-drill.sh --offsite` lulus di VPS target termasuk boot (dan login bila `DRILL_LOGIN_*` diisi) — gate ADR-002.
-- [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy (termasuk `/healthz`, login, katalog, `/api/v1/health`, dan `/api/docs` 404 di production).
+- [ ] Migration `00003`–`00014` diterapkan sebelum binary baru melayani traffic; `migrate version` tercatat; script + unit + binary `ops` terbaru terpasang.
+- [ ] `restore-drill.sh --offsite` lulus di VPS target termasuk boot (dan login bila `DRILL_LOGIN_*` diisi) — gate ADR-002 (stempel otomatis `.last-offsite-drill-success`).
+- [ ] Jalankan verifikasi gerbang Go-Live otomatis di VPS target sebelum mengizinkan trafik penuh:
+  `sudo /opt/inpartner-lms/scripts/verify-golive.sh` (atau tambahkan `--run-drill` bila `restore-drill.sh --offsite` belum dijalankan; menguji env/permission, penghapusan `SEED_ADMIN_PASSWORD`, `systemd`, `migrate compat` + `verify-audit`, `/healthz`, TLS sertifikat live + header keamanan HTTPS, `/api/v1/health` 200, `/api/docs` & file sensitif 404, serta stempel restore-drill offsite).
+- [ ] UAT lokal semua role + smoke test HTTPS publik setelah deploy (termasuk `/healthz`, login, MFA `/profile/mfa` bila `MFA_ENCRYPTION_KEY` diisi, katalog, `/api/v1/health`, dan `/api/docs` 404 di production).
 - [ ] Pengguna diberi tahu kemungkinan logout sekali bila ini deploy pertama dengan cookie `__Host-`.
 
 Pemantauan harian:
@@ -375,7 +379,7 @@ sudo journalctl -u inpartner-lms-backup -u inpartner-lms-monitor -n 50 --no-page
 df -h /var/lib/inpartner-lms /var/backups/inpartner-lms
 ```
 
-**Metrik di log (#25):** setiap 5 menit aplikasi menulis dua baris metrik ke journal. Tidak ada endpoint metrik, jadi tidak ada yang terbuka ke publik.
+**Metrik di log (#25):** setiap 5 menit aplikasi menulis empat baris metrik ke journal. Tidak ada endpoint metrik, jadi tidak ada yang terbuka ke publik. Detail laporan uji beban & analisis `pg_trgm` tersedia di [docs/loadtest-report.md](loadtest-report.md).
 
 ```bash
 sudo journalctl -u inpartner-lms --since "1 hour ago" -o cat | grep metrics
@@ -383,6 +387,8 @@ sudo journalctl -u inpartner-lms --since "1 hour ago" -o cat | grep metrics
 
 | Baris log | Yang perlu diperhatikan |
 | :--- | :--- |
+| `http request metrics` | `p95_ms`, `p99_ms`, `max_ms` untuk memantau degradasi endpoint (mengecualikan `/healthz`), serta `status_429` dan `status_5xx` untuk deteksi lonjakan rate-limit atau error server. |
+| `database lock metrics` | `waiting_locks` / `waiting_advisory` > 0 berkepanjangan atau `longest_tx_seconds` naik menandakan antrean lock atau transaksi terbuka terlalu lama. |
 | `database pool metrics` | `in_use` sering sama dengan `max`, atau `waits` dan `wait_ms` terus naik: permintaan menunggu koneksi, lihat penyesuaian `DB_MAX_CONNS` di §4. `canceled` di atas 0: ada permintaan yang batal saat menunggu koneksi. |
 | `certificate pdf queue metrics` | `due` atau `oldest_due_seconds` terus naik: pembuatan PDF tertinggal. `exhausted` di atas 0: ada PDF yang gagal 5 kali dan harus dicoba ulang dari halaman admin Sertifikat. |
 

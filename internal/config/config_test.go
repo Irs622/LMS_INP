@@ -433,3 +433,43 @@ func TestDBPoolConfigValidation(t *testing.T) {
 		t.Fatal("expected error when DB_MIN_CONNS > DB_MAX_CONNS")
 	}
 }
+
+func TestMFAEncryptionKeyValidation(t *testing.T) {
+	base := map[string]string{
+		"APP_ENV":      "development",
+		"DATABASE_URL": "postgres://inpartner:dev@127.0.0.1:5432/inpartner?sslmode=disable",
+	}
+	cfg, err := LoadFromEnv(func(k string) string { return base[k] })
+	if err != nil || len(cfg.MFAEncryptionKey) != 0 {
+		t.Fatalf("empty MFA_ENCRYPTION_KEY: len=%d err=%v", len(cfg.MFAEncryptionKey), err)
+	}
+
+	hexEnv := map[string]string{
+		"APP_ENV":            "development",
+		"DATABASE_URL":       base["DATABASE_URL"],
+		"MFA_ENCRYPTION_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+	}
+	cfg, err = LoadFromEnv(func(k string) string { return hexEnv[k] })
+	if err != nil || len(cfg.MFAEncryptionKey) != 32 {
+		t.Fatalf("hex MFA_ENCRYPTION_KEY: len=%d err=%v", len(cfg.MFAEncryptionKey), err)
+	}
+
+	b64Env := map[string]string{
+		"APP_ENV":            "development",
+		"DATABASE_URL":       base["DATABASE_URL"],
+		"MFA_ENCRYPTION_KEY": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+	}
+	cfg, err = LoadFromEnv(func(k string) string { return b64Env[k] })
+	if err != nil || len(cfg.MFAEncryptionKey) != 32 {
+		t.Fatalf("base64 MFA_ENCRYPTION_KEY: len=%d err=%v", len(cfg.MFAEncryptionKey), err)
+	}
+
+	badEnv := map[string]string{
+		"APP_ENV":            "development",
+		"DATABASE_URL":       base["DATABASE_URL"],
+		"MFA_ENCRYPTION_KEY": "too-short",
+	}
+	if _, err := LoadFromEnv(func(k string) string { return badEnv[k] }); err == nil {
+		t.Fatal("expected error for invalid MFA_ENCRYPTION_KEY")
+	}
+}

@@ -36,6 +36,7 @@ import (
 
 	"inpartner-lms/internal/buildinfo"
 	"inpartner-lms/internal/opsarchive"
+	"inpartner-lms/internal/storage"
 )
 
 func fail(format string, args ...any) {
@@ -103,23 +104,13 @@ func createOut(path string) (*os.File, func() error, func()) {
 		if err := os.Rename(tmp.Name(), path); err != nil {
 			return err
 		}
-		return fsyncDir(dir)
+		return storage.FsyncDir(dir)
 	}
 	abort := func() {
 		tmp.Close()
 		os.Remove(tmp.Name())
 	}
 	return tmp, commit, abort
-}
-
-// fsyncDir makes a rename inside dir durable across a crash/power loss.
-func fsyncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
 }
 
 func printMetadata(meta map[string]string) {
@@ -293,7 +284,7 @@ func main() {
 		if *dir == "" {
 			fail("--dir is required")
 		}
-		if err := fsyncDir(*dir); err != nil {
+		if err := storage.FsyncDir(*dir); err != nil {
 			fail("fsync-dir: %v", err)
 		}
 	default:

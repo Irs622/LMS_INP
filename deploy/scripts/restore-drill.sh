@@ -64,7 +64,7 @@ done
 source "${SCRIPT_DIR}/env-lib.sh"
 
 DRILL_ENV_VARS=(
-  DATABASE_URL STORAGE_DIR BACKUP_ENCRYPTION_PASSPHRASE_FILE APP_ENV APP_TIMEZONE
+  DATABASE_URL STORAGE_DIR BACKUP_LOCAL_DIR BACKUP_ENCRYPTION_PASSPHRASE_FILE APP_ENV APP_TIMEZONE
   OFFSITE_TOOL OFFSITE_REMOTE OFFSITE_RETENTION_DAYS
   AWS_ENDPOINT_URL AWS_REGION AWS_DEFAULT_REGION AWS_PROFILE
   AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
@@ -498,4 +498,8 @@ else
 fi
 if [[ "${OFFSITE_MODE}" == "true" ]]; then
   echo "[PASS] offsite archive + real passphrase + credentials proven."
+  if [[ -n "${BACKUP_LOCAL_DIR:-}" && -d "${BACKUP_LOCAL_DIR}" ]]; then
+    printf 'timestamp_utc=%s\nmode=offsite\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      | ops_atomic_write "${BACKUP_LOCAL_DIR}/.last-offsite-drill-success" 644 2>/dev/null || true
+  fi
 fi

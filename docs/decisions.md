@@ -159,3 +159,42 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
 - **Kontrak:** Route API terpisah dari grup middleware web (tanpa CSRF form/redirect), sehingga semua error adalah JSON terstruktur (`401`/`403`/`404`/`405`/`429` dengan `Retry-After`/`500`), respons `Cache-Control: no-store`, dan health API publik melaporkan `503` JSON saat database mati. Spesifikasi OpenAPI adalah kontraknya; contract test memeriksa path/status terhadap router nyata.
 - **Dokumentasi:** `GET /api/docs` (interaktif, aset lokal tanpa CDN) dan `GET /api/openapi.yaml` hanya untuk admin yang sudah login, dikendalikan `API_DOCS_ENABLED` dan **nonaktif default di production**; mengaktifkannya di production adalah keputusan operator yang disadari (lihat deployment.md).
 - **Alasan & Trade-off:** Kebutuhan integrasi internal dilayani tanpa membuka permukaan tulis/API key yang harus diamankan dan didukung selamanya. Bila kelak dibutuhkan API publik/tulis, itu keputusan ADR baru dengan model autentikasi (API key/OAuth), versioning, dan rate limit tersendiri.
+
+---
+
+## ADR-012: Pemisahan `audit.AcquireChainLock` dari Transaksi Non-Audit (#24)
+
+- **Status:** Disetujui & Diimplementasikan (Desember 2026)
+- **Konteks:**
+  - Sebelumnya `database.WithTx` mengambil global transaction advisory lock `pg_advisory_xact_lock(audit.ChainLockKey)` (`7182930411`) pada awal **semua** transaksi tulis agar penulisan ke `audit_logs` terurut rapi untuk hash chain v2 serta mencegah *deadlock* dengan urutan tetap `ChainLock -> row lock`.
+  - Akibatnya, operasi tulis berfrekuensi tinggi yang **tidak menulis** ke `audit_logs` (seperti autosave jawaban kuis `SaveDraftAnswers`) ikut mengantre di kunci global yang sama saat ada lonjakan transaksi submit kuis/enrollment/sertifikat.
+  - Selain itu, uji beban awal (`80` pengguna bersamaan, `DB_MAX_CONNS=10`) menemukan bug konkurensi tersembunyi pada `audit.Write` saat dipanggil langsung lewat `*pgxpool.Pool` (contoh: unduhan sertifikat bersamaan `certificate.downloaded`): CTE tunggal `WITH lock AS (SELECT pg_advisory_xact_lock($7)), prev AS (...)` di bawah isolasi `READ COMMITTED` mengambil *snapshot* `prev` sebelum `pg_advisory_xact_lock` selesai ditunggu, sehingga menyebabkannya bercabang di baris `569` pada baseline benchmark.
+- **Keputusan:**
+  1. Memperkenalkan `database.WithNonAuditTx` (`internal/database/database.go`) untuk transaksi tulis yang **dijamin tidak menulis** ke `audit_logs`. Wrapper `nonAuditTx` mengimplementasikan `audit.NonAuditTxMarker` (`NonAuditTx() bool`) dan **tidak** mengambil `audit.ChainLockKey`.
+  2. Menambahkan guard runtime `audit.ErrWriteForbiddenInNonAuditTx` di `audit.AcquireChainLock` dan `audit.Write` (`internal/audit/audit.go`), diuji oleh unit test `TestWriteAndAcquireChainLockRefuseNonAuditTx` serta integration test konkuren `TestWithNonAuditTxConcurrentAndGuardIntegration`. Setiap upaya menulis audit dari transaksi non-audit langsung gagal dengan error jelas (mustahil terjadi *lock upgrade* `row lock -> ChainLock` atau *AB-BA deadlock*).
+  3. Memindahkan `SaveDraftAnswers` (`internal/assessment/learner.go`) ke `database.WithNonAuditTx`. Bila saat pemeriksaan ternyata percobaan kuis sudah kedaluwarsa, transaksi non-audit keluar bersih lalu mendelegasikan finalisasi ke `finalizeExpiredAttempt` yang berjalan di atas `database.WithTx` (mengambil `ChainLock` sebelum row lock) sebelum mengembalikan `ErrAttemptExpired`.
+  4. Memperbaiki `audit.Write` untuk caller `*pgxpool.Pool` (`txBeginner`) agar membuka transaksi eksplisit, memanggil `AcquireChainLock(ctx, tx)` lebih dahulu sebelum `insertAuditRow`, lalu `Commit` (`TestConcurrentPoolWriteChainIntegrityIntegration` dengan 24 goroutine konkuren + `VerifyChain`).
+- **Transaksi yang Tetap Memakai `database.WithTx`:**
+  - `StartAttempt`, `SubmitAttempt`, `finalizeExpiredAttempt`, `RecordCompletion`, manajemen kursus/user/enrollment/sertifikat/jadwal karena menyentuh tabel bisnis sekaligus menulis event `audit_logs` dalam transaksi atomik yang sama.
+- **Hasil Benchmark Terukur (Lokal Docker PostgreSQL 16.16, `DB_MAX_CONNS=10`, 80 user, 8 soal, think 400ms):**
+  - **Sebelum (baseline #24):** `Autosave jawaban` (306 req, 0 fail): `p50=77ms`, `p95=466ms`, `p99=542ms`, `max=558ms`; `Kirim jawaban` (80): `p50=1963ms`, `p95=2371ms`, `p99=2402ms`; `Antrean kunci audit (#24): p95=9 max=9 (106 sampel)`; baseline sempat memutus rantai audit di baris `569` akibat bug CTE pool-level sebelum diperbaiki.
+  - **Sesudah (#24):** `Autosave jawaban` (303 req, 0 fail): `p50=13ms`, `p95=26ms`, `p99=30ms`, `max=41ms` (penurunan latency `p95` ~18x); `Kirim jawaban` (80): `p50=2069ms`, `p95=2371ms`, `p99=2425ms`; `migrate verify-audit` bersih (`total=453`, `v2=453`, `legacy=0`, `broken_id=0`).
+
+---
+
+## ADR-013: Evaluasi & Roadmap Autentikasi Lanjutan (MFA TOTP, SSO OIDC, Reset Password, Passkey) (#19)
+
+- **Status:** Disetujui (Tahap 1 TOTP MFA Diimplementasikan — Desember 2026)
+- **Konteks:** Sistem membutuhkan jalur autentikasi lanjutan yang selaras dengan arsitektur *modular monolith* INPARTNER LMS (session PostgreSQL, cookie `__Host-`, RBAC backend 4 role, `must_change_password`, tanpa SMTP pada MVP sesuai ADR-005, rantai audit `audit_logs`, dan ketergantungan minimal bebas CVE via `govulncheck`).
+- **Hasil Evaluasi Library & Pendekatan:**
+  1. **MFA TOTP + Kode Pemulihan (Dipilih & Diimplementasikan — Tahap 1):**
+     - **Library:** `github.com/pquerna/otp` (`v1.5.0`) untuk RFC 6238 TOTP (`SHA-1`, `6` digit, `30s`) + `github.com/skip2/go-qrcode` (sudah tersedia di `go.mod`) untuk kode QR `data:image/png;base64,...` (diizinkan oleh CSP `img-src 'self' data:`). Terverifikasi bersih oleh `govulncheck`.
+     - **Desain Keamanan:** Migration `00014_user_mfa.sql` menambahkan `user_mfa`, `user_mfa_recovery_codes`, dan `mfa_challenges`. Secret TOTP dienkripsi AES-256-GCM menggunakan `MFA_ENCRYPTION_KEY` (32 byte hex/base64, opsional pada `.env`: fitur enrollment dinonaktifkan aman bila belum dikonfigurasi, dan wajib gagal tertutup / fail-closed bila akun sudah MFA-aktif tetapi kunci server hilang). Proteksi *replay* `last_used_step`, 8 kode pemulihan sekali pakai di-hash SHA-256 berdomain per `user_id`, token challenge 5 menit (`__Host-inpartner_session_mfa` di production), rate limiter `5/5m` per IP+user, pencabutan sesi perangkat lain saat aktivasi/penonaktifan, serta audit lengkap (`auth.mfa_challenge_created`, `auth.mfa_enabled`, `auth.mfa_failed`, `auth.mfa_recovery_regenerated`, `auth.mfa_disabled`).
+     - **Alasan:** Sepenuhnya offline/self-hosted (tidak bergantung layanan SMS atau SMTP/eksternal), mudah diaktifkan opsional per akun melalui `/profile/mfa`, dan kompatibel langsung dengan cookie session PostgreSQL dan alur wajib ganti sandi (`must_change_password`).
+  2. **Enterprise SSO / OAuth 2.0 & OIDC (Roadmap Tahap 2):**
+     - **Library rekomendasi:** `github.com/coreos/go-oidc/v3` + `golang.org/x/oauth2`.
+     - **Integrasi:** Tabel `user_identities (provider, subject, user_id)` memetakan akun IdP perusahaan ke tabel `users` dan `sessions` yang ada, dengan PKCE + `state` + `nonce` terikat session cookie dan kebijakan *account linking* ketat (tidak melakukan auto-link berbasis email belum terverifikasi untuk akun berhak istimewa seperti `super_admin`).
+  3. **Reset Password Mandiri Berbasis Email (Roadmap Tahap 2 — Bergantung ADR-005 SMTP):**
+     - Menunggu keputusan pengaktifan SMTP transaksional (saat ini dinonaktifkan sesuai ADR-005). Bila SMTP diaktifkan, gunakan token SHA-256 acak TTL 15 menit pada tabel `password_reset_tokens`, validasi rate limit IP+email, serta rotasi session penuh seperti `ChangePasswordAndRotate`.
+  4. **Passkey / WebAuthn (Roadmap Tahap 3):**
+     - **Library rekomendasi:** `github.com/go-webauthn/webauthn`, menambahkan tabel `webauthn_credentials` dan penyimpanan challenge JSON jangka pendek, terutama untuk akun `super_admin` / `learning_admin` sebagai peningkatan tahan phishing setelah adopsi TOTP MFA berjalan.
