@@ -83,6 +83,7 @@ func main() {
 
 	roleSvc := role.NewService(pool)
 	authSvc := auth.NewService(pool, cfg.SessionTTL, cfg.SessionIdleTimeout)
+	authSvc.SetMFAKey(cfg.MFAEncryptionKey)
 	regSvc := registration.NewService(pool)
 	userSvc := user.NewService(pool, roleSvc)
 	userSvc.SetStore(store)
@@ -126,6 +127,8 @@ func main() {
 		DB: pool, DocsEnabled: cfg.APIDocsEnabled, Auditor: reportSvc,
 	})
 
+	httpMetrics := web.NewHTTPMetrics()
+
 	var workers sync.WaitGroup
 	startWorker := func(fn func()) {
 		workers.Add(1)
@@ -136,11 +139,11 @@ func main() {
 	}
 	startWorker(func() { runSessionCleanupLoop(workerCtx, authSvc, logger) })
 	startWorker(func() {
-		runRateLimiterCleanupLoop(workerCtx, rateLimiter, authHandler.IPLimiter(), authHandler.ChangeLimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
+		runRateLimiterCleanupLoop(workerCtx, rateLimiter, authHandler.IPLimiter(), authHandler.ChangeLimiter(), authHandler.MFALimiter(), registrationLimiter, publicAnonLimiter, publicAuthedLimiter, apiHandler.Limiter())
 	})
 	startWorker(func() { runCertificatePDFWorker(workerCtx, certSvc, logger) })
 	startWorker(func() { runAssessmentExpiryLoop(workerCtx, assessmentSvc, logger) })
-	startWorker(func() { runMetricsLoop(workerCtx, pool, certSvc, logger, metricsInterval) })
+	startWorker(func() { runMetricsLoop(workerCtx, pool, certSvc, httpMetrics, logger, metricsInterval) })
 
 	router := web.NewRouter(web.Dependencies{
 		Logger:              logger,
@@ -158,6 +161,7 @@ func main() {
 		PublicSchedules:     scheduleSvc,
 		PublicAnonLimiter:   publicAnonLimiter,
 		PublicAuthedLimiter: publicAuthedLimiter,
+		HTTPMetrics:         httpMetrics,
 		RegisterRoutes: func(r chi.Router) {
 			authHandler.RegisterRoutes(r)
 			regHandler.RegisterRoutes(r)

@@ -43,7 +43,7 @@ unset LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT DYLD_INSERT_LIBRARIES \
 ENV_LIB_KNOWN_VARS=(
   APP_ADDR APP_BASE_URL APP_ENV APP_TIMEZONE APP_VERSION APP_VERSION_FILE
   DATABASE_URL STORAGE_DIR LOG_LEVEL API_DOCS_ENABLED
-  SESSION_COOKIE_NAME SESSION_TTL_HOURS SESSION_IDLE_TIMEOUT_MINUTES TRUSTED_PROXIES
+  SESSION_COOKIE_NAME SESSION_TTL_HOURS SESSION_IDLE_TIMEOUT_MINUTES TRUSTED_PROXIES MFA_ENCRYPTION_KEY
   SEED_ADMIN SEED_ADMIN_EMAIL SEED_ADMIN_NAME SEED_ADMIN_PASSWORD
   SEED_EXTERNAL_LEARNER SEED_EXTERNAL_LEARNER_EMAIL SEED_EXTERNAL_LEARNER_NAME
   SEED_EXTERNAL_LEARNER_ORG SEED_EXTERNAL_LEARNER_PASSWORD
@@ -400,13 +400,13 @@ ops_require_binary() {
 # ops_lock_file_perms <lockfile>
 # Deploy/rollback run as root, backup/monitor as the app user: the lock
 # file must stay flock-able by both, via group access only (0660
-# root:inpartner / inpartner:inpartner). Never world-writable: any local
+# root:inpartner-lms / inpartner-lms:inpartner-lms). Never world-writable: any local
 # user could otherwise hold the ops lock and block deploys/backups. The
 # app group is created by the systemd unit setup; on dev/test hosts the
 # owner alone still works with 0660.
 ops_lock_file_perms() {
   local lockfile="$1"
-  chgrp "${INPARTNER_APP_GROUP:-inpartner}" "${lockfile}" 2>/dev/null || true
+  chgrp "${INPARTNER_APP_GROUP:-inpartner-lms}" "${lockfile}" 2>/dev/null || true
   chmod 0660 "${lockfile}" 2>/dev/null || true
 }
 
@@ -567,7 +567,7 @@ ops_atomic_write() {
 
 # ops_chown_app [-r] <path>...: when running as root, hand files to the app
 # user. Restore/deploy/backup run under sudo, but the application (and the
-# backup/monitor units) run as inpartner: root-owned storage/archives/
+# backup/monitor units) run as inpartner-lms: root-owned storage/archives/
 # markers are exactly how a "successful" restore left the app unable to
 # write. Returns 1 when root but chown failed (caller decides fail-closed).
 ops_chown_app() {
@@ -579,8 +579,8 @@ ops_chown_app() {
   if [[ "$(id -u 2>/dev/null || echo 1)" != "0" ]]; then
     return 0
   fi
-  local user="${INPARTNER_APP_USER:-inpartner}"
-  local group="${INPARTNER_APP_GROUP:-inpartner}"
+  local user="${INPARTNER_APP_USER:-inpartner-lms}"
+  local group="${INPARTNER_APP_GROUP:-inpartner-lms}"
   if ! id "${user}" >/dev/null 2>&1; then
     echo "WARN: app user '${user}' does not exist; cannot chown $* (set INPARTNER_APP_USER)" >&2
     return 1

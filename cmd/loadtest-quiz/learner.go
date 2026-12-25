@@ -26,6 +26,8 @@ import (
 const (
 	opLogin    = "Login (POST)"
 	opPage     = "Halaman biasa"
+	opCatalog  = "Buka katalog"
+	opLearn    = "Buka materi"
 	opStatic   = "Berkas statis"
 	opStart    = "Mulai kuis"
 	opQuiz     = "Buka lembar soal"
@@ -174,6 +176,17 @@ func (l *learner) login(ctx context.Context) error {
 		return err
 	}
 	_, err := l.get(ctx, opPage, "/dashboard")
+	return err
+}
+
+func (l *learner) browseAndLearn(ctx context.Context) error {
+	if _, err := l.get(ctx, opCatalog, "/courses"); err != nil {
+		return err
+	}
+	if _, err := l.get(ctx, opCatalog, "/courses/"+l.quiz.courseSlug); err != nil {
+		return err
+	}
+	_, err := l.get(ctx, opLearn, fmt.Sprintf("/learn/courses/%d/lessons/%d", l.quiz.courseID, l.quiz.lessonID))
 	return err
 }
 

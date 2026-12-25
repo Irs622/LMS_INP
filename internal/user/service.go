@@ -40,6 +40,7 @@ type UserItem struct {
 	Phone              string
 	AvatarStorageKey   string
 	MustChangePassword bool
+	MFAEnabled         bool
 	Roles              []string
 	CreatedAt          time.Time
 }
@@ -171,14 +172,17 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]UserItem, int, erro
 // GetByID fetches a single user and their assigned role codes.
 func (s *Service) GetByID(ctx context.Context, id int64) (UserItem, error) {
 	const q = `
-		SELECT id, email, full_name, category, status, organization_name, phone, COALESCE(avatar_storage_key, ''), must_change_password, created_at
-		FROM users
-		WHERE id = $1
+		SELECT u.id, u.email, u.full_name, u.category, u.status, u.organization_name, u.phone,
+		       COALESCE(u.avatar_storage_key, ''), u.must_change_password,
+		       COALESCE((SELECT m.enabled FROM user_mfa m WHERE m.user_id = u.id), FALSE),
+		       u.created_at
+		FROM users u
+		WHERE u.id = $1
 	`
 	var u UserItem
 	err := s.pool.QueryRow(ctx, q, id).Scan(
 		&u.ID, &u.Email, &u.FullName, &u.Category, &u.Status,
-		&u.OrganizationName, &u.Phone, &u.AvatarStorageKey, &u.MustChangePassword, &u.CreatedAt,
+		&u.OrganizationName, &u.Phone, &u.AvatarStorageKey, &u.MustChangePassword, &u.MFAEnabled, &u.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return UserItem{}, ErrUserNotFound

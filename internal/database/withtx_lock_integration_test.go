@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -74,5 +75,73 @@ func TestWithTxChainLockOrderingIntegration(t *testing.T) {
 		if err != nil {
 			t.Errorf("tx %d: %v", i, err)
 		}
+	}
+}
+
+// Integration: WithNonAuditTx skips the global audit chain lock so non-audit
+// writes proceed concurrently even while an audit transaction holds ChainLock,
+// refuses accidental audit writes, and never deadlocks against WithTx on the
+// same row.
+func TestWithNonAuditTxConcurrentAndGuardIntegration(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	pool, err := Connect(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("connect test database: %v", err)
+	}
+	defer pool.Close()
+
+	// Guard: calling audit.Write inside WithNonAuditTx fails loudly.
+	err = WithNonAuditTx(ctx, pool, func(tx pgx.Tx) error {
+		return audit.Write(ctx, tx, audit.Entry{Action: "audit.forbidden", EntityType: "audit_test"})
+	})
+	if !errors.Is(err, audit.ErrWriteForbiddenInNonAuditTx) {
+		t.Fatalf("WithNonAuditTx audit.Write err = %v, want ErrWriteForbiddenInNonAuditTx", err)
+	}
+
+	var rowUserID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO users (email, password_hash, full_name, category, status)
+		VALUES ($1, 'test-hash', 'NonAudit Lock Uji', 'internal', 'active') RETURNING id
+	`, fmt.Sprintf("nonaudit_lock_%d@example.test", time.Now().UnixNano())).Scan(&rowUserID); err != nil {
+		t.Fatalf("insert test user: %v", err)
+	}
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, rowUserID)
+
+	chainHeld := make(chan struct{})
+	releaseChain := make(chan struct{})
+	txDone := make(chan error, 1)
+	go func() {
+		txDone <- WithTx(ctx, pool, func(tx pgx.Tx) error {
+			close(chainHeld)
+			<-releaseChain
+			return audit.Write(ctx, tx, audit.Entry{Action: "audit.non_audit_concurrency", EntityType: "audit_test"})
+		})
+	}()
+
+	<-chainHeld
+	// While WithTx holds the global ChainLock, WithNonAuditTx must commit
+	// immediately without waiting for releaseChain.
+	nonAuditDone := make(chan error, 1)
+	go func() {
+		nonAuditDone <- WithNonAuditTx(ctx, pool, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE users SET phone = '0812345' WHERE id = $1`, rowUserID)
+			return err
+		})
+	}()
+	select {
+	case err := <-nonAuditDone:
+		if err != nil {
+			close(releaseChain)
+			t.Fatalf("WithNonAuditTx while ChainLock held failed: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		close(releaseChain)
+		t.Fatal("WithNonAuditTx blocked on global audit ChainLock")
+	}
+	close(releaseChain)
+	if err := <-txDone; err != nil {
+		t.Fatalf("WithTx failed: %v", err)
 	}
 }

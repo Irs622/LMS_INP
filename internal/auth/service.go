@@ -46,6 +46,7 @@ type Service struct {
 	pool        *pgxpool.Pool
 	sessionTTL  time.Duration
 	idleTimeout time.Duration
+	mfaKey      []byte
 
 	loginFailAuditMu sync.Mutex
 	loginFailAudit   map[string]time.Time
@@ -119,11 +120,97 @@ func NewService(pool *pgxpool.Pool, sessionTTL time.Duration, idleTimeout ...tim
 	}
 }
 
+type verifiedLoginUser struct {
+	userID             int64
+	email              string
+	fullName           string
+	category           string
+	status             string
+	mustChangePassword bool
+}
+
 // Authenticate validates email/password, enforces active account status, creates a DB session, and returns the raw cookie token.
 func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAgent string) (string, *web.Principal, error) {
+	u, err := s.verifyLoginCredentials(ctx, email, password, ip)
+	if err != nil {
+		return "", nil, err
+	}
+	mfaEnabled, err := s.isUserMFAEnabled(ctx, u.userID)
+	if err != nil {
+		return "", nil, err
+	}
+	if mfaEnabled {
+		return "", nil, ErrMFARequired
+	}
+	return s.createSessionAndPrincipal(ctx, u, ip, userAgent)
+}
+
+// AuthenticateStep validates email/password and either completes login (creating
+// a DB session) or issues a short-lived MFA challenge token when TOTP MFA is
+// enabled on the user's account.
+func (s *Service) AuthenticateStep(ctx context.Context, email, password, ip, userAgent, nextPath string) (LoginOutcome, error) {
+	u, err := s.verifyLoginCredentials(ctx, email, password, ip)
+	if err != nil {
+		return LoginOutcome{}, err
+	}
+	mfaEnabled, err := s.isUserMFAEnabled(ctx, u.userID)
+	if err != nil {
+		return LoginOutcome{}, err
+	}
+	if mfaEnabled {
+		if !s.MFAConfigured() {
+			return LoginOutcome{}, ErrMFANotConfigured
+		}
+		rawChallenge, challengeHash, err := generateSessionToken()
+		if err != nil {
+			return LoginOutcome{}, err
+		}
+		expiresAt := time.Now().Add(mfaChallengeTTL)
+		err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+			const challengeQ = `
+				INSERT INTO mfa_challenges (user_id, token_hash, next_path, ip_address, expires_at)
+				VALUES ($1, $2, $3, $4, $5)
+			`
+			if _, err := tx.Exec(ctx, challengeQ, u.userID, challengeHash, nextPath, ip, expiresAt); err != nil {
+				return fmt.Errorf("create mfa challenge: %w", err)
+			}
+			return audit.Write(ctx, tx, audit.Entry{
+				ActorUserID: &u.userID,
+				Action:      "auth.mfa_challenge_created",
+				EntityType:  "user",
+				EntityID:    &u.userID,
+				IPAddress:   ip,
+			})
+		})
+		if err != nil {
+			return LoginOutcome{}, err
+		}
+		return LoginOutcome{MFAChallengeToken: rawChallenge}, nil
+	}
+
+	rawToken, principal, err := s.createSessionAndPrincipal(ctx, u, ip, userAgent)
+	if err != nil {
+		return LoginOutcome{}, err
+	}
+	return LoginOutcome{SessionToken: rawToken, Principal: principal}, nil
+}
+
+func (s *Service) isUserMFAEnabled(ctx context.Context, userID int64) (bool, error) {
+	var enabled bool
+	err := s.pool.QueryRow(ctx, `SELECT enabled FROM user_mfa WHERE user_id = $1`, userID).Scan(&enabled)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check user mfa status: %w", err)
+	}
+	return enabled, nil
+}
+
+func (s *Service) verifyLoginCredentials(ctx context.Context, email, password, ip string) (verifiedLoginUser, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	if normEmail == "" || password == "" {
-		return "", nil, ErrInvalidCredentials
+		return verifiedLoginUser{}, ErrInvalidCredentials
 	}
 
 	var (
@@ -155,15 +242,15 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 				IPAddress:  ip,
 			})
 		}
-		return "", nil, ErrInvalidCredentials
+		return verifiedLoginUser{}, ErrInvalidCredentials
 	}
 	if err != nil {
-		return "", nil, fmt.Errorf("query user for login: %w", err)
+		return verifiedLoginUser{}, fmt.Errorf("query user for login: %w", err)
 	}
 
 	ok, err := VerifyPassword(ctx, password, passwordHash)
 	if err != nil {
-		return "", nil, fmt.Errorf("verify password: %w", err)
+		return verifiedLoginUser{}, fmt.Errorf("verify password: %w", err)
 	}
 	if !ok {
 		slog.Warn("auth.login_failed", "reason", "bad_password", "user_id", userID, "ip", ip)
@@ -177,7 +264,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 				IPAddress:   ip,
 			})
 		}
-		return "", nil, ErrInvalidCredentials
+		return verifiedLoginUser{}, ErrInvalidCredentials
 	}
 
 	switch status {
@@ -203,9 +290,9 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 			IPAddress:   ip,
 		})
 		if regErr == nil && regStatus == "rejected" {
-			return "", nil, &AccountRejectedError{Reason: reviewNotes}
+			return verifiedLoginUser{}, &AccountRejectedError{Reason: reviewNotes}
 		}
-		return "", nil, ErrAccountInactive
+		return verifiedLoginUser{}, ErrAccountInactive
 	case "suspended":
 		_ = audit.Write(ctx, s.pool, audit.Entry{
 			ActorUserID: &userID,
@@ -214,13 +301,24 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 			EntityID:    &userID,
 			IPAddress:   ip,
 		})
-		return "", nil, ErrAccountSuspended
+		return verifiedLoginUser{}, ErrAccountSuspended
 	case "active":
 	default:
-		return "", nil, ErrAccountInactive
+		return verifiedLoginUser{}, ErrAccountInactive
 	}
 
-	roles, err := loadUserRoles(ctx, s.pool, userID)
+	return verifiedLoginUser{
+		userID:             userID,
+		email:              normEmail,
+		fullName:           fullName,
+		category:           category,
+		status:             status,
+		mustChangePassword: mustChangePassword,
+	}, nil
+}
+
+func (s *Service) createSessionAndPrincipal(ctx context.Context, u verifiedLoginUser, ip, userAgent string) (string, *web.Principal, error) {
+	roles, err := loadUserRoles(ctx, s.pool, u.userID)
 	if err != nil {
 		return "", nil, err
 	}
@@ -240,12 +338,12 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 			VALUES ($1, $2, $3, $4, $5)
 			RETURNING id
 		`
-		if err := tx.QueryRow(ctx, insertSessionQ, userID, tokenHash, ip, truncateString(userAgent, 512), expiresAt).Scan(&sessionID); err != nil {
+		if err := tx.QueryRow(ctx, insertSessionQ, u.userID, tokenHash, ip, truncateString(userAgent, 512), expiresAt).Scan(&sessionID); err != nil {
 			return fmt.Errorf("create session: %w", err)
 		}
 
 		return audit.Write(ctx, tx, audit.Entry{
-			ActorUserID: &userID,
+			ActorUserID: &u.userID,
 			Action:      "auth.login",
 			EntityType:  "session",
 			EntityID:    &sessionID,
@@ -257,12 +355,12 @@ func (s *Service) Authenticate(ctx context.Context, email, password, ip, userAge
 	}
 
 	return rawToken, &web.Principal{
-		UserID:             userID,
-		Email:              normEmail,
-		FullName:           fullName,
-		Category:           category,
-		Status:             status,
-		MustChangePassword: mustChangePassword,
+		UserID:             u.userID,
+		Email:              u.email,
+		FullName:           u.fullName,
+		Category:           u.category,
+		Status:             u.status,
+		MustChangePassword: u.mustChangePassword,
 		Roles:              roles,
 		SessionID:          sessionID,
 		CSRFToken:          csrfToken,
@@ -437,7 +535,8 @@ func (s *Service) changePassword(ctx context.Context, userID, currentSessionID i
 	return rawToken, err
 }
 
-// CleanupExpiredSessions deletes sessions that expired or were revoked more than 7 days ago.
+// CleanupExpiredSessions deletes sessions that expired or were revoked more than 7 days ago,
+// along with stale MFA challenge tokens.
 func (s *Service) CleanupExpiredSessions(ctx context.Context) (int64, error) {
 	const q = `
 		DELETE FROM sessions
@@ -448,6 +547,14 @@ func (s *Service) CleanupExpiredSessions(ctx context.Context) (int64, error) {
 	tag, err := s.pool.Exec(ctx, q)
 	if err != nil {
 		return 0, fmt.Errorf("cleanup expired sessions: %w", err)
+	}
+	const mfaQ = `
+		DELETE FROM mfa_challenges
+		WHERE expires_at < NOW() - INTERVAL '1 day'
+		   OR (consumed_at IS NOT NULL AND consumed_at < NOW() - INTERVAL '1 day')
+	`
+	if _, err := s.pool.Exec(ctx, mfaQ); err != nil {
+		return tag.RowsAffected(), fmt.Errorf("cleanup expired mfa challenges: %w", err)
 	}
 	return tag.RowsAffected(), nil
 }

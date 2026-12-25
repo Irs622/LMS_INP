@@ -22,6 +22,8 @@ type quizData struct {
 	run          string
 	secret       string // login password shared by this run's participants
 	courseID     int64
+	courseSlug   string
+	lessonID     int64
 	assessmentID int64
 	correct      map[int64]bool // options that are right
 }
@@ -49,6 +51,21 @@ func seed(ctx context.Context, pool *pgxpool.Pool, o options) (quizData, error) 
 			INSERT INTO courses (code, slug, title, status, require_mandatory_lessons)
 			VALUES ($1, $1, 'Uji beban kuis ' || $1, 'published', FALSE) RETURNING id
 		`, quiz.run).Scan(&quiz.courseID); err != nil {
+			return err
+		}
+		quiz.courseSlug = quiz.run
+		var moduleID int64
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO course_modules (course_id, title, sort_order, is_published)
+			VALUES ($1, 'Modul Uji Beban', 1, TRUE) RETURNING id
+		`, quiz.courseID).Scan(&moduleID); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO lessons (module_id, course_id, title, content_type, body_markdown, sort_order, is_mandatory, is_published)
+			VALUES ($1, $2, 'Materi Pengantar Uji Beban', 'article', 'Ringkasan materi untuk simulasi beban baca.', 1, FALSE, TRUE)
+			RETURNING id
+		`, moduleID, quiz.courseID).Scan(&quiz.lessonID); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx, `

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -61,6 +63,7 @@ type Config struct {
 	// AppVersion identifies the deployed release (healthz identity).
 	AppVersion                  string
 	TrustedProxies              []netip.Prefix
+	MFAEncryptionKey            []byte
 	SeedAdminEmail              string
 	SeedAdminName               string
 	SeedAdminPassword           string
@@ -193,6 +196,12 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.TrustedProxies = trustedProxies
+
+	mfaKey, err := parseMFAEncryptionKey(getenv("MFA_ENCRYPTION_KEY"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.MFAEncryptionKey = mfaKey
 
 	if cfg.IsProduction() && !strings.HasPrefix(cfg.SessionCookieName, "__Host-") {
 		// __Host- prefix: browser enforces Secure + Path=/ + no Domain.
@@ -510,4 +519,25 @@ func parseTrustedProxies(raw string) ([]netip.Prefix, error) {
 		prefixes = append(prefixes, netip.PrefixFrom(addr, addr.BitLen()))
 	}
 	return prefixes, nil
+}
+
+// parseMFAEncryptionKey decodes an optional 32-byte AES-256-GCM key from
+// either 64 hex characters or standard/raw base64. Empty disables TOTP MFA
+// enrollment cleanly.
+func parseMFAEncryptionKey(raw string) ([]byte, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return nil, nil
+	}
+	if len(s) == 64 {
+		if b, err := hex.DecodeString(s); err == nil && len(b) == 32 {
+			return b, nil
+		}
+	}
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding} {
+		if b, err := enc.DecodeString(s); err == nil && len(b) == 32 {
+			return b, nil
+		}
+	}
+	return nil, errors.New("invalid MFA_ENCRYPTION_KEY: must decode to 32 bytes (64 hex chars or 32-byte base64)")
 }

@@ -145,3 +145,36 @@ func TestSanitizeMetadataRecursesAndIgnoresCase(t *testing.T) {
 		t.Errorf("list item = %v, want id only", item)
 	}
 }
+
+type markedNonAuditDBTX struct {
+	fakeDBTX
+}
+
+func (markedNonAuditDBTX) NonAuditTx() bool { return true }
+
+func TestWriteAndAcquireChainLockRefuseNonAuditTx(t *testing.T) {
+	q := &fakeDBTX{}
+	ctx := WithNoAuditTx(context.Background())
+
+	if err := AcquireChainLock(ctx, q); !errors.Is(err, ErrWriteForbiddenInNonAuditTx) {
+		t.Fatalf("AcquireChainLock(WithNoAuditTx) = %v, want ErrWriteForbiddenInNonAuditTx", err)
+	}
+	if err := Write(ctx, q, Entry{Action: "x.y", EntityType: "thing"}); !errors.Is(err, ErrWriteForbiddenInNonAuditTx) {
+		t.Fatalf("Write(WithNoAuditTx) = %v, want ErrWriteForbiddenInNonAuditTx", err)
+	}
+	if q.calls != 0 {
+		t.Fatalf("expected 0 SQL calls when forbidden, got %d", q.calls)
+	}
+
+	// Even with a normal context, a NonAuditTxMarker wrapper must refuse.
+	mq := &markedNonAuditDBTX{}
+	if err := AcquireChainLock(context.Background(), mq); !errors.Is(err, ErrWriteForbiddenInNonAuditTx) {
+		t.Fatalf("AcquireChainLock(NonAuditTxMarker) = %v, want ErrWriteForbiddenInNonAuditTx", err)
+	}
+	if err := Write(context.Background(), mq, Entry{Action: "x.y", EntityType: "thing"}); !errors.Is(err, ErrWriteForbiddenInNonAuditTx) {
+		t.Fatalf("Write(NonAuditTxMarker) = %v, want ErrWriteForbiddenInNonAuditTx", err)
+	}
+	if mq.calls != 0 {
+		t.Fatalf("expected 0 SQL calls on marked tx, got %d", mq.calls)
+	}
+}

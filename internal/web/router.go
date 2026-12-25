@@ -160,6 +160,8 @@ type Dependencies struct {
 	// expired entries. When nil, defaults are created inside the router.
 	PublicAnonLimiter   *RateLimiter
 	PublicAuthedLimiter *RateLimiter
+	// Optional HTTP metrics collector (latency percentiles and status counts).
+	HTTPMetrics *HTTPMetrics
 }
 
 // NewRouter constructs the root Chi router with baseline middleware, auth/CSRF layers, static assets, and routes.
@@ -170,6 +172,9 @@ func NewRouter(deps Dependencies) http.Handler {
 	r.Use(TrustedRealIP(deps.TrustedProxies))
 	if deps.Logger != nil {
 		r.Use(RequestLogger(deps.Logger))
+	}
+	if deps.HTTPMetrics != nil {
+		r.Use(deps.HTTPMetrics.Middleware())
 	}
 	r.Use(middleware.Recoverer)
 	r.Use(SecurityHeaders(deps.IsProduction))

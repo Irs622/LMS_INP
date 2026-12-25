@@ -41,9 +41,43 @@ type Entry struct {
 // locks if it will write audit entries.
 const ChainLockKey int64 = 727272
 
+// ErrWriteForbiddenInNonAuditTx is returned if audit.Write or AcquireChainLock
+// is invoked inside a database.WithNonAuditTx transaction. Non-audit
+// transactions skip the global chain lock at transaction start; acquiring it
+// after taking row locks would violate the global lock order (chain lock ->
+// row locks) and risk a deadlock.
+var ErrWriteForbiddenInNonAuditTx = errors.New("audit log write forbidden inside non-audit transaction: use database.WithTx")
+
+type noAuditTxKey struct{}
+
+// NonAuditTxMarker can be implemented by a DBTX wrapper (such as
+// database.WithNonAuditTx) to enforce at runtime that no audit log write or
+// chain lock acquisition happens inside a lock-free write transaction.
+type NonAuditTxMarker interface {
+	NonAuditTx() bool
+}
+
+// WithNoAuditTx marks ctx as belonging to a non-audit write transaction.
+func WithNoAuditTx(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noAuditTxKey{}, true)
+}
+
+func isForbiddenNonAuditTx(ctx context.Context, q DBTX) bool {
+	if v, _ := ctx.Value(noAuditTxKey{}).(bool); v {
+		return true
+	}
+	if m, ok := q.(NonAuditTxMarker); ok && m.NonAuditTx() {
+		return true
+	}
+	return false
+}
+
 // AcquireChainLock takes the transaction-scoped audit chain lock. It is a
 // no-op wait when the current transaction already holds it.
 func AcquireChainLock(ctx context.Context, q DBTX) error {
+	if isForbiddenNonAuditTx(ctx, q) {
+		return ErrWriteForbiddenInNonAuditTx
+	}
 	if _, err := q.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, ChainLockKey); err != nil {
 		return fmt.Errorf("acquire audit chain lock: %w", err)
 	}
@@ -133,7 +167,14 @@ func sanitizeValue(v any) any {
 // after nullification. Version 1 rows (written by older binaries on the
 // new schema, hash_version defaults to 1) keep the old formula and are
 // verified as such.
+type txBeginner interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
 func Write(ctx context.Context, q DBTX, entry Entry) error {
+	if isForbiddenNonAuditTx(ctx, q) {
+		return ErrWriteForbiddenInNonAuditTx
+	}
 	meta := SanitizeMetadata(entry.Metadata)
 	if entry.ActorUserID != nil {
 		meta["actor_user_id"] = *entry.ActorUserID
@@ -143,6 +184,45 @@ func Write(ctx context.Context, q DBTX, entry Entry) error {
 		return fmt.Errorf("marshal audit metadata: %w", err)
 	}
 
+	// Pool-level writes must run inside an explicit transaction where
+	// AcquireChainLock executes BEFORE the INSERT statement begins. In
+	// PostgreSQL READ COMMITTED, a single-statement CTE `WITH lock AS
+	// (SELECT pg_advisory_xact_lock(...)), prev AS (SELECT ...)` takes its
+	// snapshot at statement start (before the lock is acquired), causing
+	// concurrent pool-level writes to read the same prev_hash and fork the chain.
+	if beginner, ok := q.(txBeginner); ok {
+		tx, err := beginner.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("begin audit tx: %w", err)
+		}
+		if err := AcquireChainLock(ctx, tx); err != nil {
+			_ = tx.Rollback(context.Background())
+			return err
+		}
+		if err := insertAuditRow(ctx, tx, entry, metaJSON); err != nil {
+			_ = tx.Rollback(context.Background())
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("commit audit tx: %w", err)
+		}
+		return nil
+	}
+
+	// For a caller-supplied pgx.Tx (such as a manual tx that did not use
+	// database.WithTx), ensure AcquireChainLock runs as an earlier statement
+	// before INSERT starts its snapshot; inside database.WithTx this is a
+	// re-entrant no-op because the lock is already held.
+	if _, isTx := q.(pgx.Tx); isTx {
+		if err := AcquireChainLock(ctx, q); err != nil {
+			return err
+		}
+	}
+
+	return insertAuditRow(ctx, q, entry, metaJSON)
+}
+
+func insertAuditRow(ctx context.Context, q DBTX, entry Entry, metaJSON []byte) error {
 	const query = `
 		WITH lock AS (SELECT pg_advisory_xact_lock($7) AS locked),
 		prev AS (

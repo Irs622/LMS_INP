@@ -516,26 +516,26 @@ if [[ "${DB_ONLY}" != "true" && "${ARCHIVE_HAS_STORAGE}" == "true" ]]; then
   fi
   STAGING_STORAGE=""
   chmod 750 "${STORAGE_ABS}" || true
-  # Ownership: restore usually runs as root, the app as inpartner. Hand the
+  # Ownership: restore usually runs as root, the app as inpartner-lms. Hand the
   # whole tree over and prove writability as the app user; a root-owned
   # storage tree is a failed restore even if every byte is correct.
   if ! ops_chown_app -r "${STORAGE_ABS}"; then
-    fail_after_backup "could not chown restored storage ${STORAGE_ABS} to ${INPARTNER_APP_USER:-inpartner}; fix ownership before starting the app (sudo chown -R ${INPARTNER_APP_USER:-inpartner}:${INPARTNER_APP_GROUP:-inpartner} ${STORAGE_ABS})."
+    fail_after_backup "could not chown restored storage ${STORAGE_ABS} to ${INPARTNER_APP_USER:-inpartner-lms}; fix ownership before starting the app (sudo chown -R ${INPARTNER_APP_USER:-inpartner-lms}:${INPARTNER_APP_GROUP:-inpartner-lms} ${STORAGE_ABS})."
   fi
-  if [[ "$(id -u)" == "0" ]] && id "${INPARTNER_APP_USER:-inpartner}" >/dev/null 2>&1; then
+  if [[ "$(id -u)" == "0" ]] && id "${INPARTNER_APP_USER:-inpartner-lms}" >/dev/null 2>&1; then
     probe_ok=false
     if command -v runuser >/dev/null 2>&1; then
-      runuser -u "${INPARTNER_APP_USER:-inpartner}" -- sh -c 'f=$(mktemp "$1/.restore-probe.XXXXXX") && rm -f "$f"' _ "${STORAGE_ABS}" 2>/dev/null && probe_ok=true
+      runuser -u "${INPARTNER_APP_USER:-inpartner-lms}" -- sh -c 'f=$(mktemp "$1/.restore-probe.XXXXXX") && rm -f "$f"' _ "${STORAGE_ABS}" 2>/dev/null && probe_ok=true
     elif command -v sudo >/dev/null 2>&1; then
-      sudo -u "${INPARTNER_APP_USER:-inpartner}" sh -c 'f=$(mktemp "$1/.restore-probe.XXXXXX") && rm -f "$f"' _ "${STORAGE_ABS}" 2>/dev/null && probe_ok=true
+      sudo -u "${INPARTNER_APP_USER:-inpartner-lms}" sh -c 'f=$(mktemp "$1/.restore-probe.XXXXXX") && rm -f "$f"' _ "${STORAGE_ABS}" 2>/dev/null && probe_ok=true
     else
       probe_ok=true
-      echo "[restore] WARN: no runuser/sudo to probe storage writability as ${INPARTNER_APP_USER:-inpartner}; ownership was set, /healthz will verify." >&2
+      echo "[restore] WARN: no runuser/sudo to probe storage writability as ${INPARTNER_APP_USER:-inpartner-lms}; ownership was set, /healthz will verify." >&2
     fi
     if [[ "${probe_ok}" != "true" ]]; then
-      fail_after_backup "restored storage ${STORAGE_ABS} is not writable by ${INPARTNER_APP_USER:-inpartner}; do not start the app until ownership/permissions are fixed."
+      fail_after_backup "restored storage ${STORAGE_ABS} is not writable by ${INPARTNER_APP_USER:-inpartner-lms}; do not start the app until ownership/permissions are fixed."
     fi
-    echo "[restore] Storage ownership verified writable by ${INPARTNER_APP_USER:-inpartner}."
+    echo "[restore] Storage ownership verified writable by ${INPARTNER_APP_USER:-inpartner-lms}."
   fi
 fi
 

@@ -119,7 +119,7 @@ func (s *LocalStore) Save(bucket, ext string, r io.Reader) (string, int64, error
 		}
 		return "", 0, fmt.Errorf("close storage file: %w", closeErr)
 	}
-	if err := fsyncDir(filepath.Dir(fullPath)); err != nil {
+	if err := FsyncDir(filepath.Dir(fullPath)); err != nil {
 		return "", 0, fmt.Errorf("fsync storage directory: %w", err)
 	}
 
@@ -173,23 +173,10 @@ func (s *LocalStore) WriteKey(storageKey string, data []byte) error {
 	if err := os.Rename(tmpName, fullPath); err != nil {
 		return fmt.Errorf("rename storage file: %w", err)
 	}
-	if err := fsyncDir(filepath.Dir(fullPath)); err != nil {
+	if err := FsyncDir(filepath.Dir(fullPath)); err != nil {
 		return fmt.Errorf("fsync storage directory: %w", err)
 	}
 	return nil
-}
-
-func fsyncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	syncErr := d.Sync()
-	closeErr := d.Close()
-	if syncErr != nil {
-		return syncErr
-	}
-	return closeErr
 }
 
 // Exists reports whether a stored file is present.
