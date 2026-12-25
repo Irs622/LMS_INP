@@ -31,7 +31,7 @@ stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"; chmod +x "$1"; }
   stub "${TMP}/bin/pg_restore" 'exit 0'
   stub "${TMP}/bin/psql" 'exit 0'
   stub "${TMP}/scripts/alert.sh" 'echo alert >> "${LOG}"'
-  stub "${TMP}/scripts/deploy-release.sh" 'echo "deploy $1" >> "${LOG}"; ln -sfn "${INPARTNER_APP_ROOT}/releases/$1" "${INPARTNER_APP_ROOT}/current"; exit "${DEPLOY_RC:-0}"'
+  stub "${TMP}/scripts/deploy-release.sh" 'echo "deploy $1" >> "${LOG}"; stat -c %a "${INPARTNER_MIGRATE_ENV}" > "${LOG}.mode"; ln -sfn "${INPARTNER_APP_ROOT}/releases/$1" "${INPARTNER_APP_ROOT}/current"; exit "${DEPLOY_RC:-0}"'
   stub "${TMP}/scripts/rollback.sh" 'echo "rollback $1" >> "${LOG}"; ln -sfn "${INPARTNER_APP_ROOT}/releases/$1" "${INPARTNER_APP_ROOT}/current"'
 }
 
@@ -66,6 +66,10 @@ for want in '--repo inpartnerhub/LMS_INP' \
   check "the signature check uses ${want%% *}" "$(grep -cF -- "${want}" <<< "${gh_args}")" 1
 done
 run A=1; check "the same build is not deployed twice" "${RC}:$(log)" "0:"
+
+# On a real server the systemd credential reads as 0440.
+fresh; mkdir -p "${TMP}/run"; chmod 0440 "${TMP}/migrate.env"; run RUNTIME_DIRECTORY="${TMP}/run"
+check "the deploy scripts get the credential as 0600" "${RC}:$(cat "${TMP}/log.mode")" "0:600"
 publish 6; run A=1; check "an older build is ignored" "${RC}:$(log)" "0:"
 
 fresh; publish 8; run GH_RC=1

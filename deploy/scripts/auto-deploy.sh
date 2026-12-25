@@ -71,8 +71,10 @@ give_up() {
   exit 1
 }
 
+# A stalled transfer is dropped and tried again instead of waited out.
 fetch() {
   curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 \
+    --speed-limit 200000 --speed-time 20 --retry 3 \
     --max-time "$3" --max-filesize "$4" -o "$2" "${BASE_URL}/$1"
 }
 
@@ -99,6 +101,14 @@ for path in current .previous_release .previous_schema; do
 done
 [[ -w "${APP_ROOT}" && -w "${APP_ROOT}/releases" ]] || give_up "no write access to ${APP_ROOT}"
 [[ -r "${MIGRATE_ENV_FILE}" ]] || give_up "cannot read the migration credential"
+# systemd opens the credential to this user with an ACL, which reads as mode
+# 0440, and the deploy scripts rightly insist on 0600. Give them a copy in
+# the private runtime directory: in memory, and gone when the service ends.
+if [[ -n "${RUNTIME_DIRECTORY:-}" ]]; then
+  install -m 0600 "${MIGRATE_ENV_FILE}" "${RUNTIME_DIRECTORY}/migrate.env" || give_up "cannot copy the migration credential"
+  MIGRATE_ENV_FILE="${RUNTIME_DIRECTORY}/migrate.env"
+  export INPARTNER_MIGRATE_ENV="${MIGRATE_ENV_FILE}"
+fi
 
 # Which build is the newest? Being offline is not a failure of a deploy.
 if ! fetch VERSION "${STATE}/remote-version" 20 64 2> "${STATE}/fetch-error"; then
