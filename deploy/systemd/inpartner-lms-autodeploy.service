@@ -16,6 +16,8 @@ LoadCredential=migrate.env:/etc/inpartner-lms/migrate.env
 Environment=INPARTNER_MIGRATE_ENV=%d/migrate.env
 StateDirectory=inpartner-lms-deploy
 StateDirectoryMode=0700
+RuntimeDirectory=inpartner-lms-deploy
+RuntimeDirectoryMode=0700
 ExecStart=/opt/inpartner-lms/scripts/auto-deploy.sh
 TimeoutStartSec=45m
 UMask=0027
