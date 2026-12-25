@@ -6,7 +6,7 @@ templ ErrorPage(heading, message, backURL string) {
 			<section class="inp-surface overflow-hidden">
 				<div class="p-6 sm:p-8 flex flex-col gap-4">
 					<h1 class="inp-h2 text-inp-danger">{ heading }</h1>
-					<p class="text-sm sm:text-base text-inp-body leading-relaxed">{ message }</p>
+					<p data-error-message class="text-sm sm:text-base text-inp-body leading-relaxed">{ message }</p>
 					<div class="flex justify-end pt-2">
 						if backURL != "" {
 							<a href={ templ.SafeURL(backURL) } class="btn btn-primary min-h-[44px]">Kembali</a>
