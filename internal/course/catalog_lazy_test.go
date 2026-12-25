@@ -179,7 +179,14 @@ func TestCatalogCursorSnapshotAndSeen(t *testing.T) {
 	// Tampered or unsigned cursors are ignored: clients cannot edit
 	// the snapshot/seen list.
 	signed := encodeCatalogCursor(catalogCursor{Sort: "recommended", ID: 9, Snap: snap})
-	tampered := signed[:len(signed)-2] + "aa"
+	// Change the first signature character: the last one also carries unused
+	// bits, so replacing the tail can decode to the same signature.
+	sigAt := strings.IndexByte(signed, '.') + 1
+	flipped := "A"
+	if signed[sigAt] == 'A' {
+		flipped = "B"
+	}
+	tampered := signed[:sigAt] + flipped + signed[sigAt+1:]
 	if _, ok := decodeCatalogCursor(tampered, "recommended"); ok {
 		t.Fatal("tampered cursor accepted")
 	}
