@@ -10,21 +10,26 @@
 --   inpartner_backup   SELECT-only for pg_dump; CREATEDB for drill scratch
 --
 -- Usage (as superuser; safe & idempotent before AND after migrations):
---   1. Edit the three passwords below (or set them afterwards with
---      \password and remove them from this file copy). This script refuses
---      to create a role whose password is empty or still starts with
---      CHANGE_ME.
+--   1. Create the three roles on the server and set their passwords there.
+--      Passwords never go into this file: it is part of a public repository.
+--        sudo -u postgres psql
+--          CREATE ROLE inpartner_migrate LOGIN;
+--          CREATE ROLE inpartner_app LOGIN;
+--          CREATE ROLE inpartner_backup LOGIN;
+--          \password inpartner_migrate     (asks; not echoed, logged or in argv)
+--          \password inpartner_app
+--          \password inpartner_backup
 --   2. Before the first migration (after creating database inpartner_lms):
---        sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+--        sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 --      Run migrations using /etc/inpartner-lms/migrate.env (0600 root:root).
 --   3. After the first migration (and after deploys that add/recreate
 --      audit_logs or new tables), re-run this file so table-level grants
 --      and the append-only audit verification are applied:
---        sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+--        sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 --   4. Point:
 --        /etc/inpartner-lms/migrate.env  -> inpartner_migrate (0600 root:root)
---        /etc/inpartner-lms/env          -> inpartner_app     (0640 root:inpartner)
---        /etc/inpartner-lms/backup.env   -> inpartner_backup  (0640 root:inpartner)
+--        /etc/inpartner-lms/env          -> inpartner_app     (0640 root:inpartner-lms)
+--        /etc/inpartner-lms/backup.env   -> inpartner_backup  (0640 root:inpartner-lms)
 --
 -- Existing single-role installs: objects are owned by `inpartner`. Either
 -- rename that role to inpartner_migrate (ALTER ROLE inpartner RENAME TO
@@ -35,27 +40,13 @@
 
 DO $$
 DECLARE
-  v_migrate_pw text := 'CHANGE_ME_MIGRATE';
-  v_app_pw     text := 'CHANGE_ME_APP';
-  v_backup_pw  text := 'CHANGE_ME_BACKUP';
+  v_missing text;
 BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'inpartner_migrate') THEN
-    IF btrim(v_migrate_pw) = '' OR upper(btrim(v_migrate_pw)) LIKE 'CHANGE_ME%' THEN
-      RAISE EXCEPTION 'Refusing to create inpartner_migrate with placeholder password; replace CHANGE_ME_MIGRATE before running roles.sql';
-    END IF;
-    EXECUTE format('CREATE ROLE inpartner_migrate LOGIN PASSWORD %L', v_migrate_pw);
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'inpartner_app') THEN
-    IF btrim(v_app_pw) = '' OR upper(btrim(v_app_pw)) LIKE 'CHANGE_ME%' THEN
-      RAISE EXCEPTION 'Refusing to create inpartner_app with placeholder password; replace CHANGE_ME_APP before running roles.sql';
-    END IF;
-    EXECUTE format('CREATE ROLE inpartner_app LOGIN PASSWORD %L', v_app_pw);
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'inpartner_backup') THEN
-    IF btrim(v_backup_pw) = '' OR upper(btrim(v_backup_pw)) LIKE 'CHANGE_ME%' THEN
-      RAISE EXCEPTION 'Refusing to create inpartner_backup with placeholder password; replace CHANGE_ME_BACKUP before running roles.sql';
-    END IF;
-    EXECUTE format('CREATE ROLE inpartner_backup LOGIN CREATEDB PASSWORD %L', v_backup_pw);
+  SELECT string_agg(r, ', ') INTO v_missing
+    FROM unnest(ARRAY['inpartner_migrate', 'inpartner_app', 'inpartner_backup']) AS r
+   WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r);
+  IF v_missing IS NOT NULL THEN
+    RAISE EXCEPTION 'missing role(s): %. Create them and set their passwords first; see step 1 at the top of this file', v_missing;
   END IF;
 END
 $$;

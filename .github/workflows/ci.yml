@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, Production]
   pull_request:
-    branches: [main]
+    branches: [main, Production]
   workflow_dispatch:
 
 permissions:
@@ -38,12 +38,12 @@ jobs:
       - name: Validate deployment shell scripts
         run: make verify-scripts
 
-      - name: Install shellcheck and nginx
+      - name: Install shellcheck, nginx and Apache
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck nginx
+          sudo apt-get install -y shellcheck nginx apache2
 
-      - name: Validate nginx and systemd deployment artifacts
+      - name: Validate nginx, Apache and systemd deployment artifacts
         env:
           VALIDATE_DEPLOY_REQUIRE: "1"
         run: make validate-deploy

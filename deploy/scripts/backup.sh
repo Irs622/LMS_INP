@@ -290,7 +290,10 @@ if [[ -r "${APP_ENV_FILE_CHECK}" && "${BACKUP_ALLOW_ENV_DRIFT:-}" != "1" ]]; the
     drift="${drift} STORAGE_DIR(backup=${STORAGE_PATH} app=${app_storage})"
   fi
   app_env_val="$(ops_env_file_get "${APP_ENV_FILE_CHECK}" APP_ENV)"
-  if [[ -n "${app_env_val}" && -n "${APP_ENV:-}" && "${app_env_val}" != "${APP_ENV}" ]]; then
+  # restore-drill.sh labels its throwaway backup APP_ENV=drill on purpose; the
+  # database and storage must still match.
+  if [[ -n "${app_env_val}" && -n "${APP_ENV:-}" && "${app_env_val}" != "${APP_ENV}" &&
+    "${INPARTNER_DRILL_BACKUP:-}" != "1" ]]; then
     drift="${drift} APP_ENV(backup=${APP_ENV} app=${app_env_val})"
   fi
   app_dsn="$(ops_env_file_get "${APP_ENV_FILE_CHECK}" DATABASE_URL)"

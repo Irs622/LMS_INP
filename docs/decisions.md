@@ -22,6 +22,7 @@ Dokumen ini mencatat seluruh keputusan arsitektur dan aturan bisnis yang telah d
 - **Keputusan:**
   - **Development:** Docker Compose hanya untuk menjalankan PostgreSQL secara lokal; aplikasi Go dijalankan secara native via `go run`; migrasi database dikelola menggunakan Goose; Tailwind CSS dikompilasi saat build dan `htmx.min.js` disimpan sebagai aset statis lokal.
   - **Production:** Ubuntu LTS VPS; aplikasi Go sebagai compiled binary yang dikelola oleh `systemd`; PostgreSQL native (bukan wajib Docker); Nginx sebagai reverse proxy & terminasi TLS (HTTPS); backup database (`pg_dump`) dan file upload secara terjadwal ke offsite storage.
+  - **Pengecualian, server bersama (24 Desember 2026):** bila port 80/443 sudah dipegang Apache milik project lain (misalnya cPanel), reverse proxy dan TLS memakai vhost Apache (`deploy/apache/`, `docs/deployment-cpanel.md`). Bagian lain dari keputusan ini tetap berlaku.
 - **Syarat Kesiapan Production:** Dokumentasi wajib mencakup instalasi, konfigurasi environment, migrasi database, rollback aplikasi, backup, dan restore. Deployment **dilarang dinyatakan production-ready** sebelum uji coba backup dan restore berhasil diverifikasi secara end-to-end.
 
 ---

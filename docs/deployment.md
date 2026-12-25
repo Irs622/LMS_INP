@@ -2,6 +2,8 @@
 
 Runbook resmi instalasi, hardening, deployment, backup terenkripsi, uji restore, rollback, dan monitoring **INPARTNER LMS** pada satu VPS Ubuntu LTS sesuai **ADR-002** dan **PRD §10**.
 
+> **Server yang sudah dipakai project lain (cPanel/Apache):** panduan ini mengasumsikan VPS kosong dengan Nginx. Ikuti dulu [deployment-cpanel.md](deployment-cpanel.md), yang menyebut langkah mana yang diganti atau dilewati.
+
 > **Gate Kesiapan Production (ADR-002):** Deployment **dilarang** dinyatakan siap production sebelum restore drill dari **arsip offsite production dengan passphrase asli** (`restore-drill.sh --offsite`, §7) berhasil end-to-end di VPS target, termasuk boot aplikasi. Drill lokal/CI dengan kunci ephemeral **tidak** memenuhi gate ini.
 
 ---
@@ -9,14 +11,16 @@ Runbook resmi instalasi, hardening, deployment, backup terenkripsi, uji restore,
 ## 1. Spesifikasi & Hardening Awal VPS
 
 - **Target VPS:** Ubuntu 22.04 / 24.04 LTS (`2 vCPU`, `4 GB RAM`, `30–40 GB SSD/NVMe`).
-- **Topologi:** Nginx (`:80` → HTTPS, `:443` TLS) → aplikasi Go `127.0.0.1:8080`; PostgreSQL 16 hanya `127.0.0.1:5432`; binary Go dijalankan systemd sebagai user non-root `inpartner`.
+- **Topologi:** Nginx (`:80` → HTTPS, `:443` TLS) → aplikasi Go `127.0.0.1:8080`; PostgreSQL 16 hanya `127.0.0.1:5432`; binary Go dijalankan systemd sebagai user non-root `inpartner-lms`.
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y curl ufw fail2ban unattended-upgrades nginx certbot python3-certbot-nginx postgresql-16 util-linux
 # util-linux menyediakan flock (wajib untuk lock operasi deploy/backup/restore)
 
-sudo useradd --system --home /opt/inpartner-lms --shell /usr/sbin/nologin inpartner
+# User khusus LMS: jangan dipakai bersama aplikasi lain, karena user ini bisa
+# membaca kredensial database, kunci backup, dan berkas peserta.
+sudo useradd --system --home /opt/inpartner-lms --shell /usr/sbin/nologin inpartner-lms
 
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
@@ -44,16 +48,29 @@ sudo -u postgres psql <<'SQL'
 CREATE DATABASE inpartner_lms ENCODING 'UTF8';
 REVOKE ALL ON DATABASE inpartner_lms FROM PUBLIC;
 SQL
-# 1. Edit tiga password placeholder di salinan lokal deploy/sql/roles.sql
-#    (script menolak keras password kosong atau yang masih diawali CHANGE_ME).
-#    Jalankan sebelum migration pertama untuk membuat 3 role + default privileges:
-sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+# 1. Buat tiga role dan password-nya langsung di server. \password meminta input,
+#    jadi password tidak masuk berkas, history, log, maupun argv. Pakai password acak
+#    dari `openssl rand -hex 24` (tanpa karakter khusus, karena dipakai di DATABASE_URL).
+sudo -u postgres psql
+#   CREATE ROLE inpartner_migrate LOGIN;
+#   CREATE ROLE inpartner_app LOGIN;
+#   CREATE ROLE inpartner_backup LOGIN;
+#   \password inpartner_migrate
+#   \password inpartner_app
+#   \password inpartner_backup
+#   \q
+#    Lalu terapkan hak aksesnya sebelum migration pertama. Salin dulu folder deploy/
+#    dari komputer kerja: scp -r deploy user@vps:
+#    Semua perintah yang memakai deploy/... di panduan ini dijalankan dari home di VPS.
+sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 # 2. Pastikan database dimiliki inpartner_migrate (atau buat dengan OWNER inpartner_migrate):
 sudo -u postgres psql -c "ALTER DATABASE inpartner_lms OWNER TO inpartner_migrate;"
 # 3. Setelah migration pertama dijalankan lewat /etc/inpartner-lms/migrate.env,
 #    jalankan ulang roles.sql agar grant tabel & verifikasi append-only audit_logs diterapkan:
-sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
+sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
 ```
+
+`deploy/sql/roles.sql` hanya berisi aturan hak akses dan aman di repo publik. **Password asli, dump, dan data tidak pernah masuk repo**: password hanya ada di `/etc/inpartner-lms/*.env` di server.
 
 **Tiga role, bukan satu owner untuk semua** (`deploy/sql/roles.sql`, jalankan ulang setelah deploy yang menambah tabel): `inpartner_migrate` pemilik skema (hanya deploy/migrate/restore), `inpartner_app` DML aplikasi dengan `audit_logs` hanya `SELECT+INSERT` (tidak bisa UPDATE/DELETE/TRUNCATE audit, tidak bisa menonaktifkan trigger append-only), `inpartner_backup` SELECT-only + `CREATEDB` untuk scratch drill. Tanpa pemisahan ini, kredensial aplikasi sendiri bisa merusak rantai audit dan hash chain hanya membuktikan integritas terhadap pihak lain. `DATABASE_URL` di `env` menunjuk `inpartner_app`, di `backup.env` menunjuk `inpartner_backup`; `backup.sh` memperingatkan bila role backup ternyata superuser/owner/bisa menulis audit. Tanpa `CREATEDB` pada role backup, `restore-drill.sh` gagal di preflight dengan pesan yang menyebut perintah grant-nya.
 
@@ -68,7 +85,7 @@ sudo mkdir -p /etc/inpartner-lms
 sudo mkdir -p /var/lib/inpartner-lms/storage
 sudo mkdir -p /var/backups/inpartner-lms/pre-deploy
 
-sudo chown -R inpartner:inpartner /opt/inpartner-lms /var/lib/inpartner-lms /var/backups/inpartner-lms
+sudo chown -R inpartner-lms:inpartner-lms /opt/inpartner-lms /var/lib/inpartner-lms /var/backups/inpartner-lms
 sudo chmod 0750 /opt/inpartner-lms /var/lib/inpartner-lms /var/lib/inpartner-lms/storage /var/backups/inpartner-lms
 sudo chmod 0700 /opt/inpartner-lms/.aws /opt/inpartner-lms/.config/rclone
 ```
@@ -86,11 +103,12 @@ make build-linux VERSION=v1.0.0
 Menghasilkan **empat** binary statis Linux amd64 di `bin/linux-amd64/`: `server`, `migrate`, `seed`, **`ops`** (helper arsip AEAD untuk script backup/restore; `openssl enc` tidak mendukung cipher AEAD). `VERSION` di-stamp ke binary dan **itulah identitas rilis yang otoritatif** (`server version` / `ops version`); file `VERSION` di direktori rilis hanya fallback untuk binary lama tanpa stamp dan tidak pernah menimpa stamp. `deploy-release.sh` menolak artifact yang stamp-nya tidak cocok dengan versi yang di-deploy, dan metadata backup mengambil identitas dari binary terpasang, bukan file.
 
 ```bash
-scp bin/linux-amd64/{server,migrate,seed,ops} user@vps:/tmp/inpartner-release/
-scp deploy/scripts/*.sh user@vps:/tmp/inpartner-scripts/
-# di VPS:
-sudo install -m 0750 -o inpartner -g inpartner /tmp/inpartner-scripts/*.sh /opt/inpartner-lms/scripts/
-rm -rf /tmp/inpartner-scripts
+# Simpan di home, bukan /tmp: /tmp bisa ditulis semua user, padahal berkas ini
+# dijalankan root, dan di sebagian server /tmp dipasang noexec.
+ssh user@vps 'mkdir -p -m 0700 inpartner-release'
+scp bin/linux-amd64/{server,migrate,seed,ops} user@vps:inpartner-release/
+# di VPS, dari home (folder deploy/ sudah disalin di §2):
+sudo install -m 0750 -o inpartner-lms -g inpartner-lms deploy/scripts/*.sh /opt/inpartner-lms/scripts/
 ```
 
 ### Tiga file env — jangan tertukar
@@ -103,7 +121,7 @@ rm -rf /tmp/inpartner-scripts
 
 Variabel offsite/alert yang diisi di file aplikasi **tidak berpengaruh apa-apa** — script hanya membacanya dari `backup.env`. Kedua template sudah memuat `APP_TIMEZONE=Asia/Jakarta`; tidak ada lagi variabel yang harus ditambahkan manual.
 
-Pastikan di `/etc/inpartner-lms/env`: `APP_ENV=production`, `APP_BASE_URL=https://lms.inpartner.co.id`, `APP_TIMEZONE=Asia/Jakarta`, `API_DOCS_ENABLED=false`, `DATABASE_URL=postgres://inpartner_app:<password>@127.0.0.1:5432/inpartner_lms?sslmode=disable`, `DB_MAX_CONNS=10`, `DB_MIN_CONNS=2`, `STORAGE_DIR=/var/lib/inpartner-lms/storage`, `TRUSTED_PROXIES=127.0.0.1,::1`. Keduanya `chown root:inpartner`, `chmod 0640`.
+Pastikan di `/etc/inpartner-lms/env`: `APP_ENV=production`, `APP_BASE_URL=https://lms.inpartner.co.id`, `APP_TIMEZONE=Asia/Jakarta`, `API_DOCS_ENABLED=false`, `DATABASE_URL=postgres://inpartner_app:<password>@127.0.0.1:5432/inpartner_lms?sslmode=disable`, `DB_MAX_CONNS=10`, `DB_MIN_CONNS=2`, `STORAGE_DIR=/var/lib/inpartner-lms/storage`, `TRUSTED_PROXIES=127.0.0.1,::1`. Keduanya `chown root:inpartner-lms`, `chmod 0640`.
 
 **Penyesuaian pool koneksi PostgreSQL (`DB_MAX_CONNS` / `DB_MIN_CONNS`):** default aplikasi adalah `DB_MAX_CONNS=10` (rentang valid `1..200`) dan `DB_MIN_CONNS=2` (rentang valid `0..DB_MAX_CONNS`). Untuk VPS standar (`2 vCPU`, `4 GB RAM`), nilai default sudah memadai; naikkan `DB_MAX_CONNS` secara bertahap hanya jika metrik atau latency antrean koneksi meningkat, sambil memastikan totalnya tetap di bawah `max_connections` PostgreSQL (sisakan margin untuk `migrate`, `backup`, dan koneksi admin).
 
@@ -117,16 +135,16 @@ Variabel aplikasi terkini (template `production.env.example` adalah sumber keben
 
 ```bash
 sudo mkdir -p /opt/inpartner-lms/releases/v1.0.0
-sudo install -m 0750 -o inpartner -g inpartner /tmp/inpartner-release/{server,migrate,seed,ops} /opt/inpartner-lms/releases/v1.0.0/
+sudo install -m 0750 -o inpartner-lms -g inpartner-lms ~/inpartner-release/{server,migrate,seed,ops} /opt/inpartner-lms/releases/v1.0.0/
 echo v1.0.0 | sudo tee /opt/inpartner-lms/releases/v1.0.0/VERSION
 sudo ln -sfn /opt/inpartner-lms/releases/v1.0.0 /opt/inpartner-lms/current
-rm -rf /tmp/inpartner-release
+rm -rf ~/inpartner-release
 
 # JANGAN `source` file env: pakai parser aman env-lib.sh.
 # Migrasi memakai migrate.env (inpartner_migrate); seed memakai env (inpartner_app):
 sudo bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/migrate.env; /opt/inpartner-lms/current/migrate up'
-sudo -u postgres psql -d inpartner_lms -f deploy/sql/roles.sql
-sudo -u inpartner bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/env; /opt/inpartner-lms/current/seed'
+sudo -u postgres psql -d inpartner_lms < deploy/sql/roles.sql
+sudo -u inpartner-lms bash -c 'source /opt/inpartner-lms/scripts/env-lib.sh; load_env_file /etc/inpartner-lms/env; /opt/inpartner-lms/current/seed'
 ```
 
 Setelah login pertama Super Admin, ganti kredensial awal dan hapus `SEED_ADMIN_PASSWORD` dari env.
@@ -146,7 +164,7 @@ sudo systemctl enable --now inpartner-lms.service inpartner-lms-backup.timer inp
 curl -fsS http://127.0.0.1:8080/healthz   # {"database":"up","status":"ok","version":"v1.0.0"}
 ```
 
-Unit aplikasi: sandbox (`ProtectSystem=strict`, hanya storage yang writable), `StartLimitBurst=5/300s` sebagai guard crash-loop, `OnFailure=inpartner-lms-alert.service`.
+Unit aplikasi: sandbox (`ProtectSystem=strict`, hanya storage yang writable), `StartLimitBurst=10/300s` sebagai guard crash-loop, `OnFailure=inpartner-lms-alert.service`.
 
 Nginx + TLS — **urutan bootstrap wajib**: site penuh mereferensikan file sertifikat yang belum ada, jadi memasangnya sebelum certbot membuat `nginx -t` gagal (chicken-and-egg). Pakai site HTTP-only dulu:
 
@@ -210,10 +228,10 @@ Catatan konsistensi: dump DB diambil sebelum tar storage, jadi baris di dump men
 
 ```bash
 sudo sh -c 'umask 077 && openssl rand -base64 48 > /etc/inpartner-lms/backup.key'
-sudo chown inpartner:inpartner /etc/inpartner-lms/backup.key
+sudo chown inpartner-lms:inpartner-lms /etc/inpartner-lms/backup.key
 sudo chmod 0600 /etc/inpartner-lms/backup.key
 sudo cp deploy/env/backup.env.example /etc/inpartner-lms/backup.env
-sudo chown root:inpartner /etc/inpartner-lms/backup.env
+sudo chown root:inpartner-lms /etc/inpartner-lms/backup.env
 sudo chmod 0640 /etc/inpartner-lms/backup.env
 ```
 
@@ -221,13 +239,13 @@ Simpan salinan `backup.key` di password manager organisasi **di luar VPS**.
 
 ### Kredensial offsite (pilih satu, di `backup.env`)
 
-**rclone:** `OFFSITE_TOOL=rclone`, `OFFSITE_REMOTE=r2:inpartner-lms-backups/prod`, config di `RCLONE_CONFIG=/opt/inpartner-lms/.config/rclone/rclone.conf` (buat dengan `sudo -u inpartner HOME=/opt/inpartner-lms rclone config`). `backup.sh` memvalidasi config terbaca dan remote ada **sebelum** dump.
+**rclone:** `OFFSITE_TOOL=rclone`, `OFFSITE_REMOTE=r2:inpartner-lms-backups/prod`, config di `RCLONE_CONFIG=/opt/inpartner-lms/.config/rclone/rclone.conf` (buat dengan `sudo -u inpartner-lms HOME=/opt/inpartner-lms rclone config`). `backup.sh` memvalidasi config terbaca dan remote ada **sebelum** dump.
 
 **aws:** `OFFSITE_TOOL=aws`, `OFFSITE_REMOTE=s3://inpartner-lms-backups/prod`, `AWS_REGION=...`, dan kredensial salah satu dari: `AWS_ACCESS_KEY_ID`+`AWS_SECRET_ACCESS_KEY`(+`AWS_SESSION_TOKEN`) di `backup.env`, **atau** file `AWS_SHARED_CREDENTIALS_FILE=/opt/inpartner-lms/.aws/credentials` (+`AWS_PROFILE`). `AWS_ENDPOINT_URL` untuk R2/MinIO. Tanpa kredensial yang terbaca, backup gagal sebelum dump.
 
 **Kebijakan fail-fast:** `OFFSITE_TOOL` wajib eksplisit (`rclone`/`aws`/`none`); `none` ditolak bila `BACKUP_REQUIRE_OFFSITE=1` atau `APP_ENV=production`; `rclone`/`aws` tanpa `OFFSITE_REMOTE`/kredensial ditolak sebelum dump.
 
-Timer harian 02:15 waktu host (samakan timezone VPS dengan `APP_TIMEZONE`). Verifikasi manual pertama:
+Timer harian 02:15 WIB, apa pun timezone VPS-nya. Verifikasi manual pertama:
 
 ```bash
 sudo systemctl start inpartner-lms-backup.service
@@ -244,7 +262,7 @@ sudo journalctl -u inpartner-lms-backup.service -n 50 --no-pager
 # GATE go-live: arsip offsite terbaru + passphrase asli + kredensial asli,
 # restore ke scratch, verifikasi manifest/schema/material/PDF, boot aplikasi.
 # Isi DRILL_LOGIN_EMAIL/DRILL_LOGIN_PASSWORD di backup.env agar login ikut terbukti.
-sudo -u inpartner /opt/inpartner-lms/scripts/restore-drill.sh \
+sudo -u inpartner-lms /opt/inpartner-lms/scripts/restore-drill.sh \
   --env-file /etc/inpartner-lms/backup.env --offsite
 ```
 
@@ -266,14 +284,18 @@ sudo /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
   --env-file /etc/inpartner-lms/env \
+  --migrate-env-file /etc/inpartner-lms/migrate.env \
   --confirm-target 127.0.0.1:5432/inpartner_lms \
   --confirm-storage /var/lib/inpartner-lms/storage \
   --dry-run
+# --migrate-env-file wajib di production: restore membuat ulang tabel, dan
+# inpartner_app di env aplikasi memang tidak punya hak itu.
 # Restore sungguhan (script menghentikan aplikasi dan memverifikasi inactive):
 sudo /opt/inpartner-lms/scripts/restore.sh \
   --archive /var/backups/inpartner-lms/inpartner-lms-YYYYMMDDTHHMMSSZ.tar.enc \
   --passphrase-file /etc/inpartner-lms/backup.key \
   --env-file /etc/inpartner-lms/env \
+  --migrate-env-file /etc/inpartner-lms/migrate.env \
   --migrate-bin /opt/inpartner-lms/current/migrate \
   --confirm-target 127.0.0.1:5432/inpartner_lms \
   --confirm-storage /var/lib/inpartner-lms/storage
@@ -292,7 +314,7 @@ Pengaman `restore.sh`: parameter query DSN yang bisa mengalihkan target ditolak 
 ### Deploy
 
 ```bash
-sudo /opt/inpartner-lms/scripts/deploy-release.sh v1.0.1 /tmp/inpartner-release
+sudo /opt/inpartner-lms/scripts/deploy-release.sh v1.0.1 ~/inpartner-release
 ```
 
 Urutan (terserialisasi flock operasi): snapshot pra-deploy **penuh** → verifikasi metadata snapshot (`mode=full`, `has_storage=true`, sidecar) → verifikasi stamp artifact = versi tujuan → instal rilis via direktori temp + rename (rilis immutable) → **stop aplikasi dan verifikasi inactive** → `migrate up` (timeout 30 menit, `MIGRATE_TIMEOUT_SECONDS`) → skema sesudah wajib persis `EXPECTED_SCHEMA` artifact → switch symlink → start → health check dalam yang **wajib melaporkan `version=v1.0.1`** (binary lama yang masih menjawab = gagal). Migration tidak pernah berjalan saat binary lama melayani traffic. Bila `migrate up` gagal, rilis lama di-start ulang utuh. Bila health check gagal, tidak ada auto-rollback (terutama skema tidak pernah di-rollback otomatis); pesan error menyebut versi sebelumnya, versi skema sebelum/sesudah, dan perintah rollback manual yang persis.
@@ -355,7 +377,7 @@ API JSON read-only `/api/v1` (ADR-011) ikut ter-deploy bersama binary server dan
 
 ## 9. Monitoring & Checklist Go-Live
 
-`inpartner-lms-monitor.timer` menjalankan `monitor.sh` tiap 15 menit: service aktif + deteksi crash-loop (delta `NRestarts`), **`/healthz` dalam** (`MONITOR_HEALTH_URL`, default loopback; kosong menonaktifkan), disk `MONITOR_DISK_PATHS` di bawah `MONITOR_DISK_MAX_PCT`, masa berlaku sertifikat TLS minimal `MONITOR_TLS_MIN_DAYS`, dan kesegaran backup (`.last-backup-success` lebih muda dari `BACKUP_MAX_AGE_HOURS`, tanpa marker gagal). Webhook **ter-dedup per check**: kegagalan berulang hanya mengalert sekali lalu maksimal tiap `MONITOR_ALERT_REPEAT_HOURS` (default 6), plus satu notifikasi **recovery** saat check lulus lagi. `MONITOR_DEADMAN_URL` (opsional) di-ping hanya pada run yang sepenuhnya sehat — layanan eksternal mengalert saat ping berhenti, satu-satunya mode gagal (host/monitor mati) yang tidak bisa dilaporkan monitor lokal sendiri. Kegagalan = log journal keras + exit nonzero (memicu `OnFailure` alert). Unit oneshot punya `TimeoutStartSec` (backup 4 jam, monitor 5 menit, alert 2 menit) dan path cache sandbox eksplisit (`XDG_CACHE_HOME`/`AWS_CLI_CACHE_DIR` di bawah `/opt/inpartner-lms/.cache`). File sertifikat TLS harus terbaca user `inpartner` (direktori `archive/` certbot biasanya 0700 root — beri ACL baca pada `fullchain.pem` atau arahkan `MONITOR_TLS_CERT_FILE` ke salinan terbaca); bila tidak terbaca monitor mengalert `tls_missing`, bukan diam. RPO saat ini ±24 jam (backup harian); naikkan frekuensi timer backup bila organisasi butuh RPO lebih kecil.
+`inpartner-lms-monitor.timer` menjalankan `monitor.sh` tiap 15 menit: service aktif + deteksi crash-loop (delta `NRestarts`), **`/healthz` dalam** (`MONITOR_HEALTH_URL`, default loopback; kosong menonaktifkan), disk `MONITOR_DISK_PATHS` di bawah `MONITOR_DISK_MAX_PCT`, masa berlaku sertifikat TLS minimal `MONITOR_TLS_MIN_DAYS`, dan kesegaran backup (`.last-backup-success` lebih muda dari `BACKUP_MAX_AGE_HOURS`, tanpa marker gagal). Webhook **ter-dedup per check**: kegagalan berulang hanya mengalert sekali lalu maksimal tiap `MONITOR_ALERT_REPEAT_HOURS` (default 6), plus satu notifikasi **recovery** saat check lulus lagi. `MONITOR_DEADMAN_URL` (opsional) di-ping hanya pada run yang sepenuhnya sehat — layanan eksternal mengalert saat ping berhenti, satu-satunya mode gagal (host/monitor mati) yang tidak bisa dilaporkan monitor lokal sendiri. Kegagalan = log journal keras + exit nonzero (memicu `OnFailure` alert). Unit oneshot punya `TimeoutStartSec` (backup 4 jam, monitor 5 menit, alert 2 menit) dan path cache sandbox eksplisit (`XDG_CACHE_HOME`/`AWS_CLI_CACHE_DIR` di bawah `/opt/inpartner-lms/.cache`). File sertifikat TLS harus terbaca user `inpartner-lms` (direktori `archive/` certbot biasanya 0700 root — beri ACL baca pada `fullchain.pem` atau arahkan `MONITOR_TLS_CERT_FILE` ke salinan terbaca); bila tidak terbaca monitor mengalert `tls_missing`, bukan diam. RPO saat ini ±24 jam (backup harian); naikkan frekuensi timer backup bila organisasi butuh RPO lebih kecil.
 
 - [ ] `APP_ENV=production`, `APP_BASE_URL=https://...`, `API_DOCS_ENABLED=false` di `/etc/inpartner-lms/env` (0640); variabel offsite/alert hanya di `backup.env`.
 - [ ] Kredensial Super Admin awal diganti, `SEED_ADMIN_PASSWORD` dihapus dari env.
