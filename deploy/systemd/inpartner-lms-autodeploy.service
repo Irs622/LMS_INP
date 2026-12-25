@@ -1,0 +1,52 @@
+[Unit]
+Description=INPARTNER LMS Auto Deploy (Production branch)
+Documentation=https://github.com/inpartnerhub/LMS_INP/blob/Production/docs/deployment-otomatis.md
+After=network-online.target postgresql.service postgresql@16-main.service
+
+[Service]
+Type=oneshot
+# Its own user: it may replace the release and restart the LMS (polkit rule),
+# but it is not root and not the user the app runs as. The app's group lets
+# the app execute the installed release.
+User=inpartner-deploy
+Group=inpartner-lms
+SupplementaryGroups=inpartner-deploy
+# migrate.env stays 0600 root; systemd hands this service a private copy.
+LoadCredential=migrate.env:/etc/inpartner-lms/migrate.env
+Environment=INPARTNER_MIGRATE_ENV=%d/migrate.env
+StateDirectory=inpartner-lms-deploy
+StateDirectoryMode=0700
+ExecStart=/opt/inpartner-lms/scripts/auto-deploy.sh
+TimeoutStartSec=45m
+UMask=0027
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectClock=true
+ProtectProc=invisible
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/opt/inpartner-lms
+ReadOnlyPaths=/opt/inpartner-lms/scripts
+# Participant files are not needed to deploy.
+InaccessiblePaths=-/var/lib/inpartner-lms
+InaccessiblePaths=-/var/backups/inpartner-lms
+
+# Quiet when there is nothing to do: without this systemd itself would log
+# a start and a finish every minute.
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=inpartner-lms-autodeploy
+SyslogLevel=notice
+LogLevelMax=notice

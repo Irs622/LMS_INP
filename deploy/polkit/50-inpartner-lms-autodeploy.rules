@@ -1,0 +1,9 @@
+// The auto deploy user may start, stop and restart the LMS and nothing else.
+polkit.addRule(function (action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units" &&
+      subject.user == "inpartner-deploy" &&
+      action.lookup("unit") == "inpartner-lms.service" &&
+      ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
+    return polkit.Result.YES;
+  }
+});
