@@ -78,14 +78,34 @@ jobs:
       - name: Generated files match sources (templ, CSS, HTMX)
         run: make generated-check
 
+      # On Production this is the build that gets signed and deployed, so the
+      # version is stamped here: what was checked is what goes live.
       - name: Build Linux amd64 static binaries
+        env:
+          PRODUCTION_BUILD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Production' }}
         run: |
-          make build-linux
+          version=dev
+          if [[ "${PRODUCTION_BUILD}" == "true" ]]; then
+            version="prod-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::12}"
+          fi
+          make build-linux VERSION="${version}"
           test -x bin/linux-amd64/server
           test -x bin/linux-amd64/migrate
           test -x bin/linux-amd64/seed
           test -x bin/linux-amd64/ops
           (cd bin/linux-amd64 && sha256sum server migrate seed ops > SHA256SUMS && sha256sum -c SHA256SUMS)
+          mkdir -p dist
+          tar -C bin/linux-amd64 -czf dist/build.tar.gz server migrate seed ops SHA256SUMS
+          echo "${version}" > dist/VERSION
+
+      - name: Hand the production build to the publish job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/Production'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
 
   test-and-restore-drill:
     name: Unit, Integration (PostgreSQL 16) & Restore Drill
@@ -208,3 +228,46 @@ jobs:
           printf '%%PDF-1.4\n%%EOF\n' > "$storage_tmp/certificates/cert.pdf"
           INPARTNER_OPS_BIN="$PWD/bin/ops" STORAGE_DIR="$storage_tmp" \
             ./deploy/scripts/restore-drill.sh --strict --server-bin "$PWD/bin/server"
+
+  # The VPS fetches this build by itself (deploy/scripts/auto-deploy.sh), so
+  # no server credential is stored in GitHub. Only this job may sign and
+  # publish; it runs no code from the repository or from npm.
+  publish-production:
+    name: Publish signed production build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/Production'
+    needs: [lint-and-build, test-and-restore-drill]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Get the tested build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: production-build
+          path: dist
+
+      - name: Sign the build
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/build.tar.gz
+
+      # VERSION goes last: the VPS only looks at the other files after it
+      # sees a new version there.
+      - name: Publish for the VPS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "${BUNDLE}" dist/build.attestation.jsonl
+          if ! gh release view auto-deploy >/dev/null 2>&1; then
+            gh release create auto-deploy --target "${GITHUB_SHA}" --prerelease --latest=false \
+              --title "Build otomatis Production" \
+              --notes "Diisi oleh CI dan diambil oleh VPS. Jangan diubah atau dihapus."
+          fi
+          gh release upload auto-deploy --clobber dist/build.tar.gz dist/build.attestation.jsonl
+          gh release upload auto-deploy --clobber dist/VERSION

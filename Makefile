@@ -52,6 +52,7 @@ build-linux: templ assets
 verify-scripts:
 	bash -n deploy/scripts/*.sh
 	bash deploy/scripts/ops_guard_test.sh
+	bash deploy/scripts/auto_deploy_test.sh
 
 validate-deploy:
 	bash deploy/scripts/validate-deploy.sh
