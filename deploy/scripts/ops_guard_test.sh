@@ -1183,7 +1183,11 @@ case "${url}" in
   */api/docs|*/api/openapi.yaml|*/.env|*/.git/HEAD)
     code="404"; body="not found"
     ;;
+  https://*/healthz) code="${FAKE_GOLIVE_HEALTHZ:-403}"; body="forbidden" ;;
 esac
+if [[ -n "${FAKE_GOLIVE_NO_HSTS:-}" && -n "${hdr_file}" ]]; then
+  grep -v '^Strict-Transport-Security' "${hdr_file}" > "${hdr_file}.new"; mv "${hdr_file}.new" "${hdr_file}"
+fi
 if [[ "${FAKE_GOLIVE_DOCS_EXPOSED:-}" == "1" && "${url}" == */api/docs ]]; then
   code="200"; body="<html>docs</html>"
 fi
@@ -1206,7 +1210,7 @@ cat > "${GOLIVE_DIR}/env" <<'EOF'
 APP_ENV=production
 APP_BASE_URL=https://lms.example.com
 API_DOCS_ENABLED=false
-SESSION_COOKIE_NAME=__Host-inpartner_session
+SESSION_COOKIE_NAME=inpartner_session
 MFA_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 EOF
 cat > "${GOLIVE_DIR}/backup.env" <<EOF
@@ -1238,6 +1242,18 @@ GOLIVE_ARGS=(
 run_case "PATH=${GOLIVE_STUB}:${PATH}" -- bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}"
 check_rc_zero "verify-golive succeeds when all Go-Live gates pass"
 check_contains "verify-golive summary reports zero fail" "${OUT}" '0 failed'
+check_contains "template cookie name accepted" "${OUT}" 'served as __Host-inpartner_session'
+check_contains "blocked public /healthz passes" "${OUT}" '/healthz blocked from the public address (403)'
+
+# HSTS may be off on a port of a shared host, never on the default port.
+run_case "PATH=${GOLIVE_STUB}:${PATH}" FAKE_GOLIVE_NO_HSTS=1 -- \
+  bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}" --public-url https://lms.example.com:8092
+check_rc_zero "verify-golive accepts a shared-host port without HSTS"
+check_contains "missing HSTS on a port is a warning" "${OUT}" 'HSTS not sent on lms.example.com:8092'
+run_case "PATH=${GOLIVE_STUB}:${PATH}" FAKE_GOLIVE_NO_HSTS=1 -- bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}"
+check_rc_nonzero "verify-golive refuses the default port without HSTS"
+run_case "PATH=${GOLIVE_STUB}:${PATH}" FAKE_GOLIVE_HEALTHZ=502 -- bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}"
+check_rc_nonzero "verify-golive refuses a broken public /healthz"
 
 # Exposing /api/docs or leaving SEED_ADMIN_PASSWORD fails loudly.
 cp "${GOLIVE_DIR}/env" "${GOLIVE_DIR}/env.bad"
