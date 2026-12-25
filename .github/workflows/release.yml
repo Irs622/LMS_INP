@@ -29,6 +29,15 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install frontend build dependencies
+        run: npm ci
+
       - name: Resolve version
         id: meta
         env:
