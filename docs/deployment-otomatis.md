@@ -1,6 +1,6 @@
 # Deploy Otomatis dari Branch Production
 
-Setiap perubahan yang masuk ke `Production` dan lulus CI terpasang sendiri di VPS, biasanya 1 sampai 2 menit setelah CI selesai.
+Setiap perubahan yang masuk ke `Production` dan lulus CI terpasang sendiri di VPS, biasanya 1 sampai 2 menit setelah CI selesai. Kalau unduhan dari GitHub sedang lambat, bisa sampai sekitar 10 menit; selama itu versi lama tetap jalan.
 
 ## Alur
 

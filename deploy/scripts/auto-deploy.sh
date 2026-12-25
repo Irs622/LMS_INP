@@ -71,10 +71,11 @@ give_up() {
   exit 1
 }
 
-# A stalled transfer is dropped and tried again instead of waited out.
+# Only a transfer that has really stalled is dropped and tried again. GitHub
+# can serve a new build at about 100 KB/s: slow, but it does finish.
 fetch() {
   curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 \
-    --speed-limit 200000 --speed-time 20 --retry 3 \
+    --speed-limit 1000 --speed-time 30 --retry 3 --retry-max-time 900 \
     --max-time "$3" --max-filesize "$4" -o "$2" "${BASE_URL}/$1"
 }
 
@@ -140,7 +141,7 @@ free_kb="$(df -Pk "${STATE}" | awk 'NR == 2 { print $4 }')"
 work="${STATE}/work"
 rm -rf "${work}"
 mkdir -p "${work}/files"
-fetch build.tar.gz "${work}/build.tar.gz" 600 314572800 || give_up "download failed"
+fetch build.tar.gz "${work}/build.tar.gz" 900 314572800 || give_up "download failed"
 fetch build.attestation.jsonl "${work}/build.jsonl" 60 5242880 || give_up "signature download failed"
 
 "${GH_BIN}" attestation verify "${work}/build.tar.gz" --bundle "${work}/build.jsonl" \
