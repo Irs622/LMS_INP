@@ -511,6 +511,10 @@ func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actor
 		if _, err := tx.Exec(ctx, updQ, passwordHash, targetID); err != nil {
 			return fmt.Errorf("reset user password: %w", err)
 		}
+		// A login still waiting for its MFA code was started with the old password.
+		if _, err := tx.Exec(ctx, `DELETE FROM mfa_challenges WHERE user_id = $1`, targetID); err != nil {
+			return fmt.Errorf("delete mfa challenges: %w", err)
+		}
 
 		if _, err := tx.Exec(ctx, `UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, targetID); err != nil {
 			return fmt.Errorf("revoke user sessions: %w", err)
@@ -519,6 +523,67 @@ func (s *Service) ResetPasswordByAdmin(ctx context.Context, actorID int64, actor
 		return audit.Write(ctx, tx, audit.Entry{
 			ActorUserID: &actorID,
 			Action:      "user.password_reset_by_admin",
+			EntityType:  "user",
+			EntityID:    &targetID,
+			IPAddress:   ip,
+		})
+	})
+}
+
+// ResetMFAByAdmin removes a user's TOTP enrollment, recovery codes and pending
+// login challenges and revokes their sessions, for someone who lost both the
+// authenticator and the recovery codes. The password is left unchanged. Admins
+// cannot use it on themselves: /profile/mfa also asks for the second factor,
+// which a hijacked admin session must not be able to skip.
+func (s *Service) ResetMFAByAdmin(ctx context.Context, actorID int64, actorIsSuperAdmin bool, targetID int64, ip, actorPassword string) error {
+	if actorID == targetID {
+		return fmt.Errorf("%w: MFA akun sendiri hanya dapat dinonaktifkan melalui halaman profil", ErrValidation)
+	}
+	if err := auth.VerifyActorPassword(ctx, s.pool, actorID, actorPassword, ip); err != nil {
+		return fmt.Errorf("%w: %s", ErrValidation, auth.ReauthFailureMessage(err, "kata sandi Anda tidak sesuai; MFA tidak direset"))
+	}
+
+	return database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		actorSuper, err := ensureActorAdminTx(ctx, tx, actorID)
+		if err != nil {
+			return err
+		}
+		var lockID int64
+		err = tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, targetID).Scan(&lockID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUserNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock user for mfa reset: %w", err)
+		}
+		isTargetSuperAdmin, err := userHasRoleTx(ctx, tx, targetID, web.RoleSuperAdmin)
+		if err != nil {
+			return err
+		}
+		if isTargetSuperAdmin && !(actorIsSuperAdmin && actorSuper) {
+			return ErrForbiddenEscalation
+		}
+
+		tag, err := tx.Exec(ctx, `DELETE FROM user_mfa WHERE user_id = $1 AND enabled`, targetID)
+		if err != nil {
+			return fmt.Errorf("delete user mfa: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("%w: MFA pengguna ini tidak aktif", ErrValidation)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM user_mfa_recovery_codes WHERE user_id = $1`, targetID); err != nil {
+			return fmt.Errorf("delete mfa recovery codes: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM mfa_challenges WHERE user_id = $1`, targetID); err != nil {
+			return fmt.Errorf("delete mfa challenges: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, targetID); err != nil {
+			return fmt.Errorf("revoke user sessions: %w", err)
+		}
+
+		return audit.Write(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "user.mfa_reset_by_admin",
 			EntityType:  "user",
 			EntityID:    &targetID,
 			IPAddress:   ip,
