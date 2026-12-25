@@ -339,12 +339,19 @@ echo "       (Health requires status ok AND version=${VERSION}; an old binary st
 journalctl -u "${SERVICE_NAME}" -n 30 --no-pager >&2 || true
 echo "       Previous version: ${PREV_VERSION} (schema before: ${SCHEMA_BEFORE}, after: ${SCHEMA_AFTER})" >&2
 echo "       The schema was migrated up and is NOT automatically rolled back." >&2
-echo "       Roll back the application manually with:" >&2
-echo "         ${APP_ROOT}/scripts/rollback.sh ${PREV_VERSION}" >&2
 if [[ "${SCHEMA_BEFORE}" != "unknown" && "${SCHEMA_AFTER}" != "unknown" && "${SCHEMA_BEFORE}" != "${SCHEMA_AFTER}" ]]; then
-  echo "       Only if the schema itself must go back, add exactly:" >&2
-  echo "         --migrate-down --schema-from ${SCHEMA_AFTER} --schema-to ${SCHEMA_BEFORE} \\" >&2
-  echo "         --confirm-schema-rollback ${PREV_VERSION}:${SCHEMA_AFTER}->${SCHEMA_BEFORE} \\" >&2
-  echo "         --backup-file ${PRE_DEPLOY_BACKUP_FILE:-<verified pre-deploy snapshot>}" >&2
+  # rollback.sh wants a full backup of the CURRENT schema; the pre-deploy
+  # snapshot holds the old one, so it would be refused.
+  echo "       ${PREV_VERSION} cannot run on schema ${SCHEMA_AFTER}, so rolling back also moves the schema down." >&2
+  echo "       Prefer fixing the cause and running this deploy again with --retry. To roll back:" >&2
+  echo "       1. Take a NEW full backup (the pre-deploy snapshot has schema ${SCHEMA_BEFORE} and is refused):" >&2
+  echo "         ${BACKUP_SCRIPT} --output-dir ${PRE_DEPLOY_BACKUP_DIR} --env-file ${BACKUP_ENV}" >&2
+  echo "       2. Run this with the BACKUP_FILE and BACKUP_SHA256 it prints, keeping the quotes:" >&2
+  echo "         ${APP_ROOT}/scripts/rollback.sh ${PREV_VERSION} --migrate-down \\" >&2
+  echo "         --schema-from ${SCHEMA_AFTER} --schema-to ${SCHEMA_BEFORE} --backup-file '<BACKUP_FILE>' \\" >&2
+  echo "         --confirm-schema-rollback '${PREV_VERSION}:${SCHEMA_AFTER}->${SCHEMA_BEFORE}:<first 12 characters of BACKUP_SHA256>'" >&2
+else
+  echo "       Roll back the application manually with:" >&2
+  echo "         ${APP_ROOT}/scripts/rollback.sh ${PREV_VERSION}" >&2
 fi
 exit 1

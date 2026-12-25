@@ -336,6 +336,8 @@ Urutan: **preflight kompatibilitas** → stop → switch symlink → start → h
 ```bash
 # Token ack mengikat backup yang terverifikasi: <target>:<from>-><to>:<sha256[0:12]>
 # (script mencetak token persisnya di preflight bila belum cocok)
+# Pakai backup penuh BARU yang dibuat sesudah deploy: snapshot pra-deploy masih
+# berisi skema lama, jadi ditolak.
 sudo /opt/inpartner-lms/scripts/rollback.sh v1.0.0 --migrate-down \
   --schema-from 11 --schema-to 10 \
   --confirm-schema-rollback 'v1.0.0:11->10:0123abcd4567' \

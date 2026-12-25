@@ -98,10 +98,24 @@ function storage(initial = {}) {
     "htmx-history-cache-2": "snapshot-2",
     "lainnya": "tetap",
   });
+  const banner = new El("div");
+  banner.classList.add("hidden");
+  const bannerText = new El("span");
+  bannerText.textContent = "Umum";
+  banner.querySelector = (sel) => (sel === "[data-htmx-error-text]" ? bannerText : null);
+  banner.scrollIntoView = () => { banner.scrolled = true; };
+  doc.getElementById = (id) => (id === "global-htmx-error" ? banner : null);
   const sandbox = {
     document: doc,
     console,
     setTimeout, clearTimeout,
+    // Just enough of a parser: the text of the first <p>.
+    DOMParser: class {
+      parseFromString(source) {
+        const m = source.match(/<p>(.*?)<\/p>/);
+        return { querySelector: () => (m ? { textContent: m[1] } : null) };
+      }
+    },
   };
   sandbox.window = {
     sessionStorage: session,
@@ -148,6 +162,23 @@ function storage(initial = {}) {
         serverResponse: "<div>ok</div>", shouldSwap: true, isError: false };
   fire(d);
   check("success response untouched", d.shouldSwap === true && d.isError === false);
+
+  // A full error page is not swapped in, but its message must reach the user
+  // instead of the generic connection text.
+  const errorText = banner.querySelector("[data-htmx-error-text]");
+  const failWith = (event, xhr) => doc.body.dispatch(event, { detail: { target, xhr } });
+  const html = (responseText) => ({ status: 422, responseText, getResponseHeader: () => "text/html; charset=utf-8" });
+  failWith("htmx:responseError", html("<!doctype html><p>kata sandi tidak sesuai</p>"));
+  check("server error message shown in the banner",
+    errorText.textContent === "kata sandi tidak sesuai" && !banner.classList.contains("hidden"));
+  check("banner scrolled into view", banner.scrolled === true);
+  failWith("htmx:responseError", html("<!doctype html>"));
+  check("error page without a message falls back to the generic text", errorText.textContent === "Umum");
+  failWith("htmx:responseError", html("<!doctype html><p>lama</p>"));
+  failWith("htmx:sendError", undefined);
+  check("connection failure shows the generic text again", errorText.textContent === "Umum");
+  failWith("htmx:responseError", { status: 500, responseText: "<p>boom</p>", getResponseHeader: () => "text/plain" });
+  check("plain-text error keeps the generic text", errorText.textContent === "Umum");
 
   // aria-busy lifecycle.
   doc.body.dispatch("htmx:beforeRequest", { detail: { target } });

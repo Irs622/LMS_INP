@@ -6,7 +6,7 @@ set -euo pipefail
 #   rollback.sh <target_version> [--env-file <path>]
 #   rollback.sh <target_version> --migrate-down \
 #     --schema-from <N> --schema-to <M> \
-#     --confirm-schema-rollback <target_version>:<N>-><M> \
+#     --confirm-schema-rollback '<target_version>:<N>-><M>:<sha12>' \
 #     --backup-file <path> [--env-file <path>]
 #
 # Rules:
@@ -17,8 +17,9 @@ set -euo pipefail
 #   proving the target version identity) is separate from schema rollback.
 # - Schema rollback requires ALL of: explicit --schema-from/--schema-to
 #   matching the LIVE schema version, exact confirmation token
-#   "<target>:<from>-><to>", and a backup file whose mandatory .sha256
-#   sidecar verifies. Target schema 0 is refused (restore a backup).
+#   "<target>:<from>-><to>:<sha12>" (first 12 characters of the backup's
+#   SHA-256), and a full backup of the --schema-from schema whose
+#   mandatory .sha256 sidecar verifies. Target schema 0 is refused (restore a backup).
 # - Order with --migrate-down: stop app -> down-to using the CURRENT
 #   release's migrate binary (it knows the newer migrations) -> switch
 #   symlink -> start -> health. The app never serves traffic mid-rollback.
@@ -62,7 +63,7 @@ ACK_SCHEMA_COMPAT=""
 
 usage() {
   echo "Usage: $0 <target_version> [--env-file <path>]"
-  echo "       $0 <target_version> --migrate-down --schema-from <N> --schema-to <M> --confirm-schema-rollback <target_version>:<N>-><M> --backup-file <path> [--env-file <path>]"
+  echo "       $0 <target_version> --migrate-down --schema-from <N> --schema-to <M> --confirm-schema-rollback '<target_version>:<N>-><M>:<first 12 characters of the backup SHA-256>' --backup-file <path> [--env-file <path>]"
 }
 
 while [[ $# -gt 0 ]]; do

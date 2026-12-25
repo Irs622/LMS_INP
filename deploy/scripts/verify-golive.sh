@@ -121,7 +121,8 @@ check_strict_perms() {
 check_placeholder_free() {
   local path="$1"
   local label="$2"
-  if grep -q 'CHANGE_ME' "${path}" 2>/dev/null; then
+  # Comments in the shipped templates mention CHANGE_ME; only values count.
+  if grep -Eq '^[[:space:]]*[^#[:space:]].*CHANGE_ME' "${path}" 2>/dev/null; then
     fail "${label} still contains unresolved CHANGE_ME placeholder"
   else
     pass "${label} free of CHANGE_ME placeholders"
@@ -299,7 +300,7 @@ else
   if [[ -x "${MIGRATE_BIN}" ]]; then
     if (
       unset DATABASE_URL
-      load_env_file "${MIGRATE_ENV}" DATABASE_URL APP_TIMEZONE APP_ENV
+      load_env_file "${MIGRATE_ENV}" DATABASE_URL APP_TIMEZONE APP_ENV APP_BASE_URL
       "${MIGRATE_BIN}" compat >/dev/null
     ); then
       pass "migrate compat passed"
@@ -309,7 +310,7 @@ else
 
     if (
       unset DATABASE_URL
-      load_env_file "${MIGRATE_ENV}" DATABASE_URL APP_TIMEZONE APP_ENV
+      load_env_file "${MIGRATE_ENV}" DATABASE_URL APP_TIMEZONE APP_ENV APP_BASE_URL
       "${MIGRATE_BIN}" verify-audit >/dev/null
     ); then
       pass "audit hash chain verify-audit passed"

@@ -409,9 +409,38 @@
     }
   });
 
+  var globalHtmxErrorText =
+    globalHtmxError && globalHtmxError.querySelector("[data-htmx-error-text]");
+  var defaultHtmxError = globalHtmxErrorText ? globalHtmxErrorText.textContent : "";
+
+  // A rejected form (wrong password, invalid input) answers with a full page
+  // that is not swapped in: replacing <body> would drop the listeners bound
+  // above and everything typed so far. Its message is shown here instead.
+  function serverErrorMessage(xhr) {
+    if (!xhr || !xhr.responseText || typeof DOMParser !== "function") return "";
+    var type =
+      (typeof xhr.getResponseHeader === "function" &&
+        xhr.getResponseHeader("Content-Type")) ||
+      "";
+    if (type.indexOf("text/html") === -1) return "";
+    var page = new DOMParser().parseFromString(xhr.responseText, "text/html");
+    var found = page.querySelector(
+      '[role="alert"]:not(.hidden):not([hidden]), [data-error-message]'
+    );
+    return found ? found.textContent.trim() : "";
+  }
+
   function showGlobalHtmxError(evt) {
     if (!globalHtmxError || isCatalogScopedEvent(evt)) return;
+    if (globalHtmxErrorText) {
+      globalHtmxErrorText.textContent =
+        serverErrorMessage(evt.detail && evt.detail.xhr) || defaultHtmxError;
+    }
     globalHtmxError.classList.remove("hidden");
+    // The banner sits at the top of the page, the form may be far below.
+    if (typeof globalHtmxError.scrollIntoView === "function") {
+      globalHtmxError.scrollIntoView({ block: "center" });
+    }
   }
   document.body.addEventListener("htmx:responseError", showGlobalHtmxError);
   document.body.addEventListener("htmx:sendError", showGlobalHtmxError);

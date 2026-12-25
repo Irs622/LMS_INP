@@ -1126,6 +1126,18 @@ run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v3.0.0 FAKE_ARTIFACT_VERSION=v3.
 check_rc_zero "deploy --retry of current release succeeds"
 check_contains "identical release reused" "${OUT}" 'already installed with identical binaries'
 
+# Failed health check after a schema change: the printed rollback must be one
+# that rollback.sh accepts (new backup, token with the backup hash, quoted).
+ln -sfn "${DEPLOY_ROOT}/releases/v1.0.0" "${DEPLOY_ROOT}/current"
+run_case "${DEPLOY_ENV[@]}" FAKE_HEALTH_VERSION=v1.0.0 FAKE_ARTIFACT_VERSION=v5.0.0 -- \
+  bash "${SCRIPT_DIR}/deploy-release.sh" v5.0.0 "${TMP}/artifact"
+check_rc_nonzero "deploy health failure after a schema change"
+check_contains "hint asks for a new full backup" "${OUT}" 'Take a NEW full backup'
+check_contains "hint names the backup command" "${OUT}" "scripts/backup.sh --output-dir ${TMP}/predeploy --env-file ${TMP}/backup.env"
+check_contains "hint token is quoted and carries the backup hash" "${OUT}" \
+  "--confirm-schema-rollback 'v1.0.0:9->7:<first 12 characters of BACKUP_SHA256>'"
+check_not_contains "hint does not offer the refused pre-deploy snapshot" "${OUT}" '--backup-file /'
+
 echo "== verify-golive (#44) =="
 GOLIVE_DIR="${TMP}/golive"
 GOLIVE_STUB="${GOLIVE_DIR}/bin"
@@ -1133,6 +1145,8 @@ mkdir -p "${GOLIVE_DIR}/backups" "${GOLIVE_DIR}/app/current" "${GOLIVE_STUB}"
 cat > "${GOLIVE_DIR}/migrate" <<'EOF'
 #!/usr/bin/env bash
 if [[ "${FAKE_MIGRATE_FAIL:-}" == "1" ]]; then exit 1; fi
+# Like the real binary: production refuses to start without an https base URL.
+if [[ "${APP_ENV:-}" == "production" && "${APP_BASE_URL:-}" != https://* ]]; then exit 1; fi
 exit 0
 EOF
 chmod +x "${GOLIVE_DIR}/migrate"
@@ -1221,10 +1235,13 @@ BACKUP_ENCRYPTION_PASSPHRASE_FILE=${GOLIVE_DIR}/backup.key
 BACKUP_REQUIRE_OFFSITE=1
 OFFSITE_TOOL=rclone
 OFFSITE_REMOTE=r2:inpartner-lms-backups
+# Example: ALERT_WEBHOOK_URL=https://hooks.example.com/services/CHANGE_ME
 ALERT_WEBHOOK_URL=https://alerts.example.com/hook
 MONITOR_TLS_CERT_FILE=${GOLIVE_DIR}/tls.pem
 EOF
 cat > "${GOLIVE_DIR}/migrate.env" <<'EOF'
+APP_ENV=production
+APP_BASE_URL=https://lms.example.com
 DATABASE_URL=postgres://inpartner_migrate:secret@127.0.0.1:5432/inpartner_lms?sslmode=disable
 EOF
 chmod 600 "${GOLIVE_DIR}/env" "${GOLIVE_DIR}/backup.env" "${GOLIVE_DIR}/migrate.env"
@@ -1244,6 +1261,18 @@ check_rc_zero "verify-golive succeeds when all Go-Live gates pass"
 check_contains "verify-golive summary reports zero fail" "${OUT}" '0 failed'
 check_contains "template cookie name accepted" "${OUT}" 'served as __Host-inpartner_session'
 check_contains "blocked public /healthz passes" "${OUT}" '/healthz blocked from the public address (403)'
+
+check_contains "migrate compat runs with the production base URL" "${OUT}" 'migrate compat passed'
+check_contains "verify-audit runs with the production base URL" "${OUT}" 'verify-audit passed'
+check_contains "CHANGE_ME in a comment is ignored" "${OUT}" 'backup.env free of CHANGE_ME'
+
+# A real leftover value still fails.
+sed 's|^OFFSITE_REMOTE=.*|OFFSITE_REMOTE=CHANGE_ME|' "${GOLIVE_DIR}/backup.env" > "${GOLIVE_DIR}/backup.env.bad"
+chmod 600 "${GOLIVE_DIR}/backup.env.bad"
+run_case "PATH=${GOLIVE_STUB}:${PATH}" -- bash "${SCRIPT_DIR}/verify-golive.sh" "${GOLIVE_ARGS[@]}" \
+  --backup-env "${GOLIVE_DIR}/backup.env.bad"
+check_rc_nonzero "verify-golive refuses a CHANGE_ME value"
+check_contains "CHANGE_ME value flagged" "${OUT}" 'backup.env still contains unresolved CHANGE_ME'
 
 # HSTS may be off on a port of a shared host, never on the default port.
 run_case "PATH=${GOLIVE_STUB}:${PATH}" FAKE_GOLIVE_NO_HSTS=1 -- \
